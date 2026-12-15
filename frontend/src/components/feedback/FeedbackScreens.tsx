@@ -301,6 +301,7 @@ function DecideDialog({ item, statuses, onClose }: { item: FeedbackOut; statuses
         </Select>
       </Field>
       <Field
+        required={kind === 'closed'}
         id="decide-response"
         label={t('feedback.decide.response')}
         hint={kind === 'closed' ? t('feedback.decide.responseRequiredHint') : t('feedback.decide.responseHint')}

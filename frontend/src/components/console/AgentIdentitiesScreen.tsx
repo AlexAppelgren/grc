@@ -40,7 +40,7 @@ function RegisterDialog({ onClose, onRegistered }: { onClose: () => void; onRegi
         register.mutate({ ...fields, agentId }, { onSuccess: (principal) => onRegistered(principal.name) });
       }}
     >
-      <Field id="principal-agent" label={t('console.agentIdentities.agent')} hint={t('console.agentIdentities.agentHint')} error={agentMissing ? t('console.agentIdentities.agentRequired') : undefined}>
+      <Field required id="principal-agent" label={t('console.agentIdentities.agent')} hint={t('console.agentIdentities.agentHint')} error={agentMissing ? t('console.agentIdentities.agentRequired') : undefined}>
         <Select id="principal-agent" value={agentId} disabled={!definitions.isSuccess} onChange={(e) => setAgentId(e.target.value)}>
           <option value="">{t('console.agentIdentities.agentChoose')}</option>
           {definitions.data?.items.map((definition: AgentDefinition) => (

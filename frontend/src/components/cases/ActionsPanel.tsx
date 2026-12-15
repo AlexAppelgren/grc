@@ -79,7 +79,7 @@ function AddActionRow({ changeId, caseVersion, ownerName }: { changeId: string; 
   return (
     <form onSubmit={submit} className="mt-3 border-t border-line pt-3" data-add-action="">
       <div className="grid gap-x-3 sm:grid-cols-[1fr_180px]">
-        <Field id="action-title" label={t('caseActions.newTitle')} error={titleError ? t('caseActions.titleRequired') : undefined}>
+        <Field required id="action-title" label={t('caseActions.newTitle')} error={titleError ? t('caseActions.titleRequired') : undefined}>
           <TextInput
             id="action-title"
             value={title}
@@ -89,7 +89,7 @@ function AddActionRow({ changeId, caseVersion, ownerName }: { changeId: string; 
             onChange={(event) => setTitle(event.target.value)}
           />
         </Field>
-        <Field id="action-due" label={t('caseActions.newDue')} error={dueError ? t('caseActions.dueRequired') : undefined}>
+        <Field required id="action-due" label={t('caseActions.newDue')} error={dueError ? t('caseActions.dueRequired') : undefined}>
           <TextInput id="action-due" type="date" value={dueDate} aria-invalid={dueError || undefined} onChange={(event) => setDueDate(event.target.value)} />
         </Field>
       </div>

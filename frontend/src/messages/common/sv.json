@@ -23,6 +23,7 @@
   "common.back": "Tillbaka",
   "common.never": "Aldrig",
   "common.optional": "Valfritt.",
+  "common.required": "Obligatoriskt",
   "common.errorTitle": "Något gick fel",
   "common.errorBody": "Kontrollera anslutningen och försök igen.",
   "crash.title": "Sidan kunde inte visas",

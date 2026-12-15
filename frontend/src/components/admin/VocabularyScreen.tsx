@@ -143,7 +143,7 @@ function RenameForm({ list, row, isLibrary, onClose }: { list: string; row: Voca
 
   return (
     <form onSubmit={submit} noValidate aria-busy={update.isPending} data-rename-form={row.key} className="grid gap-1.5">
-      <Field id={`rename-en-${row.key}`} label={t('admin.vocabularies.newLabel')} error={blank ? t('admin.vocabularies.labelRequired') : undefined}>
+      <Field required id={`rename-en-${row.key}`} label={t('admin.vocabularies.newLabel')} error={blank ? t('admin.vocabularies.labelRequired') : undefined}>
         <TextInput id={`rename-en-${row.key}`} value={labelEn} autoFocus onChange={(e) => setLabelEn(e.target.value)} />
       </Field>
       <Field id={`rename-sv-${row.key}`} label={t('admin.vocabularies.labelSv')} hint={t('admin.vocabularies.labelSvHint')}>
@@ -562,7 +562,7 @@ function AddDialog({ list, isLibrary, onClose }: { list: string; isLibrary: bool
           noValidate
           aria-busy={create.isPending}
         >
-          <Field id="add-label" label={t('admin.vocabularies.label')} error={blank ? t('admin.vocabularies.labelRequired') : undefined}>
+          <Field required id="add-label" label={t('admin.vocabularies.label')} error={blank ? t('admin.vocabularies.labelRequired') : undefined}>
             <TextInput id="add-label" value={labelEn} autoFocus onChange={(e) => setLabelEn(e.target.value)} />
           </Field>
           <Field id="add-label-sv" label={t('admin.vocabularies.labelSv')} hint={t('admin.vocabularies.labelSvHint')}>

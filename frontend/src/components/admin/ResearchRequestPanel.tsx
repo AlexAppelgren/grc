@@ -89,7 +89,7 @@ export function ResearchRequestPanel({ agents }: { agents: readonly TenantAgent[
           </Select>
         </Field>
         {draft.kind === 'check_source' ? (
-          <Field id="research-source" label={t('adminAgents.research.source')} error={missing === 'source' ? t('adminAgents.research.sourceRequired') : undefined}>
+          <Field required id="research-source" label={t('adminAgents.research.source')} error={missing === 'source' ? t('adminAgents.research.sourceRequired') : undefined}>
             <Select id="research-source" value={draft.sourceId} onChange={(e) => setDraft({ ...draft, sourceId: e.target.value })}>
               <option value="">{t('adminAgents.research.sourcePick')}</option>
               {(sources.data ?? []).filter((source) => source.active).map((source) => (
@@ -101,12 +101,12 @@ export function ResearchRequestPanel({ agents }: { agents: readonly TenantAgent[
           </Field>
         ) : null}
         {draft.kind === 'check_url' ? (
-          <Field id="research-url" label={t('adminAgents.research.url')} hint={t('adminAgents.research.urlHint')} error={missing === 'url' ? t('adminAgents.research.urlRequired') : undefined}>
+          <Field required id="research-url" label={t('adminAgents.research.url')} hint={t('adminAgents.research.urlHint')} error={missing === 'url' ? t('adminAgents.research.urlRequired') : undefined}>
             <TextInput id="research-url" type="url" inputMode="url" maxLength={2000} value={draft.url} onChange={(e) => setDraft({ ...draft, url: e.target.value })} />
           </Field>
         ) : null}
         {draft.kind === 'research_topic' ? (
-          <Field id="research-topic" label={t('adminAgents.research.topic')} hint={t('adminAgents.research.topicHint')} error={missing === 'topic' ? t('adminAgents.research.topicRequired') : undefined}>
+          <Field required id="research-topic" label={t('adminAgents.research.topic')} hint={t('adminAgents.research.topicHint')} error={missing === 'topic' ? t('adminAgents.research.topicRequired') : undefined}>
             <TextArea id="research-topic" rows={2} value={draft.topic} onChange={(e) => setDraft({ ...draft, topic: e.target.value })} />
           </Field>
         ) : null}

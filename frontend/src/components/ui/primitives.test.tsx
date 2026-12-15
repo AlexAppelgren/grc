@@ -68,6 +68,41 @@ describe('Field family', () => {
     expect(screen.getByLabelText('Name')).toHaveAttribute('placeholder', 'e.g. x');
     expect(screen.getByText('Real constraint')).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('Missing');
+    // The control points at both texts, so a screen reader reads them on focus.
+    expect(screen.getByLabelText('Name')).toHaveAccessibleDescription('Real constraint Missing');
+    expect(screen.getByLabelText('Name')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('Name')).not.toHaveAttribute('aria-required');
+  });
+
+  it('marks a required field for the eye and for a screen reader, once each', () => {
+    render(
+      <Field id="r" label="Reason" required>
+        <TextArea id="r" />
+      </Field>,
+    );
+    const control = screen.getByLabelText('Reason');
+    expect(control).toHaveAttribute('aria-required', 'true');
+    expect(control).not.toHaveAttribute('aria-describedby');
+    expect(control).not.toHaveAttribute('aria-invalid');
+    expect(screen.getByText('Required')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('ties a select to its hint, and lets a control keep a description of its own', () => {
+    render(
+      <>
+        <Field id="s" label="Kind" hint="Pick one">
+          <Select id="s">
+            <option value="a">A</option>
+          </Select>
+        </Field>
+        <Field id="own" label="Own" hint="Field hint" error="Refused">
+          <TextInput id="own" aria-describedby="own-hint" aria-invalid={false} />
+        </Field>
+      </>,
+    );
+    expect(screen.getByLabelText('Kind')).toHaveAccessibleDescription('Pick one');
+    expect(screen.getByLabelText('Own')).toHaveAccessibleDescription('Field hint');
+    expect(screen.getByLabelText('Own')).toHaveAttribute('aria-invalid', 'false');
   });
 
   it('renders a bare field and a bare group without hint or error', () => {
@@ -179,6 +214,23 @@ describe('Modal', () => {
     expect(screen.getByText('inside')).toBeInTheDocument();
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('gives two open dialogs a description each', () => {
+    render(
+      <>
+        <Modal open onOpenChange={() => undefined} title="Under" description="The first body">
+          <p>one</p>
+        </Modal>
+        <Modal open onOpenChange={() => undefined} title="Over" description="The second body">
+          <p>two</p>
+        </Modal>
+      </>,
+    );
+    const [under, over] = screen.getAllByRole('dialog', { hidden: true }) as [HTMLElement, HTMLElement];
+    expect(under).toHaveAccessibleDescription('The first body');
+    expect(over).toHaveAccessibleDescription('The second body');
+    expect(under.getAttribute('aria-describedby')).not.toBe(over.getAttribute('aria-describedby'));
   });
 
   it('renders nothing when closed', () => {

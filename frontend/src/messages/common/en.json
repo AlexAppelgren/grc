@@ -23,6 +23,7 @@
   "common.back": "Back",
   "common.never": "Never",
   "common.optional": "Optional.",
+  "common.required": "Required",
   "common.errorTitle": "Something went wrong",
   "common.errorBody": "Check your connection and try again.",
   "crash.title": "This page could not be shown",

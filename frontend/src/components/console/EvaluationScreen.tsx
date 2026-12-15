@@ -153,10 +153,10 @@ function AddQuestionModal({ open, onClose, onAdded, languages }: { open: boolean
           {t('console.evaluation.add.notInGate')}
         </p>
         <div className="grid gap-x-4 md:grid-cols-2">
-          <Field id="eval-key" label={t('console.evaluation.add.key')} hint={t('console.evaluation.add.keyHint')} error={problem === 'key' ? t('console.evaluation.add.keyRequired') : undefined}>
+          <Field required id="eval-key" label={t('console.evaluation.add.key')} hint={t('console.evaluation.add.keyHint')} error={problem === 'key' ? t('console.evaluation.add.keyRequired') : undefined}>
             <TextInput id="eval-key" value={form.key} placeholder={t('console.evaluation.add.keyPlaceholder')} onChange={set('key')} />
           </Field>
-          <Field id="eval-lang" label={t('console.evaluation.add.lang')} error={problem === 'lang' ? t('console.evaluation.add.langRequired') : undefined}>
+          <Field required id="eval-lang" label={t('console.evaluation.add.lang')} error={problem === 'lang' ? t('console.evaluation.add.langRequired') : undefined}>
             <Select id="eval-lang" value={form.lang} disabled={languages === undefined} onChange={set('lang')}>
               <option value="">{t('console.evaluation.add.langChoose')}</option>
               {languages?.map((language) => (
@@ -167,7 +167,7 @@ function AddQuestionModal({ open, onClose, onAdded, languages }: { open: boolean
             </Select>
           </Field>
         </div>
-        <Field id="eval-question" label={t('console.evaluation.add.question')} hint={t('console.evaluation.add.questionHint')} error={problem === 'question' ? t('console.evaluation.add.questionRequired') : undefined}>
+        <Field required id="eval-question" label={t('console.evaluation.add.question')} hint={t('console.evaluation.add.questionHint')} error={problem === 'question' ? t('console.evaluation.add.questionRequired') : undefined}>
           <TextInput id="eval-question" value={form.question} placeholder={t('console.evaluation.add.questionPlaceholder')} onChange={set('question')} />
         </Field>
         <Field id="eval-expected" label={t('console.evaluation.add.expected')} hint={t('console.evaluation.add.expectedHint')}>

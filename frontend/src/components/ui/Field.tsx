@@ -1,5 +1,8 @@
-import { useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+'use client';
 
+import { createContext, useContext, useId, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
+
+import { useT } from '@/shared/i18n/LocaleProvider';
 import { cn } from '@/shared/utils/cn';
 
 // Prototype `.field`: label, control, hint, error. Placeholders render as
@@ -10,20 +13,66 @@ import { cn } from '@/shared/utils/cn';
 export const controlClass =
   'h-9 w-full rounded-control border border-line-strong bg-surface px-2.5 text-body placeholder:italic placeholder:text-muted aria-invalid:border-negative';
 
-export function Field({ id, label, hint, error, children }: { id: string; label: string; hint?: string; error?: string; children: ReactNode }) {
+/**
+ * What a field tells the control inside it: which texts describe it, whether
+ * its value was refused and whether it must be filled in. A screen reader
+ * reads the hint and the error when the control takes focus only if the
+ * control points at them (WCAG 1.3.1, 3.3.1, 3.3.2).
+ */
+interface FieldControl {
+  describedBy: string | undefined;
+  invalid: boolean;
+  required: boolean;
+}
+
+const FieldControlContext = createContext<FieldControl | null>(null);
+
+interface ControlAria {
+  'aria-describedby'?: string;
+  'aria-invalid'?: InputHTMLAttributes<HTMLInputElement>['aria-invalid'];
+  'aria-required'?: InputHTMLAttributes<HTMLInputElement>['aria-required'];
+}
+
+/**
+ * The attributes a control takes from the field around it. A control built
+ * from a plain element spreads these; what the caller set itself wins.
+ */
+export function useFieldControl(own: ControlAria = {}): ControlAria {
+  const field = useContext(FieldControlContext);
+  if (field === null) return own;
+  return {
+    'aria-describedby': own['aria-describedby'] ?? field.describedBy,
+    'aria-invalid': own['aria-invalid'] ?? (field.invalid ? true : undefined),
+    'aria-required': own['aria-required'] ?? (field.required ? true : undefined),
+  };
+}
+
+export function Field({ id, label, hint, error, required = false, children }: { id: string; label: string; hint?: string; error?: string; required?: boolean; children: ReactNode }) {
+  const t = useT();
+  const hintId = `${id}-hint`;
+  const errorId = `${id}-error`;
+  const describedBy = [hint !== undefined ? hintId : null, error !== undefined ? errorId : null].filter((part) => part !== null).join(' ');
   return (
     <div className="mb-3 grid gap-1.5">
-      <label htmlFor={id} className="font-medium">
-        {label}
-      </label>
-      {children}
+      <div className="flex items-baseline gap-1.5">
+        <label htmlFor={id} className="font-medium">
+          {label}
+        </label>
+        {/* Sighted readers get the word; the control says the same through aria-required, so the word is not read twice. */}
+        {required ? (
+          <span aria-hidden className="text-meta text-muted">
+            {t('common.required')}
+          </span>
+        ) : null}
+      </div>
+      <FieldControlContext.Provider value={{ describedBy: describedBy === '' ? undefined : describedBy, invalid: error !== undefined, required }}>{children}</FieldControlContext.Provider>
       {hint !== undefined ? (
-        <span id={`${id}-hint`} className="text-meta text-muted">
+        <span id={hintId} className="text-meta text-muted">
           {hint}
         </span>
       ) : null}
       {error !== undefined ? (
-        <span id={`${id}-error`} role="alert" className="text-meta text-negative">
+        <span id={errorId} role="alert" className="text-meta text-negative">
           {error}
         </span>
       ) : null}
@@ -32,16 +81,16 @@ export function Field({ id, label, hint, error, children }: { id: string; label:
 }
 
 export function TextInput({ className, ...rest }: InputHTMLAttributes<HTMLInputElement>) {
-  return <input className={cn(controlClass, className)} {...rest} />;
+  return <input className={cn(controlClass, className)} {...rest} {...useFieldControl(rest)} />;
 }
 
 export function TextArea({ className, ...rest }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea className={cn(controlClass, 'h-auto min-h-[76px] resize-y py-2', className)} {...rest} />;
+  return <textarea className={cn(controlClass, 'h-auto min-h-[76px] resize-y py-2', className)} {...rest} {...useFieldControl(rest)} />;
 }
 
 export function Select({ className, children, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <select className={cn(controlClass, className)} {...rest}>
+    <select className={cn(controlClass, className)} {...rest} {...useFieldControl(rest)}>
       {children}
     </select>
   );

@@ -105,7 +105,7 @@ function TeamForm({ team, onClose }: { team: Team | null; onClose: () => void })
 
   return (
     <FormDialog title={team === null ? t('admin.org.teams.addTitle') : t('admin.org.editNamed', { name: team.label })} submitLabel={t('common.save')} pending={write.isPending} error={errors.formLevel ? write.error : undefined} codes={orgFormCodes(t)} onSubmit={submit} onClose={onClose}>
-      <Field id="team-name" label={t('admin.org.teams.name')} error={blank ? t('admin.org.teams.nameRequired') : undefined}>
+      <Field required id="team-name" label={t('admin.org.teams.name')} error={blank ? t('admin.org.teams.nameRequired') : undefined}>
         <TextInput id="team-name" value={name} onChange={(e) => setNameEn(e.target.value)} aria-invalid={blank} />
       </Field>
       <Field id="team-name-sv" label={t('admin.org.teams.nameSv')} hint={t('admin.org.teams.nameSvHint')}>

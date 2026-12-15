@@ -83,7 +83,7 @@ function RoleForm({ editing, onClose }: { editing: NonNullable<Editing>; onClose
           <Field id="role-usage-note" label={t('admin.roles.usageNote')}>
             <TextInput id="role-usage-note" placeholder={t('admin.roles.usageNotePlaceholder')} value={usageNote} disabled={labelsOnly} onChange={(e) => setUsageNote(e.target.value)} />
           </Field>
-          <Field id="role-label-en" label={t('admin.roles.labelEn')} error={problem === 'key' ? t('admin.roles.keyRequired') : undefined}>
+          <Field required id="role-label-en" label={t('admin.roles.labelEn')} error={problem === 'key' ? t('admin.roles.keyRequired') : undefined}>
             <TextInput id="role-label-en" placeholder={t('admin.roles.labelEnPlaceholder')} value={labelEn} onChange={(e) => setLabelEn(e.target.value)} />
           </Field>
           <Field id="role-label-sv" label={t('admin.roles.labelSv')}>
