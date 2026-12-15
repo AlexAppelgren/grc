@@ -104,10 +104,15 @@ export function useCheckStepUp(): () => Promise<boolean> {
 // failure leaves the session alive on the server, so the person stays where
 // they are and the gate tells them (useFailedSignOut): leaving would look like
 // a sign-out that did not happen.
+//
+// Leaving drops every query and keeps the sign-out itself: the gate reads it
+// (useSigningOut) to stay down until the page has left. Dropping it too let
+// the gate come back, ask who is signed in, and be told nobody: a 401 that
+// sent the person to sign in again with the page they had just left.
 export function useSignOut(then: () => void): UseMutationResult<void, unknown, void> {
   const queryClient = useQueryClient();
   const leave = () => {
-    queryClient.clear();
+    queryClient.getQueryCache().clear();
     then();
   };
   return useMutation({
@@ -118,6 +123,12 @@ export function useSignOut(then: () => void): UseMutationResult<void, unknown, v
       if (problemStatus(error) === 401) leave();
     },
   });
+}
+
+/** True while the last sign-out is pending and once it has gone through: the page is leaving. */
+export function useSigningOut(): boolean {
+  const last = useMutationState({ filters: { mutationKey: signOutKey }, select: (mutation) => mutation.state.status }).at(-1);
+  return last === 'pending' || last === 'success';
 }
 
 /** The id of the last sign-out when it failed, else null: the session is still alive. */
