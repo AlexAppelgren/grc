@@ -105,6 +105,17 @@ public sealed class FeedbackTests(TestApp app)
     }
 
     [Fact]
+    public async Task FBK_S1_a_person_who_holds_only_a_library_team_role_sends_feedback_too()
+    {
+        foreach (var role in new[] { "library_editor", "platform_admin" })
+        {
+            var person = await app.Person(role);
+            Assert.Equal(HttpStatusCode.Created, (await Send(person, "idea", $"From a {role}")).StatusCode);
+        }
+        Assert.All(await app.Db(db => db.PlatformRoles.Where(r => r.IsSystem).ToListAsync(Ct)), r => Assert.Contains("feedback.create", r.Permissions));
+    }
+
+    [Fact]
     public async Task FBK_S4_an_unknown_category_and_an_empty_title_are_refused_and_store_nothing()
     {
         var reader = await app.Person("reader");
