@@ -208,7 +208,7 @@ describe('PasteUnitsDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create 3 units' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Set 2 decisions' }));
 
-    expect(await screen.findByText('A reason is too long.')).toBeInTheDocument();
+    expect(await screen.findByText('A value you gave was not accepted. The server’s answer: “A reason is too long.”')).toBeInTheDocument();
     expect(onCreated).not.toHaveBeenCalled();
 
     failing = false;

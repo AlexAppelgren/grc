@@ -18,7 +18,7 @@ import { Tabs, TabPanel, type TabDef } from '@/components/ui/Tabs';
 import { ConfirmDialog } from '@/components/ui/Dialogs';
 import { Pager } from '@/components/ui/Pager';
 import { useFormatContext } from '@/features/identity/hooks';
-import { presentProposal, proposerLine, refusalReason, selectionBlock, sourceLine, targetLine } from '@/features/proposals/proposal-presentation';
+import { presentProposal, proposerLine, refusalReason, refusalText, selectionBlock, sourceLine, targetLine } from '@/features/proposals/proposal-presentation';
 import { useApproveAll, useApproveMany, useProposals, type ApproveManyOutcome } from '@/features/proposals/hooks';
 import { TERM_KINDS, VOCABULARY_KINDS, type ProposalApproveAll, type ProposalKind, type ProposalOrder, type ProposalQueueRow } from '@/features/proposals/types';
 import { useT } from '@/shared/i18n/LocaleProvider';
@@ -207,7 +207,7 @@ function selectionResult(outcome: ApproveManyOutcome, t: ReturnType<typeof useT>
 
 /** What the worker's Approve all run left: its counts and the refusals it kept with their reasons. */
 function allResult(run: ProposalApproveAll, t: ReturnType<typeof useT>): { approved: number; refused: number; refusals: ResultRefusal[] } {
-  const refusals = run.refusals.map((refusal) => ({ ...refusal, reason: refusal.detail === '' ? t('problem.generic') : refusal.detail }));
+  const refusals = run.refusals.map((refusal) => ({ ...refusal, reason: refusalText(refusal, t) }));
   return { approved: run.approved, refused: run.refused, refusals };
 }
 

@@ -326,7 +326,7 @@ describe('the console queue', () => {
     expect(started.map((s) => [s.path, s.body])).toEqual([[`${PROPOSALS}/approve-all`, { kind: 'new_obligation' }]]);
 
     expect(await screen.findByText('200 proposals approved.', {}, { timeout: 10000 })).toBeInTheDocument();
-    expect(screen.getByText('This proposal was already decided.')).toBeInTheDocument();
+    expect(screen.getByText('That step cannot be taken from where this stands now. Reload to see where it stands. The server’s answer: “This proposal was already decided.”')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     await waitFor(() => expect(screen.queryByText('200 proposals approved.')).toBeNull());
   });

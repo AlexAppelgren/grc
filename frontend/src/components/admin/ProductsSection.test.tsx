@@ -71,7 +71,7 @@ describe('products', () => {
     fireEvent.change(within(dialog).getByLabelText('Scope'), { target: { value: 'advice' } });
     expect(within(dialog).getByRole('button', { name: 'Remove Advice' })).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
-    const error = await within(dialog).findByText('Not a term obligations are scoped with: advice.');
+    const error = await within(dialog).findByText('A value you chose is not in the list it has to come from. It may have been retired or renamed. The server’s answer: “Not a term obligations are scoped with: advice.”');
     expect(error).toHaveAttribute('id', 'product-terms-error');
     expect(sent.find((s) => s.method === 'post' && s.path === PRODUCTS)?.body).toEqual({ name: 'Guided investing', description: '', status: 'planned', launchDate: null, orgUnitId: 'bank', ownerUserId: null, terms: ['advice'] });
   });

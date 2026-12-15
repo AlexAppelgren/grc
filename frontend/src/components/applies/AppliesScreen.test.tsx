@@ -602,7 +602,8 @@ describe('the run', () => {
   });
 
   it('says what a finished run did, what it left and why it stopped, until Done hides it on this visit and the next', async () => {
-    server({ run: () => ({ ...finished, stopped: 'reason_expired' }) });
+    const tooLong = { obligationId: 'o4', title: '', code: 'validation_error', detail: 'A reason is at most 2000 characters.' };
+    server({ run: () => ({ ...finished, refusals: [...finished.refusals, tooLong], stopped: 'reason_expired' }) });
     await renderScreen();
     expect(await screen.findByText('7 set to Applies.')).toBeInTheDocument();
     expect(screen.getByText('1 left as a colleague had answered it.')).toBeInTheDocument();
@@ -610,6 +611,7 @@ describe('the run', () => {
     fireEvent.click(screen.getByRole('button', { name: /^1 could not be set/ }));
     expect(screen.getByText('Follow the investor protection rules', { selector: 'b' })).toBeInTheDocument();
     expect(screen.getByText('No longer offered for this company.')).toBeInTheDocument();
+    expect(screen.getByText('A value you gave was not accepted. The server’s answer: “A reason is at most 2000 characters.”')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(screen.queryByText('7 set to Applies.')).not.toBeInTheDocument();
     expect(window.localStorage.getItem('applies.decide-all.dismissed')).toBe(finished.startedAt);

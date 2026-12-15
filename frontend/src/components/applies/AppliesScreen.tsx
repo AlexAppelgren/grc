@@ -27,6 +27,7 @@ import { presentApplicability } from '@/features/register/register-presentation'
 import { useOrgUnits } from '@/features/tenant-admin/organisation/hooks';
 import type { MessageKey } from '@/shared/i18n';
 import { useT } from '@/shared/i18n/LocaleProvider';
+import { serverLineText } from '@/shared/i18n/problem-text';
 import { findDestination, unlocks } from '@/shared/navigation/registry';
 import { usePermissions } from '@/shared/navigation/require-permission';
 import { formatDate } from '@/shared/utils/format';
@@ -652,7 +653,7 @@ function RunPanel({ run, otherCompany }: { run: DecideAll; otherCompany: string 
                 {run.refusals.map((refusal) => (
                   <li key={refusal.obligationId} data-refusal={refusal.obligationId}>
                     {refusal.title === '' ? null : <b>{refusal.title} </b>}
-                    <span className="text-meta text-muted">{refusal.detail}</span>
+                    <span className="text-meta text-muted">{serverLineText(refusal, t) ?? refusal.detail}</span>
                   </li>
                 ))}
               </ul>

@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 
 import { Button } from '@/components/ui/Button';
 import { useT } from '@/shared/i18n/LocaleProvider';
-import { problemCodeText } from '@/shared/i18n/problem-text';
+import { problemText } from '@/shared/i18n/problem-text';
 import { NETWORK_PROBLEM_CODE, problemFrom } from '@/shared/utils/problem';
 import { useDocumentTitle } from '@/shared/utils/document-title';
 import { humaniseKey } from '@/shared/utils/format';
@@ -72,8 +72,9 @@ export function NotFoundScreen({ body, backHref = '/', backLabel }: { body?: str
 /**
  * Renders an API error where it happened, in the reader's language. In
  * order: the screen's own sentence for a code it knows, the catalog's
- * sentence for the code, then the server's `detail` as written (English
- * only) and last a generic line. A 403 adds the missing grant in plain words.
+ * sentence for the code (with the server's line where only that names what
+ * was wrong), then the server's `detail` as written (English only) and last
+ * a generic line. A 403 adds the missing grant in plain words.
  */
 export function ProblemAlert({ error, codes = {}, className }: { error: unknown; codes?: Readonly<Record<string, string>>; className?: string }) {
   const t = useT();
@@ -89,7 +90,7 @@ export function ProblemAlert({ error, codes = {}, className }: { error: unknown;
     text = t('problem.network');
   } else {
     const fallback = problem.status === 403 ? t('restricted.body') : t('problem.generic');
-    const said = problemCodeText(problem.code, t) ?? (problem.detail.length > 0 ? problem.detail : fallback);
+    const said = problemText(problem, t) ?? (problem.detail.length > 0 ? problem.detail : fallback);
     text = problem.status === 403 && problem.requiredPermission !== undefined ? `${said} ${t('restricted.needs', { permission: humaniseKey(problem.requiredPermission) })}` : said;
   }
   return (

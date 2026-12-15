@@ -531,7 +531,7 @@ describe('FootprintScreen: a waiting request', () => {
     serve(me, waiting(SARA), () => ({ status: 409, data: { code: 'invalid_transition', detail: 'This request was already decided.' } }));
     open(me);
     fireEvent.click(await screen.findByRole('button', { name: 'Withdraw' }));
-    const alert = await screen.findByText('This request was already decided.');
+    const alert = await screen.findByText('That step cannot be taken from where this stands now. Reload to see where it stands. The server’s answer: “This request was already decided.”');
     expect(alert.closest('[data-pending-request]')).toBeNull();
     expect(statusLine()).toBeEmptyDOMElement();
   });

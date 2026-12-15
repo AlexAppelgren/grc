@@ -253,6 +253,7 @@ describe('approving many', () => {
       new AxiosError('refused', String(status), undefined, undefined, { status, statusText: '', headers: {}, config: { headers: new AxiosHeaders() }, data });
     expect(refusalReason(refused(403, { code: 'step_up_required', detail: 'Confirm with your passkey.' }), t)).toBe('You did not confirm by signing in again, so this one and the rest are still waiting.');
     expect(refusalReason(refused(409, { code: 'four_eyes_violation', detail: 'A second person has to approve this.' }), t)).toBe('A second person has to approve this.');
+    expect(refusalReason(refused(409, { code: 'invalid_transition', detail: 'This proposal was already decided.' }), t)).toBe('That step cannot be taken from where this stands now. Reload to see where it stands. The server’s answer: “This proposal was already decided.”');
     expect(refusalReason(refused(409, { code: 'not_open' }), t)).toBe('Something went wrong. Try again.');
     expect(refusalReason(new AxiosError('offline'), t)).toBe('The server could not be reached. Check your connection and try again.');
     expect(refusalReason(new Error('boom'), t)).toBe('Something went wrong. Try again.');

@@ -297,7 +297,7 @@ describe('attaching', () => {
     const dialog = await openDialog();
     fireEvent.change(within(dialog).getByLabelText('File'), { target: { files: [new File(['PK'], 'notes.zip')] } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Attach evidence' }));
-    expect(await within(dialog).findByText(detail)).toHaveAttribute('role', 'alert');
+    expect(await within(dialog).findByText(`A value you gave was not accepted. The server’s answer: “${detail}”`)).toHaveAttribute('role', 'alert');
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
