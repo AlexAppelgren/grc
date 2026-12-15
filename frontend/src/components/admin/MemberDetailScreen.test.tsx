@@ -159,6 +159,14 @@ describe("a member's roles", () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Roles from Entra ID are set there, not here. Change only the roles given in this app.')).toBeInTheDocument();
   });
+
+  it('explains that nobody changes their own roles', async () => {
+    server(() => ({ status: 422, data: { code: 'own_roles', detail: 'Another administrator changes your roles.' } }));
+    await renderScreen();
+    fireEvent.click(await screen.findByLabelText(/Tax reviewer/));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('You cannot change your own roles. Ask another administrator to change them.');
+  });
 });
 
 describe("a member's teams", () => {

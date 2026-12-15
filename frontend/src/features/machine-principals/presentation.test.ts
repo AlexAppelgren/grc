@@ -1,3 +1,4 @@
+import { AxiosError, AxiosHeaders } from 'axios';
 import { describe, expect, it } from 'vitest';
 
 import { lastUsedOf, presentPrincipal, principalRefusals, principalState, type Principal } from '@/features/machine-principals/presentation';
@@ -54,5 +55,13 @@ describe('machine principal presentation', () => {
       duplicate_key: 'That identity is already registered. Revoke it where it is, or use another.',
       step_up_required: 'The action was not confirmed, so nothing changed.',
     });
+    expect(principalRefusals(t).permission_denied).toBeUndefined();
+  });
+
+  it('says in words that the identity of a library team agent is the library team\'s, and leaves any other 403 to the shared sentence', () => {
+    const refused = (requiredPermission: string) =>
+      new AxiosError('refused', '403', undefined, undefined, { status: 403, statusText: '', headers: {}, config: { headers: new AxiosHeaders() }, data: { code: 'permission_denied', detail: 'Server words.', requiredPermission } });
+    expect(principalRefusals(t, refused('agent_definitions.manage')).permission_denied).toBe('This agent is run by the library team, and only the people who look after the library team’s agents register or revoke its identities. Ask one of them to do this.');
+    expect(principalRefusals(t, refused('agents.manage')).permission_denied).toBeUndefined();
   });
 });
