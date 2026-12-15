@@ -1,0 +1,683 @@
+{
+  "components": {
+    "schemas": {
+      "FeedbackCreate": {
+        "description": "A new piece of feedback.",
+        "properties": {
+          "appVersion": {
+            "description": "The app version your browser ran, at most 64 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "categoryKey": {
+            "description": "The category's key: idea, improvement or bug, or another active key of the feedback_category list.",
+            "type": "string"
+          },
+          "description": {
+            "description": "What you want to tell the team, 1 to 5000 characters.",
+            "type": "string"
+          },
+          "pagePath": {
+            "description": "The page you were on. Only the path is kept; a query or fragment is dropped.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "description": "A short title, 1 to 200 characters.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "categoryKey",
+          "title",
+          "description"
+        ],
+        "type": "object"
+      },
+      "FeedbackOut": {
+        "description": "Something a person sent: what kind, what they wrote, where they were, and the product team's answer.",
+        "properties": {
+          "appVersion": {
+            "description": "The app version the sender's browser ran.",
+            "type": "string"
+          },
+          "categoryKey": {
+            "description": "The category's key: idea, improvement or bug, or a key an admin added.",
+            "type": "string"
+          },
+          "createdAt": {
+            "description": "When it was sent.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/NamedRef",
+            "description": "Who sent it."
+          },
+          "description": {
+            "description": "What the sender wrote, at most 5000 characters.",
+            "type": "string"
+          },
+          "id": {
+            "description": "The feedback's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "number": {
+            "description": "A short running number to quote in conversation, for example 42.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "pagePath": {
+            "description": "The app page the sender was on, without query or fragment, or empty.",
+            "type": "string"
+          },
+          "respondedAt": {
+            "description": "When the answer was last changed, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "respondedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "Who answered, or null."
+              }
+            ]
+          },
+          "response": {
+            "description": "The product team's answer to the sender, or empty.",
+            "type": "string"
+          },
+          "statusKey": {
+            "description": "The status's key, for example new, under_review, planned, done or declined.",
+            "type": "string"
+          },
+          "statusKind": {
+            "description": "The status's kind: open while the team works on it, closed once it is decided.",
+            "type": "string"
+          },
+          "title": {
+            "description": "The title the sender gave, at most 200 characters.",
+            "type": "string"
+          },
+          "version": {
+            "description": "The record's version: send it in If-Match to change the status.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "categoryKey",
+          "statusKey",
+          "statusKind",
+          "title",
+          "description",
+          "pagePath",
+          "appVersion",
+          "createdBy",
+          "createdAt",
+          "response",
+          "respondedBy",
+          "respondedAt",
+          "version"
+        ],
+        "type": "object"
+      },
+      "FeedbackTriage": {
+        "description": "The product team's decision on a piece of feedback.",
+        "properties": {
+          "response": {
+            "description": "The answer the sender sees, at most 5000 characters. Required when the status's kind is closed.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "statusKey": {
+            "description": "The new status's key, an active key of the feedback_status list.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "statusKey"
+        ],
+        "type": "object"
+      },
+      "MeOrganisation": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "timezone"
+        ],
+        "type": "object"
+      },
+      "MeOut": {
+        "description": "The signed-in person, the organisation, their roles and the permissions those roles grant.",
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
+            "description": "Counts for Today's decide-now panel, keyed by what they count.",
+            "type": "object"
+          },
+          "lastVisitAt": {
+            "description": "When the person last marked the library as seen, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "organisation": {
+            "$ref": "#/components/schemas/MeOrganisation"
+          },
+          "permissions": {
+            "description": "Every permission the roles grant. Screens decide what to offer from these, never from a role's key.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "platformRoles": {
+            "description": "The keys of the person's library team roles, if any.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "roles": {
+            "description": "The keys of the person's roles, set from their Entra ID app roles.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "stepUpValidUntil": {
+            "description": "Until when a step-up stays fresh, or null when there is none.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "user": {
+            "$ref": "#/components/schemas/MeUser"
+          }
+        },
+        "required": [
+          "user",
+          "organisation",
+          "roles",
+          "platformRoles",
+          "permissions",
+          "stepUpValidUntil",
+          "counts",
+          "lastVisitAt"
+        ],
+        "type": "object"
+      },
+      "MeUser": {
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "locale": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "name",
+          "locale"
+        ],
+        "type": "object"
+      },
+      "NamedRef": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "PageOfFeedbackOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FeedbackOut"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "Compliance Watch API",
+    "version": "1"
+  },
+  "openapi": "3.2.0",
+  "paths": {
+    "/api/v1/auth/sessions": {
+      "get": {
+        "description": "The caller's own live browser sessions, newest first, with where and when each was last used.",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "List your sessions",
+        "tags": [
+          "Identity"
+        ]
+      }
+    },
+    "/api/v1/auth/sessions/{id}": {
+      "delete": {
+        "description": "Revokes one of the caller's own sessions. The next request from it answers 401.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "End one of your sessions",
+        "tags": [
+          "Identity"
+        ]
+      }
+    },
+    "/api/v1/auth/sign-in": {
+      "get": {
+        "description": "Starts the Entra ID sign-in and returns the browser to `returnTo`, a path in the app, afterwards.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "returnTo",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Sign in with Entra ID",
+        "tags": [
+          "Identity"
+        ]
+      }
+    },
+    "/api/v1/auth/sign-out": {
+      "post": {
+        "description": "Ends this browser session. The Entra ID session of the person is not touched.",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Sign out",
+        "tags": [
+          "Identity"
+        ]
+      }
+    },
+    "/api/v1/auth/step-up": {
+      "get": {
+        "description": "Asks Entra ID to authenticate the signed-in person again under the step-up authentication context. A sensitive action then succeeds for STEP_UP_FRESHNESS_MINUTES.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "returnTo",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Confirm it is you",
+        "tags": [
+          "Identity"
+        ]
+      }
+    },
+    "/api/v1/feedback": {
+      "get": {
+        "description": "Everyone's feedback, newest first, filtered by status key, category key or status kind (open or closed).",
+        "operationId": "listFeedback",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "statusKind",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfFeedbackOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "List all feedback",
+        "tags": [
+          "Feedback"
+        ]
+      },
+      "post": {
+        "description": "Sends an idea, an improvement or something that looks wrong to the product team. At most FEEDBACK_PER_HOUR a person in an hour, then 429 `rate_limited`. Errors: `validation_error` (422) for an unknown category or a title or text of the wrong length.",
+        "operationId": "createFeedback",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "Send feedback",
+        "tags": [
+          "Feedback"
+        ]
+      }
+    },
+    "/api/v1/feedback/mine": {
+      "get": {
+        "description": "The caller's own feedback, newest first, with its status and the team's answer.",
+        "operationId": "listMyFeedback",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfFeedbackOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "List what you sent",
+        "tags": [
+          "Feedback"
+        ]
+      }
+    },
+    "/api/v1/feedback/{id}": {
+      "get": {
+        "description": "Readable by its sender and by holders of `feedback.manage`; anyone else gets 404 `not_found`.",
+        "operationId": "getFeedback",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Read one piece of feedback",
+        "tags": [
+          "Feedback"
+        ]
+      },
+      "patch": {
+        "description": "Sets the status and the answer the sender sees, and notifies the sender. A closed status needs an answer. Errors: `stale_write` (409) when If-Match names an old version.",
+        "operationId": "triageFeedback",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackTriage"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedbackOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Decide on feedback",
+        "tags": [
+          "Feedback"
+        ]
+      }
+    },
+    "/api/v1/me": {
+      "get": {
+        "description": "The first call every screen makes after sign-in: the signed-in person, the organisation, their roles and the permissions those roles grant, whether a step-up is fresh, and the counts behind Today's decide-now panel. It changes nothing. Errors: `unauthenticated` (401) without a signed-in session.",
+        "operationId": "getMe",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Read who you are and what you may do",
+        "tags": [
+          "Identity"
+        ]
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Feedback"
+    },
+    {
+      "name": "Identity"
+    }
+  ]
+}
