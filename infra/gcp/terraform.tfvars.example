@@ -18,6 +18,11 @@ certificate_manager_certificate = "projects/PROJECT/locations/europe-north1/cert
 entra_tenant_id          = "00000000-0000-0000-0000-000000000000" # placeholder
 entra_client_id          = "00000000-0000-0000-0000-000000000000" # placeholder
 entra_client_secret_mode = false # true only if the federated credential cannot be used
+
+# Which version of each secret is read. Raise the number after adding a new version
+# (a rotated password), then apply. "latest" is refused.
+migrator_secret_version     = "1"
+entra_client_secret_version = "1" # read only when entra_client_secret_mode is true
 step_up_auth_context     = "c1"
 
 # SEB's mail relay, reachable from the VPC.

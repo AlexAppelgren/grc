@@ -1,9 +1,12 @@
 -- One-time role setup on Cloud SQL, the deployed counterpart of infra/db/init.sql
 -- (README.md step 4). Run once, after `terraform apply`, as the built-in `postgres` user
 -- (a member of cloudsqlsuperuser: CREATEROLE, CREATEDB, LOGIN, never SUPERUSER), with psql
--- from a machine inside the VPC:
+-- from a machine inside the VPC. The connection checks the server against the instance's
+-- own certificate authority (sslmode=verify-ca), so the postgres password and the
+-- migrator's are sent to this instance and to nothing that stands in its place:
 --
---   psql "host=<database_private_ip> dbname=compliance_watch user=postgres sslmode=require" \
+--   gcloud sql instances describe <instance> --format="value(serverCaCert.cert)" > server-ca.pem
+--   psql "host=<database_private_ip> dbname=compliance_watch user=postgres sslmode=verify-ca sslrootcert=server-ca.pem" \
 --     -v ON_ERROR_STOP=1 \
 --     -v migrator_password="$MIGRATOR_PASSWORD" \
 --     -v api_user='cw-api@<project>.iam' -v worker_user='cw-worker@<project>.iam' \

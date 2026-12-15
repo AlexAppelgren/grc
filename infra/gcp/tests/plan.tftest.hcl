@@ -403,6 +403,12 @@ run "plan" {
     r.direction == "EGRESS" && r.source_ranges == toset([var.run_subnet_cidr, var.worker_subnet_cidr])])
     error_message = "The allow rules are egress rules for the Cloud Run subnets, and name no other source."
   }
+
+  assert {
+    condition = one([for e in google_cloud_run_v2_job.migrate.template[0].template[0].containers[0].env :
+    e.value_source[0].secret_key_ref[0].version if e.name == "MIGRATOR_DATABASE_URL"]) == "1"
+    error_message = "The migrate job reads a numbered version of the migrator's secret, never latest."
+  }
 }
 
 run "pgaudit_never_records_data_statements" {
@@ -425,6 +431,12 @@ run "client_secret_is_encrypted_with_sebs_key" {
   assert {
     condition     = google_secret_manager_secret.entra_client_secret[0].replication[0].user_managed[0].replicas[0].customer_managed_encryption[0].kms_key_name == "projects/seb-cw-test/locations/europe-north1/keyRings/cw-test/cryptoKeys/secrets"
     error_message = "Where an Entra ID client secret exists, it is encrypted with SEB's own key."
+  }
+
+  assert {
+    condition = one([for e in google_cloud_run_v2_service.api.template[0].containers[0].env :
+    e.value_source[0].secret_key_ref[0].version if e.name == "ENTRA_CLIENT_SECRET"]) == "1"
+    error_message = "The API reads a numbered version of the Entra ID client secret, never latest."
   }
 }
 
@@ -519,4 +531,25 @@ run "mail_relay_is_a_few_addresses_not_a_network" {
   }
 
   expect_failures = [var.smtp_relay_cidrs]
+}
+
+run "migrator_secret_is_never_read_as_latest" {
+  command = plan
+
+  variables {
+    migrator_secret_version = "latest"
+  }
+
+  expect_failures = [var.migrator_secret_version]
+}
+
+run "client_secret_is_never_read_as_latest" {
+  command = plan
+
+  variables {
+    entra_client_secret_mode    = true
+    entra_client_secret_version = "latest"
+  }
+
+  expect_failures = [var.entra_client_secret_version]
 }

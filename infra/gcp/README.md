@@ -31,7 +31,7 @@ Internet egress: Secure Web Proxy (explicit, host allowlists) and its own Cloud 
 | `kms.tf` | Key rings and keys, one per purpose: `cloud-sql`, `storage`, `registry`, `secrets`, `data-protection` (`DATA_PROTECTION_KMS_KEY`), and `agent-staging` in the agents' region |
 | `logging.tf` | Data Access audit logs, the audit log bucket in the EU with its key `logs`, the sink to it and the optional sink to SEB's SIEM |
 | `monitoring.tf` | Alerts on error logs and on the database, and the private uptime check of the load balancer |
-| `database.tf` | Cloud SQL, the database, the IAM database users, and the migrator's connection secret (no version) |
+| `database.tf` | Cloud SQL, the database, the IAM database users, and the migrator's connection secret (a person adds its versions) |
 | `storage.tf` | Evidence bucket, the agents' staging bucket, Artifact Registry (app images and a Docker Hub remote for ClamAV) |
 | `iam.tf` | One service account per service, per agent and for the deploy, each least-privilege; workload identity federation for GitHub |
 | `run.tf` | Services `api`, `worker` (with the `clamav` sidecar) and `web`, the jobs `migrate` and `file-library-baseline`, and every `Settings.cs` variable |
@@ -129,8 +129,15 @@ Steps marked **(SEB)** need a decision or an access only SEB has.
      printf 'postgres://cw_migrator:%s@%s:5432/compliance_watch' "<url-encoded password>" "$(terraform output -raw database_private_ip)" \
        | gcloud secrets versions add cw-migrator-database-url --data-file=-
      ```
-   - Afterwards, remove the `postgres` password, or keep it in SEB's vault. Nothing in the
-     app uses it.
+   - Afterwards, set the `postgres` password again, to a long random value that nobody
+     keeps: `gcloud sql users set-password postgres --instance=<instance> --password="$(openssl rand -base64 48)"`.
+     A Cloud SQL user cannot be left without a password, and nothing in the app uses this
+     one. Whoever needs `postgres` later sets a new password first, which the audit log
+     records.
+   - The migrate job reads version `migrator_secret_version` of the secret (default 1),
+     never `latest`. To rotate the migrator's password: change it with `ALTER ROLE`, add
+     the new connection string as a new version, raise `migrator_secret_version`, apply,
+     then disable the old version.
 5. **(SEB) GitHub.**
    - Create the environment `gcp-production`, with required reviewers if SEB wants a
      second person on every release.

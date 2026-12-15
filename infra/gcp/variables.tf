@@ -79,6 +79,16 @@ variable "entra_client_secret_mode" {
   default     = false
 }
 
+variable "entra_client_secret_version" {
+  description = "The version of the Entra client secret the API reads, as a number. Used only when entra_client_secret_mode is true. Never \"latest\": a new version is taken up when this number changes and the plan is applied, so a secret added by mistake or by someone else does not reach a starting instance unseen."
+  type        = string
+  default     = "1"
+  validation {
+    condition     = can(regex("^[1-9][0-9]*$", var.entra_client_secret_version))
+    error_message = "entra_client_secret_version is a version number such as 1, never latest."
+  }
+}
+
 variable "step_up_auth_context" {
   description = "The Conditional Access authentication context id (c1 to c99) a step-up must satisfy (STEP_UP_AUTH_CONTEXT)."
   type        = string
@@ -341,6 +351,16 @@ variable "sql_tier" {
   description = "The Cloud SQL machine tier."
   type        = string
   default     = "db-custom-2-8192"
+}
+
+variable "migrator_secret_version" {
+  description = "The version of the migrator's connection string the migrate job reads, as a number. Never \"latest\": after the password is rotated and a new version added, raise this number and apply, so the job runs on a version a person chose."
+  type        = string
+  default     = "1"
+  validation {
+    condition     = can(regex("^[1-9][0-9]*$", var.migrator_secret_version))
+    error_message = "migrator_secret_version is a version number such as 1, never latest."
+  }
 }
 
 variable "sql_pgaudit_log" {
