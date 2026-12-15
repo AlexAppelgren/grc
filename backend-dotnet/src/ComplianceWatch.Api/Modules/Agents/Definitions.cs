@@ -44,7 +44,16 @@ public sealed class DefinitionsLogic(AppDb db, Auditor auditor, AgentsCore core,
     private async Task<Agent> Locked(string key, CancellationToken ct) =>
         await db.Agents.FromSql($"SELECT * FROM agent WHERE key = {key} FOR UPDATE").AsTracking().SingleOrDefaultAsync(ct) ?? throw Problems.NotFound();
 
-    private Task OpenDoor(CancellationToken ct) => db.Database.ExecuteSqlRawAsync("SET LOCAL cw.library_door = 'seed'", ct);
+    /// <summary>
+    /// Saves an agent or a version through the seed door and shuts it again. `SET LOCAL` would
+    /// leave it open for the rest of the transaction, for every later library write in it.
+    /// </summary>
+    private async Task SaveThroughDoor(CancellationToken ct)
+    {
+        await db.Database.ExecuteSqlRawAsync("SELECT set_config('cw.library_door', 'seed', true)", ct);
+        try { await db.SaveChangesAsync(ct); }
+        finally { await db.Database.ExecuteSqlRawAsync("SELECT set_config('cw.library_door', '', true)", CancellationToken.None); }
+    }
 
     public async Task<AgentVersionOut> Publish(string key, AgentVersionInput body, Guid personId, CancellationToken ct)
     {
@@ -59,7 +68,6 @@ public sealed class DefinitionsLogic(AppDb db, Auditor auditor, AgentsCore core,
         if (body.VersionNo != expected) throw Problems.Of("version_not_next", $"Publish version {expected} next.");
         var shipped = Shipped(agent, body.VersionNo);
         var before = new { currentVersion = agent.CurrentVersion, active = agent.Active };
-        await OpenDoor(ct);
         var version = new AgentVersion
         {
             Id = Guid.CreateVersion7(), AgentId = agent.Id, VersionNumber = shipped.Version, Model = shipped.Model, PromptPath = shipped.Prompt,
@@ -68,7 +76,7 @@ public sealed class DefinitionsLogic(AppDb db, Auditor auditor, AgentsCore core,
         db.AgentVersions.Add(version);
         agent.CurrentVersion = shipped.Version;
         agent.Active = shipped.Active;
-        await db.SaveChangesAsync(ct);
+        await SaveThroughDoor(ct);
         await auditor.Record(new AuditEntry("agent_version.published", "agent_version", version.Id, $"{agent.Key} v{version.VersionNumber}",
             $"Version {version.VersionNumber} of agent {agent.Key} published.", Before: before,
             After: new { currentVersion = agent.CurrentVersion, active = agent.Active, versionNo = version.VersionNumber, model = version.Model, tools = shipped.Tools }), ct);
@@ -117,9 +125,8 @@ public sealed class DefinitionsLogic(AppDb db, Auditor auditor, AgentsCore core,
         {
             if (agent.Active && !await db.AgentVersions.AnyAsync(v => v.AgentId == agent.Id && v.RetiredAt == null && v.Id != version.Id, ct))
                 throw new ProblemException(409, "last_version", "This is the agent's last published version. Publish another before retiring it.");
-            await OpenDoor(ct);
             version.RetiredAt = core.Now;
-            await db.SaveChangesAsync(ct);
+            await SaveThroughDoor(ct);
             await auditor.Record(new AuditEntry("agent_version.retired", "agent_version", version.Id, $"{agent.Key} v{version.VersionNumber}",
                 $"Version {version.VersionNumber} of agent {agent.Key} retired.", Before: new { retiredAt = (DateTime?)null }, After: new { retiredAt = version.RetiredAt }), ct);
         }
@@ -159,13 +166,12 @@ public sealed class DefinitionsLogic(AppDb db, Auditor auditor, AgentsCore core,
         var jurisdictions = await OwnAgentsLogic.ResolveJurisdictions(db, body.Jurisdictions, ct);
         var agent = await PlatformAgent(key, true, ct);
         var before = Audited(SettingsOf(agent));
-        await OpenDoor(ct);
         agent.DefaultCadence = body.Cadence;
         agent.PlatformScope = JsonSerializer.Serialize(new { jurisdictions });
         agent.PlatformMonthlyBudget = body.MonthlyBudget;
         agent.PlatformModel = body.Model ?? "";
         agent.PlatformEffort = body.Effort ?? "";
-        await db.SaveChangesAsync(ct);
+        await SaveThroughDoor(ct);
         var after = SettingsOf(agent);
         await auditor.Record(new AuditEntry("agent.settings_changed", "agent", agent.Id, agent.Key,
             $"Settings of agent {agent.Key} changed for every bank.", Before: before, After: Audited(after)), ct);

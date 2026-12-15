@@ -172,6 +172,19 @@ public sealed class PlatformTests(TestApp app)
     }
 
     [Fact]
+    public async Task The_seed_door_shuts_again_after_an_agent_definition_is_saved()
+    {
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ComplianceWatch.Data.AppDb>();
+        await using var tx = await db.Database.BeginTransactionAsync(Ct);
+        await scope.ServiceProvider.GetRequiredService<DefinitionsLogic>().UpdateSettings("watch-sweeper", new PlatformAgentSettingsInput("weekly", ["se"], null), Ct);
+        // The same transaction, after the definition went through the door: the library is shut again.
+        var error = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlRawAsync("UPDATE jurisdiction SET sort_order = sort_order", Ct));
+        Assert.Contains("library", error.MessageText, StringComparison.OrdinalIgnoreCase);
+        await tx.RollbackAsync(Ct);
+    }
+
+    [Fact]
     public async Task An_audit_row_names_a_step_up_only_when_a_gate_proved_it_fresh_for_that_request()
     {
         var admin = await app.Person("admin");
