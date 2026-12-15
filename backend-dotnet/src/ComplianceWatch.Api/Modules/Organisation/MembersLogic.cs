@@ -85,12 +85,12 @@ public sealed record TenantTeam(
     [property: Description("How many active members are in it.")] int MemberCount,
     [property: Description("Whether it is still in use.")] bool Active);
 
-[Description("One entry of the security log: a sign-in, a refusal, a step-up or a session ended.")]
+[Description("One entry of the security log: a sign-in, a refusal, a step-up, a session ended, a machine identity added, revoked or held back, or a calendar feed read.")]
 public sealed record SecurityEventOut(
     [property: Description("The entry's number.")] long Id,
     [property: Description("When it happened.")] DateTime OccurredAt,
-    [property: Description("How: entra.")] string Method,
-    [property: Description("What: sign_in, step_up or session_revoked.")] string Event,
+    [property: Description("How the caller proved who it was: `entra` (a person's sign-in or step-up, or an Entra ID workload identity), `google` (a Google workload identity), `workload` (a call by a registered machine identity, whichever issued it) or `feed_address` (a calendar client that read a private feed address).")] string Method,
+    [property: Description("What happened: `sign_in`, `step_up`, `session_revoked` (a session ended before its time; `failureReason` says why), `principal_registered` and `principal_revoked` (a machine identity was added or taken away), `credential_rate_limited` (a machine identity passed its calls per minute) or `feed_used` (a calendar feed was read). A refused sign-in or step-up is the same event with `success` false.")] string Event,
     [property: Description("Whether it succeeded.")] bool Success,
     [property: Description("Why it failed or why the session ended, or empty.")] string FailureReason,
     [property: Description("The person, or null.")] Guid? UserId,

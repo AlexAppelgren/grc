@@ -82,8 +82,7 @@ describe('the security log as the API writes it', () => {
     expect(loginMethodText('entra', t)).toBe('Entra ID');
     expect(loginMethodText('google', t)).toBe('Google workload identity');
     expect(loginMethodText('workload', t)).toBe('Workload identity');
-    // The API files a calendar feed read under api_key; the edition has no API keys.
-    expect(loginMethodText('api_key', t)).toBe('Private feed address');
+    expect(loginMethodText('feed_address', t)).toBe('Private feed address');
     expect(loginMethodText('passkey', t)).toBe('passkey');
   });
 

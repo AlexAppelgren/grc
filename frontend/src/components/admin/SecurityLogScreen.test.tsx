@@ -26,7 +26,7 @@ function event(id: number, overrides: Partial<LoginEvent>): LoginEvent {
 }
 
 const EVENTS = [
-  event(5, { event: 'feed_used', method: 'api_key', ip: null }),
+  event(5, { event: 'feed_used', method: 'feed_address', ip: null }),
   event(4, { event: 'principal_registered', method: 'google', ip: null }),
   event(3, { event: 'session_revoked', failureReason: 'revoked_by_admin' }),
   event(2, { success: false, failureReason: 'no_access', email: 'stranger@seb.example' }),

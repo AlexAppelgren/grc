@@ -72,14 +72,13 @@ const loginEventLook: Record<string, EventLook> = {
 
 // How the caller proved who it was. `entra` is a person's sign-in or an Entra
 // workload identity, `google` a Google workload identity, `workload` a call
-// by a registered machine identity. The API files a read of a private
-// calendar feed address under `api_key`; the edition has no API keys, so the
-// label says what was used.
+// by a registered machine identity, `feed_address` a calendar client that read
+// a private feed address.
 const loginMethodLabel: Record<string, MessageKey> = {
   entra: 'admin.securityLog.method.entra',
   google: 'admin.securityLog.method.google',
   workload: 'admin.securityLog.method.workload',
-  api_key: 'admin.securityLog.method.feed_address',
+  feed_address: 'admin.securityLog.method.feed_address',
 };
 
 // Why a sign-in was refused or a session ended. Anything else is shown as the

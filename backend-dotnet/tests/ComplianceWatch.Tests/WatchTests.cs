@@ -673,7 +673,7 @@ public sealed class WatchTests(TestApp app)
         Assert.Contains("SUMMARY:Applies from: Custody\\, safekeeping\\; and", text);
         Assert.All(text.Split("\r\n"), line => Assert.True(System.Text.Encoding.UTF8.GetByteCount(line) <= 75));
         Assert.Contains($"URL:http://localhost:3000/watch/{changeId}", text.Replace("\r\n ", "", StringComparison.Ordinal));
-        Assert.Equal(1, await app.Db(db => db.LoginEvents.CountAsync(e => e.UserId == person.Id && e.Event == "feed_used" && e.Ip == null, Ct)));
+        Assert.Equal(1, await app.Db(db => db.LoginEvents.CountAsync(e => e.UserId == person.Id && e.Event == "feed_used" && e.Method == "feed_address" && e.Ip == null, Ct)));
         Assert.NotNull(await app.Db(db => db.CalendarFeeds.Where(f => f.Id == feedId).Select(f => f.LastUsedAt).SingleAsync(Ct)));
 
         Assert.Equal(HttpStatusCode.NotFound, (await calendar.GetAsync($"/api/v1/calendar/feed.ics?token={token.Split('.')[0]}.wrong", Ct)).StatusCode);

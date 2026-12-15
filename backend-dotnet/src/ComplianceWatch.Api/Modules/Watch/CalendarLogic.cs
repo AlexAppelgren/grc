@@ -184,7 +184,7 @@ public sealed class CalendarLogic(AppDb db, Caller caller, Auditor auditor, Watc
         var email = await db.AppUsers.Where(u => u.Id == feed.UserId).Select(u => u.Email).SingleAsync(ct);
         db.LoginEvents.Add(new LoginEvent
         {
-            OccurredAt = now, Email = email, Method = "api_key", Event = "feed_used", Success = true, FailureReason = "", UserAgent = "", UserId = feed.UserId,
+            OccurredAt = now, Email = email, Method = "feed_address", Event = "feed_used", Success = true, FailureReason = "", UserAgent = "", UserId = feed.UserId,
         });
         await db.SaveChangesAsync(ct);
     }
