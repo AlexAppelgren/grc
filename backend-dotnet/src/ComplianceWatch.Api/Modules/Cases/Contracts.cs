@@ -1,17 +1,10 @@
 using System.ComponentModel;
-using ComplianceWatch.Modules.Feedback;
 
 namespace ComplianceWatch.Modules.Cases;
 
 // The request and response records of the case workflow, named as the Django schema
 // components in /openapi.json so the generated TypeScript types keep their names. A person
 // is a NamedRef (the Feedback module's record, the contract's one `NamedRef` component).
-
-[Description("A row of a vocabulary as every picker, pill and export reads it: the key to store and compare, the kind when its list has one, and the label in the reader's language.")]
-public sealed record VocabRef(
-    [property: Description("The row's immutable key, and the only part to store, compare or send back.")] string Key,
-    [property: Description("The row's fixed kind where its list has one, else null. An urgency's kind is always null: its tone comes from its key's severity order.")] string? Kind,
-    [property: Description("The row's label in the reader's language: their own, then the organisation's default, then English, then the original, then the key itself.")] string Label);
 
 [Description("PUT /changes/{changeId}/so-what: the organisation's own wording of what a change means for it. Saving it marks the text confirmed.")]
 public sealed record CasesSoWhatBody(

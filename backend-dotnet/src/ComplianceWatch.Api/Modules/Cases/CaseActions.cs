@@ -1,6 +1,5 @@
 using ComplianceWatch.Data;
 using ComplianceWatch.Data.Entities;
-using ComplianceWatch.Modules.Feedback;
 using ComplianceWatch.Platform.Audit;
 using ComplianceWatch.Platform.Auth;
 using ComplianceWatch.Platform.Http;

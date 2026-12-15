@@ -6,22 +6,6 @@ namespace ComplianceWatch.Modules.Library;
 // generated TypeScript types keep their names. Every list value is a key and a kind with a
 // label in the reader's language; the screens branch on the key, never on the label.
 
-[Description("A row of a list an admin or the library team manages: its stable key, its tier-one kind and its label in the reader's language.")]
-public sealed record VocabRef(
-    [property: Description("The row's key. It never changes: store and compare this, never the label.")] string Key,
-    [property: Description("The row's fixed kind, or null when the list has none (a taxonomy term's kind is its dimension).")] string? Kind,
-    [property: Description("The label in the first of the reader's languages that has one, then the original, then the key.")] string Label);
-
-[Description("A person, by id and name.")]
-public sealed record NamedRef(
-    [property: Description("The person's id.")] Guid Id,
-    [property: Description("The person's display name.")] string Name);
-
-[Description("An agent definition, by id and key.")]
-public sealed record AgentRef(
-    [property: Description("The agent definition's id.")] Guid Id,
-    [property: Description("The agent definition's key, for example library-confirmer.")] string Key);
-
 [Description("One language of a text, saying whether it is the original and whether a machine translated it and no person has confirmed it yet.")]
 public sealed record LocalizedText(
     [property: Description("The text.")] string Text,

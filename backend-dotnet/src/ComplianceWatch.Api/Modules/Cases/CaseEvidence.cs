@@ -4,7 +4,6 @@ using System.Security.Cryptography;
 using System.Text;
 using ComplianceWatch.Data;
 using ComplianceWatch.Data.Entities;
-using ComplianceWatch.Modules.Feedback;
 using ComplianceWatch.Platform;
 using ComplianceWatch.Platform.Adapters;
 using ComplianceWatch.Platform.Audit;

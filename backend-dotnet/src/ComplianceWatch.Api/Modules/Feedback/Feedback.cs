@@ -34,8 +34,6 @@ public sealed record FeedbackOut(
     [property: Description("When the answer was last changed, or null.")] DateTime? RespondedAt,
     [property: Description("The record's version: send it in If-Match to change the status.")] int Version);
 
-public sealed record NamedRef(Guid Id, string Name);
-
 [Description("A new piece of feedback.")]
 public sealed record FeedbackCreate(
     [property: Description("The category's key: idea, improvement or bug, or another active key of the feedback_category list.")] string CategoryKey,

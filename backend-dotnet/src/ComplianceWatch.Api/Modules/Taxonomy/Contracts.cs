@@ -1,23 +1,11 @@
 using System.ComponentModel;
 using System.Text.Json;
-using ComplianceWatch.Modules.Feedback;
 
 namespace ComplianceWatch.Modules.Taxonomy;
 
 // The contract of the taxonomy routes, named as /openapi.json names each schema (VOC-01 to
 // VOC-08, FP-01 to FP-05, I18N-01). Keys and kinds go out, never a phrase; a label is the
 // screen's, resolved in the caller's language order.
-
-[Description("A vocabulary value or term as a picker shows it: its stable key, its fixed kind, and its label in the caller's language.")]
-public sealed record VocabRef(
-    [property: Description("The value's stable key, which never changes.")] string Key,
-    [property: Description("The value's fixed kind, or null when its list has none.")] string? Kind,
-    [property: Description("The label in the caller's language, else the organisation's language, else English, else the original, else the key.")] string Label);
-
-[Description("An agent as a screen names it: by its definition key.")]
-public sealed record AgentRef(
-    [property: Description("The agent's id.")] Guid Id,
-    [property: Description("The agent definition's key, such as `watch_researcher`.")] string Key);
 
 [Description("An agent named on a proposal: its definition key and the version that acted.")]
 public sealed record ProposalAgentRef(

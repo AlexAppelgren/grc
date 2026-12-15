@@ -2,7 +2,7 @@
   "components": {
     "schemas": {
       "AgentRef": {
-        "description": "An agent definition, by id and key.",
+        "description": "One of the research agents, named the way a screen may label it: its definition key, which never changes, and its id.",
         "properties": {
           "id": {
             "description": "The agent definition's id.",
@@ -10,13 +10,873 @@
             "type": "string"
           },
           "key": {
-            "description": "The agent definition's key, for example library-confirmer.",
+            "description": "The agent definition's key, for example watch-sweeper.",
             "type": "string"
           }
         },
         "required": [
           "id",
           "key"
+        ],
+        "type": "object"
+      },
+      "CasesAction": {
+        "description": "One thing that must be done for a case, with an owner and a due date.",
+        "properties": {
+          "changeId": {
+            "description": "The change whose case the action belongs to.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "createdAt": {
+            "description": "When it was added, in UTC.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "done": {
+            "description": "Whether it is done.",
+            "type": "boolean"
+          },
+          "doneAt": {
+            "description": "When it was marked done, in UTC, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "doneBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "Who marked it done, or null."
+              }
+            ]
+          },
+          "dueDate": {
+            "description": "When it is due, a plain date. Overdue is judged in the organisation's time zone.",
+            "format": "date",
+            "type": "string"
+          },
+          "id": {
+            "description": "The action; the address of PATCH and DELETE /actions/{actionId}.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/NamedRef",
+            "description": "Who must do it."
+          },
+          "title": {
+            "description": "What must be done, at most 500 characters.",
+            "type": "string"
+          },
+          "version": {
+            "description": "The action's version, starting at 1. Send it in If-Match on PATCH and DELETE.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "changeId",
+          "title",
+          "owner",
+          "dueDate",
+          "done",
+          "doneAt",
+          "doneBy",
+          "createdAt",
+          "version"
+        ],
+        "type": "object"
+      },
+      "CasesActionBody": {
+        "description": "POST /changes/{changeId}/actions: a new action. The first one moves an assessing case to implementing.",
+        "properties": {
+          "dueDate": {
+            "description": "When it is due, a plain date.",
+            "format": "date",
+            "type": "string"
+          },
+          "ownerId": {
+            "description": "An active member who must do it; null makes the case's owner the owner. Anyone else answers 422 unknown_member.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "description": "What must be done, 1 to 500 characters.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "dueDate"
+        ],
+        "type": "object"
+      },
+      "CasesActionPage": {
+        "description": "One page of a case's live actions, earliest due date first.",
+        "properties": {
+          "items": {
+            "description": "The actions of this page; removed ones are left out.",
+            "items": {
+              "$ref": "#/components/schemas/CasesAction"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many live actions the case has.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
+      "CasesActionPatch": {
+        "description": "PATCH /actions/{actionId}: change what is sent and leave the rest. done true completes, false reopens.",
+        "properties": {
+          "done": {
+            "description": "True marks it done in the caller's name, false reopens it, null keeps it.",
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "dueDate": {
+            "description": "A new due date, or null to keep it.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ownerId": {
+            "description": "A new owner, an active member, or null to keep it.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "description": "A new title, 1 to 500 characters, or null to keep it.",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "CasesAssessment": {
+        "description": "The case's impact assessment: whether the change applies, why, what must change, the organisation's own deadline and the effort.",
+        "properties": {
+          "applies": {
+            "description": "Whether the change applies: yes, partly or no. It never says the organisation complies.",
+            "type": "string"
+          },
+          "effort": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VocabRef",
+                "description": "How big the work is, from the effort_size vocabulary (s, m and l on day one), or null."
+              }
+            ]
+          },
+          "internalDeadline": {
+            "description": "The organisation's own deadline, a plain date, or null.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "saved": {
+            "description": "Whether a person has saved it. False while it is the empty form the assessment started with.",
+            "type": "boolean"
+          },
+          "savedAt": {
+            "description": "When it was last saved, in UTC, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "savedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "Who last saved it, or null."
+              }
+            ]
+          },
+          "version": {
+            "description": "The assessment's own version, starting at 1. Informational: a save sends the case's version in If-Match.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "whatMustChange": {
+            "description": "What must change, at most 4000 characters. Null when nobody wrote it.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "why": {
+            "description": "Why the change matters, at most 4000 characters. Null until written.",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "applies",
+          "why",
+          "whatMustChange",
+          "internalDeadline",
+          "effort",
+          "saved",
+          "savedBy",
+          "savedAt",
+          "version"
+        ],
+        "type": "object"
+      },
+      "CasesAssessmentBody": {
+        "description": "PUT /changes/{changeId}/assessment: the whole assessment, replacing what was saved.",
+        "properties": {
+          "applies": {
+            "description": "Whether the change applies: yes, partly or no. No closes a case being assessed and needs cases.work.",
+            "type": "string"
+          },
+          "effort": {
+            "description": "A key of the effort_size vocabulary, at most 64 characters, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "internalDeadline": {
+            "description": "The organisation's own deadline, a plain date, or null.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subStatus": {
+            "description": "An optional key of a case_sub_status row inside the category the case is in after the save, at most 64 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "whatMustChange": {
+            "description": "What must change, at most 4000 characters, empty by default.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "why": {
+            "description": "Why the change matters, 1 to 4000 characters.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "applies",
+          "why"
+        ],
+        "type": "object"
+      },
+      "CasesCase": {
+        "description": "The organisation's case for one regulatory change, as every workflow move answers it.",
+        "properties": {
+          "allowedTransitions": {
+            "description": "The categories this case may move to next for the reader, from the state machine and its guards.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "assessment": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CasesAssessment",
+                "description": "The impact assessment once it has started, else null."
+              }
+            ]
+          },
+          "canRequestSignoff": {
+            "description": "True when the case is implementing, no action is open and at least one piece of evidence passed the scan: the rule the sign-off request checks.",
+            "type": "boolean"
+          },
+          "changeId": {
+            "description": "The library change the case is about, and the address of every workflow route.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "closeReason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VocabRef",
+                "description": "Why it was closed, from close_reason, whose kind is signed_off, no_action or not_applicable; or null."
+              }
+            ]
+          },
+          "closedAt": {
+            "description": "When it was closed, in UTC, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "closedNote": {
+            "description": "The note written at the close, at most 2000 characters, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dismissedAt": {
+            "description": "When it was dismissed, in UTC, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dismissedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "Who dismissed it, or null."
+              }
+            ]
+          },
+          "dismissedReason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VocabRef",
+                "description": "Why it was dismissed, from dismissal_reason (out_of_scope, duplicate, already_covered on day one), or null."
+              }
+            ]
+          },
+          "footprintMatch": {
+            "description": "Whether the change's scope matches the organisation's footprint. It never says the change applies or that the organisation complies.",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "The case. One per change.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "openActionCount": {
+            "description": "How many live actions are not done. Sign-off can be requested only at 0.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "owner": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "Who owns the case, named at triage, or null."
+              }
+            ]
+          },
+          "ownerTeam": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VocabRef",
+                "description": "The team that owns the case beside the owner, from the team vocabulary, or null."
+              }
+            ]
+          },
+          "signedOffBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "The second person who signed it off, or null."
+              }
+            ]
+          },
+          "signoffRequestedAt": {
+            "description": "When sign-off was asked for, in UTC, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "signoffRequestedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "Who asked for sign-off; this person can never sign it off. Null until someone asks."
+              }
+            ]
+          },
+          "status": {
+            "description": "The fixed category: new (needs triage), assigned, assessing, implementing, signoff (waiting for sign-off), closed or dismissed.",
+            "type": "string"
+          },
+          "subStatus": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VocabRef",
+                "description": "The organisation's sub-status inside the category, from case_sub_status, whose kind is the category; or null."
+              }
+            ]
+          },
+          "triagedAt": {
+            "description": "When it was triaged, in UTC, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "triagedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "Who triaged the case, or null."
+              }
+            ]
+          },
+          "urgency": {
+            "$ref": "#/components/schemas/VocabRef",
+            "description": "How soon to act, from the urgency vocabulary (act_now, within_3_months, six_months_plus, monitor, no_action on day one). Its kind is always null."
+          },
+          "urgencyConfirmed": {
+            "description": "Whether a person confirmed the urgency at triage. False means it is still the agent's suggestion.",
+            "type": "boolean"
+          },
+          "version": {
+            "description": "The case's version, raised by every write to it. Send it in If-Match on every workflow write.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "changeId",
+          "status",
+          "subStatus",
+          "urgency",
+          "urgencyConfirmed",
+          "footprintMatch",
+          "owner",
+          "ownerTeam",
+          "triagedBy",
+          "triagedAt",
+          "dismissedReason",
+          "dismissedBy",
+          "dismissedAt",
+          "signoffRequestedBy",
+          "signoffRequestedAt",
+          "signedOffBy",
+          "closeReason",
+          "closedNote",
+          "closedAt",
+          "assessment",
+          "openActionCount",
+          "canRequestSignoff",
+          "allowedTransitions",
+          "version"
+        ],
+        "type": "object"
+      },
+      "CasesCloseBody": {
+        "description": "POST /changes/{changeId}/close: one person closes a case that needs no work, with a reason.",
+        "properties": {
+          "note": {
+            "description": "An optional note for the case file, at most 2000 characters. Never in the audit values.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reasonKey": {
+            "description": "A key of the close_reason vocabulary, 1 to 64 characters. Only a row of kind no_action or not_applicable closes on one person's word; signed_off answers 409 four_eyes_violation.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reasonKey"
+        ],
+        "type": "object"
+      },
+      "CasesEvidence": {
+        "description": "One piece of evidence on a case: a file, a link or a reference to an internal document.",
+        "properties": {
+          "contentHash": {
+            "description": "A file's SHA-256 as sha256: and 64 hex digits, else null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "id": {
+            "description": "The evidence; the address of its download and its removal.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "description": "What it is: file (scanned and hashed bytes), link (an address never fetched) or reference (a name only).",
+            "type": "string"
+          },
+          "mimeType": {
+            "description": "A file's type as the server identified it, else null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "description": "What it is called, at most 500 characters.",
+            "type": "string"
+          },
+          "scanState": {
+            "description": "Where the malware scan stands: pending, clean, infected or error. Only clean files download and count for sign-off.",
+            "type": "string"
+          },
+          "sizeBytes": {
+            "description": "A file's size in bytes, else null.",
+            "format": "int64",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "uploadedAt": {
+            "description": "When it was added, in UTC.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "uploadedBy": {
+            "$ref": "#/components/schemas/NamedRef",
+            "description": "Who added it."
+          },
+          "url": {
+            "description": "A link's address, else null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "url",
+          "sizeBytes",
+          "mimeType",
+          "contentHash",
+          "scanState",
+          "uploadedBy",
+          "uploadedAt"
+        ],
+        "type": "object"
+      },
+      "CasesEvidenceCreated": {
+        "description": "What POST /changes/{changeId}/evidence answers: the stored evidence; a file starts pending.",
+        "properties": {
+          "evidence": {
+            "$ref": "#/components/schemas/CasesEvidence",
+            "description": "The evidence as stored."
+          }
+        },
+        "required": [
+          "evidence"
+        ],
+        "type": "object"
+      },
+      "CasesEvidencePage": {
+        "description": "One page of a case's live evidence, newest first.",
+        "properties": {
+          "items": {
+            "description": "The evidence of this page; removed pieces are left out.",
+            "items": {
+              "$ref": "#/components/schemas/CasesEvidence"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many live pieces of evidence the case has.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
+      "CasesNoteBody": {
+        "description": "The second person's optional word on a sign-off or a send-back.",
+        "properties": {
+          "note": {
+            "description": "An optional note stored with the move, at most 2000 characters. Never in the audit values.",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "CasesObligationLink": {
+        "description": "One obligation-link decision of the organisation. The library's own link is unchanged by it.",
+        "properties": {
+          "decidedAt": {
+            "description": "When the organisation decided, in UTC.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "decidedByName": {
+            "description": "Who decided. Null only for a decision the system made.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "decision": {
+            "description": "What the organisation said: accepted (the case works it) or removed (not related; stored, not deleted).",
+            "type": "string"
+          },
+          "instrumentShortName": {
+            "description": "The short name of the obligation's instrument, at most INSTRUMENT_SHORT_NAME_MAX_WORDS words (3 by default), else its compact official reference.",
+            "type": "string"
+          },
+          "obligationId": {
+            "description": "The library obligation the decision is about.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "refLabel": {
+            "description": "Where in the instrument the obligation sits.",
+            "type": "string"
+          },
+          "title": {
+            "description": "The obligation's title in the reader's language.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "obligationId",
+          "title",
+          "instrumentShortName",
+          "refLabel",
+          "decision",
+          "decidedAt",
+          "decidedByName"
+        ],
+        "type": "object"
+      },
+      "CasesObligationLinkBody": {
+        "description": "POST /changes/{changeId}/case/obligation-links: the organisation accepts a suggested obligation as affected by the change.",
+        "properties": {
+          "obligationId": {
+            "description": "The active library obligation to accept. An unknown one answers 404; no library row is written.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "obligationId"
+        ],
+        "type": "object"
+      },
+      "CasesReasonBody": {
+        "description": "POST /changes/{changeId}/dismiss: why the organisation is not taking the change on.",
+        "properties": {
+          "reasonKey": {
+            "description": "A key of the dismissal_reason vocabulary, 1 to 64 characters.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reasonKey"
+        ],
+        "type": "object"
+      },
+      "CasesSoWhat": {
+        "description": "The \"So what?\" as the organisation holds it, answered by both the save and the confirm.",
+        "properties": {
+          "caseId": {
+            "description": "The organisation's case for the change.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "changeId": {
+            "description": "The library change the case is about.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "confirmed": {
+            "description": "Whether a person confirmed or rewrote the wording. False means the text is still an AI draft.",
+            "type": "boolean"
+          },
+          "confirmedAt": {
+            "description": "When a person confirmed it, in UTC. Null while it is a draft.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "confirmedByName": {
+            "description": "The name of the person who confirmed it. Null while it is a draft.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isAiDraft": {
+            "description": "True when the text is still the model's words: text present and not confirmed.",
+            "type": "boolean"
+          },
+          "text": {
+            "description": "The wording held: the library's AI draft until someone saves over it. Null when no draft exists yet.",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "caseId",
+          "changeId",
+          "text",
+          "confirmed",
+          "confirmedAt",
+          "confirmedByName",
+          "isAiDraft"
+        ],
+        "type": "object"
+      },
+      "CasesSoWhatBody": {
+        "description": "PUT /changes/{changeId}/so-what: the organisation's own wording of what a change means for it. Saving it marks the text confirmed.",
+        "properties": {
+          "text": {
+            "description": "What this change means for the organisation, 1 to 4000 characters. Tenant content: never logged, audited as text or sent to a model.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "CasesTriageBody": {
+        "description": "POST /changes/{changeId}/triage: how urgent the change is and who owns it.",
+        "properties": {
+          "ownerId": {
+            "description": "The member who will own the case; they must be an active member whose roles hold cases.work.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "ownerTeam": {
+            "description": "An optional key of the team vocabulary, at most 64 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subStatus": {
+            "description": "An optional key of a case_sub_status row inside assigned, at most 64 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "urgency": {
+            "description": "A key of the urgency vocabulary, 1 to 64 characters.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "urgency",
+          "ownerId"
         ],
         "type": "object"
       },
@@ -836,6 +1696,10 @@
           "scopeItems"
         ],
         "type": "object"
+      },
+      "IFormFile": {
+        "format": "binary",
+        "type": "string"
       },
       "InstrumentAuthorityRef": {
         "description": "The authority behind an instrument.",
@@ -1705,12 +2569,15 @@
         "type": "object"
       },
       "NamedRef": {
+        "description": "A record named on another, as every screen and list reads it: the id to store and compare, and a name to show. A person, a unit of the organisation or an agent access entry; the field that carries it says which. A person's id and name are the only personal data a record carries about them.",
         "properties": {
           "id": {
+            "description": "The record's id.",
             "format": "uuid",
             "type": "string"
           },
           "name": {
+            "description": "The name to show.",
             "type": "string"
           }
         },
@@ -3756,21 +4623,21 @@
         "type": "object"
       },
       "VocabRef": {
-        "description": "A row of a list an admin or the library team manages: its stable key, its tier-one kind and its label in the reader's language.",
+        "description": "A row of a vocabulary as every picker, pill, filter and export reads it: the key to store and compare, the kind when its list has one, and the label in the reader's language. A tone is never here: a pill's tone follows its slot or the row's own kind.",
         "properties": {
           "key": {
-            "description": "The row's key. It never changes: store and compare this, never the label.",
+            "description": "The row's key. It never changes: store, compare and send back this, never the label.",
             "type": "string"
           },
           "kind": {
-            "description": "The row's fixed kind, or null when the list has none (a taxonomy term's kind is its dimension).",
+            "description": "The row's fixed kind where its list has one, else null.",
             "type": [
               "null",
               "string"
             ]
           },
           "label": {
-            "description": "The label in the first of the reader's languages that has one, then the original, then the key.",
+            "description": "The label in the reader's language: their own, then the organisation's default, then English, then the original, then the key itself.",
             "type": "string"
           }
         },
@@ -4486,6 +5353,73 @@
   },
   "openapi": "3.2.0",
   "paths": {
+    "/api/v1/actions/{action_id}": {
+      "delete": {
+        "description": "Marks the action removed under its own If-Match; the row and its history stay. Errors: `actions_locked` (409) from sign-off on; `invalid_transition` (409); `stale_write` (409, with `currentVersion`); 404 for an unknown or removed action.",
+        "operationId": "deleteAction",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "action_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "summary": "Remove an action that is no longer needed",
+        "tags": [
+          "Cases"
+        ]
+      },
+      "patch": {
+        "description": "Changes what is sent under the action's own If-Match: done true completes it in the caller's name, false reopens it. Errors: `actions_locked` (409) from sign-off on; `invalid_transition` (409) outside assessing and implementing; `stale_write` (409, with `currentVersion`); `unknown_member` (422); 404 for an unknown or removed action.",
+        "operationId": "updateAction",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "action_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CasesActionPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CasesAction"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Change, complete or reopen an action",
+        "tags": [
+          "Cases"
+        ]
+      }
+    },
     "/api/v1/auth/sessions": {
       "get": {
         "description": "The caller's own live browser sessions, newest first, with where and when each was last used.",
@@ -4607,6 +5541,847 @@
         "summary": "List the authorities that issue the rules we watch",
         "tags": [
           "Library"
+        ]
+      }
+    },
+    "/api/v1/changes/{change_id}/actions": {
+      "get": {
+        "description": "One page of the case's live actions, earliest due date first. Errors: 404 when the change has no case; `validation_error` (422) for a limit outside 1 to the page maximum.",
+        "operationId": "listActions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "change_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CasesActionPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See what must be done for a case, and by whom",
+        "tags": [
+          "Cases"
+        ]
+      },
+      "post": {
+        "description": "Adds an action under the case's If-Match; the first moves an assessing case to implementing. The owner is an active member, the case's owner by default. Errors: `actions_locked` (409) from sign-off on; `invalid_transition` (409) before the assessment starts; `why_required` (422) when the first action finds no saved why; `stale_write` (409, with `currentVersion`) when If-Match is missing or names an old version; `too_many_actions` (409) at CASE_ACTIONS_MAX; `unknown_member` (422); 404 when the change has no case.",
+        "operationId": "addAction",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "change_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CasesActionBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CasesAction"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "Add something that must be done for a case, with an owner and a due date",
+        "tags": [
+          "Cases"
+        ]
+      }
+    },
+    "/api/v1/changes/{change_id}/assessment": {
+      "put": {
+        "description": "Replaces the whole assessment of an assessing or implementing case under the case's If-Match. applies = no closes an assessing case as not applicable and needs cases.work. Errors: `permission_denied` (403, requiredPermission cases.work) for applies = no without it; `stale_write` (409, with `currentVersion`) when If-Match is missing or names an old version; `invalid_transition` (409) when the case cannot move there from where it is; `unknown_key` (422) for an effort or sub-status outside its list; `validation_error` (422); 404 when the change has no case.",
+        "operationId": "saveAssessment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "change_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CasesAssessmentBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CasesCase"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Save whether a change applies to your bank, why, and what must change",
+        "tags": [
+          "Cases"
+        ]
+      }
+    },
+    "/api/v1/changes/{change_id}/assessment/start": {
+      "post": {
+        "description": "Moves an assigned case to assessing and opens its empty assessment; a case assessed before keeps its assessment. Errors: `stale_write` (409, with `currentVersion`) when If-Match is missing or names an old version; `invalid_transition` (409) when the case cannot move there from where it is; 404 when the change has no case.",
+        "operationId": "startAssessment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "change_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CasesCase"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Start working out what a change means for your bank",
+        "tags": [
+          "Cases"
+        ]
+      }
+    },
+    "/api/v1/changes/{change_id}/case-file": {
+      "get": {
+        "description": "The case as plain text in the reader's language: the change, the \"So what?\", the assessment, participants, actions, evidence with hashes and scans, the sign-off with its step-up reference, the outcome and every move; removed items are printed and marked. Errors: 404 when the change has no case.",
+        "operationId": "getCaseFile",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "change_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Read a case's whole story as one text that stands alone",
+        "tags": [
+          "Cases"
+        ]
+      }
+    },
+    "/api/v1/changes/{change_id}/case/obligation-links": {
+      "post": {
+        "description": "Stores the organisation's decision that the obligation is affected by the change; no library row changes. Errors: 404 when the change has no case or the obligation is unknown or retired.",
+        "operationId": "acceptCaseObligationLink",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "change_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CasesObligationLinkBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CasesObligationLink"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "Confirm that a suggested obligation really is affected for your bank",
+        "tags": [
+          "Cases"
+        ]
+      }
+    },
+    "/api/v1/changes/{change_id}/case/obligation-links/{obligation_id}": {
+      "delete": {
+        "description": "Stores the organisation's decision that the obligation is not related; nothing is deleted and the answer is the stored decision. Errors: 404 when the change has no case or the obligation is unknown or retired.",
+        "operationId": "removeCaseObligationLink",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "change_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "obligation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CasesObligationLink"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Say that a suggested obligation is not related to your bank",
+        "tags": [
+          "Cases"
+        ]
+      }
+    },
+    "/api/v1/changes/{change_id}/close": {
+      "post": {
+        "description": "Closes an assigned or assessing case on one person's word with a close reason of kind no_action or not_applicable and an optional note. Errors: `stale_write` (409, with `currentVersion`) when If-Match is missing or names an old version; `invalid_transition` (409) when the case cannot move there from where it is; `four_eyes_violation` (409) for a reason that needs sign-off; `unknown_key` (422); 404 when the change has no case.",
+        "operationId": "closeWithoutAction",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "change_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CasesCloseBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CasesCase"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Close a case that needs no work, with a reason",
+        "tags": [
+          "Cases"
+        ]
+      }
+    },
+    "/api/v1/changes/{change_id}/dismiss": {
+      "post": {
+        "description": "Moves a new case to dismissed with a reason from the dismissal_reason list. Errors: `stale_write` (409, with `currentVersion`) when If-Match is missing or names an old version; `invalid_transition` (409) when the case cannot move there from where it is; `unknown_key` (422); 404 when the change has no case.",
+        "operationId": "dismissChange",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "change_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CasesReasonBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CasesCase"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Set a change aside as not relevant to your bank, with a reason",
+        "tags": [
+          "Cases"
+        ]
+      }
+    },
+    "/api/v1/changes/{change_id}/evidence": {
+      "get": {
+        "description": "One page of the case's live evidence, newest first, each with its scan state. Errors: 404 when the change has no case; `validation_error` (422) for a limit outside 1 to the page maximum.",
+        "operationId": "listEvidence",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "change_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CasesEvidencePage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See the evidence attached to a case, and whether each file passed the scan",
+        "tags": [
+          "Cases"
+        ]
+      },
+      "post": {
+        "description": "Attaches evidence as a multipart form (kind, name, url, file). A file's header, extension and bytes must agree on an allowed type of at most EVIDENCE_MAX_BYTES; it is hashed, stored and starts pending until the malware scan decides. A link must be a full https address and is never fetched. Errors: `case_closed` (409) on a closed or dismissed case; `evidence_locked` (409) while it waits for sign-off; `evidence_limit_reached` (409) at CASE_EVIDENCE_MAX; `scanner_unavailable` (503); `validation_error` (422) for a refused file, a wrong part or address; 404 when the change has no case.",
+        "operationId": "addEvidence",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "change_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "allOf": [
+                  {
+                    "properties": {
+                      "kind": {
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "url": {
+                        "type": "string"
+                      }
+                    },
+                    "type": "object"
+                  },
+                  {
+                    "properties": {
+                      "file": {
+                        "$ref": "#/components/schemas/IFormFile"
+                      }
+                    },
+                    "type": "object"
+                  }
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CasesEvidenceCreated"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "Attach a file, a link or a reference to a case as evidence",
+        "tags": [
+          "Cases"
+        ]
+      }
+    },
+    "/api/v1/changes/{change_id}/restore": {
+      "post": {
+        "description": "Moves a dismissed case, or one closed on one person's word, back to new and clears that decision; the history keeps it. A signed-off case stays closed. Errors: `stale_write` (409, with `currentVersion`) when If-Match is missing or names an old version; `invalid_transition` (409) when the case cannot move there from where it is; 404 when the change has no case.",
+        "operationId": "restoreChange",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "change_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CasesCase"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Bring a dismissed change back to triage",
+        "tags": [
+          "Cases"
+        ]
+      }
+    },
+    "/api/v1/changes/{change_id}/signoff/approve": {
+      "post": {
+        "description": "Closes a case waiting for sign-off as signed off. The approver is a second person, never the requester, and confirms with a fresh sign-in; the audit row names the step-up and any absent approvers whose delegate approved. Errors: `step_up_required` (403) without a fresh step-up; `four_eyes_violation` (409) for the requester; `stale_write` (409, with `currentVersion`) when If-Match is missing or names an old version; `invalid_transition` (409) when the case cannot move there from where it is; 404 when the change has no case.",
+        "operationId": "approveSignoff",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "change_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CasesNoteBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CasesCase"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Sign off a case someone else worked, confirming by signing in again",
+        "tags": [
+          "Cases"
+        ]
+      }
+    },
+    "/api/v1/changes/{change_id}/signoff/request": {
+      "post": {
+        "description": "Moves an implementing case to signoff and notifies the members who sign off, the requester left out. Errors: `stale_write` (409, with `currentVersion`) when If-Match is missing or names an old version; `invalid_transition` (409) when the case cannot move there from where it is; `open_actions` (409) while an action is open and `evidence_missing` (409) without a clean piece of evidence, both with `openActionCount` and `cleanEvidenceCount`; 404 when the change has no case.",
+        "operationId": "requestSignoff",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "change_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CasesCase"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Ask a second person to sign off a case",
+        "tags": [
+          "Cases"
+        ]
+      }
+    },
+    "/api/v1/changes/{change_id}/signoff/send-back": {
+      "post": {
+        "description": "Moves a case waiting for sign-off back to implementing with an optional note, and clears the request. Errors: `stale_write` (409, with `currentVersion`) when If-Match is missing or names an old version; `invalid_transition` (409) when the case cannot move there from where it is; 404 when the change has no case.",
+        "operationId": "sendBackSignoff",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "change_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CasesNoteBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CasesCase"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Send a case back for more work instead of signing it off",
+        "tags": [
+          "Cases"
+        ]
+      }
+    },
+    "/api/v1/changes/{change_id}/so-what": {
+      "put": {
+        "description": "Replaces the drafted \"So what?\" with the organisation's own wording, which is then confirmed, and raises the case's version. Errors: `validation_error` (422) for an empty text or one over 4000 characters; 404 when the change has no case.",
+        "operationId": "saveSoWhat",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "change_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CasesSoWhatBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CasesSoWhat"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Say in your own words what a change means for your bank",
+        "tags": [
+          "Cases"
+        ]
+      }
+    },
+    "/api/v1/changes/{change_id}/so-what/confirm": {
+      "post": {
+        "description": "Confirms the drafted \"So what?\" as it stands, so it no longer reads as an AI draft. Errors: 404 when the change has no case or the case holds no wording.",
+        "operationId": "confirmSoWhat",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "change_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CasesSoWhat"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Confirm the drafted wording as your bank's own",
+        "tags": [
+          "Cases"
+        ]
+      }
+    },
+    "/api/v1/changes/{change_id}/triage": {
+      "post": {
+        "description": "Moves a new case to assigned with a confirmed urgency, an owner (an active member whose roles hold cases.work, who is notified), an optional owning team and an optional sub-status inside assigned. Errors: `stale_write` (409, with `currentVersion`) when If-Match is missing or names an old version; `invalid_transition` (409) when the case cannot move there from where it is; `owner_required` (422) when the owner cannot work cases; `unknown_key` (422, with `vocabulary` and `validKeys`) for a key outside its list; `validation_error` (422); 404 when the change has no case.",
+        "operationId": "triageChange",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "change_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CasesTriageBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CasesCase"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Decide how urgent a change is for your bank and who owns it",
+        "tags": [
+          "Cases"
+        ]
+      }
+    },
+    "/api/v1/evidence/{evidence_id}": {
+      "delete": {
+        "description": "Marks the evidence removed; the row and its hash stay. Errors: `case_closed` (409) on a closed or dismissed case; `evidence_locked` (409) while it waits for sign-off; 404 for an unknown or removed piece.",
+        "operationId": "removeEvidence",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evidence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "summary": "Remove a piece of evidence from a case",
+        "tags": [
+          "Cases"
+        ]
+      }
+    },
+    "/api/v1/evidence/{evidence_id}/download": {
+      "get": {
+        "description": "The bytes of a clean file as an attachment, never cached or sniffed; every download is audited. Errors: `scan_pending` (409) while the scan runs; `scan_failed` (422) when it did not pass; 404 for an unknown or removed piece or one that is not a file.",
+        "operationId": "downloadEvidence",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evidence_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "format": "byte",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Download a file attached to a case as evidence",
+        "tags": [
+          "Cases"
         ]
       }
     },
@@ -6582,6 +8357,9 @@
     }
   },
   "tags": [
+    {
+      "name": "Cases"
+    },
     {
       "name": "Feedback"
     },
