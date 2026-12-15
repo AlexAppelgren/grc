@@ -233,6 +233,78 @@ variable "siem_sink_destination" {
   }
 }
 
+# ------------------------------------------------------------------------------ alerts
+
+variable "alert_notification_channels" {
+  description = "The Cloud Monitoring notification channels every alert notifies, as projects/PROJECT/notificationChannels/ID. SEB creates them (an email group, a pager, a chat room). Empty (the default): an alert still opens an incident in Cloud Monitoring, and nobody is notified."
+  type        = list(string)
+  default     = []
+  validation {
+    condition     = alltrue([for c in var.alert_notification_channels : can(regex("^projects/[a-z0-9-]+/notificationChannels/[0-9]+$", c))])
+    error_message = "Each notification channel is named as projects/PROJECT/notificationChannels/ID."
+  }
+}
+
+variable "alert_error_log_minutes" {
+  description = "The least number of minutes between two notifications of an error-log alert."
+  type        = number
+  default     = 5
+  validation {
+    condition     = var.alert_error_log_minutes >= 1 && var.alert_error_log_minutes <= 1440 && floor(var.alert_error_log_minutes) == var.alert_error_log_minutes
+    error_message = "alert_error_log_minutes is a whole number of minutes from 1 to 1440."
+  }
+}
+
+variable "alert_window_minutes" {
+  description = "How many minutes a database threshold must stay crossed, or the uptime check must keep failing, before the alert opens."
+  type        = number
+  default     = 5
+  validation {
+    condition     = var.alert_window_minutes >= 1 && var.alert_window_minutes <= 60 && floor(var.alert_window_minutes) == var.alert_window_minutes
+    error_message = "alert_window_minutes is a whole number of minutes from 1 to 60."
+  }
+}
+
+variable "alert_sql_cpu_utilization" {
+  description = "The share of the database's CPU, 0 to 1, above which the CPU alert opens."
+  type        = number
+  default     = 0.8
+  validation {
+    condition     = var.alert_sql_cpu_utilization > 0 && var.alert_sql_cpu_utilization < 1
+    error_message = "alert_sql_cpu_utilization is a share between 0 and 1, for example 0.8."
+  }
+}
+
+variable "alert_sql_disk_utilization" {
+  description = "The share of the database's disk, 0 to 1, above which the disk alert opens."
+  type        = number
+  default     = 0.8
+  validation {
+    condition     = var.alert_sql_disk_utilization > 0 && var.alert_sql_disk_utilization < 1
+    error_message = "alert_sql_disk_utilization is a share between 0 and 1, for example 0.8."
+  }
+}
+
+variable "alert_sql_connections" {
+  description = "The number of database connections above which the connections alert opens. The default is 80 percent of the 400 connections Cloud SQL allows the default sql_tier (8 GB); change both together."
+  type        = number
+  default     = 320
+  validation {
+    condition     = var.alert_sql_connections >= 1 && floor(var.alert_sql_connections) == var.alert_sql_connections
+    error_message = "alert_sql_connections is a whole number, 1 or more."
+  }
+}
+
+variable "uptime_check_period_seconds" {
+  description = "How often the uptime check asks the app, in seconds. Cloud Monitoring takes 60, 300, 600 or 900."
+  type        = number
+  default     = 60
+  validation {
+    condition     = contains([60, 300, 600, 900], var.uptime_check_period_seconds)
+    error_message = "uptime_check_period_seconds is 60, 300, 600 or 900."
+  }
+}
+
 # ---------------------------------------------------------------------- sizes and CI
 
 variable "sql_tier" {

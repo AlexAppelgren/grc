@@ -28,7 +28,9 @@ Internet egress: Secure Web Proxy (explicit, host allowlists) and its own Cloud 
 | `versions.tf`, `variables.tf`, `main.tf` | Providers (pinned), inputs, the APIs the project needs |
 | `network.tf` | VPC, private subnets (the worker has its own), Private Google Access, private services access for Cloud SQL, the agents' network attachment, firewall, private DNS zone for `app_host` |
 | `egress.tf` | Secure Web Proxy and its two allowlists: regulator sites for the worker alone, platform hosts for the API and the worker |
-| `kms.tf` | Key ring and keys: `cloud-sql`, `storage` and `data-protection` (`DATA_PROTECTION_KMS_KEY`) |
+| `kms.tf` | Key rings and keys, one per purpose: `cloud-sql`, `storage`, `registry`, `secrets`, `data-protection` (`DATA_PROTECTION_KMS_KEY`), and `agent-staging` in the agents' region |
+| `logging.tf` | Data Access audit logs, the audit log bucket in the EU with its key `logs`, the sink to it and the optional sink to SEB's SIEM |
+| `monitoring.tf` | Alerts on error logs and on the database, and the private uptime check of the load balancer |
 | `database.tf` | Cloud SQL, the database, the IAM database users, and the migrator's connection secret (no version) |
 | `storage.tf` | Evidence bucket, the agents' staging bucket, Artifact Registry (app images and a Docker Hub remote for ClamAV) |
 | `iam.tf` | One service account per service, per agent and for the deploy, each least-privilege; workload identity federation for GitHub |
@@ -177,6 +179,47 @@ network team:
 
 The app does not depend on where people's traffic comes from beyond this. Sign-in, roles
 and step-up are Entra ID's, with SEB's Conditional Access in front.
+
+## Audit logs
+
+- Google always records who changes a resource (Admin Activity). `logging.tf` also turns on
+  the Data Access logs, which record who read and wrote data, read a secret or used a key,
+  for the services in `audit_data_access_services`. The database's pgAudit entries land in
+  the same log.
+- Every audit log goes to the log bucket `cw-audit` in `region`, encrypted with the key
+  `logs` and kept for `audit_log_retention_days` (400).
+- **(SEB) SIEM.** Set `siem_sink_destination` to send the same entries on, for example to
+  a Pub/Sub topic that the SIEM reads. Then grant the identity in
+  `terraform output siem_sink_writer` the right to write there (for a topic, Pub/Sub
+  Publisher). Without a destination there is no sink.
+
+## Alerts
+
+`monitoring.tf` creates the alerts an operator needs on the first day:
+
+| Alert | Opens when |
+|---|---|
+| The api logged an error, the worker logged an error | A log entry of severity ERROR or above. At most one notification every `alert_error_log_minutes` |
+| The database's CPU, disk, connections | Above `alert_sql_cpu_utilization`, `alert_sql_disk_utilization` or `alert_sql_connections` for `alert_window_minutes` |
+| The app does not answer | The uptime check fails from more than one location for `alert_window_minutes` |
+
+- **(SEB) Who is told.** Create the notification channels in Cloud Monitoring (an email
+  group, a pager, a chat room) and list them in `alert_notification_channels`. Without a
+  channel an alert opens an incident that nobody is told about.
+- **The uptime check is a private one.** The load balancer has no public address, so
+  Google's checkers reach it through Service Directory, from `35.199.192.0/19`, on 443.
+  The check asks for `/robots.txt`, which the web server answers without the API.
+- **If creating the uptime check fails on the first apply.** The first private check of a
+  project makes Cloud Monitoring create a service account and give it two roles. An
+  organisation that forbids that grant makes the creation fail once. Grant the roles and
+  apply again:
+  ```bash
+  n="$(gcloud projects describe <project> --format='value(projectNumber)')"
+  for role in roles/servicedirectory.viewer roles/servicedirectory.pscAuthorizedService; do
+    gcloud projects add-iam-policy-binding <project> --role "$role" \
+      --member "serviceAccount:service-$n@gcp-sa-monitoring-notification.iam.gserviceaccount.com"
+  done
+  ```
 
 ## Known gaps, outside this module
 

@@ -286,6 +286,46 @@ run "plan" {
     && length(google_logging_project_sink.siem) == 0)
     error_message = "Every audit log goes to the audit bucket with nothing excluded, and no SIEM sink exists until SEB names a destination."
   }
+
+  # Alerts (review finding 5).
+  assert {
+    condition = (toset(keys(google_monitoring_alert_policy.error_log)) == toset(["api", "worker"])
+      && alltrue([for k, p in google_monitoring_alert_policy.error_log :
+        p.enabled != false && p.conditions[0].condition_matched_log[0].filter == "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"${k}\" AND severity>=ERROR"
+    && p.alert_strategy[0].notification_rate_limit[0].period == "300s"]))
+    error_message = "An entry of severity ERROR or above in the API's or the worker's log opens an alert, at most one notification every five minutes."
+  }
+
+  assert {
+    condition = (toset(keys(google_monitoring_alert_policy.sql)) == toset(["cpu", "disk", "connections"])
+      && google_monitoring_alert_policy.sql["cpu"].conditions[0].condition_threshold[0].threshold_value == 0.8
+      && google_monitoring_alert_policy.sql["disk"].conditions[0].condition_threshold[0].threshold_value == 0.8
+      && google_monitoring_alert_policy.sql["connections"].conditions[0].condition_threshold[0].threshold_value == 320
+      && alltrue([for p in google_monitoring_alert_policy.sql :
+        p.enabled != false && p.conditions[0].condition_threshold[0].comparison == "COMPARISON_GT" && p.conditions[0].condition_threshold[0].duration == "300s"
+    && strcontains(p.conditions[0].condition_threshold[0].filter, "resource.type=\"cloudsql_database\"")]))
+    error_message = "The database's CPU, disk and connections each open an alert above their threshold for five minutes."
+  }
+
+  assert {
+    condition = (google_monitoring_uptime_check_config.app.checker_type == "VPC_CHECKERS"
+      && google_monitoring_uptime_check_config.app.period == "60s"
+      && google_monitoring_uptime_check_config.app.http_check[0].use_ssl == true
+      && google_monitoring_uptime_check_config.app.http_check[0].path == "/robots.txt"
+      && google_service_directory_endpoint.app.address == "10.20.2.2"
+      && google_service_directory_endpoint.app.port == 443
+    && google_monitoring_alert_policy.uptime.enabled != false)
+    error_message = "A private uptime check asks the load balancer over TLS every minute, and a failing check opens an alert."
+  }
+
+  assert {
+    condition = (google_compute_firewall.uptime_checkers.direction == "INGRESS"
+      && google_compute_firewall.uptime_checkers.source_ranges == toset(["35.199.192.0/19"])
+      && google_compute_firewall.uptime_checkers.destination_ranges == toset(["10.20.2.2/32"])
+      && length(google_compute_firewall.uptime_checkers.allow) == 1
+    && one(google_compute_firewall.uptime_checkers.allow).ports == tolist(["443"]))
+    error_message = "Google's uptime checkers may reach the load balancer on 443 and nothing else."
+  }
 }
 
 run "pgaudit_never_records_data_statements" {
@@ -342,4 +382,20 @@ run "audit_logs_are_kept_at_least_a_month" {
   }
 
   expect_failures = [var.audit_log_retention_days]
+}
+
+run "alerts_notify_the_channels_seb_names" {
+  command = plan
+
+  variables {
+    alert_notification_channels = ["projects/seb-cw-test/notificationChannels/1234567890"]
+  }
+
+  assert {
+    condition = alltrue([
+      for p in concat(values(google_monitoring_alert_policy.error_log), values(google_monitoring_alert_policy.sql), [google_monitoring_alert_policy.uptime]) :
+      p.notification_channels == tolist(["projects/seb-cw-test/notificationChannels/1234567890"])
+    ])
+    error_message = "Every alert notifies the channels SEB names."
+  }
 }
