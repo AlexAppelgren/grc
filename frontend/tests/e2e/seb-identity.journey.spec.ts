@@ -55,6 +55,33 @@ test.describe('SEB sign-in through Entra ID @seb', () => {
     await expect(page).toHaveURL((url) => url.pathname === '/sign-in' && url.searchParams.get('returnTo') === '/watch');
   });
 
+  test('SEB-S8 an administrator crosses to the library console and back, and a person with no console page gets no link', async ({ page, browser, apiGuard }) => {
+    allowNoSession(apiGuard);
+    await signInWithEntra(page, SEB_PEOPLE.admin);
+    const rail = page.getByRole('navigation', { name: 'Main' }).first();
+    // An administrator holds agents.manage, which opens Agent identities in the console.
+    await rail.getByRole('link', { name: 'Library console' }).click();
+    await expect(page).toHaveURL((url) => url.pathname === '/console/agent-identities');
+    await expect(page.getByRole('heading', { level: 1, name: 'Agent identities' })).toBeVisible();
+    await expect(rail.getByRole('link', { name: 'Library console' })).toHaveCount(0);
+    await rail.getByRole('link', { name: 'Back to Today' }).click();
+    await expect(page).toHaveURL((url) => url.pathname === '/');
+    await expect(rail.getByRole('link', { name: 'Library console' })).toBeVisible();
+
+    // A reader holds nothing a console page answers to.
+    const readerContext = await browser.newContext();
+    try {
+      const reader = await readerContext.newPage();
+      apiGuard.watch(reader);
+      await signInWithEntra(reader, SEB_PEOPLE.reader);
+      const readerRail = reader.getByRole('navigation', { name: 'Main' }).first();
+      await expect(readerRail.getByRole('link', { name: 'Today' })).toBeVisible();
+      await expect(readerRail.getByRole('link', { name: 'Library console' })).toHaveCount(0);
+    } finally {
+      await readerContext.close();
+    }
+  });
+
   test('SEB-S4 a guarded action asks the person to sign in again in a window, then finishes', async ({ page, apiGuard }) => {
     allowNoSession(apiGuard);
     await signInWithEntra(page, SEB_PEOPLE.officer, '/me/calendar-feeds');

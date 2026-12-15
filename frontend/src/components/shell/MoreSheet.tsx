@@ -13,13 +13,14 @@ import { SidebarGroup, SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSideb
 import { showsAccountLink, UnreadCount, useUnreadCount, withUnread } from '@/features/collab/NotificationBell';
 import { useSession } from '@/features/identity/hooks';
 import { useLocale, useT } from '@/shared/i18n/LocaleProvider';
-import { ACCOUNT_PARENT, childDestinations, isCurrent, moreDestinations, type Destination, type Surface } from '@/shared/navigation/registry';
+import { ACCOUNT_PARENT, childDestinations, crossingDestinations, isCurrent, moreDestinations, type Destination, type Surface } from '@/shared/navigation/registry';
 import { usePermissions } from '@/shared/navigation/require-permission';
 
 // More, the last tab (design/system/navigation.md 3): a modal bottom sheet
 // titled "More" with a Close button (touch screen-reader users cannot press
 // Escape, and the scrim is hidden from them), every visible destination the
-// bar does not hold, in the rail's groups, then a hairline and the account
+// bar does not hold, in the rail's groups with the way across to the other
+// surface last, then a hairline and the account
 // laid flat: name and organisation, notifications with the unread count
 // (NotificationBell.tsx), my sessions, my feedback, Send feedback, the
 // interface language as a radio group, sign out. Inside a sheet a second menu
@@ -97,7 +98,7 @@ export function MoreSheet({ surface, children }: { surface: Surface; children: R
           </SheetClose>
         </div>
         <div className="min-h-0 overflow-y-auto">
-          {groupDestinations(moreDestinations(surface, permissions)).map((group) => (
+          {groupDestinations([...moreDestinations(surface, permissions), ...crossingDestinations(surface, permissions, me)]).map((group) => (
             <SidebarGroup key={group[0]?.group} data-nav-group={group[0]?.group}>
               <SidebarMenu>{group.map((d) => row(d, true))}</SidebarMenu>
             </SidebarGroup>

@@ -7,7 +7,7 @@ import type { MessageKey } from '@/shared/i18n';
 // The server's structured 403 remains the enforcer.
 
 export type Surface = 'tenant' | 'console';
-export type NavGroup = 'primary' | 'secondary' | 'admin' | 'account';
+export type NavGroup = 'primary' | 'secondary' | 'admin' | 'account' | 'crossing';
 
 export interface Destination {
   id: string;
@@ -66,6 +66,9 @@ export const destinations: readonly Destination[] = [
   // What applies (REG-01, FP-05): one company at a time, what its licences and the bank's
   // scope bring in, decided in one go; directly after Gaps, under the same grant.
   { id: 'applies', href: '/applies', labelKey: 'nav.applies', surface: 'tenant', anyOfPermissions: ['register.read'], group: 'secondary' },
+  // The organisation's own queue (OWN-03): what its agent found for the regulations it researches
+  // itself, waiting for someone here to decide. Only those who may decide open it.
+  { id: 'private-records', href: '/private-records', labelKey: 'nav.privateRecords', surface: 'tenant', anyOfPermissions: ['private_records.approve'], group: 'secondary' },
   // The briefing (HOM-02): reached from Today's lead card and the mailed
   // link, never the rail or the More sheet. `parent` names a destination
   // nothing renders children for (only Admin's tab bar and the account parent do),
@@ -177,6 +180,24 @@ export function surfaceOf(me: { roles: readonly unknown[]; platformRoles: readon
 /** Where sign-in and the logo take a person: Today, or the console. */
 export function homeOf(me: { roles: readonly unknown[]; platformRoles: readonly unknown[] } | null): string {
   return surfaceOf(me) === 'console' ? CONSOLE_HOME : '/';
+}
+
+// The way across between the organisation's app and the library console. One session can hold
+// roles of both (SEB edition), and some console pages answer to a grant an organisation admin
+// holds (Agent identities, agents.manage). Neither link is in `destinations`: no page gates on
+// them and no tab bar ranks them.
+const LIBRARY_CONSOLE: Destination = { id: 'library-console', href: CONSOLE_HOME, labelKey: 'nav.libraryConsole', surface: 'tenant', anyOfPermissions: [], group: 'crossing' };
+const BACK_TO_TODAY: Destination = { id: 'back-to-today', href: '/', labelKey: 'nav.backToToday', surface: 'console', anyOfPermissions: [], group: 'crossing' };
+
+/**
+ * The link from one surface to the other, last in the rail and in More. In the organisation's
+ * app: the console, for a person whose permissions open any console page. In the console: back
+ * to Today, for a person whose own surface is the organisation's. Someone who holds only library
+ * roles has nowhere to go back to and gets none.
+ */
+export function crossingDestinations(surface: Surface, permissions: readonly string[], me: Parameters<typeof surfaceOf>[0]): Destination[] {
+  if (surface === 'tenant') return visibleDestinations('console', permissions).length > 0 ? [LIBRARY_CONSOLE] : [];
+  return me !== null && surfaceOf(me) === 'tenant' ? [BACK_TO_TODAY] : [];
 }
 
 export function unlocks(anyOfPermissions: readonly string[], permissions: readonly string[]): boolean {

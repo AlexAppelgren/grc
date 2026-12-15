@@ -153,8 +153,8 @@ describe('the console landing', () => {
     expect(within(alert).getByRole('heading', { name: 'This page is not available to you' })).toBeInTheDocument();
     expect(alert).toHaveTextContent('Needs proposals review');
     expect(nav.replace).not.toHaveBeenCalled();
-    // The console rail holds nothing a tenant member may open.
-    expect(within(railNav()).queryAllByRole('link')).toHaveLength(0);
+    // The console rail holds nothing a tenant member may open, only the way back.
+    expect(within(railNav()).getAllByRole('link').map((l) => [l.textContent, l.getAttribute('href')])).toEqual([['Back to Today', '/']]);
   });
 
   it('fires no tenant query: the console shell asks for the session, the interface languages and nothing else', async () => {

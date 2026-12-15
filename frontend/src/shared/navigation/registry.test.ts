@@ -11,6 +11,7 @@ import {
   CONSOLE_HOME,
   adminGroups,
   childDestinations,
+  crossingDestinations,
   currentAdminPage,
   destinations,
   dockDestinations,
@@ -112,7 +113,7 @@ describe('navigation registry (playbook 6.2)', () => {
 
   it('puts every visible destination that is not a tab in More, and never promotes an unranked one', () => {
     const all = destinations.flatMap((d) => d.anyOfPermissions);
-    expect(moreDestinations('tenant', all).map((d) => d.id)).toEqual(['my-work', 'roadmap', 'gaps', 'applies', 'admin']);
+    expect(moreDestinations('tenant', all).map((d) => d.id)).toEqual(['my-work', 'roadmap', 'gaps', 'applies', 'private-records', 'admin']);
     expect(moreDestinations('console', all).map((d) => d.id)).toEqual(['console-change-facts', 'console-agent-identities', 'console-agents', 'console-evaluation']);
 
     expect(dockDestinations('tenant', []).map((d) => d.id)).toEqual(['today']);
@@ -123,7 +124,7 @@ describe('navigation registry (playbook 6.2)', () => {
     // and the empty slot stays empty rather than taking Roadmap or Admin.
     const noWatch = all.filter((p) => p !== 'watch.read');
     expect(dockDestinations('tenant', noWatch).map((d) => d.id)).toEqual(['today', 'inventory', 'ask']);
-    expect(moreDestinations('tenant', noWatch).map((d) => d.id)).toEqual(['my-work', 'roadmap', 'gaps', 'applies', 'admin']);
+    expect(moreDestinations('tenant', noWatch).map((d) => d.id)).toEqual(['my-work', 'roadmap', 'gaps', 'applies', 'private-records', 'admin']);
   });
 
   // What applies sits in the main menu directly after Gaps, under the same grant, and has its page.
@@ -133,6 +134,36 @@ describe('navigation registry (playbook 6.2)', () => {
     expect(catalogs.en['nav.applies']).toBe('What applies');
     expect(catalogs.sv['nav.applies']).toBe('Vad som gäller');
     expect(existsSync(join(import.meta.dirname, '..', '..', 'app', '(tenant)', 'applies', 'page.tsx'))).toBe(true);
+  });
+
+  // OWN-03: the organisation's own queue has a way in for those who may decide there, and its page.
+  it('lists Our own records for a person who may decide them, after What applies', () => {
+    expect(visibleDestinations('tenant', ['register.read', 'private_records.approve']).map((d) => d.id)).toEqual(['today', 'my-work', 'gaps', 'applies', 'private-records']);
+    expect(visibleDestinations('tenant', ['register.read']).map((d) => d.id)).not.toContain('private-records');
+    expect(findDestination('private-records')).toMatchObject({ href: '/private-records', anyOfPermissions: ['private_records.approve'], group: 'secondary' });
+    expect(existsSync(join(import.meta.dirname, '..', '..', 'app', '(tenant)', 'private-records', 'page.tsx'))).toBe(true);
+  });
+
+  // One session can hold organisation roles and library roles (SEB edition).
+  it('links the organisation app to the console for anyone who can open a console page, and the console back to Today', () => {
+    const member = { roles: [{ key: 'admin' }], platformRoles: [] };
+    const both = { roles: [{ key: 'compliance_officer' }], platformRoles: [{ key: 'library_editor' }] };
+    const libraryOnly = { roles: [], platformRoles: [{ key: 'library_editor' }] };
+    // An organisation admin holds agents.manage, which opens Agent identities in the console.
+    expect(crossingDestinations('tenant', ['watch.read', 'agents.manage'], member).map((d) => [d.id, d.href])).toEqual([['library-console', '/console']]);
+    expect(crossingDestinations('tenant', ['proposals.review'], both).map((d) => d.id)).toEqual(['library-console']);
+    expect(crossingDestinations('tenant', ['watch.read', 'members.manage'], member)).toEqual([]);
+    expect(crossingDestinations('console', ['proposals.review'], both).map((d) => [d.id, d.href])).toEqual([['back-to-today', '/']]);
+    // Someone who holds only library roles works in the console and has nowhere to go back to.
+    expect(crossingDestinations('console', ['proposals.review'], libraryOnly)).toEqual([]);
+    expect(crossingDestinations('console', [], null)).toEqual([]);
+    // Neither link is a registered destination: no page gates on it and no tab bar ranks it.
+    expect(findDestination('library-console')).toBeUndefined();
+    expect(findDestination('back-to-today')).toBeUndefined();
+    for (const key of ['nav.libraryConsole', 'nav.backToToday', 'nav.privateRecords'] as const) {
+      expect(catalogs.en[key]).toBeTruthy();
+      expect(catalogs.sv[key]).toBeTruthy();
+    }
   });
 
   it('knows when the current page lives in More, account pages included', () => {

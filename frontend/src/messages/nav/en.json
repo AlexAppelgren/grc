@@ -38,5 +38,8 @@
   "nav.notifications": "Notifications",
   "nav.me.outOfOffice": "Out of office",
   "nav.me.feedback": "My feedback",
-  "nav.admin.feedback": "Feedback"
+  "nav.admin.feedback": "Feedback",
+  "nav.privateRecords": "Our own records",
+  "nav.libraryConsole": "Library console",
+  "nav.backToToday": "Back to Today"
 }

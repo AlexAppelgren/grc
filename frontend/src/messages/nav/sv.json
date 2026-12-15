@@ -38,5 +38,8 @@
   "nav.notifications": "Aviseringar",
   "nav.me.outOfOffice": "Frånvaro",
   "nav.me.feedback": "Min feedback",
-  "nav.admin.feedback": "Feedback"
+  "nav.admin.feedback": "Feedback",
+  "nav.privateRecords": "Våra egna poster",
+  "nav.libraryConsole": "Bibliotekskonsol",
+  "nav.backToToday": "Tillbaka till Idag"
 }
