@@ -360,6 +360,14 @@ Everything not listed here is kept as the PRD states it, read with "the bank" as
 | O-08 | Whether deploys to production need an approval in GitHub environments | Manual dispatch only |
 | O-09 | Whether data from the multi-bank product moves to the SEB edition | Start from reference data |
 | O-10 | Which regulator and register sites the egress allowlist holds at go-live | The sources seeded in `0002`, GLEIF and Finansinspektionen |
+| O-11 | Which region hosts the agents, since Agent Runtime is not offered in europe-north1 or europe-north2 | `agent_region = europe-west4` |
+| O-12 | Whether the Entra app signs in with a federated credential or a client secret | Federated credential, no secret |
+| O-13 | The internal host name, its certificate from SEB's CA and the DNS records SEB's clients use | Variables `app_host` and `certificate_manager_certificate` |
+| O-14 | The SMTP relay host for the briefing and notifications | Variable `smtp_host` |
+| O-15 | One GCP project per environment, the Terraform state bucket and the reviewers of the `gcp-production` GitHub environment | `infra/gcp/README.md` |
+| O-16 | Whether the migrator keeps a password or moves to IAM, which means changing the triggers' `session_user` check | Password in Secret Manager |
+| O-17 | Whether ClamAV may run as a sidecar of the worker, since Cloud Run services take no raw TCP | Sidecar |
+| O-18 | Customer-managed keys for the agents, which Agent Runtime supports only with a key in the agent's region | Not set; sessions in memory, telemetry off |
 
 ## 14. Verified facts this spec relies on
 
