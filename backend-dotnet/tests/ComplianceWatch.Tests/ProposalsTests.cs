@@ -464,6 +464,33 @@ public sealed class ProposalsTests(TestApp app)
     }
 
     [Fact]
+    public async Task A_person_never_decides_what_a_principal_they_registered_proposed()
+    {
+        var registrar = await app.Person("library_editor");
+        var other = await app.Person("library_editor");
+        await registrar.StepUp();
+        await other.StepUp();
+        var instrument = (await Instrument()).Instrument;
+        var obligation = await Obligation(instrument);
+        var proposing = await Machine(await Agent(), registrar.Id, Permissions.Scopes.ProposalsWrite);
+        var run = await Run(proposing);
+        var id = await AgentFiles(proposing, run, VersionBody(obligation, "Filed by an agent."));
+        var batch = await InRequest(async sp => (await sp.GetRequiredService<ProposalBatches>().Create(
+            new ProposalBatchInput("obligation_scope", "Advice duties",
+                new ObligationScopePayload([new ObligationScopeChange(await Obligation(instrument), "https://example.test/advice", ["service_type:advice"], [])]), run),
+            ProposalLogic.RequireProposer(proposing, batch: true), null, Ct)).Proposal.Id);
+
+        Assert.Equal("four_eyes_violation", await Code(await Post(registrar, $"/api/v1/proposals/{id}/approve", new { }), HttpStatusCode.Conflict));
+        Assert.Equal("four_eyes_violation", await Code(await Post(registrar, $"/api/v1/proposals/{id}/reject", new { rejectionCode = "other", note = "No." }), HttpStatusCode.Conflict));
+        Assert.Equal("four_eyes_violation", await Code(await Post(registrar, $"/api/v1/proposal-batches/{batch}/decide", new { rest = "approved" }), HttpStatusCode.Conflict));
+        Assert.Equal("open", await app.Db(db => db.Proposals.Where(p => p.Id == id).Select(p => p.Status).SingleAsync(Ct)));
+
+        // Someone who did not register the principal is the second pair of eyes.
+        await Json(await Post(other, $"/api/v1/proposals/{id}/approve", new { }), HttpStatusCode.OK);
+        await Json(await Post(other, $"/api/v1/proposal-batches/{batch}/decide", new { rest = "approved" }), HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task PRO_S14_the_same_principal_definition_or_creator_never_both_proposes_and_approves()
     {
         var creator = await app.Person("admin");

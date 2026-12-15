@@ -202,7 +202,8 @@ internal sealed class ProposalBatches(AppDb db, ProposalChecks checks, ProposalL
 
     /// <summary>Decide a batch whole or row by row (PRO-04, PRO-S8) in the request's transaction. An agent is 409
     /// `person_review_required`; under the batch's lock a decided batch is 409 `invalid_transition` and the proposer,
-    /// or the person whose request opened the run that filed it, 409 `four_eyes_violation`. A stale row named for
+    /// the person whose request opened the run that filed it, or the person who registered the principal that
+    /// filed it, 409 `four_eyes_violation`. A stale row named for
     /// approval is 409 `stale_write`; under an approved `rest` it stays pending.</summary>
     public async Task<Proposal> Decide(Guid id, ProposalBatchDecision decision, Reviewer reviewer, Guid? stepUp, CancellationToken ct)
     {
@@ -229,7 +230,8 @@ internal sealed class ProposalBatches(AppDb db, ProposalChecks checks, ProposalL
         var requestedBy = proposal.AgentRunId is { } runId
             ? await db.AgentRuns.Where(r => r.Id == runId).Select(r => r.RequestedById).FirstOrDefaultAsync(ct)
             : null;
-        if (proposal.ProposedByUserId == reviewer.UserId || requestedBy == reviewer.UserId)
+        if (proposal.ProposedByUserId == reviewer.UserId || requestedBy == reviewer.UserId
+            || await ProposalLogic.RegisteredBy(db, proposal.ProposedByApiKeyId, ct) == reviewer.UserId)
             throw Problems.Of("four_eyes_violation", "A batch is decided by someone other than the person who asked for it.");
         await db.Database.ExecuteSqlRawAsync("SELECT 1 FROM proposal_batch_row WHERE proposal_id = {0} FOR UPDATE", [id], ct);
         var rows = await db.ProposalBatchRows.AsTracking().Include(r => r.RejectionReason).Where(r => r.ProposalId == id)
