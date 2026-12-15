@@ -13,7 +13,7 @@ is sourced in `VERIFICATION.md`.
 people (SEB network) --Interconnect / VPN--> internal Application Load Balancer (app_host, TLS)
     /api/*  -> Cloud Run api      ingress internal, Direct VPC egress (all traffic)
     /*      -> Cloud Run web      ingress internal, Direct VPC egress
-Cloud Run worker (min 1, CPU always on, its own subnet) with a ClamAV sidecar      Cloud Run jobs migrate, file-library-baseline
+Cloud Run worker (min 1, CPU always on, its own subnet) with a ClamAV sidecar      Cloud Run jobs migrate, file-library-baseline, reindex-library
 Cloud SQL PostgreSQL 16: private IP only, IAM auth, CMEK, PITR     GCS evidence bucket (CMEK, versioned)
 Agents on Agent Runtime (agent_region) --PSC interface--> this VPC
     the API through the internal load balancer, and nothing else: no internet
@@ -34,7 +34,7 @@ Internet egress: Secure Web Proxy (explicit, host allowlists) and its own Cloud 
 | `database.tf` | Cloud SQL, the database, the IAM database users, and the migrator's connection secret (a person adds its versions) |
 | `storage.tf` | Evidence bucket, the agents' staging bucket, Artifact Registry (app images and a Docker Hub remote for ClamAV) |
 | `iam.tf` | One service account per service, per agent and for the deploy, each least-privilege; workload identity federation for GitHub |
-| `run.tf` | Services `api`, `worker` (with the `clamav` sidecar) and `web`, the jobs `migrate` and `file-library-baseline`, and every `Settings.cs` variable |
+| `run.tf` | Services `api`, `worker` (with the `clamav` sidecar) and `web`, the jobs `migrate`, `file-library-baseline` and `reindex-library`, and every `Settings.cs` variable |
 | `lb.tf` | Internal Application Load Balancer, HTTPS only, TLS 1.2+ |
 | `outputs.tf` | What the steps below and the deploy workflow read |
 | `db/roles.sql` | The one-time database role setup |
@@ -154,7 +154,8 @@ Steps marked **(SEB)** need a decision or an access only SEB has.
    - It builds and pushes both images once, reads each image's digest from the registry,
      runs `migrate` and waits for it, then moves `api`, `worker` and `web`. The job and the
      services are given the digest, never the tag.
-   - It gives the job `file-library-baseline` the new image too, but never runs it (step 8).
+   - It gives the jobs `file-library-baseline` and `reindex-library` the new image too, but
+     never runs them (step 8 and "Rebuilding the search index").
 7. **Agents.** Follow `agents-adk/README.md`:
    - `terraform output -json agent_deploy`, then `python deploy.py <agent>` for each agent.
    - Put the resource name each deploy prints in `agent_runtime_resources` and apply. The
@@ -177,6 +178,18 @@ Steps marked **(SEB)** need a decision or an access only SEB has.
      only what is due and never refiles an open or decided proposal.
    - Read the job's log. It prints the counts per tranche, then every refused entry with its
      reason. A refused entry stops nothing else.
+
+## Rebuilding the search index
+
+An approval moves the search index in the same transaction as the library, so the index follows
+the library without help. The job `reindex-library` is for the two cases where they can differ:
+library rows that were written without an approval (a seed), and a release that changed how a
+record is cut into search chunks. It rebuilds the chunks from the library and prints how many it
+wrote, rewrote, left unchanged and removed. The worker then embeds what the rebuild left owing.
+
+`gcloud run jobs execute reindex-library --region <region> --wait`
+
+The job runs as the worker's account and database user and changes no library record.
 
 ## How SEB's network reaches the app
 

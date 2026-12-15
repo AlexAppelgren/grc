@@ -1,4 +1,4 @@
-# Cloud Run: services api, worker and web, and the jobs migrate and file-library-baseline. All
+# Cloud Run: services api, worker and web, and the jobs migrate, file-library-baseline and reindex-library. All
 # ingress is internal (the internal load balancer, or this VPC); all egress goes through the VPC
 # (Direct VPC egress, all traffic), so the egress proxy is the only way to the internet.
 #
@@ -408,6 +408,55 @@ resource "google_cloud_run_v2_job" "file_library_baseline" {
       containers {
         image = var.bootstrap_image
         args  = ["file-library-baseline"]
+        resources {
+          limits = { cpu = "1", memory = "1Gi" }
+        }
+        dynamic "env" {
+          for_each = local.env.baseline
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+      }
+    }
+  }
+
+  lifecycle {
+    ignore_changes = [template[0].template[0].containers[0].image, client, client_version]
+  }
+  depends_on = [google_project_iam_member.sql]
+}
+
+# ---------------------------------------------------------------------- reindex-library
+
+# Rebuilds the search index from the library (search chunks only; the worker then embeds what
+# it owes). An approval moves the index in its own transaction, so this is for the cases the
+# index and the library can differ: after a seed, or a change to how a chunk is built.
+# Never run by the deploy: a person executes it (README.md). It runs as the worker's account
+# and database user and needs no way out.
+resource "google_cloud_run_v2_job" "reindex_library" {
+  name                = "reindex-library"
+  location            = var.region
+  deletion_protection = var.deletion_protection
+  labels              = local.labels
+
+  template {
+    task_count = 1
+    template {
+      service_account = google_service_account.run["worker"].email
+      max_retries     = 0 # a rebuild that failed is read by a person; a rerun starts over
+      timeout         = "3600s"
+      vpc_access {
+        egress = "ALL_TRAFFIC"
+        network_interfaces {
+          network    = local.vpc_egress.network
+          subnetwork = local.vpc_egress.subnetwork
+        }
+      }
+      containers {
+        image = var.bootstrap_image
+        args  = ["reindex-library"]
         resources {
           limits = { cpu = "1", memory = "1Gi" }
         }

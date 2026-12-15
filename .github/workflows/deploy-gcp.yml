@@ -16,7 +16,8 @@
 #      read each image's digest from the registry.
 #   3. Point the migrate job at the new image and run it, waiting for it to finish. A failed
 #      migration stops the deploy before any service moves. Point the file-library-baseline
-#      job at it too, without running it: a person files the baseline (infra/gcp/README.md).
+#      and reindex-library jobs at it too, without running them: a person files the baseline
+#      and decides when the search index is rebuilt (infra/gcp/README.md).
 #   4. Move api, worker and web to the new images. `services update` changes the image and
 #      nothing else; Terraform owns every other setting.
 #   Steps 3 and 4 name each image by its digest, never by its tag, so the job and the three
@@ -149,6 +150,10 @@ jobs:
       - name: Baseline job image
         # Only the image moves; filing the baseline is a decision a person takes (infra/gcp/README.md).
         run: gcloud run jobs update file-library-baseline --region "$REGION" --image "$API_IMAGE" --quiet
+
+      - name: Reindex job image
+        # Only the image moves; a person runs a rebuild of the search index when one is needed (infra/gcp/README.md).
+        run: gcloud run jobs update reindex-library --region "$REGION" --image "$API_IMAGE" --quiet
 
       - name: Deploy api
         run: gcloud run services update api --region "$REGION" --image "$API_IMAGE" --quiet

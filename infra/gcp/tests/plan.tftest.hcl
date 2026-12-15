@@ -193,6 +193,12 @@ run "plan" {
     error_message = "The baseline job runs the baseline command on a database user signed in through IAM, and is never retried blind."
   }
 
+  assert {
+    condition = (google_cloud_run_v2_job.reindex_library.template[0].template[0].containers[0].args == tolist(["reindex-library"])
+    && google_cloud_run_v2_job.reindex_library.template[0].template[0].max_retries == 0)
+    error_message = "The reindex job runs the reindex command, and is never retried blind."
+  }
+
   # The source gateway (ADR 0077): the agents reach the app and nothing else, and the
   # worker is the only workload the proxy lets through to a regulator's site.
   assert {
