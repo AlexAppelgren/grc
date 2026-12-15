@@ -120,7 +120,7 @@ public sealed class Notifier(AppDb db, TimeProvider clock, ILogger<Notifier> log
         }
         db.Notifications.AddRange(rows);
         await db.SaveChangesAsync(ct);
-        log.LogInformation("notified {Kind} on {SubjectType} {SubjectId} to {Count} people", kind, subjectType, subjectId, rows.Count);
+        log.LogInformation("notified {Kind} on {SubjectType} {SubjectId} to {Count} people", LogSafe.OneLine(kind), LogSafe.OneLine(subjectType), subjectId, rows.Count);
         return rows;
     }
 

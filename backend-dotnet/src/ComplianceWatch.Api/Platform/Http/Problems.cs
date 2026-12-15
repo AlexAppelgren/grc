@@ -109,7 +109,7 @@ public static class Problems
             {
                 http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("ComplianceWatch.Errors")
                     .LogError("Unhandled {ExceptionType} on {Method} {Route}, request {RequestId}",
-                        error?.GetType().FullName, http.Request.Method, http.GetEndpoint()?.DisplayName, http.TraceIdentifier);
+                        error?.GetType().FullName, LogSafe.OneLine(http.Request.Method), http.GetEndpoint()?.DisplayName, LogSafe.OneLine(http.TraceIdentifier));
             }
             await Write(http, problem);
         }));

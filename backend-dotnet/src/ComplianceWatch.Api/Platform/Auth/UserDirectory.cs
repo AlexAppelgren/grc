@@ -195,7 +195,6 @@ public sealed class UserDirectory(AppDb db, Settings settings, SessionStore stor
 
     public async Task<IResult> Sessions(Caller caller, CancellationToken ct)
     {
-        if (caller.Kind != CallerKind.Person) return Results.Unauthorized();
         var now = clock.GetUtcNow().UtcDateTime;
         var rows = await db.UserSessions
             .Where(s => s.UserId == caller.UserId && s.RevokedAt == null && s.ExpiresAt > now)
@@ -211,7 +210,6 @@ public sealed class UserDirectory(AppDb db, Settings settings, SessionStore stor
     /// </summary>
     public async Task<IResult> Revoke(Caller caller, Auditor auditor, HttpContext http, Guid id, CancellationToken ct)
     {
-        if (caller.Kind != CallerKind.Person) return Results.Unauthorized();
         var now = clock.GetUtcNow().UtcDateTime;
         var changed = await db.UserSessions.Where(s => s.Id == id && s.UserId == caller.UserId && s.RevokedAt == null)
             .ExecuteUpdateAsync(u => u.SetProperty(s => s.RevokedAt, now).SetProperty(s => s.RevokedReason, "revoked"), ct);

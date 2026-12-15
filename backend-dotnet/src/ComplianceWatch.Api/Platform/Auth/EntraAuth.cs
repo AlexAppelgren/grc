@@ -179,14 +179,13 @@ public static class EntraAuth
             .WithSummary("Sign in with Entra ID")
             .WithDescription("Starts the Entra ID sign-in and returns the browser to `returnTo`, a path in the app, afterwards.");
 
-        group.MapGet("/step-up", (string? returnTo, Caller caller) =>
+        group.MapGet("/step-up", (string? returnTo) =>
             {
-                if (caller.Kind != CallerKind.Person) return Results.Unauthorized();
                 var props = new AuthenticationProperties { RedirectUri = LocalPath(settings, returnTo ?? "/step-up-done") };
                 props.Items[StepUpItem] = "1";
                 return Results.Challenge(props, [Oidc]);
             })
-            .Ungated(UngatedReason.Self)
+            .RequirePerson()
             .WithSummary("Confirm it is you")
             .WithDescription("Asks Entra ID to authenticate the signed-in person again under the step-up authentication context. A sensitive action then succeeds for STEP_UP_FRESHNESS_MINUTES.");
 
@@ -200,13 +199,13 @@ public static class EntraAuth
             .WithDescription("Ends this browser session. The Entra ID session of the person is not touched.");
 
         group.MapGet("/sessions", (Caller caller, UserDirectory directory, CancellationToken ct) => directory.Sessions(caller, ct))
-            .Ungated(UngatedReason.Self)
+            .RequirePerson()
             .WithSummary("List your sessions")
             .WithDescription("The caller's own live browser sessions, newest first, with where and when each was last used.");
 
         group.MapDelete("/sessions/{id:guid}", (Guid id, Caller caller, Auditor auditor, HttpContext http, UserDirectory directory, CancellationToken ct) =>
                 directory.Revoke(caller, auditor, http, id, ct))
-            .Ungated(UngatedReason.Self)
+            .RequirePerson()
             .WithSummary("End one of your sessions")
             .WithDescription("Revokes one of the caller's own sessions, with a security log row and an audit row. The next request from it answers 401. Errors: 404 `not_found` when the session is not the caller's or has already ended.");
     }

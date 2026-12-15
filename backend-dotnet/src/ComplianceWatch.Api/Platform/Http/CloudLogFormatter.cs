@@ -45,3 +45,14 @@ public sealed class CloudLogFormatter() : ConsoleFormatter(Name)
         _ => "DEFAULT",
     };
 }
+
+/// <summary>
+/// A value from a request, made safe to put in a log line: without line breaks, so it cannot
+/// start a line of its own where logs are read as text (the local console; Cloud Logging gets
+/// JSON, which escapes them anyway).
+/// </summary>
+public static class LogSafe
+{
+    public static string OneLine(string? value) =>
+        value is null ? "" : value.Replace("\r", "", StringComparison.Ordinal).Replace("\n", "", StringComparison.Ordinal);
+}

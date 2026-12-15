@@ -29,7 +29,7 @@ public static partial class Pipeline
                 http.Response.Headers["Server-Timing"] = string.Create(CultureInfo.InvariantCulture, $"app;dur={ms:F1}");
                 if (ms > settings.ApiBudgetMs && http.Request.Path.StartsWithSegments("/api"))
                     log.LogWarning("{Method} {Route} took {Ms:F0} ms, over the {Budget} ms budget",
-                        http.Request.Method, http.GetEndpoint()?.DisplayName, ms, settings.ApiBudgetMs);
+                        LogSafe.OneLine(http.Request.Method), http.GetEndpoint()?.DisplayName, ms, settings.ApiBudgetMs);
                 return Task.CompletedTask;
             });
             await next(http);
