@@ -20,10 +20,10 @@ const roles = [
 
 describe('presentMember', () => {
   it('shows the role labels from the rows as information pills, then the status', () => {
-    expect(presentMember({ status: 'invited', roles, platformStaff: false }, t).map((p) => [p.label, p.tone, p.order])).toEqual([
+    expect(presentMember({ status: 'deactivated', roles, platformStaff: false }, t).map((p) => [p.label, p.tone, p.order])).toEqual([
       ['Compliance officer', 'information', 10],
       ['Reader', 'information', 11],
-      ['Awaiting enrolment', 'warning', 50],
+      ['Deactivated', 'information', 50],
     ]);
   });
 

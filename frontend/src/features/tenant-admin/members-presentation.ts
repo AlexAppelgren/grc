@@ -19,10 +19,8 @@ function rolePills(roles: readonly { key: string; label: string }[]): PresentedP
   return roles.map((role, i) => ({ key: `role:${role.key}`, label: role.label, tone: 'information' as const, order: ORDER.roles + i }));
 }
 
-// Member status is a kind: invited needs attention, deactivated is a fact,
-// active shows nothing.
+// Member status is a kind: deactivated is a fact, active shows nothing.
 export const memberStatusTone: Record<MemberStatus, PillTone | null> = {
-  invited: 'warning',
   active: null,
   deactivated: 'information',
 };
@@ -36,8 +34,7 @@ export function presentMember(member: MemberFacts, t: Translate): PresentedPill[
   }
   const tone = memberStatusTone[member.status];
   if (tone !== null && tone !== undefined) {
-    const label = member.status === 'invited' ? t('admin.members.awaitingEnrolment') : t('admin.members.deactivated');
-    pills.push({ key: `status:${member.status}`, label, tone, order: ORDER.status });
+    pills.push({ key: `status:${member.status}`, label: t('admin.members.deactivated'), tone, order: ORDER.status });
   }
   return pills.sort(byOrder);
 }
