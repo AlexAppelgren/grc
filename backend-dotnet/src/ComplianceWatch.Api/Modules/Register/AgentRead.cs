@@ -54,6 +54,13 @@ public sealed class AgentRead(AppDb db, Caller caller, RegisterReading reading, 
         return new RegisterDecisionPage(await Decisions(ids, ct), readable.Count);
     }
 
+    /// <summary>The decisions on these obligations, by obligation: the ones the entry may read and somebody has decided.</summary>
+    public async Task<Dictionary<Guid, RegisterDecision>> For(IReadOnlyCollection<Guid> obligationIds, CancellationToken ct)
+    {
+        var readable = (await Readable(await RequireReach(ct), null, ct)).Select(r => r.Id).ToHashSet();
+        return (await Decisions([.. obligationIds.Where(readable.Contains)], ct)).ToDictionary(d => d.ObligationId);
+    }
+
     public async Task<RegisterDecision> Read(Guid obligationId, CancellationToken ct)
     {
         var readable = await Readable(await RequireReach(ct), obligationId, ct);

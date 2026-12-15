@@ -3,6 +3,7 @@ using ComplianceWatch.Platform.Http;
 using System.ComponentModel;
 using System.Text.Json.Serialization;
 using ComplianceWatch.Modules.Library;
+using ComplianceWatch.Modules.Register;
 
 namespace ComplianceWatch.Modules.Agents;
 
@@ -385,7 +386,8 @@ public sealed record WhatAppliesItem(
     [property: Description("Where it sits in its instrument.")] string RefLabel,
     [property: Description("Its title in the reader's language order, or null.")] LocalizedText? Title,
     [property: Description("Its instrument.")] ObligationInstrumentRef Instrument,
-    [property: Description("The version in force on `asOf`, or null.")] ObligationVersionRef? Version);
+    [property: Description("The version in force on `asOf`, or null.")] ObligationVersionRef? Version,
+    [property: Description("The organisation's own decision on this obligation, exactly as `GET /register-entries` answers it: applicability and its reason, compliance status and note, how the organisation reads the rule, owner and the rest. Null when the register is not read (see `registerRead`), when nobody has decided on it yet, and always for an obligation under a standard.")] RegisterDecision? Decision);
 
 [Description("One footprint term the description touches and the entry's scope leaves out.")]
 public sealed record WhatAppliesOutsideTerm(
@@ -412,6 +414,6 @@ public sealed record WhatAppliesAnswer(
     [property: Description("The summary slot.")] WhatAppliesSummary Summary,
     [property: Description("This page of the full list.")] IReadOnlyList<WhatAppliesItem> Items,
     [property: Description("How many obligations the whole list holds.")] int Total,
-    [property: Description("Whether the register could be read: `not_granted` (the principal holds no `tenant:read`), `tenant_reach_off` (tenant reach is off for the organisation or the entry) or `not_included` (it may read the register, which this answer does not carry: read the decisions from the register itself)."), AllowedValues("not_included", "tenant_reach_off", "not_granted")] string RegisterRead,
+    [property: Description("Whether `decision` carries the organisation's register: `included` when it does; `tenant_reach_off` when the principal holds `tenant:read` but tenant reach is off for the organisation or the entry; `not_granted` when the principal does not hold `tenant:read`."), AllowedValues("included", "tenant_reach_off", "not_granted")] string RegisterRead,
     [property: Description("How many of the organisation's private obligations are left out.")] int OwnRecordsLeftOut,
     [property: Description("What the description touches outside the scope.")] WhatAppliesOutsideScope OutsideScope);

@@ -298,7 +298,7 @@ public sealed class AgentsModule : IModule
             .WithDescription("A read that takes a body, for a principal of an agent access entry holding `library:read` (checked in the logic, since the scope gate refuses a write method from a read-only principal). " +
                              "Answers every shared obligation in the footprint and the entry's scope, ranked by how many of the description's words its library text holds and then by stable key, with the version in force today; " +
                              "the scope it was answered in; the footprint terms outside the scope the description touches (`outsideScope`, by label, no model); and a short AI-drafted summary on the first page, labelled, logged and counted against the monthly cap, " +
-                             "or the reason there is none. The description is never stored, logged or audited. " +
+                             "or the reason there is none. With `tenant:read` and tenant reach on, each obligation also carries the organisation's own decision on it (`registerRead` says whether). The description is never stored, logged or audited. " +
                              $"Errors: `description_required` (422); `description_too_long` (422); `permission_denied` (403) for any caller but an agent access principal with `library:read`; {PageErrors}; `unauthenticated` (401).");
 
         g.MapGet("/agent-access/{entryId:guid}", (Guid entryId, AccessLogic logic, CancellationToken ct) => logic.Get(entryId, ct))
