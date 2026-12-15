@@ -115,6 +115,7 @@ class RunState:
     model_version: str = ""
     finished: bool = False
     report: dict[str, Any] = field(default_factory=dict)  # scope-researcher: what the app reads back
+    flagged: dict[str, list[str]] = field(default_factory=dict)  # pages this run fetched that came back flagged
 
     def spend(self, what: str) -> None:
         """Count one unit of `what` (a key of SPENDS); refuse it once the definition's budget

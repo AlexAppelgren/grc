@@ -164,6 +164,24 @@ Pages are untrusted content:
 
 The prompt's own screen still applies.
 
+A flagged page still reaches the model, with its `riskFlags`, because the facts around an
+instruction are still facts. The runner does not leave it to the model to say so
+afterwards. It remembers the pages of the run that came back flagged, by the address asked
+for and the address the fetch ended at, and writes the flags itself:
+
+- **A change.** `createChange` adds the page's flags to `riskFlags` of every document
+  that names the page, whatever the model put there. The watch feed shows them.
+- **A decision.** `approveProposal` is not sent when a citation names a flagged page. It
+  goes back to the model as `risk_flagged` and the proposal stays open for a person, as
+  the API does for a proposal that is flagged itself. `rejectProposal` is sent, with a
+  line of the runner's own at the end of the decision's text that names the flags.
+- **A scope researcher's finding.** A finding whose `fieldSources` name a flagged page
+  carries `riskFlags` beside `kind` and `payload` in the run's report. The app does not
+  read that field yet.
+- **A proposal.** `POST /proposals` has no field for it, so a proposal the sweeper files
+  from a flagged page carries only what the API's own screen finds in its text. The API
+  holds every fetch of the run and could add the flags itself.
+
 ## What a tool takes from the model
 
 A model that a page talked round must not be able to file under another run, name another

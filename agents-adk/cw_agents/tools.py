@@ -5,6 +5,12 @@ An agent has no way to the internet. `fetch` asks the app's source gateway for t
 (POST /source-fetches) and waits for it; the app's worker, deterministic code with no model
 in it, is the only thing that goes out (docs/adr/0077).
 
+A page the gateway flagged still reaches the model, inside the untrusted marks and with its
+flags, because the facts around an instruction are still facts. The runner remembers which
+pages of the run were flagged and says so itself on what the agent then files, so a reviewer
+sees it whatever the model was talked into: on the page's document in a change, on a scope
+researcher's finding, and in a decision. An approval that cites a flagged page is not sent.
+
 Everything a tool takes from the model is checked here before it reaches a path or a
 body: ids must be UUIDs, list names plain keys, and a body holds only the fields the tool
 takes. The run a call is filed under and the model it names are the runner's to state: they
@@ -18,6 +24,7 @@ import re
 import time
 import uuid
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 from google.adk.tools import ToolContext
@@ -131,6 +138,20 @@ def _counters(given: Any) -> dict[str, int]:
     return {k: int(v) for k, v in given.items() if k in _STAT_FIELDS and type(v) in (int, float) and 0 <= v < 2**31}
 
 
+def _page(url: Any) -> str:
+    """An address as pages are matched: without its fragment, a closing slash or the case of its host."""
+    try:
+        parts = urlsplit(str(url).strip())
+    except ValueError:
+        return str(url)
+    return urlunsplit((parts.scheme.lower(), parts.netloc.lower(), parts.path.rstrip("/"), parts.query, ""))
+
+
+def _flags_on(state: Any, urls: Any) -> list[str]:
+    """The flags the source gateway put on any of these pages when this run fetched them."""
+    return sorted({flag for url in urls for flag in state.flagged.get(_page(url), ())})
+
+
 # ---- shared by every definition -------------------------------------------------------
 
 
@@ -167,6 +188,9 @@ async def fetch(url: str, tool_context: ToolContext) -> dict[str, Any]:
         # A page that writes the marks itself could pretend its text ends early.
         text = text.replace("<<<", "<").replace(">>>", ">")
         flags = sorted({*flags, "embedded_instructions"})
+    for address in (url, row["finalUrl"]) if flags else ():
+        if address:
+            state.flagged[_page(address)] = [str(flag) for flag in flags]
     return {
         "url": row["finalUrl"],
         "status": row["httpStatus"],
@@ -262,6 +286,12 @@ async def createChange(change: dict[str, Any], tool_context: ToolContext) -> Any
         return error.for_model()
     except BudgetSpent as spent:
         return _refusal(str(spent), "run_budget_exhausted")
+    # A page this run fetched flagged is flagged on its document, whatever the model wrote there.
+    documents = body.get("documents")
+    for document in documents if isinstance(documents, list) else []:
+        if isinstance(document, dict) and (found := _flags_on(state, [document.get("url")])):
+            given = document.get("riskFlags")
+            document["riskFlags"] = sorted({*found, *(given if isinstance(given, list) else [])}, key=str)
     return await _call("POST", "/changes", body={**body, "model": state.model, "agentRunId": state.run_id})
 
 
@@ -316,15 +346,20 @@ def _decision(tool_context: ToolContext, reasoning: str, citations: list[dict[st
     """The AgentDecision the API logs with every approval or rejection: the model, its
     version as Vertex AI reported it, the prompt's template and hash, and the citations."""
     state = run_of(tool_context.invocation_id)
+    given = citations if isinstance(citations, list) else []
+    cited = [{"label": str(c.get("label", ""))[:500], "url": str(c.get("url", ""))[:2000]} for c in given if isinstance(c, dict)][
+        :20
+    ]
+    output = str(reasoning)[:20000]
+    if flags := _flags_on(state, [c["url"] for c in cited]):
+        # The runner's own line, so whoever reads the decision sees what the model read.
+        marked = f"\n[runner] A cited page was flagged when it was fetched: {', '.join(flags)}."
+        output = output[: 20000 - len(marked)] + marked
     return {
         "model": state.model,
         "modelVersion": state.model_version or state.model,
-        "output": str(reasoning)[:20000],
-        "citations": [
-            {"label": str(c.get("label", ""))[:500], "url": str(c.get("url", ""))[:2000]}
-            for c in citations
-            if isinstance(c, dict)
-        ][:20],
+        "output": output,
+        "citations": cited,
         "promptHash": state.prompt_hash,
         "promptTemplate": state.prompt_template,
     }
@@ -341,6 +376,11 @@ async def approveProposal(
     definition filed. citations: at least one {label, url} public page. A correction is
     never sent: the API leaves a proposal that needs one to a person."""
     state = run_of(tool_context.invocation_id)
+    decision = _decision(tool_context, reasoning, citations)
+    if _flags_on(state, [c["url"] for c in decision["citations"]]):
+        # The API keeps a flagged proposal for a person (risk_flagged); so does the runner
+        # for an approval that rests on a flagged page.
+        return _refusal("a cited page was flagged when it was fetched; leave the proposal open for a person", "risk_flagged")
     try:
         pid = _uuid(proposalId, "proposalId")
         state.spend("approveProposal")
@@ -348,7 +388,7 @@ async def approveProposal(
         return error.for_model()
     except BudgetSpent as spent:
         return _refusal(str(spent), "run_budget_exhausted")
-    body = {"decision": _decision(tool_context, reasoning, citations), "note": str(note), "agentRunId": state.run_id}
+    body = {"decision": decision, "note": str(note), "agentRunId": state.run_id}
     return await _call("POST", f"/proposals/{pid}/approve", body=body)
 
 
@@ -389,7 +429,10 @@ def _propose(what: str, kind: str, payload: dict[str, Any], tool_context: ToolCo
     except BudgetSpent as spent:
         return _refusal(str(spent), "run_budget_exhausted")
     events = state.report.setdefault("proposals", [])
-    events.append({"kind": kind, "payload": payload})
+    sources = payload.get("fieldSources") if isinstance(payload, dict) else None
+    # The flags of the pages a finding names as its sources travel with the finding.
+    flags = _flags_on(state, sources.values()) if isinstance(sources, dict) else []
+    events.append({"kind": kind, "payload": payload, **({"riskFlags": flags} if flags else {})})
     return {"accepted": True, "event": len(events), "note": "the app validates and files it as the bank's proposal"}
 
 
