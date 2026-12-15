@@ -3882,7 +3882,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * See one member of your organisation
+         * @description One member, current or removed, with roles, teams, title and live sessions, as the list gives them. It changes nothing. Errors: `not_found` (404) for a person who was never a member.
+         */
+        get: operations["getMember"];
         put?: never;
         post?: never;
         delete?: never;
@@ -18796,6 +18800,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MembersPage"];
+                };
+            };
+        };
+    };
+    getMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemberOut"];
                 };
             };
         };

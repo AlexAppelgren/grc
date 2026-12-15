@@ -13,8 +13,8 @@ import type {
   TenantRole,
   TenantUpdate,
 } from '@/features/tenant-admin/types';
-import { everyPage } from '@/features/shared/pages';
 import { api, segment } from '@/shared/utils/api-client';
+import { problemStatus } from '@/shared/utils/problem';
 
 // Thin typed wrappers returning `.data` (playbook 6.1). Paths are the tenant
 // admin routes under /api/v1 (CHUNK1_BRIEF.md). Step-up is the api client's
@@ -39,12 +39,14 @@ export async function listMembers(query: PageQuery): Promise<Page<Member>> {
   return (await api.get<Page<Member>>(`${TENANT}/members`, { params: query })).data;
 }
 
-/**
- * One member by id, or null when nobody has that id. The API has no route for one
- * member, so this looks through every page of the list.
- */
-export async function findMember(userId: string): Promise<Member | null> {
-  return (await everyPage(listMembers)).items.find((member) => member.userId === userId) ?? null;
+/** One member by id, or null when nobody has that id. */
+export async function getMember(userId: string): Promise<Member | null> {
+  try {
+    return (await api.get<Member>(`${TENANT}/members/${segment(userId)}`)).data;
+  } catch (error) {
+    if (problemStatus(error) === 404) return null;
+    throw error;
+  }
 }
 
 export async function updateMember(userId: string, body: MemberUpdate): Promise<Member> {

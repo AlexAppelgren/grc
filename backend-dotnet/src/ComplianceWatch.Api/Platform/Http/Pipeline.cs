@@ -28,6 +28,9 @@ public static partial class Pipeline
                 var ms = clock.Elapsed.TotalMilliseconds;
                 http.Response.Headers["X-Request-ID"] = http.TraceIdentifier;
                 http.Response.Headers["Server-Timing"] = string.Create(CultureInfo.InvariantCulture, $"app;dur={ms:F1}");
+                // An API answer holds SEB's content: no browser or proxy keeps a copy unless the route said otherwise.
+                if (http.Request.Path.StartsWithSegments("/api") && !http.Response.Headers.ContainsKey("Cache-Control"))
+                    http.Response.Headers.CacheControl = "no-store";
                 if (ms > settings.ApiBudgetMs && http.Request.Path.StartsWithSegments("/api"))
                     log.LogWarning("{Method} {Route} took {Ms:F0} ms, over the {Budget} ms budget",
                         LogSafe.OneLine(http.Request.Method), http.GetEndpoint()?.DisplayName, ms, settings.ApiBudgetMs);

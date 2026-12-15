@@ -79,17 +79,11 @@ describe('tenant-admin hooks', () => {
     ]);
   });
 
-  it('one member: found by id past the first hundred, and null when nobody has the id', async () => {
-    const sent = installAdapter((s) => {
-      const offset = (s.params as { offset: number }).offset;
-      return { status: 200, data: { items: [{ userId: offset === 100 ? 'u-late' : 'u-early' }], total: 101 } };
-    });
+  it('one member: read by id, and null when nobody has the id', async () => {
+    const sent = installAdapter((s) => (s.path.endsWith('/u-late') ? { status: 200, data: { userId: 'u-late' } } : { status: 404, data: { code: 'not_found' } }));
     const { wrapper } = queryWrapper();
     expect(await settled(renderHook(() => useMember('u-late'), { wrapper }))).toEqual({ userId: 'u-late' });
-    expect(sent.map((s) => s.params)).toEqual([
-      { limit: 100, offset: 0 },
-      { limit: 100, offset: 100 },
-    ]);
+    expect(sent.map((s) => s.path)).toEqual(['/api/v1/tenant/members/u-late']);
     const nobody = renderHook(() => useMember('u-nobody'), { wrapper });
     await waitFor(() => expect(nobody.result.current.isSuccess).toBe(true));
     expect(nobody.result.current.data).toBeNull();

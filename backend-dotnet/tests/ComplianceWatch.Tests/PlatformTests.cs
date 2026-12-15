@@ -105,6 +105,25 @@ public sealed class PlatformTests(TestApp app)
         Assert.DoesNotContain("Board minutes", string.Concat(lines.Written) + body, StringComparison.Ordinal);
     }
 
+    /// <summary>Frontend finding 5: an API answer is never kept by a browser or a proxy, whether it is a record, a refusal or nothing found.</summary>
+    [Fact]
+    public async Task Every_API_answer_says_no_store()
+    {
+        var person = await app.Person("reader");
+        using var client = app.CreateClient();
+        using var anonymous = await client.GetAsync("/api/v1/me", Ct);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        Assert.Equal("no-store", anonymous.Headers.CacheControl?.ToString());
+
+        client.DefaultRequestHeaders.Add(TestSignIn.UserHeader, person.Id.ToString());
+        using var me = await client.GetAsync("/api/v1/me", Ct);
+        Assert.Equal(HttpStatusCode.OK, me.StatusCode);
+        Assert.Equal("no-store", me.Headers.CacheControl?.ToString());
+        using var missing = await client.GetAsync($"/api/v1/obligations/{Guid.NewGuid()}", Ct);
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+        Assert.Equal("no-store", missing.Headers.CacheControl?.ToString());
+    }
+
     /// <summary>Quality finding 24: stored JSON that does not parse is our error, never the caller's bad request.</summary>
     [Fact]
     public void A_JSON_error_that_did_not_come_from_reading_the_request_is_an_internal_error()

@@ -69,9 +69,9 @@ export function useMembers(offset: number): UseQueryResult<Page<Member>> {
   return useQuery({ queryKey: adminKeys.membersPage(offset), queryFn: () => admin.listMembers({ limit: MEMBERS_PAGE, offset }), placeholderData: (previous) => previous });
 }
 
-/** One member wherever they sit in the list; null when nobody has that id. */
+/** One member by id; null when nobody has that id. */
 export function useMember(userId: string): UseQueryResult<Member | null> {
-  return useQuery({ queryKey: adminKeys.member(userId), queryFn: () => admin.findMember(userId) });
+  return useQuery({ queryKey: adminKeys.member(userId), queryFn: () => admin.getMember(userId) });
 }
 
 function useInvalidateMembers(): () => Promise<void> {

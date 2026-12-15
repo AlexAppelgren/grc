@@ -119,6 +119,12 @@ public sealed class OrganisationTests(TestApp app)
         Assert.Equal(HttpStatusCode.OK, (await officer.Client.PatchAsJsonAsync("/api/v1/tenant/workflow", new { triageTargetHours = 48 }, Ct)).StatusCode);
         var admin = await app.Person("admin");
         Assert.Equal(HttpStatusCode.OK, (await admin.Client.GetAsync("/api/v1/tenant/members", Ct)).StatusCode);
+        // One member is read by id, behind the same permission; a person who was never a member is not found.
+        Assert.Equal(HttpStatusCode.Forbidden, (await officer.Client.GetAsync($"/api/v1/tenant/members/{admin.Id}", Ct)).StatusCode);
+        var one = await admin.Client.GetFromJsonAsync<JsonElement>($"/api/v1/tenant/members/{officer.Id}", Ct);
+        Assert.Equal(officer.Id, one.GetProperty("userId").GetGuid());
+        Assert.Contains("compliance_officer", one.GetProperty("roles").EnumerateArray().Select(r => r.GetProperty("key").GetString()));
+        Assert.Equal("not_found", await Code(await admin.Client.GetAsync($"/api/v1/tenant/members/{Guid.NewGuid()}", Ct)));
         Assert.Equal(HttpStatusCode.OK, (await officer.Client.GetAsync("/api/v1/reference/permissions", Ct)).StatusCode);
     }
 

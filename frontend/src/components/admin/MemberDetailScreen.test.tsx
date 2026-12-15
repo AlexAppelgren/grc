@@ -57,14 +57,12 @@ const stillOwns = {
 const role = (key: string, label: string, isSystem: boolean) => ({ key, kind: null, label, labels: { en: label }, usageNote: '', permissions: [], isSystem, active: true });
 let roleList: unknown[] = [];
 
-const MEMBERS = '/api/v1/tenant/members';
-
 function server(
   write: (sent: Sent) => { status: number; data?: unknown } = () => ({ status: 204 }),
-  members: (sent: Sent) => { status: number; data?: unknown } = () => ({ status: 200, data: { items: [gustav], total: 1 } }),
+  member: (sent: Sent) => { status: number; data?: unknown } = () => ({ status: 200, data: gustav }),
 ): Sent[] {
   return installAdapter((sent) => {
-    if (sent.path === MEMBERS) return members(sent);
+    if (sent.path === MEMBER && sent.method === 'get') return member(sent);
     if (sent.path === `${MEMBER}/sessions`) return { status: 200, data: [] };
     if (sent.path === `${MEMBER}/open-work`) return { status: 200, data: openWork };
     if (sent.path === '/api/v1/tenant/roles') return { status: 200, data: roleList };
@@ -98,17 +96,10 @@ beforeEach(() => {
 });
 
 describe('reading one member', () => {
-  it('opens the hundred-and-first member, who is not on the first page of the list', async () => {
-    const sent = server(undefined, (s) => {
-      const offset = (s.params as { offset: number }).offset;
-      const items = offset === 0 ? Array.from({ length: 100 }, (_, i) => ({ ...gustav, userId: `u${i}`, name: `Member ${i}` })) : [gustav];
-      return { status: 200, data: { items, total: 101 } };
-    });
+  it('reads the member by id and never the list', async () => {
+    const sent = server();
     await renderScreen();
-    expect(sent.filter((s) => s.path === MEMBERS).map((s) => s.params)).toEqual([
-      { limit: 100, offset: 0 },
-      { limit: 100, offset: 100 },
-    ]);
+    expect(sent.filter((s) => s.path.startsWith('/api/v1/tenant/members') && !s.path.includes('/sessions')).map((s) => s.path)).toEqual([MEMBER]);
   });
 
   it('says not found for an id nobody has', async () => {

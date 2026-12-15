@@ -116,6 +116,12 @@ public sealed class MembersLogic(AppDb db, Caller caller, Auditor auditor, Sessi
         return new MembersPage(items, await query.CountAsync(ct));
     }
 
+    public async Task<MemberOut> Get(Guid userId, CancellationToken ct)
+    {
+        if (!await db.Memberships.AnyAsync(m => m.UserId == userId, ct)) throw Problems.NotFound();
+        return await Out(userId, await Labels.Order(db, caller.UserId, ct), ct);
+    }
+
     public async Task<MemberOut> Update(Guid userId, MemberPatch body, Guid? stepUpEventId, CancellationToken ct)
     {
         var membership = await Current(userId, ct);

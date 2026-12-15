@@ -99,6 +99,13 @@ public sealed class OrganisationModule : IModule
             .WithSummary("See the members of your organisation")
             .WithDescription("Every member, current and removed, in the order they first signed in, with roles, teams, title and live sessions. It changes nothing.");
 
+        tenant.MapGet("/members/{userId:guid}", (Guid userId, MembersLogic logic, CancellationToken ct) => logic.Get(userId, ct))
+            .RequirePermission(P.MembersManage)
+            .WithTags("Identity")
+            .WithName("getMember")
+            .WithSummary("See one member of your organisation")
+            .WithDescription("One member, current or removed, with roles, teams, title and live sessions, as the list gives them. It changes nothing. Errors: `not_found` (404) for a person who was never a member.");
+
         tenant.MapPatch("/members/{userId:guid}", (Guid userId, MemberPatch body, HttpContext http, MembersLogic logic, CancellationToken ct) =>
                 logic.Update(userId, body, body.RoleKeys is null ? null : Gates.EnforceStepUp(http), ct))
             .RequirePermission(P.MembersManage)
