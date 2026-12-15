@@ -348,6 +348,44 @@ run "plan" {
     && !contains(split(",", local.env.worker.FETCH_ALLOWED_HOSTS), "euclid.eba.europa.eu"))
     error_message = "The API's subnet reaches no register, and the registers that are not regulator sites are not on the source gateway's list, so no agent can ask for them."
   }
+
+  assert {
+    condition = (google_compute_firewall.run_deny_private.direction == "EGRESS"
+      && google_compute_firewall.run_deny_private.source_ranges == toset([var.run_subnet_cidr, var.worker_subnet_cidr])
+      && google_compute_firewall.run_deny_private.destination_ranges == toset(["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"])
+      && one(google_compute_firewall.run_deny_private.deny).protocol == "all"
+    && one(google_compute_firewall.run_deny_private.deny).ports == null)
+    error_message = "The Cloud Run subnets are denied every private address, on every protocol and port."
+  }
+
+  assert {
+    condition = (google_compute_firewall.run_allow_proxy.destination_ranges == toset(["10.20.2.3/32"])
+      && length(google_compute_firewall.run_allow_proxy.allow) == 1
+      && one(google_compute_firewall.run_allow_proxy.allow).protocol == "tcp"
+      && one(google_compute_firewall.run_allow_proxy.allow).ports == tolist(["8888"])
+    && google_compute_firewall.run_allow_proxy.priority < google_compute_firewall.run_deny_private.priority)
+    error_message = "The Cloud Run subnets reach the egress proxy's one address on its one port."
+  }
+
+  assert {
+    condition = (google_compute_firewall.run_allow_database.destination_ranges == toset([var.private_services_cidr])
+      && length(google_compute_firewall.run_allow_database.allow) == 1
+      && one(google_compute_firewall.run_allow_database.allow).protocol == "tcp"
+      && one(google_compute_firewall.run_allow_database.allow).ports == tolist(["5432"])
+    && google_compute_firewall.run_allow_database.priority < google_compute_firewall.run_deny_private.priority)
+    error_message = "The Cloud Run subnets reach the database's range on PostgreSQL's port only."
+  }
+
+  assert {
+    condition     = length(google_compute_firewall.worker_allow_smtp) == 0
+    error_message = "With no mail relay named, no rule opens SEB's network to the worker."
+  }
+
+  assert {
+    condition = alltrue([for r in [google_compute_firewall.run_allow_proxy, google_compute_firewall.run_allow_database] :
+    r.direction == "EGRESS" && r.source_ranges == toset([var.run_subnet_cidr, var.worker_subnet_cidr])])
+    error_message = "The allow rules are egress rules for the Cloud Run subnets, and name no other source."
+  }
 }
 
 run "pgaudit_never_records_data_statements" {
@@ -430,4 +468,38 @@ run "register_hosts_are_plain_host_names" {
   }
 
   expect_failures = [var.register_hosts]
+}
+
+run "only_the_worker_reaches_the_mail_relay" {
+  command = plan
+
+  variables {
+    smtp_relay_cidrs     = ["10.1.2.3/32"]
+    smtp_port            = 587
+    private_ranges_extra = ["100.64.0.0/10"]
+  }
+
+  assert {
+    condition = (google_compute_firewall.worker_allow_smtp[0].direction == "EGRESS"
+      && google_compute_firewall.worker_allow_smtp[0].source_ranges == toset([var.worker_subnet_cidr])
+      && google_compute_firewall.worker_allow_smtp[0].destination_ranges == toset(["10.1.2.3/32"])
+      && one(google_compute_firewall.worker_allow_smtp[0].allow).protocol == "tcp"
+    && one(google_compute_firewall.worker_allow_smtp[0].allow).ports == tolist(["587"]))
+    error_message = "Only the worker's subnet reaches the mail relay, on the relay's port."
+  }
+
+  assert {
+    condition     = google_compute_firewall.run_deny_private.destination_ranges == toset(["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10"])
+    error_message = "Extra ranges add to the three private ranges and never replace them."
+  }
+}
+
+run "mail_relay_is_a_few_addresses_not_a_network" {
+  command = plan
+
+  variables {
+    smtp_relay_cidrs = ["10.0.0.0/8"]
+  }
+
+  expect_failures = [var.smtp_relay_cidrs]
 }

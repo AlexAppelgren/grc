@@ -79,6 +79,15 @@ Internet egress: Secure Web Proxy (explicit, host allowlists) and its own Cloud 
     for those hosts. The calls reach the proxy because .NET's `HttpClient` reads
     `HTTPS_PROXY`; the app should name `EGRESS_PROXY_URL` on that client outright, as the
     fetcher does (see "Known gaps").
+- **The Cloud Run subnets reach three things on private addresses.** A firewall rule
+  denies the API's and the worker's subnets every private range (10.0.0.0/8,
+  172.16.0.0/12, 192.168.0.0/16, and what `private_ranges_extra` adds). Rules above it
+  allow the egress proxy's address on its port, the database's range on 5432 and, for the
+  worker's subnet only, SEB's mail relay (`smtp_relay_cidrs`, `smtp_port`). Mail is not
+  sent until SEB names the relay's addresses there. The deny does not name 0.0.0.0/0:
+  Private Google Access uses Google's public addresses, and no other public address can
+  be reached without the proxy. Firewall rule logging does not work for Direct VPC
+  egress, so the subnets' flow logs are the record.
 - **The agents run in `agent_region`** (default europe-west4) because Agent Runtime is not
   offered in europe-north1 or europe-north2. Their model calls go to the EU multi-region
   Gemini endpoint.
@@ -238,6 +247,12 @@ and step-up are Entra ID's, with SEB's Conditional Access in front.
   prints.
 - **scope-researcher's report.** The worker has to read the final `{"cwRunReport": …}`
   event and file its proposals as the bank's own (`agents-adk/README.md`).
+- **VPC Service Controls.** Private Google Access lets the services call every Google
+  API, not only the ones the app uses, and their IAM roles are the only limit. A service
+  perimeter around the project, with the APIs the app uses as its restricted services,
+  closes that. It is not built here: a perimeter belongs to SEB's organisation and its
+  access policy, it needs an ingress rule for the deploy workflow's identity and for
+  Agent Runtime, and it cannot be tried without the organisation.
 - **Log severity.** The backend writes one JSON line per entry with `severity` and
   `message` (`Platform/Http/CloudLogFormatter.cs`), so Cloud Logging files each line at its
   level and log-based alerts can match `severity>=ERROR`. An exception is written as its type

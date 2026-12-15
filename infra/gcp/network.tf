@@ -146,6 +146,76 @@ resource "google_compute_firewall" "agents_deny" {
   }
 }
 
+# The Cloud Run subnets (the API, the web server, the jobs and the worker) reach three
+# things on private addresses and nothing else there: the egress proxy, the database and,
+# for the worker, SEB's mail relay. Without these rules the implied "allow egress" rule
+# let a process that was taken over reach every private address SEB routes to this VPC.
+#
+# The deny names private ranges and not 0.0.0.0/0, because Private Google Access reaches
+# Google's APIs on Google's public addresses, and no other public address is reachable:
+# the VPC has no NAT but the proxy's own. Which Google APIs they may call is a matter for
+# VPC Service Controls (README.md, "Known gaps").
+#
+# No log_config: firewall rule logging does not work for Cloud Run's Direct VPC egress
+# (VERIFICATION.md). The subnets' flow logs record the traffic.
+locals {
+  cloud_run_ranges = [var.run_subnet_cidr, var.worker_subnet_cidr]
+  private_ranges   = concat(["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"], var.private_ranges_extra)
+}
+
+resource "google_compute_firewall" "run_allow_proxy" {
+  name               = "cw-run-allow-egress-proxy"
+  network            = google_compute_network.vpc.id
+  direction          = "EGRESS"
+  priority           = 1000
+  source_ranges      = local.cloud_run_ranges
+  destination_ranges = ["${google_compute_address.egress_proxy.address}/32"]
+  allow {
+    protocol = "tcp"
+    ports    = [tostring(local.egress_proxy_port)]
+  }
+}
+
+resource "google_compute_firewall" "run_allow_database" {
+  name               = "cw-run-allow-database"
+  network            = google_compute_network.vpc.id
+  direction          = "EGRESS"
+  priority           = 1000
+  source_ranges      = local.cloud_run_ranges
+  destination_ranges = [var.private_services_cidr]
+  allow {
+    protocol = "tcp"
+    ports    = ["5432"]
+  }
+}
+
+# Only the worker sends mail (its outbox handlers and its scheduled jobs).
+resource "google_compute_firewall" "worker_allow_smtp" {
+  count              = length(var.smtp_relay_cidrs) > 0 ? 1 : 0
+  name               = "cw-worker-allow-smtp"
+  network            = google_compute_network.vpc.id
+  direction          = "EGRESS"
+  priority           = 1000
+  source_ranges      = [var.worker_subnet_cidr]
+  destination_ranges = var.smtp_relay_cidrs
+  allow {
+    protocol = "tcp"
+    ports    = [tostring(var.smtp_port)]
+  }
+}
+
+resource "google_compute_firewall" "run_deny_private" {
+  name               = "cw-run-deny-private"
+  network            = google_compute_network.vpc.id
+  direction          = "EGRESS"
+  priority           = 65000
+  source_ranges      = local.cloud_run_ranges
+  destination_ranges = local.private_ranges
+  deny {
+    protocol = "all"
+  }
+}
+
 # The app host resolves, inside this VPC and for the agents (DNS peering), to the internal
 # load balancer. SEB's own DNS forwards or mirrors it for people (README.md).
 resource "google_dns_managed_zone" "app" {

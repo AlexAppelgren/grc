@@ -97,6 +97,16 @@ variable "smtp_host" {
   default     = ""
 }
 
+variable "smtp_relay_cidrs" {
+  description = "The addresses of SEB's SMTP relay, as CIDR ranges (a single address is a /32). The firewall lets the worker's subnet reach them on smtp_port and nothing else in SEB's network. Empty until SEB names the relay; the worker then cannot send mail."
+  type        = list(string)
+  default     = []
+  validation {
+    condition     = alltrue([for r in var.smtp_relay_cidrs : can(cidrhost(r, 0)) && tonumber(split("/", r)[1]) >= 24])
+    error_message = "Each entry of smtp_relay_cidrs is an IPv4 range of /24 or smaller, such as 10.1.2.3/32: a wider range would open more of SEB's network than a mail relay needs."
+  }
+}
+
 variable "smtp_port" {
   description = "The SMTP relay's port."
   type        = number
@@ -179,6 +189,16 @@ variable "private_services_cidr" {
   description = "The range reserved for Cloud SQL's private IP (private services access)."
   type        = string
   default     = "10.20.16.0/20"
+}
+
+variable "private_ranges_extra" {
+  description = "Ranges of SEB's own network outside 10.0.0.0/8, 172.16.0.0/12 and 192.168.0.0/16 that the Cloud Run subnets must not reach either. The three private ranges are always denied; this list only adds to them."
+  type        = list(string)
+  default     = []
+  validation {
+    condition     = alltrue([for r in var.private_ranges_extra : can(cidrhost(r, 0))])
+    error_message = "Each entry of private_ranges_extra is an IPv4 range in CIDR form, such as 100.64.0.0/10."
+  }
 }
 
 variable "regulator_hosts" {
