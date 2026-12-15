@@ -1,0 +1,215 @@
+{
+  "_about": "The people seed-e2e writes, each under a fixed id and Entra object id (frontend/tests/e2e/support/start-backend-seb.sh). One per system role, the two library editors and the platform admin, the people the seeded work names, and a deactivated member. The people of the SEB journeys (frontend/tests/e2e/support/entra.ts, SEB_PEOPLE) sign in with the same object ids, so their work is waiting for them; a person with no app role or from another tenant is never seeded.",
+  "logins": [
+    {
+      "key": "admin",
+      "id": "5eb0e2e0-0000-4000-8000-000000000101",
+      "oid": "0b1c7a52-5d0e-4f43-9a0e-1f6a3c2b9d01",
+      "email": "sara.lindqvist@seb.test",
+      "name": "Sara Lindqvist",
+      "title": "Administrator",
+      "roles": [
+        "admin"
+      ],
+      "platformRoles": [],
+      "locale": "en"
+    },
+    {
+      "key": "compliance_officer",
+      "id": "5eb0e2e0-0000-4000-8000-000000000102",
+      "oid": "0b1c7a52-5d0e-4f43-9a0e-1f6a3c2b9d02",
+      "email": "erik.johansson@seb.test",
+      "name": "Erik Johansson",
+      "title": "Compliance officer",
+      "roles": [
+        "compliance_officer"
+      ],
+      "platformRoles": [],
+      "locale": "en"
+    },
+    {
+      "key": "owner",
+      "id": "5eb0e2e0-0000-4000-8000-000000000103",
+      "oid": "5eb0e2e0-0000-4000-8000-000000000203",
+      "email": "owner@seb.test",
+      "name": "Johan Berg",
+      "title": "Obligation owner, digital investing",
+      "roles": [
+        "owner"
+      ],
+      "platformRoles": [],
+      "locale": "en"
+    },
+    {
+      "key": "approver",
+      "id": "5eb0e2e0-0000-4000-8000-000000000104",
+      "oid": "5eb0e2e0-0000-4000-8000-000000000204",
+      "email": "approver@seb.test",
+      "name": "Maria Ek",
+      "title": "Approver, head of compliance",
+      "roles": [
+        "approver"
+      ],
+      "platformRoles": [],
+      "locale": "en"
+    },
+    {
+      "key": "contributor",
+      "id": "5eb0e2e0-0000-4000-8000-000000000105",
+      "oid": "5eb0e2e0-0000-4000-8000-000000000205",
+      "email": "contributor@seb.test",
+      "name": "Karin Nyström",
+      "title": "Product specialist",
+      "roles": [
+        "contributor"
+      ],
+      "platformRoles": [],
+      "locale": "en"
+    },
+    {
+      "key": "reader",
+      "id": "5eb0e2e0-0000-4000-8000-000000000106",
+      "oid": "0b1c7a52-5d0e-4f43-9a0e-1f6a3c2b9d03",
+      "email": "oskar.lund@seb.test",
+      "name": "Oskar Lund",
+      "title": "Legal counsel",
+      "roles": [
+        "reader"
+      ],
+      "platformRoles": [],
+      "locale": "en"
+    },
+    {
+      "key": "auditor",
+      "id": "5eb0e2e0-0000-4000-8000-000000000107",
+      "oid": "5eb0e2e0-0000-4000-8000-000000000207",
+      "email": "auditor@seb.test",
+      "name": "Elin Sandberg",
+      "title": "Internal audit",
+      "roles": [
+        "auditor"
+      ],
+      "platformRoles": [],
+      "locale": "en"
+    },
+    {
+      "key": "editor",
+      "id": "5eb0e2e0-0000-4000-8000-00000000010a",
+      "oid": "5eb0e2e0-0000-4000-8000-00000000020a",
+      "email": "editor@seb.test",
+      "name": "Ida Holm",
+      "title": "Library editor",
+      "roles": [],
+      "platformRoles": [
+        "library_editor"
+      ],
+      "locale": "en"
+    },
+    {
+      "key": "platform",
+      "id": "5eb0e2e0-0000-4000-8000-00000000010b",
+      "oid": "5eb0e2e0-0000-4000-8000-00000000020b",
+      "email": "platform@seb.test",
+      "name": "Per Ström",
+      "title": "Platform administrator",
+      "roles": [],
+      "platformRoles": [
+        "platform_admin"
+      ],
+      "locale": "en"
+    },
+    {
+      "key": "editor2",
+      "id": "5eb0e2e0-0000-4000-8000-00000000010d",
+      "oid": "5eb0e2e0-0000-4000-8000-00000000020d",
+      "email": "editor2@seb.test",
+      "name": "Kari Nygaard",
+      "title": "Library editor",
+      "roles": [],
+      "platformRoles": [
+        "library_editor"
+      ],
+      "locale": "en"
+    },
+    {
+      "key": "reader_sv",
+      "id": "5eb0e2e0-0000-4000-8000-00000000010f",
+      "oid": "5eb0e2e0-0000-4000-8000-00000000020f",
+      "email": "reader-sv@seb.test",
+      "name": "Astrid Sundqvist",
+      "title": "Legal counsel",
+      "roles": [
+        "reader"
+      ],
+      "platformRoles": [],
+      "locale": "sv"
+    },
+    {
+      "key": "head",
+      "id": "5eb0e2e0-0000-4000-8000-000000000112",
+      "oid": "5eb0e2e0-0000-4000-8000-000000000212",
+      "email": "head@seb.test",
+      "name": "Karin Ek",
+      "title": "Head of Retail Banking",
+      "roles": [
+        "owner"
+      ],
+      "platformRoles": [],
+      "locale": "en"
+    },
+    {
+      "key": "leaver",
+      "id": "5eb0e2e0-0000-4000-8000-000000000114",
+      "oid": "5eb0e2e0-0000-4000-8000-000000000214",
+      "email": "leaver@seb.test",
+      "name": "Gustav Sjöberg",
+      "title": "Obligation owner, savings",
+      "roles": [
+        "owner"
+      ],
+      "platformRoles": [],
+      "locale": "en"
+    },
+    {
+      "key": "owner_approver",
+      "id": "5eb0e2e0-0000-4000-8000-000000000117",
+      "oid": "5eb0e2e0-0000-4000-8000-000000000217",
+      "email": "owner-approver@seb.test",
+      "name": "Emma Lindberg",
+      "title": "Obligation owner and approver, payments",
+      "roles": [
+        "owner",
+        "approver"
+      ],
+      "platformRoles": [],
+      "locale": "en"
+    },
+    {
+      "key": "sv_member",
+      "id": "5eb0e2e0-0000-4000-8000-000000000118",
+      "oid": "5eb0e2e0-0000-4000-8000-000000000218",
+      "email": "sv-member@seb.test",
+      "name": "Ingrid Bergström",
+      "title": "Obligation owner, pensions",
+      "roles": [
+        "owner"
+      ],
+      "platformRoles": [],
+      "locale": "sv"
+    },
+    {
+      "key": "deactivated",
+      "id": "5eb0e2e0-0000-4000-8000-00000000012a",
+      "oid": "0b1c7a52-5d0e-4f43-9a0e-1f6a3c2b9d05",
+      "email": "lars.wikstrom@seb.test",
+      "name": "Lars Wikström",
+      "title": "Product specialist, payments",
+      "roles": [
+        "contributor"
+      ],
+      "platformRoles": [],
+      "locale": "en",
+      "deactivated": true
+    }
+  ]
+}

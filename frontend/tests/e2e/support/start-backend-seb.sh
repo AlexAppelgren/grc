@@ -1,0 +1,141 @@
+#!/usr/bin/env bash
+# Boots the SEB edition's backend for E2E (CLAUDE.md section 11, docs/seb/SPEC.md section 12
+# step 4), the way start-backend.sh boots Django's: Playwright's webServer runs it for the
+# @seb journeys (E2E_SEB_STACK=1) and waits for /health/ on E2E_BACKEND_PORT.
+#
+#   1. Builds the .NET API (one image: api, worker, migrate, seed-e2e) in Release.
+#   2. Drops and recreates the throwaway database as cw_migrator (roles from infra/db/init.sql)
+#      and applies backend-dotnet/db/migrations with `migrate`, which proves they apply from zero.
+#   3. Seeds it with `seed-e2e` as cw_migrator (backend-dotnet/src/ComplianceWatch.Api/Seed/).
+#   4. Starts the test identity provider that plays Entra ID: navikt's mock-oauth2-server in
+#      Docker, pinned by digest, with its interactive login page, where support/entra.ts
+#      types each person's claims. It listens on 127.0.0.1, a different site from the app on
+#      localhost, so the sign-in and step-up return cross-site, as Entra ID's do.
+#   5. Starts the worker and the API as cw_app with E2E_MODE and the mock adapters. The API
+#      trusts the test provider through ENTRA_AUTHORITY, which the API refuses without
+#      E2E_MODE and in production.
+#
+# The identity provider and the worker stop with this script (trap below).
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$HERE/../../../.." && pwd)"
+DOTNET_PROJECT="$ROOT/backend-dotnet/src/ComplianceWatch.Api"
+PORT="${E2E_BACKEND_PORT:-8000}"
+IDP_PORT="${E2E_IDP_PORT:-$((PORT + 1))}"
+WORKER_PORT="$((PORT + 2))"
+E2E_DB="${E2E_DATABASE_NAME:-compliance_watch_seb_e2e}"
+# mock-oauth2-server 8.1.0, the newest release on 2026-12-15 (ghcr.io/navikt/mock-oauth2-server).
+IDP_IMAGE="ghcr.io/navikt/mock-oauth2-server:8.1.0@sha256:67da92438a93d4a79d5b7104c3bca6c150a12c21d8f5de154269bec741a2d531"
+IDP_CONTAINER="cw-e2e-idp-$IDP_PORT"
+
+if [ -x "$HOME/.dotnet/dotnet" ]; then
+  export DOTNET_ROOT="${DOTNET_ROOT:-$HOME/.dotnet}"
+  DOTNET="$HOME/.dotnet/dotnet"
+else
+  DOTNET="$(command -v dotnet || true)"
+fi
+if [ -z "$DOTNET" ]; then
+  echo "start-backend-seb: no .NET SDK (dotnet) on PATH or in ~/.dotnet. Install the SDK named in backend-dotnet/global.json." >&2
+  exit 1
+fi
+for tool in docker psql curl; do
+  if ! command -v "$tool" >/dev/null 2>&1; then
+    echo "start-backend-seb: '$tool' is missing; the SEB stack needs it." >&2
+    exit 1
+  fi
+done
+export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+
+# Same defaults as the Django stack and backend-dotnet's tests.
+APP_URL="${DATABASE_URL:-postgres://cw_app:cw-app-dev-only@localhost:5432/compliance_watch}"
+MIGRATOR_URL="${MIGRATOR_DATABASE_URL:-postgres://cw_migrator:cw-migrator-dev-only@localhost:5432/compliance_watch}"
+APP_E2E_URL="${APP_URL%/*}/$E2E_DB"
+MIGRATOR_E2E_URL="${MIGRATOR_URL%/*}/$E2E_DB"
+
+OUT="${TMPDIR:-/tmp}/cw-seb-e2e-$PORT"
+mkdir -p "$OUT"
+WORKER_LOG="${E2E_WORKER_LOG:-$ROOT/frontend/test-results/e2e-worker-seb.log}"
+LOGS="$(dirname "$WORKER_LOG")"
+mkdir -p "$LOGS"
+
+echo "start-backend-seb: building the .NET API"
+"$DOTNET" build "$DOTNET_PROJECT" -c Release -v q -nologo -o "$OUT/api" >"$LOGS/seb-build.log" 2>&1 || {
+  cat "$LOGS/seb-build.log" >&2
+  exit 1
+}
+API_DLL="$OUT/api/ComplianceWatch.Api.dll"
+
+echo "start-backend-seb: recreating $E2E_DB (as cw_migrator)"
+psql "${MIGRATOR_URL%/*}/postgres" -v ON_ERROR_STOP=1 -q \
+  -c "DROP DATABASE IF EXISTS $E2E_DB WITH (FORCE)" \
+  -c "CREATE DATABASE $E2E_DB OWNER cw_migrator"
+
+export CW_ENVIRONMENT=test
+# Warnings and errors only: the request and SQL lines would bury Playwright's own output.
+export Logging__LogLevel__Default=Warning
+export E2E_MODE=1
+export MOCK_ADAPTERS=1
+export DATABASE_URL="$APP_E2E_URL"
+export MIGRATOR_DATABASE_URL="$MIGRATOR_E2E_URL"
+export APP_BASE_URL="${APP_BASE_URL:-http://localhost:3000}"
+export LOCAL_STORAGE_PATH="$OUT/files"
+mkdir -p "$LOCAL_STORAGE_PATH"
+
+echo "start-backend-seb: migrating from zero (as cw_migrator)"
+"$DOTNET" "$API_DLL" migrate
+
+# The seed and the journeys anchor to the organisation's local day; the seed refuses a run of
+# E2E_RUN_MINUTES that would cross local midnight.
+echo "start-backend-seb: seeding seed-e2e (as cw_migrator)"
+"$DOTNET" "$API_DLL" seed-e2e --run-minutes "${E2E_RUN_MINUTES:-30}"
+
+# Entra ID as the API sees it: the journeys' tenant and step-up context (support/entra-tenant.ts,
+# handed over by playwright.config.ts), any client id and secret (the test provider accepts
+# every client), and the provider's issuer in place of Entra ID's.
+export ENTRA_TENANT_ID="${E2E_ENTRA_TENANT_ID:?set by playwright.config.ts from support/entra-tenant.ts}"
+export STEP_UP_AUTH_CONTEXT="${E2E_STEP_UP_AUTH_CONTEXT:?set by playwright.config.ts from support/entra-tenant.ts}"
+
+echo "start-backend-seb: starting the test identity provider on 127.0.0.1:$IDP_PORT"
+docker rm -f "$IDP_CONTAINER" >/dev/null 2>&1 || true
+# The issuer is taken from the Host of each request, so the container listens on the same
+# port number inside and out, and every caller (browser and API) uses 127.0.0.1.
+docker run -d --rm --name "$IDP_CONTAINER" \
+  -p "127.0.0.1:$IDP_PORT:$IDP_PORT" \
+  -e "SERVER_PORT=$IDP_PORT" \
+  -e "LOG_LEVEL=WARN" \
+  -e "JSON_CONFIG={\"interactiveLogin\":true}" \
+  "$IDP_IMAGE" >/dev/null
+
+WORKER_PID=""
+cleanup() {
+  [ -n "$WORKER_PID" ] && kill "$WORKER_PID" 2>/dev/null || true
+  docker rm -f "$IDP_CONTAINER" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT INT TERM
+
+# The issuer path is the tenant id, as in Entra ID's own issuer (/<tenant id>/v2.0): the test
+# provider writes its issuer path into every token's tid claim, over the claims typed on its page.
+IDP_URL="http://127.0.0.1:$IDP_PORT/$ENTRA_TENANT_ID"
+for _ in $(seq 1 60); do
+  if curl -fsS "$IDP_URL/.well-known/openid-configuration" >/dev/null 2>&1; then break; fi
+  sleep 1
+done
+curl -fsS "$IDP_URL/.well-known/openid-configuration" >/dev/null || {
+  echo "start-backend-seb: the identity provider did not answer at $IDP_URL" >&2
+  docker logs "$IDP_CONTAINER" >&2 || true
+  exit 1
+}
+
+export ENTRA_CLIENT_ID="compliance-watch-e2e"
+export ENTRA_CLIENT_SECRET="e2e-only-not-a-secret"
+export ENTRA_AUTHORITY="$IDP_URL"
+
+# The worker delivers the outbox and runs the schedules, as on a deploy. Its output goes to a
+# file: a background child holding Playwright's stdout pipe open can hang the run.
+echo "start-backend-seb: starting the worker (log: $WORKER_LOG)"
+ASPNETCORE_URLS="http://127.0.0.1:$WORKER_PORT" "$DOTNET" "$API_DLL" worker >"$WORKER_LOG" 2>&1 </dev/null &
+WORKER_PID=$!
+
+echo "start-backend-seb: serving on 127.0.0.1:$PORT (as cw_app)"
+ASPNETCORE_URLS="http://127.0.0.1:$PORT" "$DOTNET" "$API_DLL" api

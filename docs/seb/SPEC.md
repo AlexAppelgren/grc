@@ -339,7 +339,11 @@ Everything not listed here is kept as the PRD states it, read with "the bank" as
 3. The GCP infrastructure (`infra/gcp/`) and the agents (`agents-adk/`) are built and
    applied to SEB's test project.
 4. The E2E journeys run against the .NET backend, a production Next build and a test
-   OpenID Connect provider that plays Entra ID, with a .NET seed.
+   OpenID Connect provider that plays Entra ID, with a .NET seed:
+   `npm run test:e2e -- --grep @seb` in `frontend/` (`tests/e2e/support/start-backend-seb.sh`,
+   the `seed-e2e` command in `backend-dotnet/src/ComplianceWatch.Api/Seed/`). Docker runs the
+   provider; `ENTRA_AUTHORITY` points the API at it and is refused without `E2E_MODE` and in
+   production.
 5. Data: SEB starts from the reference data and the library baseline the agents file.
    If SEB has used the multi-bank product, a one-off export of its tenant zone and the
    library is loaded by a migration script (O-09).

@@ -28,6 +28,17 @@ public sealed record Settings
     public string EntraClientSecret { get; init; } = "";
     /// <summary>Use the service account's Google ID token as the Entra client assertion (workload identity federation, ADR 0072).</summary>
     public bool EntraFederatedCredential { get; init; }
+    /// <summary>
+    /// E2E only: the address of the test OpenID Connect provider that plays Entra ID
+    /// (frontend/tests/e2e/support/start-backend-seb.sh). Empty everywhere else, so people sign
+    /// in at Entra ID's own authority for ENTRA_TENANT_ID. Accepted only with E2E_MODE outside
+    /// production, which production refuses on its own.
+    /// </summary>
+    public string EntraAuthorityOverride { get; init; } = "";
+    /// <summary>The issuer people sign in at: Entra ID's v2.0 authority for the tenant, or the E2E override.</summary>
+    public string EntraAuthority => EntraAuthorityOverride.Length > 0
+        ? EntraAuthorityOverride
+        : $"https://login.microsoftonline.com/{EntraTenantId}/v2.0";
     /// <summary>The Conditional Access authentication context a step-up must satisfy (ID-06 as amended).</summary>
     public string StepUpAuthContext { get; init; } = "c1";
     public int StepUpFreshnessMinutes { get; init; } = 5;
@@ -90,6 +101,7 @@ public sealed record Settings
             EntraClientId = Str("ENTRA_CLIENT_ID"),
             EntraClientSecret = Str("ENTRA_CLIENT_SECRET"),
             EntraFederatedCredential = Bool("ENTRA_FEDERATED_CREDENTIAL"),
+            EntraAuthorityOverride = Str("ENTRA_AUTHORITY").TrimEnd('/'),
             StepUpAuthContext = Str("STEP_UP_AUTH_CONTEXT", "c1"),
             StepUpFreshnessMinutes = Int("STEP_UP_FRESHNESS_MINUTES", 5, 1, 15),
             SessionIdleMinutes = Int("SESSION_IDLE_MINUTES", 30, 5, 240),
@@ -126,6 +138,9 @@ public sealed record Settings
     {
         if (Environment is not ("local" or "test" or "production"))
             throw new InvalidOperationException($"CW_ENVIRONMENT must be local, test or production, not '{Environment}'");
+        // A test identity provider in place of Entra ID would let anyone mint a sign-in.
+        if (EntraAuthorityOverride.Length > 0 && (!E2EMode || IsProduction))
+            throw new InvalidOperationException("ENTRA_AUTHORITY is for E2E only: it needs E2E_MODE and is refused in production");
         if (!IsProduction) return;
         if (MockAdapters) throw new InvalidOperationException("MOCK_ADAPTERS is refused in production");
         if (E2EMode) throw new InvalidOperationException("E2E_MODE is refused in production");

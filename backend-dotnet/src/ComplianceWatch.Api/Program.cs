@@ -13,7 +13,9 @@ using Microsoft.AspNetCore.HttpOverrides;
 //   ComplianceWatch.Api            the API (Cloud Run service "api")
 //   ComplianceWatch.Api worker     the outbox and the schedules (Cloud Run service "worker")
 //   ComplianceWatch.Api migrate    applies db/migrations as the migrator (Cloud Run job "migrate")
-var command = args.FirstOrDefault(a => a is "api" or "worker" or "migrate") ?? "api";
+// and one for the E2E stack only, refused unless E2E_MODE is on outside production:
+//   ComplianceWatch.Api seed-e2e   writes the journeys' data (Seed/E2ESeed.cs)
+var command = args.FirstOrDefault(a => a is "api" or "worker" or "migrate" or "seed-e2e") ?? "api";
 var builder = WebApplication.CreateBuilder(args.Where(a => a != command).ToArray());
 var settings = Settings.Load(builder.Configuration);
 
@@ -21,6 +23,13 @@ if (command == "migrate")
 {
     var applied = await Migrator.Migrate(settings.MigratorDatabaseUrl, settings.DbIamAuth);
     Console.WriteLine(applied.Count == 0 ? "migrate: nothing to apply" : $"migrate: applied {string.Join(", ", applied)}");
+    return;
+}
+
+if (command == "seed-e2e")
+{
+    var counts = await ComplianceWatch.Seed.E2ESeed.Run(settings, TimeProvider.System, builder.Configuration);
+    Console.WriteLine($"seed-e2e: {string.Join(", ", counts.Select(c => $"{c.Key} {c.Value}"))}");
     return;
 }
 

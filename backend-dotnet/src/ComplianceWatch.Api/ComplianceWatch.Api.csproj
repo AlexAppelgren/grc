@@ -22,6 +22,11 @@
     <Content Include="../../db/migrations/*.sql" Link="db/migrations/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
+    <!-- The E2E seed's people and the prototype's library (Seed/E2ESeed.cs), inside the image. -->
+    <EmbeddedResource Include="Seed/e2e-logins.json" LogicalName="ComplianceWatch.Seed.e2e-logins.json" />
+    <EmbeddedResource Include="Seed/prototype_data.json" LogicalName="ComplianceWatch.Seed.prototype_data.json" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="ComplianceWatch.Tests" />
   </ItemGroup>
 </Project>
