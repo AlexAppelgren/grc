@@ -168,7 +168,7 @@ public sealed class WatchModule : IModule
             .WithSummary("Read this week's briefing")
             .WithDescription("The running week, computed live: the in-footprint changes first seen this week with open cases, most urgent first, the lead, and what is coming up. An unconfirmed So what is an AI draft. emailSentAt is null.");
 
-        g.MapGet("/briefings/{weekStart}", (DateOnly weekStart, HomeLogic logic, CancellationToken ct) => logic.Briefing(weekStart, ct))
+        g.MapGet("/briefings/{week_start}", ([FromRoute(Name = "week_start")] DateOnly weekStart, HomeLogic logic, CancellationToken ct) => logic.Briefing(weekStart, ct))
             .RequirePermission(Permissions.WatchRead)
             .WithName("getBriefing")
             .WithSummary("Read a past week's briefing")
@@ -201,7 +201,7 @@ public sealed class WatchModule : IModule
             .WithSummary("Subscribe a calendar to the roadmap")
             .WithDescription("Mints a .ics address carrying a secret token, shown only in this answer, for download or a calendar client on the internal network. Needs a session signed in within the step-up window or a fresh step-up. At most CALENDAR_FEEDS_PER_USER working subscriptions. Errors: `step_up_required` (403), `feed_limit_reached` (422), `bad_request` (400) for an unknown field.");
 
-        g.MapDelete("/calendar-feeds/{feedId:guid}", async (Guid feedId, CalendarLogic logic, CancellationToken ct) =>
+        g.MapDelete("/calendar-feeds/{feed_id:guid}", async ([FromRoute(Name = "feed_id")] Guid feedId, CalendarLogic logic, CancellationToken ct) =>
             {
                 await logic.Revoke(feedId, ct);
                 return TypedResults.NoContent();

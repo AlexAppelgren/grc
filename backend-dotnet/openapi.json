@@ -16866,14 +16866,14 @@
         ]
       }
     },
-    "/api/v1/briefings/{weekStart}": {
+    "/api/v1/briefings/{week_start}": {
       "get": {
         "description": "The stored briefing of the week starting on this Monday, the cases in the order the mail named them. Errors: `not_found` (404) for any other weekday and for a week never sent.",
         "operationId": "getBriefing",
         "parameters": [
           {
             "in": "path",
-            "name": "weekStart",
+            "name": "week_start",
             "required": true,
             "schema": {
               "format": "date",
@@ -16960,14 +16960,14 @@
         ]
       }
     },
-    "/api/v1/calendar-feeds/{feedId}": {
+    "/api/v1/calendar-feeds/{feed_id}": {
       "delete": {
         "description": "Stops one of the caller's own subscriptions at once, audited; stopping one already stopped succeeds. Errors: `not_found` (404), also for another person's.",
         "operationId": "revokeCalendarFeed",
         "parameters": [
           {
             "in": "path",
-            "name": "feedId",
+            "name": "feed_id",
             "required": true,
             "schema": {
               "format": "uuid",
