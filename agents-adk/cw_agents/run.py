@@ -37,6 +37,7 @@ class Definition:
 
     key: str
     version: int
+    status: str  # draft, active or retired; deploy.py deploys an active one
     prompt: str
     budgets: dict[str, int]
     closes_run: bool  # the definition holds finishAgentRun; else the app closes the run from the report
@@ -66,6 +67,7 @@ class Definition:
         return cls(
             key=spec["id"],
             version=int(spec["version"]),
+            status=str(spec["status"]),
             prompt=prompt,
             budgets={k: int(v) for k, v in (spec.get("budget_defaults") or {}).items()},
             closes_run="finishAgentRun" in tools,

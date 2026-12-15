@@ -1,11 +1,14 @@
 """deploy.py, run as the pipeline runs it, with nothing deployed."""
 
 import json
+import shutil
 import sys
 from pathlib import Path
+from types import ModuleType, SimpleNamespace
 from typing import Any
 
 import pytest
+from conftest import definition_dir
 
 import deploy
 
@@ -54,3 +57,81 @@ def test_a_limit_out_of_bounds_or_a_setting_that_is_not_a_limit_stops_the_deploy
 ) -> None:
     with pytest.raises((SystemExit, RuntimeError), match=why):
         run_deploy(tmp_path, monkeypatch, "watch-sweeper", "--dry-run", runner_env=runner_env)
+
+
+@pytest.fixture
+def platform(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
+    """Agent Runtime's client, standing in: it records what would have been deployed."""
+    deployed: list[dict[str, Any]] = []
+
+    def create(agent: Any, config: dict[str, Any]) -> Any:
+        deployed.append(config)
+        return SimpleNamespace(api_resource=SimpleNamespace(name="projects/ci/locations/europe-west4/reasoningEngines/1"))
+
+    vertexai = ModuleType("vertexai")
+    vertexai.init = lambda **_: None
+    vertexai.Client = lambda **_: SimpleNamespace(agent_engines=SimpleNamespace(create=create))
+    engines = ModuleType("vertexai.agent_engines")
+    engines.AdkApp = lambda **_: object()
+    monkeypatch.setitem(sys.modules, "vertexai", vertexai)
+    monkeypatch.setitem(sys.modules, "vertexai.agent_engines", engines)
+    return deployed
+
+
+def with_status(tmp_path: Path, status: str) -> Path:
+    """The newest sweeper definition, copied, with this status."""
+    folder = shutil.copytree(definition_dir("watch-sweeper"), tmp_path / "v9")
+    spec = (folder / "definition.yaml").read_text(encoding="utf-8")
+    assert "\nstatus: draft" in spec
+    (folder / "definition.yaml").write_text(spec.replace("\nstatus: draft", f"\nstatus: {status}", 1), encoding="utf-8")
+    return folder
+
+
+@pytest.mark.parametrize("agent", sorted(deploy.PACKAGES))
+def test_the_dry_run_builds_every_agents_newest_definition_and_says_what_it_is(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    platform: list[dict[str, Any]],
+    agent: str,
+) -> None:
+    """As the workflow runs it: no flag for a draft, nothing deployed."""
+    run_deploy(tmp_path, monkeypatch, agent, "--dry-run")
+    said = capsys.readouterr()
+    newest = definition_dir(agent)
+    shown = json.loads(said.out)
+    assert (shown["version"], shown["status"]) == (int(newest.name[1:]), "draft")
+    assert said.err == f"{agent} version {newest.name[1:]}, status draft\n"
+    assert platform == []
+
+
+def test_a_draft_is_not_deployed_by_accident(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], platform: list[dict[str, Any]]
+) -> None:
+    with pytest.raises(SystemExit, match="is draft, not active, and is not deployed; --allow-draft"):
+        run_deploy(tmp_path, monkeypatch, "watch-sweeper")
+    assert platform == [] and "status draft" in capsys.readouterr().err
+
+
+def test_a_draft_is_deployed_when_asked_for_and_the_status_is_printed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], platform: list[dict[str, Any]]
+) -> None:
+    run_deploy(tmp_path, monkeypatch, "watch-sweeper", "--allow-draft")
+    said = capsys.readouterr()
+    assert len(platform) == 1 and said.out == "projects/ci/locations/europe-west4/reasoningEngines/1\n"
+    assert "status draft" in said.err
+
+
+def test_an_active_definition_is_deployed_without_a_flag(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], platform: list[dict[str, Any]]
+) -> None:
+    run_deploy(tmp_path, monkeypatch, "watch-sweeper", "--definition", str(with_status(tmp_path, "active")))
+    assert len(platform) == 1 and "status active" in capsys.readouterr().err
+
+
+def test_a_retired_definition_is_never_deployed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, platform: list[dict[str, Any]]
+) -> None:
+    with pytest.raises(SystemExit, match=r"is retired, not active, and is not deployed$"):
+        run_deploy(tmp_path, monkeypatch, "watch-sweeper", "--allow-draft", "--definition", str(with_status(tmp_path, "retired")))
+    assert platform == []

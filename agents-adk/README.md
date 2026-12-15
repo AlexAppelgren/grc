@@ -219,7 +219,13 @@ python deploy.py library-confirmer --settings agent-deploy.json --ca-pem seb-int
 python deploy.py scope-researcher --settings agent-deploy.json --ca-pem seb-internal-ca.pem
 ```
 
-- `--dry-run` prints the configuration and deploys nothing.
+- `deploy.py` builds the agent from its newest version folder and prints that version and
+  its `status` before anything else, for example `watch-sweeper version 3, status draft`.
+- Only a version whose `status` is `active` is deployed. A `draft` is refused unless
+  `--allow-draft` is given, which is for a test deployment. A `retired` version is never
+  deployed.
+- `--dry-run` prints the configuration, with the version and status, and deploys nothing.
+  It does not refuse a draft, so the build check in CI runs on whatever is newest.
 - `--update <resource>` replaces a deployed agent.
 - The printed resource name goes in the app's `AGENT_RUNTIME_RESOURCES` setting, as
   `<agent key>=<resource name>` pairs separated by `;`. The worker starts each run there.
