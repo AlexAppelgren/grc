@@ -377,19 +377,31 @@ public sealed partial class ClamdScanner(Settings settings) : IVirusScanner
 
 // ---------------------------------------------------------------------------- mocks
 
-public sealed class MockLlm : ILlm
+public sealed partial class MockLlm : ILlm
 {
     public Task<LlmResult> Generate(LlmRequest request, CancellationToken ct) =>
         Task.FromResult(new LlmResult($"[mock {request.Purpose}] {Digest(request.Prompt)}", "mock-llm", request.Prompt.Length / 4, 16));
 
     public async IAsyncEnumerable<string> Stream(LlmRequest request, [EnumeratorCancellation] CancellationToken ct)
     {
-        foreach (var word in $"[mock {request.Purpose}] {Digest(request.Prompt)}".Split(' '))
+        foreach (var word in (request.Purpose == "answer" ? Grounded(request.Prompt) : $"[mock {request.Purpose}] {Digest(request.Prompt)}").Split(' '))
         {
             await Task.Yield();
             yield return word + " ";
         }
     }
+
+    /// <summary>
+    /// An answer that rests on what it was given: the first sentence of each numbered passage of
+    /// the prompt, ending in its `[n]` marker, so a journey sees a cited answer. A prompt with no
+    /// passage gets no statement.
+    /// </summary>
+    private static string Grounded(string prompt) => string.Join(' ', prompt.Split('\n')
+        .Select(line => Passage().Match(line)).Where(m => m.Success)
+        .Select(m => $"{FirstSentence().Match(m.Groups[2].Value).Value.Trim()} [{m.Groups[1].Value}]."));
+
+    [GeneratedRegex(@"^\[(\d+)\] (.+)$", RegexOptions.NonBacktracking)] private static partial Regex Passage();
+    [GeneratedRegex(@"^[^.]*", RegexOptions.NonBacktracking)] private static partial Regex FirstSentence();
 
     private static string Digest(string text) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)))[..12];
 }

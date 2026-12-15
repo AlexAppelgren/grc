@@ -231,6 +231,22 @@ public sealed class SearchTests(TestApp app)
     }
 
     [Fact]
+    public async Task The_stand_in_model_answers_from_the_passages_it_was_given_so_a_journey_sees_a_cited_answer()
+    {
+        var topic = Word();
+        var obligation = await app.Obligation($"Banks must report each large exposure {topic}. They keep the working papers.");
+        await app.Index(obligation);
+        var asker = await app.Person("reader");
+
+        var events = await Events(await asker.Client.PostAsJsonAsync("/api/v1/ask", new { question = $"must banks report each large exposure {topic}" }, Ct));
+        var answer = events.Last(e => e.GetProperty("event").GetString() == "answer").GetProperty("answer");
+        Assert.False(answer.GetProperty("noAnswer").GetBoolean());
+        Assert.Equal("mock-llm", answer.GetProperty("model").GetString());
+        Assert.Contains(answer.GetProperty("statements").EnumerateArray(), s => s.GetProperty("text").GetString() == $"Banks must report each large exposure {topic}.");
+        Assert.Contains(answer.GetProperty("citations").EnumerateArray(), c => c.GetProperty("obligationId").GetGuid() == obligation);
+    }
+
+    [Fact]
     public async Task SRC_S4_an_answer_cites_every_statement_logs_the_call_and_is_rated_by_its_asker_only()
     {
         var topic = Word();

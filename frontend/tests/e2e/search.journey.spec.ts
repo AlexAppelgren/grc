@@ -15,19 +15,17 @@ const IDENTIFIER_QUERY = 'FFFS 2017:2';
 const CONCEPT_QUERY = 'Make appropriateness warnings prominent and do not nudge clients to ignore them';
 const CONCEPT_HIT = 'Make appropriateness warnings prominent';
 
-// Ask: every word of the answered question is in the research payment duty, which the lead
-// change (adopted, in force twenty days after the organisation's today) is confirmed to move;
-// the unsupported one retrieves nothing in the seeded library.
-const ANSWERED_QUESTION = 'Which rules set the conditions for a research payment account?';
+// Ask: the answered question shares most of its words with the research payment duty, which
+// the lead change (adopted, in force twenty days after the organisation's today) is confirmed
+// to move, so the vector leg of this stack's stand-in embedder finds it. The keyword leg reads
+// a question in the organisation's default language, Swedish here, and needs every word, so a
+// free English question finds nothing by its words. The unsupported question retrieves nothing
+// in the seeded library. The stand-in model answers with the first sentence of each passage it
+// was given and that passage's number.
+const ANSWERED_QUESTION = 'Is research from third parties paid from a research payment account or jointly with execution under the conditions set out in the rules?';
 const UNSUPPORTED_QUESTION = 'Do we need a licence for crypto custody?';
 const RESEARCH = 'obl-research-payments';
 const PENDING_OFFSET = 20;
-
-// NOT PASSING ON THIS STACK (SRC-S4 and the Ask half of SRC-S10): the stand-in model of the
-// .NET API (MockLlm, backend-dotnet/src/ComplianceWatch.Api/Platform/Adapters/Adapters.cs)
-// writes "[mock answer] <digest>" and never a passage number, so Ask finds no cited sentence
-// and closes every answer as "No answer in the inventory", whatever was retrieved. The two
-// journeys stay test.fixme, with their steps, until the stand-in model cites its passages.
 
 function rows(page: Page) {
   return page.locator('[data-search-rows] > *');
@@ -129,7 +127,7 @@ test.describe('search journeys @seb', () => {
     await expect(hit.getByText(/^(Keyword match|Concept match|Keyword and concept)$/)).toBeVisible();
   });
 
-  test.fixme("SRC-S4: An answer cites every statement and flags pending changes", async ({ page }) => {
+  test("SRC-S4: An answer cites every statement and flags pending changes", async ({ page }) => {
     // The AI log row the answer writes (purpose, model, input reference, output and
     // citations) is proved at the backend (apps/search/tests_scenarios.py::test_src_s4):
     // no screen shows it to a reader.
@@ -183,7 +181,7 @@ test.describe('search journeys @seb', () => {
     // not built on the .NET stack: SRC-04 (saved searches)
   });
 
-  test.fixme("SRC-S10 J-7 @smoke: search by identifier and by concept, then Ask with citations and \"as of\"", async ({ page }) => {
+  test("SRC-S10 J-7 @smoke: search by identifier and by concept, then Ask with citations and \"as of\"", async ({ page }) => {
     await signInAs(page, LOGINS.reader);
 
     // The identifier hit is first, won by its words.
