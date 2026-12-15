@@ -236,6 +236,69 @@ public sealed class PlatformTests(TestApp app)
         Assert.False(await Accepted("api://another-api"));
     }
 
+    private static Settings Load(params (string Key, string Value)[] values) => Settings.Load(new ConfigurationBuilder()
+        .AddInMemoryCollection(values.Append((Key: "CW_ENVIRONMENT", Value: "test")).ToDictionary(v => v.Key, v => (string?)v.Value)).Build());
+
+    [Fact]
+    public void The_proxy_ranges_are_a_setting()
+    {
+        Assert.Empty(Load().ForwardedTrustedNetworks);
+        var networks = Load(("FORWARDED_TRUSTED_NETWORKS", "10.20.4.0/23, 35.191.0.0/16")).ForwardedTrustedNetworks;
+        Assert.Equal([System.Net.IPNetwork.Parse("10.20.4.0/23"), System.Net.IPNetwork.Parse("35.191.0.0/16")], networks);
+        Assert.Throws<FormatException>(() => Load(("FORWARDED_TRUSTED_NETWORKS", "everything")));
+    }
+
+    [Fact]
+    public async Task Forwarded_headers_count_only_from_a_proxy_in_the_trusted_ranges_once_they_are_set()
+    {
+        using var behindProxy = BehindProxy("10.20.4.0/23");
+        // The load balancer's own hops are walked past; what a caller wrote before them is not believed.
+        Assert.Equal("203.0.113.9", await SeenFrom(behindProxy, peer: "10.20.4.7", forwardedFor: "1.2.3.4, 203.0.113.9, 10.20.4.9"));
+        // A peer outside the ranges names itself and nobody else.
+        Assert.Equal("198.51.100.4", await SeenFrom(behindProxy, peer: "198.51.100.4", forwardedFor: "203.0.113.9"));
+
+        // Without the setting the nearest hop is believed from any peer, as Cloud Run needs out of the box.
+        using var open = BehindProxy();
+        Assert.Equal("203.0.113.9", await SeenFrom(open, peer: "198.51.100.4", forwardedFor: "1.2.3.4, 203.0.113.9"));
+    }
+
+    private WebApplicationFactory<Program> BehindProxy(params string[] trusted) => app.WithWebHostBuilder(b => b.ConfigureTestServices(services =>
+    {
+        var settings = (Settings)services.Last(d => d.ServiceType == typeof(Settings)).ImplementationInstance!;
+        services.AddSingleton(settings with { ForwardedTrustedNetworks = [.. trusted.Select(System.Net.IPNetwork.Parse)] });
+        services.AddSingleton<IStartupFilter, PeerAddress>();
+    }));
+
+    /// <summary>The address the security log kept for a request that came from <paramref name="peer"/> carrying X-Forwarded-For.</summary>
+    private async Task<string?> SeenFrom(WebApplicationFactory<Program> host, string peer, string forwardedFor)
+    {
+        var person = await app.Person("reader");
+        await person.StepUp();
+        var session = await app.Db(db => db.UserSessions.Where(s => s.UserId == person.Id).Select(s => s.Id).SingleAsync(Ct));
+        using var request = new HttpRequestMessage(HttpMethod.Delete, $"/api/v1/auth/sessions/{session}");
+        request.Headers.Add(TestSignIn.UserHeader, person.Id.ToString());
+        request.Headers.Add(PeerAddress.Header, peer);
+        request.Headers.Add("X-Forwarded-For", forwardedFor);
+        Assert.Equal(HttpStatusCode.NoContent, (await host.CreateClient().SendAsync(request, Ct)).StatusCode);
+        return (await app.Db(db => db.LoginEvents.Where(e => e.UserId == person.Id && e.Event == "session_revoked").Select(e => e.Ip).SingleAsync(Ct)))?.ToString();
+    }
+
+    /// <summary>The test server has no network peer, so a test names one.</summary>
+    private sealed class PeerAddress : IStartupFilter
+    {
+        public const string Header = "X-Test-Peer";
+
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => builder =>
+        {
+            builder.Use((http, following) =>
+            {
+                if (IPAddress.TryParse(http.Request.Headers[Header].ToString(), out var peer)) http.Connection.RemoteIpAddress = peer;
+                return following(http);
+            });
+            next(builder);
+        };
+    }
+
     [Fact]
     public async Task The_app_refuses_to_boot_on_the_migrator_role()
     {
