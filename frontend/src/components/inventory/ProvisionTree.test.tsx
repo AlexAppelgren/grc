@@ -327,7 +327,7 @@ describe('ProvisionTree', () => {
   it('names the missing grant instead of a retry when the tree is denied', async () => {
     installAdapter(() => ({ status: 403, data: { detail: 'You do not have access to this.', code: 'permission_denied' } }));
     renderIn(<ProvisionTree instrumentId="in-1" levelKind={null} sourceUrl={SOURCE} />);
-    await waitFor(() => expect(document.querySelector('[data-provisions-denied] [role="alert"]')).toHaveTextContent('You do not have access to this.'));
+    await waitFor(() => expect(document.querySelector('[data-provisions-denied] [role="alert"]')).toHaveTextContent('Your role does not include what this needs. Ask your administrator if you think it should.'));
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 });

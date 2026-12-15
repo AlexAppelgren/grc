@@ -306,7 +306,7 @@ describe('the queue, edge states', () => {
     serve([], (s) => (s.path === QUEUE ? { status: 403, data: { code: 'permission_denied', detail: 'Not for this role.', requiredPermission: 'private_records.approve' } } : undefined));
     renderIn(<PrivateRecordsScreen />);
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('Not for this role.');
+    expect(alert).toHaveTextContent('Your role does not include what this page needs');
     expect(alert).toHaveTextContent('Needs private records approve');
     expect(screen.queryByRole('heading', { level: 1, name: 'Our own records' })).toBeNull();
     expect(document.querySelector('[data-private-records]')).toBeNull();

@@ -225,7 +225,7 @@ describe('calendar feeds', () => {
     fireEvent.click(within(rowOf('f1')).getByRole('button', { name: REVOKE_F1 }));
     const dialog = await screen.findByRole('dialog', { name: REVOKE_F1_DIALOG });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Revoke' }));
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('No such calendar feed.');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('That is not here, or it is not yours to see.');
   });
 
   it('says there are no feeds yet and names the next step', async () => {

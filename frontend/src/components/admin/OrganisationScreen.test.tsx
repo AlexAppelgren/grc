@@ -213,7 +213,7 @@ describe('the Ask and AI drafts switch', () => {
     await renderScreen();
     fireEvent.click(screen.getByRole('button', { name: 'Switch off' }));
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('You do not have permission to do this.');
+    expect(alert).toHaveTextContent('Your role does not include what this needs. Ask your administrator if you think it should. Needs security manage');
     expect(alert).toHaveAttribute('data-problem-code', 'permission_denied');
     expect(screen.getByRole('button', { name: 'Switch off' })).toBeEnabled();
   });

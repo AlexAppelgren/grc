@@ -397,7 +397,7 @@ describe('the obligations affected', () => {
     renderLinks(change, ['cases.work']);
     const row = screen.getByText('Pay for third-party research only under the permitted models').closest('[data-obligation]') as HTMLElement;
     fireEvent.click(within(row).getByRole('button', { name: 'Confirm link' }));
-    expect(await within(row).findByRole('alert')).toHaveTextContent('Not found.');
+    expect(await within(row).findByRole('alert')).toHaveTextContent('That is not here, or it is not yours to see.');
   });
 
   it('an obligation nothing is linked to says so', () => {

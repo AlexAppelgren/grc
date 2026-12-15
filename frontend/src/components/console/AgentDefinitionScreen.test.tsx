@@ -315,10 +315,10 @@ describe('console agent definition', () => {
     expect(await screen.findByText('No agent definition has this key.')).toBeInTheDocument();
   });
 
-  it('renders the server’s refusal as it is', async () => {
+  it('renders the server’s refusal in the reader’s words, naming the grant', async () => {
     server(undefined, { status: 403, data: { code: 'permission_denied', detail: 'You do not have permission.', requiredPermission: 'agent_definitions.manage' } });
     renderIn(<AgentDefinitionScreen agentKey="watch-sweeper" />);
-    expect(await screen.findByRole('alert')).toHaveTextContent('You do not have permission. Needs agent definitions manage');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your role does not include what this needs. Ask your administrator if you think it should. Needs agent definitions manage');
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 

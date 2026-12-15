@@ -162,7 +162,7 @@ describe('the So what panel', () => {
     serve({ status: 404, data: { code: 'not_found', detail: 'Not found.' } });
     renderPanel(base, ['cases.work']);
     fireEvent.click(screen.getByRole('button', { name: 'Confirm wording' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Not found.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('That is not here, or it is not yours to see.');
     expect(screen.getByText('Drafted by AI, not yet confirmed by a person')).toBeInTheDocument();
   });
 

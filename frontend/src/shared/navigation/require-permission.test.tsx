@@ -73,7 +73,7 @@ describe('RequirePermission', () => {
     expect(screen.queryByText('inside')).not.toBeInTheDocument();
   });
 
-  it('renders a server 403 thrown below it as the same screen with the server detail', () => {
+  it('renders a server 403 thrown below it as the same screen, in the catalog words and not the server detail', () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     render(
       <PermissionsProvider permissions={['watch.read']}>
@@ -83,7 +83,8 @@ describe('RequirePermission', () => {
       </PermissionsProvider>,
     );
     const alert = screen.getByRole('alert');
-    expect(alert).toHaveTextContent('Only an approver may sign off');
+    expect(alert).toHaveTextContent('Your role does not include what this page needs');
+    expect(alert).not.toHaveTextContent('Only an approver may sign off');
     expect(alert).toHaveTextContent('Needs cases signoff');
     expect(alert).toHaveTextContent('Reference permission_denied');
     spy.mockRestore();
@@ -109,5 +110,14 @@ describe('RestrictedScreen', () => {
     render(<RestrictedScreen detail="" code="forbidden" />);
     expect(screen.getByRole('alert')).toHaveTextContent('Your role does not include what this page needs');
     expect(screen.getByRole('alert')).toHaveTextContent('Reference forbidden');
+  });
+
+  it('says a code the catalog knows in the catalog words, and shows the server detail only for one it does not', () => {
+    const { rerender } = render(<RestrictedScreen detail="Your organisation has switched its AI features off." code="feature_off" />);
+    expect(screen.getByRole('alert')).toHaveTextContent('AI features are switched off for the organisation.');
+    rerender(<RestrictedScreen detail="This agent reads the library alone." code="tenant_reach_off" />);
+    expect(screen.getByRole('alert')).toHaveTextContent('This agent reads the library alone.');
+    rerender(<RestrictedScreen detail="" code="tenant_reach_off" />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Your role does not include what this page needs');
   });
 });

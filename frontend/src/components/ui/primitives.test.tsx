@@ -274,14 +274,21 @@ describe('States', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Saved.');
   });
 
-  it('ProblemAlert renders the server detail, the known code, the 403 grant, network and generic', () => {
+  it('ProblemAlert renders the screen sentence, the catalog sentence for a code, the 403 grant, the server detail as fallback, network and generic', () => {
     const { rerender } = render(<ProblemAlert error={axiosError(409, { code: 'last_admin', detail: 'Server says' })} codes={{ last_admin: 'Give someone else that role first.' }} />);
     expect(screen.getByRole('alert')).toHaveTextContent('Give someone else that role first.');
     rerender(<ProblemAlert error={axiosError(409, { code: 'other', detail: 'Server says' })} />);
     expect(screen.getByRole('alert')).toHaveTextContent('Server says');
     rerender(<ProblemAlert error={axiosError(403, { code: 'permission_denied', detail: 'Only security', requiredPermission: 'security.manage' })} />);
-    expect(screen.getByRole('alert')).toHaveTextContent('Only security Needs security manage');
-    rerender(<ProblemAlert error={axiosError(403, { code: 'permission_denied' })} />);
+    // A code the catalog knows is said in the reader's language, never in the server's English.
+    expect(screen.getByRole('alert')).toHaveTextContent('Your role does not include what this needs. Ask your administrator if you think it should. Needs security manage');
+    expect(screen.getByRole('alert')).not.toHaveTextContent('Only security');
+    rerender(<ProblemAlert error={axiosError(409, { code: 'stale_write', detail: 'Someone changed this gap since you read it.' })} />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Someone changed this first. Reload and make your change again.');
+    // A 403 code the catalog does not know: the detail, then the grant; with no detail, the restricted line.
+    rerender(<ProblemAlert error={axiosError(403, { code: 'tenant_reach_off', detail: 'Reads the library alone.', requiredPermission: 'agents.manage' })} />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Reads the library alone. Needs agents manage');
+    rerender(<ProblemAlert error={axiosError(403, { code: 'tenant_reach_off' })} />);
     expect(screen.getByRole('alert')).toHaveTextContent('Your role does not include what this page needs.');
     rerender(<ProblemAlert error={axiosError(undefined, undefined)} />);
     expect(screen.getByRole('alert')).toHaveTextContent('The server could not be reached.');
