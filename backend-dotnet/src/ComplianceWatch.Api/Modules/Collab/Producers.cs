@@ -1,7 +1,9 @@
 using System.Text.Json;
 using ComplianceWatch.Data;
 using ComplianceWatch.Data.Entities;
+using ComplianceWatch.Modules.Register;
 using ComplianceWatch.Platform;
+using ComplianceWatch.Platform.Auth;
 using ComplianceWatch.Platform.Jobs;
 using Microsoft.EntityFrameworkCore;
 
@@ -83,6 +85,35 @@ public sealed class FeedbackTriaged(AppDb db, Notifier notifier) : IOutboxHandle
         var recipientId = recipient.GetGuid();
         if (recipientId == actorId) return;
         await notifier.Notify(NotificationKinds.FeedbackTriaged, "feedback", feedback.GetGuid(), [(recipientId, "sender")], actorId, ct);
+    }
+}
+
+/// <summary>
+/// A risk acceptance waits for a second person (REG-03): everyone who may approve it is told,
+/// except the person who asked, because four eyes means they never can. The notification
+/// names the register entry by its obligation's title, never by what anyone typed on the gap.
+/// </summary>
+public sealed class RiskAcceptanceRequested(AppDb db, Notifier notifier) : IOutboxHandler
+{
+    public IReadOnlyCollection<string> Topics { get; } = [GapsLogic.RiskAcceptanceRequested];
+
+    public async Task Handle(OutboxEvent evt, CancellationToken ct)
+    {
+        var audit = await db.AuditEvents.SingleAsync(a => a.Id == evt.AuditEventId, ct);
+        var requesterId = audit.ActorType == "user" ? audit.ActorId : null;
+        // Only while the request still waits: a redelivery after the decision tells nobody.
+        var entryId = await db.Gaps.Where(g => g.Id == audit.SubjectId && g.AcceptanceRequestedById != null && g.AcceptedById == null)
+            .Select(g => (Guid?)g.TenantObligationId).FirstOrDefaultAsync(ct);
+        if (entryId is null) return;
+        var approvers = await db.Query<Guid>(
+            """
+            SELECT DISTINCT m.user_id AS "Value" FROM membership m
+            JOIN membership_role mr ON mr.membership_id = m.id
+            JOIN tenant_role r ON r.id = mr.role_id AND r.active
+            WHERE m.deactivated_at IS NULL AND @permission = ANY(r.permissions)
+            """, ("permission", Permissions.RiskAcceptApprove)).ToListAsync(ct);
+        await notifier.Notify(NotificationKinds.ApprovalRequested, "tenant_obligation", entryId.Value,
+            approvers.Where(id => id != requesterId).Select(id => (id, "approver")), requesterId, ct);
     }
 }
 

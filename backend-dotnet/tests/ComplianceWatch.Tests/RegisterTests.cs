@@ -282,6 +282,45 @@ public sealed class RegisterTests(TestApp app) : IAsyncLifetime
         Assert.Contains(listed.GetProperty("items").EnumerateArray(), g => g.GetProperty("id").GetGuid() == id);
     }
 
+    [Fact]
+    public async Task REG_S6_a_requested_risk_acceptance_is_counted_for_and_told_to_those_who_can_approve_and_never_the_requester()
+    {
+        await Company("Example Bank AB", "bank");
+        var (instrument, _) = await Instrument();
+        var duty = await Obligation(instrument);
+        var officer = await app.Person("compliance_officer");
+        var owner = await app.Person("owner");
+        var approver = await app.Person("approver");
+        static async Task<int> Waiting(Person p) => (await Get(p, "/me")).GetProperty("counts").GetProperty("riskAcceptances").GetInt32();
+        var (approverBefore, officerBefore) = (await Waiting(approver), await Waiting(officer));
+
+        var gap = await Ok(await Send(owner, HttpMethod.Post, $"/obligations/{duty}/gaps", new { title = "No daily reconciliation", severity = "high", source = "audit" }), HttpStatusCode.Created);
+        var id = gap.GetProperty("id").GetGuid();
+        Assert.Equal(approverBefore, await Waiting(approver)); // a gap nobody asked to accept waits for nobody
+        await Ok(await Send(officer, HttpMethod.Post, $"/gaps/{id}/accept-risk", new { reason = "compensating_control", note = "Manual check." }));
+
+        Assert.Equal(approverBefore + 1, await Waiting(approver));
+        Assert.Equal(officerBefore, await Waiting(officer)); // the requester can never approve it, so it is not theirs to decide
+        Assert.Equal(0, await Waiting(owner)); // no risk.accept.approve
+
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+            var evt = await db.OutboxEvents.SingleAsync(o => o.Topic == GapsLogic.RiskAcceptanceRequested && o.AuditEvent.SubjectId == id, Ct);
+            var handler = scope.ServiceProvider.GetServices<Platform.Jobs.IOutboxHandler>().OfType<Modules.Collab.RiskAcceptanceRequested>().Single();
+            await db.InTransaction(() => handler.Handle(evt, Ct), Ct);
+        }
+        var entry = await EntryId(duty);
+        var told = await app.Db(db => db.Notifications.Where(n => n.SubjectId == entry).ToListAsync(Ct));
+        var notice = Assert.Single(told, n => n.UserId == approver.Id);
+        Assert.Equal(("approval_requested", "tenant_obligation", "Know your customer"), (notice.Kind, notice.SubjectType, notice.Title));
+        Assert.DoesNotContain(told, n => n.UserId == officer.Id || n.UserId == owner.Id);
+
+        await approver.StepUp();
+        await Ok(await Send(approver, HttpMethod.Post, $"/gaps/{id}/accept-risk/approve"));
+        Assert.Equal(approverBefore, await Waiting(approver));
+    }
+
     // --- REG-S7, REG-S8 ---
 
     [Fact]

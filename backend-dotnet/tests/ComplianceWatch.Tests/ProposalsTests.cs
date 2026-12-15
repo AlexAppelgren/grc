@@ -175,6 +175,36 @@ public sealed class ProposalsTests(TestApp app)
     // --- Scenarios ---
 
     [Fact]
+    public async Task The_decide_now_count_holds_the_open_proposals_people_filed_and_is_zero_without_the_permission()
+    {
+        var officer = await app.Person("compliance_officer");
+        var reader = await app.Person("reader");
+        var (instrument, _) = await Instrument();
+        var mine = await File(officer, VersionBody(await Obligation(instrument), "The bank checks who its customer is before it opens an account."));
+        var agent = await Agent();
+        await Seed("""
+            INSERT INTO proposal (id, kind, target_type, title, payload, field_sources, source_label, source_url, risk_flags, origin, model, status, rejection_code,
+                review_note, is_batch, row_count, created_at, proposed_by_agent_id, private)
+            VALUES ({0}, 'new_instrument', '', 'Filed by an agent', '{{}}', '{{}}', '', '', '{{}}', 'agent', '', 'open', '', '', false, 0, now(), {1}, false)
+            """, Guid.CreateVersion7(), agent);
+        static async Task<int> Count(Person p) =>
+            (await p.Client.GetFromJsonAsync<JsonElement>("/api/v1/me", Ct)).GetProperty("counts").GetProperty("proposals").GetInt32();
+        Task<int> Filed() => app.Db(db => db.Proposals.CountAsync(p => p.Status == "open" && p.ProposedByUserId != null, Ct));
+
+        Assert.Equal(0, await Count(reader));
+        // Other tests file and decide proposals meanwhile: read the count between two equal readings of the table.
+        for (var attempt = 0; ; attempt++)
+        {
+            var (before, counted, after) = (await Filed(), await Count(officer), await Filed());
+            if (before != after && attempt < 20) continue;
+            Assert.Equal(before, counted);
+            Assert.True(counted >= 1);
+            break;
+        }
+        Assert.Equal("open", await app.Db(db => db.Proposals.Where(p => p.Id == mine).Select(p => p.Status).SingleAsync(Ct)));
+    }
+
+    [Fact]
     public async Task PRO_S1_a_proposal_carries_a_source_per_changed_field()
     {
         var officer = await app.Person("compliance_officer");

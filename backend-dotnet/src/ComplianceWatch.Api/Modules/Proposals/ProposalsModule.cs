@@ -10,6 +10,21 @@ using Microsoft.EntityFrameworkCore;
 namespace ComplianceWatch.Modules.Proposals;
 
 /// <summary>
+/// The proposals behind Today's "Decide now" panel (identity/me_logic.py): the open proposals
+/// the organisation's own people filed, for a holder of proposals.create. Django counted the
+/// proposals linked to the bank; with one organisation those are the ones a person filed.
+/// </summary>
+public sealed class OpenProposalsCounter(AppDb db) : Me.IMeCounter
+{
+    public async Task<IReadOnlyDictionary<string, int>> Count(Caller caller, CancellationToken ct) => new Dictionary<string, int>
+    {
+        ["proposals"] = caller.Has(Permissions.ProposalsCreate)
+            ? await db.Proposals.CountAsync(p => p.Status == "open" && p.ProposedByUserId != null, ct)
+            : 0,
+    };
+}
+
+/// <summary>
 /// The proposals routes (PRO-01 to PRO-04, INV-07, OWN-03): the only door into the shared library. Filing
 /// is open to a person holding `proposals.create` or `library_vocab.manage` and to an agent's machine
 /// principal holding `proposals:write`; deciding to a person holding `proposals.review` with a fresh
@@ -28,6 +43,7 @@ public sealed class ProposalsModule : IModule
         services.AddScoped<ProposalApproveAllRuns>();
         services.AddScoped<LibraryBaseline>();
         services.AddScoped<IOutboxHandler, ApproveAllHandler>();
+        services.AddScoped<Me.IMeCounter, OpenProposalsCounter>();
     }
 
     private static Guid IdOr404(string value) => Guid.TryParse(value, out var id) ? id : throw Problems.NotFound();

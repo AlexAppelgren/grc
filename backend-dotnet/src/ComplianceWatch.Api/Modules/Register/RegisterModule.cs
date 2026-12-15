@@ -31,6 +31,7 @@ public sealed class RegisterModule : IModule
         services.AddScoped<AgentRead>();
         services.AddScoped<Panels>();
         services.AddScoped<IOutboxHandler, DecideAllRunner>();
+        services.AddScoped<Me.IMeCounter, RiskAcceptanceCounter>();
     }
 
     /// <summary>If-Match when sent: absent means no check was asked for; present and not a version is 422.</summary>
