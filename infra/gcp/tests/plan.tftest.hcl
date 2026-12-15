@@ -78,6 +78,18 @@ override_resource {
   values          = { id = "projects/seb-cw-test/locations/europe-north1/keyRings/cw-test/cryptoKeys/logs" }
 }
 
+override_resource {
+  target          = google_project_iam_custom_role.model_caller
+  override_during = plan
+  values          = { id = "projects/seb-cw-test/roles/cwModelCaller" }
+}
+
+override_resource {
+  target          = google_project_iam_custom_role.agent_starter
+  override_during = plan
+  values          = { id = "projects/seb-cw-test/roles/cwAgentStarter" }
+}
+
 run "plan" {
   command = plan
 
@@ -146,8 +158,13 @@ run "plan" {
   }
 
   assert {
-    condition     = toset(keys(google_project_iam_member.model_users)) == toset(["api", "worker"])
-    error_message = "Only the API and the worker hold Agent Platform User; no agent can start another (the proposer the confirmer)."
+    condition = (toset(keys(google_project_iam_member.model_users)) == toset(["api", "worker"])
+      && toset(google_project_iam_custom_role.model_caller.permissions) == toset(["aiplatform.endpoints.predict"])
+      && toset(google_project_iam_custom_role.agent_starter.permissions) == toset(["aiplatform.reasoningEngines.query"])
+      && toset(keys(google_project_iam_member.agent_starter)) == toset(["worker"])
+      && alltrue([for r in values(google_project_iam_member.model_users) : r.role == "projects/seb-cw-test/roles/cwModelCaller"])
+    && alltrue([for r in values(google_project_iam_member.agent_starter) : r.role == "projects/seb-cw-test/roles/cwAgentStarter"]))
+    error_message = "The API and the worker may call models and hold no predefined Vertex AI role. Only the worker may start an agent's run, and no agent can start another (the proposer the confirmer)."
   }
 
   assert {
