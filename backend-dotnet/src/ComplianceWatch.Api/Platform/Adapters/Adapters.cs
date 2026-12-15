@@ -4,6 +4,7 @@ using System.Net.Sockets;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using Google.Apis.Auth.OAuth2;
 using Google.Cloud.Storage.V1;
 using Google.GenAI;
@@ -36,10 +37,15 @@ public interface IEmbedder
 
 public sealed record AgentRunStart(Guid RunId, string AgentKey, string AgentResource, string Instructions);
 
-/// <summary>Starts and stops runs of agents deployed on Gemini Enterprise Agent Platform's Agent Runtime (AGT-06). The app stays the scheduler of record.</summary>
+/// <summary>Runs and stops agents deployed on Gemini Enterprise Agent Platform's Agent Runtime (AGT-06). The app stays the scheduler of record.</summary>
 public interface IAgentRunner
 {
-    Task Start(AgentRunStart run, CancellationToken ct);
+    /// <summary>
+    /// Runs the deployed agent on the run the app opened, to the end of its event stream, and
+    /// answers the last `cwRunReport` the agent sent (the object inside it), or null when it sent
+    /// none. Never called inside a database transaction: a run takes minutes.
+    /// </summary>
+    Task<JsonElement?> Run(AgentRunStart run, CancellationToken ct);
     Task Interrupt(Guid runId, string agentResource, CancellationToken ct);
 }
 
@@ -140,36 +146,71 @@ public sealed class GeminiEmbedder(Client client, Settings settings) : IEmbedder
 }
 
 /// <summary>
-/// Starts a run on Agent Runtime by calling the deployed agent's streamQuery method with the
-/// run id and the instructions; the agent then works through the agent API with its own
-/// identity and closes the run itself. Verify the method name against the deployed ADK
-/// version before go-live (docs/plans/Verification_Log.md).
+/// Runs an agent on Agent Runtime through the deployed ADK app's `:streamQuery` method (class
+/// method `async_stream_query`). The message is the run's instructions, a JSON object whose
+/// `runId` is the run the app opened (agents-adk/cw_agents/run.py reads it there). The stream
+/// is server-sent events, one ADK event per `data:` line; a runtime error frame mid-stream
+/// fails the run. Verified 2026-12-15 against docs.cloud.google.com "Use an ADK agent"
+/// (docs/plans/Verification_Log.md).
 /// </summary>
-public sealed class AgentRuntimeRunner(HttpClient http, Settings settings) : IAgentRunner
+public sealed class AgentRuntimeRunner(HttpClient http) : IAgentRunner
 {
-    public async Task Start(AgentRunStart run, CancellationToken ct)
+    public async Task<JsonElement?> Run(AgentRunStart run, CancellationToken ct)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"https://{Region(run.AgentResource)}-aiplatform.googleapis.com/v1/{run.AgentResource}:query")
+        if (run.AgentResource.Split('/') is not { Length: 6 } parts || parts[0] != "projects" || parts[2] != "locations" || parts[4] != "reasoningEngines")
+            throw new InvalidOperationException("The agent has no Agent Runtime resource (AGENT_RUNTIME_RESOURCES)");
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"https://{parts[3]}-aiplatform.googleapis.com/v1/{run.AgentResource}:streamQuery?alt=sse")
         {
             Content = JsonContent.Create(new
             {
-                class_method = "async_create_session",
-                input = new { user_id = $"run-{run.RunId}", state = new { run_id = run.RunId, agent_key = run.AgentKey, instructions = run.Instructions } },
+                class_method = "async_stream_query",
+                input = new { user_id = $"run-{run.RunId}", message = run.Instructions },
             }),
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await Token(ct));
-        using var response = await http.SendAsync(request, ct);
+        using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
         response.EnsureSuccessStatusCode();
+        using var reader = new StreamReader(await response.Content.ReadAsStreamAsync(ct));
+        JsonElement? report = null;
+        while (await reader.ReadLineAsync(ct) is { } line)
+        {
+            var data = line.StartsWith("data:", StringComparison.Ordinal) ? line[5..].Trim() : line.Trim();
+            if (data.Length == 0 || data[0] != '{') continue;
+            using var frame = JsonDocument.Parse(data);
+            if (frame.RootElement.TryGetProperty("error", out _) || frame.RootElement.TryGetProperty("code", out _))
+                throw new HttpRequestException("The agent's run ended on a runtime error");
+            report = ReportIn(frame.RootElement) ?? report;
+        }
+        return report;
+    }
+
+    /// <summary>The `cwRunReport` an ADK event's text part carries, if any.</summary>
+    private static JsonElement? ReportIn(JsonElement evt)
+    {
+        if (!evt.TryGetProperty("content", out var content) || content.ValueKind != JsonValueKind.Object
+            || !content.TryGetProperty("parts", out var parts) || parts.ValueKind != JsonValueKind.Array) return null;
+        foreach (var part in parts.EnumerateArray())
+        {
+            if (part.ValueKind != JsonValueKind.Object || !part.TryGetProperty("text", out var text) || text.GetString() is not { } body
+                || !body.StartsWith("{\"cwRunReport\"", StringComparison.Ordinal)) continue;
+            try
+            {
+                using var doc = JsonDocument.Parse(body);
+                if (doc.RootElement.TryGetProperty("cwRunReport", out var report)) return report.Clone();
+            }
+            catch (JsonException)
+            {
+                // Not a report: the report is the guard's own last event, written as JSON.
+            }
+        }
+        return null;
     }
 
     public Task Interrupt(Guid runId, string agentResource, CancellationToken ct) =>
         Task.CompletedTask; // the agent reads the run's state at each step and stops itself (AGT-04)
 
-    private static string Region(string resource) => resource.Split('/')[3];
-
-    private async Task<string> Token(CancellationToken ct)
+    private static async Task<string> Token(CancellationToken ct)
     {
-        _ = settings;
         var credential = (await GoogleCredential.GetApplicationDefaultAsync(ct)).CreateScoped("https://www.googleapis.com/auth/cloud-platform");
         return await ((ITokenAccess)credential).GetAccessTokenForRequestAsync(cancellationToken: ct);
     }
@@ -306,10 +347,13 @@ public sealed class MockAgentRunner : IAgentRunner
 {
     public List<AgentRunStart> Started { get; } = [];
 
-    public Task Start(AgentRunStart run, CancellationToken ct)
+    /// <summary>What a run reports back; tests script it. By default an agent sends no report.</summary>
+    public Func<AgentRunStart, JsonElement?> Report { get; set; } = _ => null;
+
+    public Task<JsonElement?> Run(AgentRunStart run, CancellationToken ct)
     {
         lock (Started) Started.Add(run);
-        return Task.CompletedTask;
+        return Task.FromResult(Report(run));
     }
 
     public Task Interrupt(Guid runId, string agentResource, CancellationToken ct) => Task.CompletedTask;
