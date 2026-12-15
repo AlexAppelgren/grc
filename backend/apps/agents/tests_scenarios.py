@@ -1405,6 +1405,69 @@ class AgentsScenarioTests(TestCase):
         A finding's risk flags reach the proposal it becomes, with the gateway's own (AGT-07, AGT-06, OWN-02).
         """
 
+    @skip("pending: AGT-S20 (SEB edition, not built in Django; an xUnit test of the same ID in backend-dotnet proves it)")
+    def test_agt_s20(self) -> None:
+        """AGT-S20
+
+        An agent asks the app for a page and reads it when the worker has fetched it (AGT-07, AGT-01).
+        """
+
+    @skip("pending: AGT-S21 (SEB edition, not built in Django; an xUnit test of the same ID in backend-dotnet proves it)")
+    def test_agt_s21(self) -> None:
+        """AGT-S21
+
+        An address that is not https on an allowlisted host is refused before anything is queued (AGT-07, AGT-08).
+        """
+
+    @skip("pending: AGT-S22 (SEB edition, not built in Django; an xUnit test of the same ID in backend-dotnet proves it)")
+    def test_agt_s22(self) -> None:
+        """AGT-S22
+
+        The fetcher leaves only through the egress proxy and checks every redirect again (AGT-07).
+        """
+
+    @skip("pending: AGT-S23 (SEB edition, not built in Django; an xUnit test of the same ID in backend-dotnet proves it)")
+    def test_agt_s23(self) -> None:
+        """AGT-S23
+
+        A fetch that cannot be read ends once, with a reason and no page text (AGT-07).
+        """
+
+    @skip("pending: AGT-S24 (SEB edition, not built in Django; an xUnit test of the same ID in backend-dotnet proves it)")
+    def test_agt_s24(self) -> None:
+        """AGT-S24
+
+        The agent gets the visible text only, and a page that addresses a model is flagged (AGT-07).
+        """
+
+    @skip("pending: AGT-S25 (SEB edition, not built in Django; an xUnit test of the same ID in backend-dotnet proves it)")
+    def test_agt_s25(self) -> None:
+        """AGT-S25
+
+        Every request counts against the run's fetch budget, and a page fetched a moment ago comes from the cache (AGT-07, AGT-06).
+        """
+
+    @skip("pending: AGT-S26 (SEB edition, not built in Django; an xUnit test of the same ID in backend-dotnet proves it)")
+    def test_agt_s26(self) -> None:
+        """AGT-S26
+
+        Only the run's own principal asks under an open run (AGT-01, AGT-07).
+        """
+
+    @skip("pending: AGT-S27 (SEB edition, not built in Django; an xUnit test of the same ID in backend-dotnet proves it)")
+    def test_agt_s27(self) -> None:
+        """AGT-S27
+
+        Fetchers share the queue, a stuck fetch is ended, and old fetches are deleted while their audit rows stay (AGT-07, AUD-01).
+        """
+
+    @skip("pending: AGT-S28 (SEB edition, not built in Django; an xUnit test of the same ID in backend-dotnet proves it)")
+    def test_agt_s28(self) -> None:
+        """AGT-S28
+
+        The gateway's limits are settings with bounds (AGT-07).
+        """
+
     def test_acc_s1(self) -> None:
         """ACC-S1
 

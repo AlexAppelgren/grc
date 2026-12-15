@@ -497,6 +497,125 @@ When a finding's riskFlags is not a list of at most 50 keys of 1 to 40 character
 Then the finding is refused as "invalid_runner_event" and nothing is filed for it
 ```
 
+### AGT-S20 — An agent asks the app for a page and reads it when the worker has fetched it `@integration` (AGT-07, AGT-01)
+```gherkin
+Given an agent's machine principal with the scope library:read and its own open run
+When it posts the address of a page on an allowlisted host to POST /source-fetches
+Then the answer is 202 with a fetch whose status is "queued", and nothing has gone out yet
+When the worker's fetcher takes the fetch
+Then GET /source-fetches/{id} returns status "done" with the page's visible text, its links, its flags and the SHA-256 of the raw body
+And one audit row names the request and one the outcome, with the address and never the page's text
+And only the worker process hosts the fetcher; the API process fetches nothing
+```
+
+### AGT-S21 — An address that is not https on an allowlisted host is refused before anything is queued `@integration` (AGT-07, AGT-08)
+```gherkin
+Given the allowlist FETCH_ALLOWED_HOSTS
+When an agent asks for an https address on a listed host or on a subdomain of one
+Then the address is accepted in its normalised form
+When an agent asks for an address that is not https, names a user or a password, names a port other than 443, is a literal IP address, is on a host that is not listed, is longer than 2000 characters or is not an address
+Then the fetch is stored as "refused" with a stable reason code, and the fetcher never takes it
+And what is kept of the refused address carries no credentials
+When the allowlist is empty
+Then every address is refused
+```
+
+### AGT-S22 — The fetcher leaves only through the egress proxy and checks every redirect again `@integration` (AGT-07)
+```gherkin
+Given the fetcher's client, which is built on the configured egress proxy and has no way out without one
+When a page redirects to an address that passes the address rule
+Then the fetcher follows it and the fetch names the final address
+When a page redirects to an address that does not pass the rule
+Then the fetch ends as "failed" with the reason "redirect_host_not_allowed" and the other site is never asked
+When a page redirects more than FETCH_MAX_REDIRECTS times
+Then the fetch ends as "failed" with the reason "too_many_redirects"
+```
+
+### AGT-S23 — A fetch that cannot be read ends once, with a reason and no page text `@integration` (AGT-07)
+```gherkin
+Given a queued fetch
+When the body is larger than FETCH_MAX_BYTES
+Then the fetcher stops reading while the body streams and the fetch ends as "failed" with the reason "body_too_large"
+When the site answers 400 or above
+Then the fetch keeps the status the site gave and holds no text
+When the content type is one the gateway does not read
+Then the fetch ends as "failed" with the reason "content_type_not_read" and names the type that was answered
+When the site answers with a browser challenge in place of the page
+Then the fetch ends as "failed" with the reason "bot_challenge" and holds no text, and it is never served from the cache
+When the site does not answer within FETCH_TIMEOUT_SECONDS, or the connection fails
+Then the fetch ends as "failed" with a reason code and no stack trace
+When a page is nested deeper than any stack, or reading takes longer than FETCH_PARSE_SECONDS
+Then reading stops without a crash and the fetch ends as "failed"
+And a failed fetch is not tried again
+```
+
+### AGT-S24 — The agent gets the visible text only, and a page that addresses a model is flagged `@integration` (AGT-07)
+```gherkin
+Given a page with visible text, a script, a comment, a hidden element and links
+When the fetcher reads it
+Then the text holds what a reader sees, with zero-width characters removed and block elements as line breaks
+And the links are resolved against the final address, kept only for allowlisted hosts, without repeats, and at most FETCH_MAX_LINKS
+And text longer than FETCH_MAX_CHARS is cut there and marked "truncated"
+When hidden text or a comment carries an instruction aimed at a model
+Then the page is flagged "embedded_instructions" and the hidden text is not shown
+When visible text addresses a model
+Then the page is flagged and the text is still shown, as text
+And ordinary regulatory text, ordinary hidden markup and commented-out markup flag nothing
+When the body is a PDF, by its type or by its first bytes
+Then it is read as text and has no links
+And plain text, XML and JSON are read as they are, in the charset the answer names or else UTF-8
+And of the Content-Type header only the media type and the charset are kept, so an instruction in the header reaches no row, no audit row and no agent
+```
+
+### AGT-S25 — Every request counts against the run's fetch budget, and a page fetched a moment ago comes from the cache `@integration` (AGT-07, AGT-06)
+```gherkin
+Given a run whose pinned definition version states max_fetches_per_run
+When the agent asks for an address that was fetched less than FETCH_CACHE_MINUTES ago
+Then the new fetch is "done" at once, names the earlier fetch in servedFromId, and nothing goes out
+And it counts against the budget like any other request, and so does a refused address
+When two requests arrive at once for the run's last fetch
+Then one is accepted and the other answers "fetch_budget_exhausted", which the agent reads as data and which does not end the run
+When the definition version states no fetch budget
+Then the run fetches nothing
+When the agent repeats a request with the same idempotency key
+Then it gets the fetch it already asked for and spends nothing more
+And each shipped definition states the fetch budget the gateway enforces
+```
+
+### AGT-S26 — Only the run's own principal asks under an open run `@integration` (AGT-01, AGT-07)
+```gherkin
+Given a run that agent A's principal owns
+When agent B's principal asks for a page under that run, or reads one of its fetches
+Then the answer is 404
+When an agent asks under the run the app opened for it
+Then the request is accepted
+When an agent asks under a run the app runs itself, with no machine principal
+Then the request is refused
+When the run is closed
+Then the answer is 422 with code "run_not_open"
+When a person calls, or a principal without the scope library:read
+Then the answer is 403
+```
+
+### AGT-S27 — Fetchers share the queue, a stuck fetch is ended, and old fetches are deleted while their audit rows stay `@integration` (AGT-07, AUD-01)
+```gherkin
+Given several queued fetches and two fetchers
+When both take work at the same time
+Then no fetch is taken twice, and the oldest is taken first
+When a fetch stays "fetching" longer than FETCH_STUCK_MINUTES
+Then the fetcher ends it as "failed" with the reason "stuck", and a late answer does not change that ending
+When the worker runs, the hosted fetcher takes what is queued without being asked
+When the daily job runs
+Then whole fetches older than FETCH_RETENTION_DAYS are deleted and their audit rows stay
+```
+
+### AGT-S28 — The gateway's limits are settings with bounds `@integration` (AGT-07)
+```gherkin
+Given the gateway's settings for sizes, times, redirects, links, the cache, the retention and the number of fetchers
+When a setting is outside its bounds
+Then the process refuses to start and names the setting
+```
+
 ### ACC-S1 — An entry is registered, narrowed to a department, and revoking it stops its credentials `@integration` `@e2e` (ACC-01, J-11)
 SEB edition reads: No key is issued: the administrator registers an identity (a Google service account or an Entra ID application) on the entry with a fresh Entra ID step-up, and the agent calls with that identity's own token. An obligation outside the entry's department answers 404, and revoking the entry makes the principal's next call answer 401.
 ```gherkin

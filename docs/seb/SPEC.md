@@ -5,6 +5,7 @@
 | 1.0 | 2026-12-15 | First SEB edition spec. Compliance Watch serves SEB only, runs inside SEB's own Google Cloud environment, signs people in with Entra ID, runs its agents on Gemini Enterprise Agent Platform, stores data in PostgreSQL with pgvector, has a feedback button on every screen, and has a .NET 11 backend in place of Django | Alex, in chat, 2026-12-15 |
 | 1.1 | 2026-12-15 | The source gateway: agents never reach the internet. They ask the app for a page, and the worker's fetcher, deterministic code with no model in it, is the only code that fetches one for them (sections 2, 3, 6, 7, 8 and 10; D-157, ADR 0077) | Alex, in chat, 2026-12-15 |
 | 1.3 | 2026-12-15 | The source check. A developer command runs the worker's own fetcher for one address, a fetch that meets a browser challenge ends as `failed` with `bot_challenge`, and the first check of the registered sources is on record (sections 8, 13 and 15; `docs/runbooks/SEB_SOURCE_CHECK.md`). New: question O-23 | The measurement of 2026-12-15. The decision on EU law is Alex's (O-23) |
+| 1.4 | 2026-12-15 | The app checks an agent's writes against its own record, and a second security pass. The log of a model call is idempotent and holds failed calls; the app adds the gateway's risk flags to what an agent files; an agent the organisation runs itself never holds the library team's scopes; a form from a caller nobody knows is refused before it is read; the source gateway has scenarios of its own, AGT-S20 to AGT-S28 (sections 4.2, 6, 7, 8 and 15) | The second review passes of 2026-12-15 (`docs/reviews/SEB_EDITION_REVIEW_2026-12-15.md`) |
 | 1.2 | 2026-12-15 | Corrections after the review of the edition (`docs/reviews/SEB_EDITION_REVIEW_2026-12-15.md`), so that the spec states what the code does. Changed: how sign-in names a person and what happens when Entra ID holds no role for them, the organisation's own session limits, and one session for both kinds of role (4.1); what a person's bearer token may do, the audiences, who registers a principal, the body limit and the forwarded headers (4.2); the migrations and the columns that kept their names (6); the new operations (7); which agents run where, how a run starts, logs its model calls and is limited, and how an agent is released (8); the feedback rows as the PRD now has them (9); alerts, audit logs, probes, mail, the calendar feed and the deploy by digest (10); the registers' own proxy list and the parts not built (11, 12, 13); the counts of section 15, each taken from a tool, and the full list of what is not done. New: the reading rule below and questions O-19 to O-22 | The review of 2026-12-15. The decisions it leaves to Alex and SEB are in `docs/TODO_FOR_alex.md` |
 
 This spec amends `PRD.md` (0.12) for the SEB edition. Where the two disagree on the
@@ -208,6 +209,11 @@ What changes is who uses it and where it runs:
   read scopes only, and a check constraint holds the same rule. Registering or
   revoking an agent's principal needs `agents.manage` and a step-up, and for an agent
   of the library team (its scope is not `tenant`) also `agent_definitions.manage`.
+  An agent the organisation runs itself (scope `tenant`) never holds `sources:write`,
+  `changes:write` or `proposals:review`: the watch feed and the review queue are the
+  library team's, and registration refuses them with 422 `scope_not_for_kind`. Such
+  an agent keeps `agent-runs:write`, which the log of its model calls asks for.
+  A revoked identity is never registered again.
   Registering or revoking an agent access principal needs `agent_access.manage` and a
   step-up. Each writes an audit row. A person never approves or rejects a proposal
   that a principal they registered filed, so the person who registers the library
@@ -216,7 +222,8 @@ What changes is who uses it and where it runs:
 - **Every request, from a person or a machine.** A JSON body larger than
   `REQUEST_BODY_MAX_BYTES` (default 2 MiB, between 64 KiB and 30,000,000 bytes) is
   refused with 413 `payload_too_large` before the caller is known; a form that carries
-  a file keeps the limit of its own route. Text that holds a NUL character, which
+  a file keeps the limit of its own route, and a form from a caller nobody knows is
+  refused with 401 before the server reads the upload. Text that holds a NUL character, which
   PostgreSQL does not store, is refused with 400 `bad_request` on every route. The API
   reads the client's address and the scheme from the forwarded headers.
   `FORWARDED_TRUSTED_NETWORKS` names the proxy
@@ -265,7 +272,7 @@ seed row carries over (ADR 0071). The migrations are plain SQL:
 | `0001_baseline.sql` | 155 tables with their constraints, indexes, triggers and functions, without tenants |
 | `0002_reference_data.sql` | Vocabularies, roles, agents, authorities, jurisdictions, languages and the other reference rows |
 | `0003_seb_edition.sql` | Entra ID object ids and app-role mapping, `user_session`, `step_up_event`, `machine_principal`, feedback and its two vocabularies, the organisation row, the role matrix, the data-protection key table |
-| `0100_*.sql` to `0221_*.sql` | Changes a module port or a fix needs, each in a file of its own: `0100_footprint_one_pending.sql`, `0120_proposal_approve_all_run.sql`, `0140_register_decide_all_run.sql`, `0160_source_fetch.sql` (it adds `source_fetch`, the source gateway's queue and cache), `0200_feedback_for_library_roles.sql`, `0220_outbox_next_attempt.sql` and `0221_scheduled_job_outcome.sql` |
+| `0100_*.sql` to `0230_*.sql` | Changes a module port or a fix needs, each in a file of its own: `0100_footprint_one_pending.sql`, `0120_proposal_approve_all_run.sql`, `0140_register_decide_all_run.sql`, `0160_source_fetch.sql` (it adds `source_fetch`, the source gateway's queue and cache), `0200_feedback_for_library_roles.sql`, `0220_outbox_next_attempt.sql`, `0221_scheduled_job_outcome.sql` and `0230_model_call_idempotency.sql` (it adds `ai_generation.idempotency_key`, unique within a run, and an index on `source_fetch` by principal and time) |
 
 Table disposition:
 
@@ -315,8 +322,10 @@ Table disposition:
   it is not a published operation.
 - The watch and agent-run writes accept an `Idempotency-Key` header and do not read
   it. They are idempotent by their data (a stable key, a document's address, an
-  event's label), and `contract-parity.allow` says so. The model-call route is not:
-  it takes no key, and a retried call can be logged twice (section 15).
+  event's label), and `contract-parity.allow` says so. The model-call route reads its
+  key: the same key with the same values under the same run answers the first row and
+  adds no cost, and the same key with other values answers 409 `idempotency_conflict`
+  (section 8).
 - `/me` returns `organisation` (`id`, `name`, `timezone`) where it returned the
   tenant, and no list of tenants.
 - The OpenAPI document is served at `/api/v1/openapi.json` and exported in CI;
@@ -351,7 +360,12 @@ Table disposition:
   tokens, the cost and the prompt's hash. The API writes the row to `ai_generation`,
   adds the cost to the run and holds SEB's own agents to the monthly cap. The agent
   tries a lost log call again, `CW_MODEL_CALL_LOG_ATTEMPTS` (3) times in all, and
-  then fails the run, so no answer is used that the log does not hold.
+  then fails the run, so no answer is used that the log does not hold. Each call
+  carries an `Idempotency-Key` of at most 200 characters, the same on every attempt,
+  so a retried log is one row and one cost; a replay is answered even after the run
+  closed and writes one `agent_run.replayed` audit row. A call that failed is logged
+  too, with `failed: true`, the stop reason `failed`, no output and an estimated
+  input cost, so a failed call counts toward the monthly budget (AGT-S17, AGT-S18).
 - **Limits of a run.** The agent counts its model calls, fetches, changes, proposals,
   decisions and re-checks against the definition's budgets. A budget key that is
   missing stops the run and never means "no limit". A run ends after
@@ -399,14 +413,26 @@ Table disposition:
   - A developer reads a page the way an agent gets it with the image's sixth command,
     `ComplianceWatch.Api fetch-source URL [--summary]` (`scripts/fetch-source-seb.sh`).
     The command runs the worker's own fetcher with the same allowlist, proxy, limits
-    and screen, reads no database and stores nothing. `scripts/check-sources-seb.py`
+    and screen, reads no database and stores nothing. In production it prints the
+    summary only, because a container's output is its log and a page's text never
+    goes to a log. `scripts/check-sources-seb.py`
     runs it over every registered source of the library baseline under the default of
     `regulator_hosts`. `docs/runbooks/SEB_SOURCE_CHECK.md` says when to run the check
     and holds its results (section 15, O-23).
   - The agent gets a flagged page as untrusted text with its flags. Its runner names
     the flags with what the agent then files, and refuses an approval that cites a
-    flagged page (`risk_flagged`) before it is sent. The app does not yet derive a
-    proposal's flags from the fetched pages itself (section 15).
+    flagged page (`risk_flagged`) before it is sent. The app does not rest on that:
+    when an agent files a proposal, a batch, a change, a document or a finding, the
+    app adds the flags of every cited page that the gateway flagged. A write that
+    names a run is matched against that run's fetches. A machine write that names no
+    run is matched against the same principal's fetches inside `FETCH_RETENTION_DAYS`.
+    A cited address is compared, in its normalised form, with the address asked for
+    and with the address after redirects (AGT-S19, PRO-S22, WAT-S13). A flagged
+    proposal or change is decided by a person: an agent's approval answers 409
+    `risk_flagged`, an agent may still reject, and approve-all leaves a flagged row
+    out (PRO-S23). One gap stays: an agent that approves a proposal and leaves out
+    the citation of a flagged page of its own run is not refused by the app
+    (section 15).
   - A person's "check this address" request fetches nothing in the API. The address
     must pass the same rule before the run opens, and never names a standards
     publisher's site (`url_not_allowed`). It is stored as the gateway will fetch it,
@@ -690,11 +716,12 @@ Not yet done or not yet proven:
   versions whose rows name another provider's model; a deployed agent refuses every run
   until an admin publishes up to its version (section 8). scope-researcher's principal
   needs the scope `agent-runs:write` to log its model calls, which also lets it change
-  its own run. The model-call route takes no idempotency key, so a retried call can be
-  logged twice. A model call that fails is counted and not logged. The app does not
-  derive a proposal's risk flags from the pages the run fetched, and it does not refuse
-  an agent's approval that cites a flagged page; only the agent's own runner does. The
-  start message is not signed: IAM on the deployed agent is the only guard. No
+  its own run. The app does not refuse an agent's approval when the agent leaves out the
+  citation of a flagged page that its own run fetched; whether any flagged fetch of a
+  confirming run should block its approvals is a decision not yet taken. A replayed
+  document on `POST /changes/{id}/documents` and a correction of a change's facts add no
+  gateway flags. The estimate of a failed call's input does not count the tool
+  declarations. The start message is not signed: IAM on the deployed agent is the only guard. No
   evaluation has run against Gemini, and library-confirmer has no labelled cases.
 - **Not built in .NET.** The retention purge (AUD-04). The stream of the app's audit
   trail to SEB's SIEM (INT-03). Every export but the case file (the kinds `cases`,
@@ -746,13 +773,10 @@ Not yet done or not yet proven:
     check runs.
   - Build: the workflow holds no coverage floor for the .NET tests. No lock file pins
     the NuGet packages, the agents' requirements carry no hashes, and a person deploys
-    the agents from a workstation. The test private keys of the other edition's journeys
-    are still in `frontend/tests/e2e/support/`.
-  - Text beside the code: `backend-dotnet/PORTING.md` still says that the `api_key_id`
-    columns are renamed and gives an example with the prefix `LIB`; a comment in
-    `Permissions.cs` cites section 6 of this spec where it means section 5; the default
-    of `GEMINI_MODEL` in `Settings.cs` names a model that Terraform does not; some lines
-    of "Known gaps" in `infra/gcp/README.md` are stale.
+    the agents from a workstation.
+  - Text beside the code: some lines of "Known gaps" in `infra/gcp/README.md` are stale.
+    The pins table in `CLAUDE.md` section 4 describes the other edition's stack and
+    still lists packages this edition does not use, `input-otp` among them.
 - **Other limits known today.** Ask's log rows carry no token counts. Rate limits count
   in each API process. A mail can go twice when the worker stops between the relay's
   answer and the saved row. Search timing is measured with a stand-in embedder on
