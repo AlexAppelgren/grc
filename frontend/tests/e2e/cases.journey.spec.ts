@@ -69,6 +69,15 @@ test.describe('cases journeys @seb', () => {
     await openCase(page, CASE_JOURNEYS.dismiss);
     await backToTriage(page);
     const title = await page.getByRole('heading', { level: 1 }).innerText();
+    const changeUrl = page.url();
+
+    // Nothing is dismissed as seeded and this journey is the only one that dismisses a change,
+    // so the Dismissed tab is honestly empty here, and says so rather than looking broken.
+    await page.goto('/watch?tab=dismissed');
+    await expect(page.getByRole('tab', { name: /^Dismissed/ })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByText('Nothing in this tab')).toBeVisible();
+    await page.goto(changeUrl);
+    await expect(casePanels(page)).toHaveAttribute('data-case-panels', 'new');
 
     // When the officer chooses "Dismiss" without a reason, the request answers 422
     await page.locator('[data-case-panel="triage"]').getByRole('button', { name: 'Dismiss' }).click();
@@ -85,7 +94,6 @@ test.describe('cases journeys @seb', () => {
     const dismissed = page.locator('[data-case-panel="dismissed"]');
     await expect(dismissed.getByText(LABELS.outOfScope, { exact: true })).toBeVisible();
     await expect(dismissed.getByText(new RegExp(`^${PEOPLE.officer}, `))).toBeVisible();
-    const changeUrl = page.url();
 
     // And it is absent from the open list, and listed under Dismissed
     await page.goto('/watch?scope=all');

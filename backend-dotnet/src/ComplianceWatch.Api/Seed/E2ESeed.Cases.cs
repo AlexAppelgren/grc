@@ -13,7 +13,8 @@ public static partial class E2ESeed
     /// <summary>
     /// The case one journey spends: its own change, the category it starts in and the people on
     /// it, each a key of the roster. `RequestedBy` asked for the sign-off; a closed case was
-    /// signed off by the approver, a dismissed one dismissed by the compliance officer.
+    /// signed off by the approver. No case is dismissed as seeded: CAS-S3 dismisses its own and
+    /// restores it, and reads the Dismissed tab empty before it does.
     /// </summary>
     private sealed record CaseJourney(
         string Key, string Title, string Status, string Urgency, string? Owner = null, string? RequestedBy = null, CaseAction[]? Actions = null, bool ThisWeek = false);
@@ -64,8 +65,6 @@ public static partial class E2ESeed
                 new("Brief the onboarding team", "contributor", Done: true),
             ]),
         new("chg-e2e-case-j3", "FI consults on sustainability preferences in the suitability assessment", "assigned", "within_3_months", "ownerApprover"),
-        // The seventh category, so a list, a filter and a restore each find a dismissed case.
-        new("chg-e2e-case-dismissed", "ESMA publishes questions and answers on crypto-asset white papers", "dismissed", "monitor"),
         // J-2 (CAS-S14): first seen this week, so it is in the running week's briefing, and dated
         // after the week's lead, so it never leads it; its "So what?" is still the library's draft.
         new(BriefedChange, "FI shortens the deadline for suspicious transaction reports", "new", "act_now", ThisWeek: true),
@@ -89,7 +88,7 @@ public static partial class E2ESeed
 
     // The path every worked case walks, and the day after its first sighting each move was made.
     private static readonly string[] CasePath = ["new", "assigned", "assessing", "implementing", "signoff", "closed"];
-    private static readonly Dictionary<string, int> MoveDay = new() { ["assigned"] = 1, ["assessing"] = 2, ["implementing"] = 4, ["signoff"] = 12, ["closed"] = 14, ["dismissed"] = 1 };
+    private static readonly Dictionary<string, int> MoveDay = new() { ["assigned"] = 1, ["assessing"] = 2, ["implementing"] = 4, ["signoff"] = 12, ["closed"] = 14 };
     private const int SavedDay = 3, ActionsDay = 4, DoneDay = 10, DoneDueDay = 12, EvidenceDay = 11, KeyDateDay = 20;
     // The briefed change's key date, after the week's lead (Near) so that the lead stays the lead.
     private const int BriefedKeyDate = Near + 8;
@@ -169,7 +168,6 @@ public static partial class E2ESeed
         });
         await seed.Sql.Execute("SELECT set_config('cw.library_door', '', true)");
 
-        var outOfScope = await seed.Sql.Scalar<Guid>("SELECT id FROM dismissal_reason WHERE key = 'out_of_scope'");
         var signedOff = await seed.Sql.Scalar<Guid>("SELECT id FROM close_reason WHERE key = 'signed_off'");
         var effort = await seed.Sql.Scalar<Guid>("SELECT id FROM effort_size WHERE key = 'm'");
         var officer = seed.Person("complianceOfficer");
@@ -179,10 +177,9 @@ public static partial class E2ESeed
             var id = SeedSql.Id("change_case", journey.Key);
             var firstSeen = FirstSeen(journey);
             DateTime Moment(int day) => firstSeen.AddDays(day);
-            var path = journey.Status == "dismissed" ? ["new", "dismissed"] : CasePath[..(Array.IndexOf(CasePath, journey.Status) + 1)];
+            var path = CasePath[..(Array.IndexOf(CasePath, journey.Status) + 1)];
             var triaged = path.Contains("assigned");
             var closed = journey.Status == "closed";
-            var dismissed = journey.Status == "dismissed";
             Guid? owner = journey.Owner is null ? null : seed.Person(journey.Owner);
             Guid? requester = journey.RequestedBy is null ? null : seed.Person(journey.RequestedBy);
             var lastMove = path.Length > 1 ? Moment(MoveDay[path[^1]]) : firstSeen;
@@ -198,7 +195,6 @@ public static partial class E2ESeed
                     so_what_confirmed = triaged,
                     so_what_confirmed_at = triaged ? Moment(MoveDay["assigned"]) : (DateTime?)null,
                     triaged_at = triaged ? Moment(MoveDay["assigned"]) : (DateTime?)null,
-                    dismissed_at = dismissed ? Moment(MoveDay["dismissed"]) : (DateTime?)null,
                     signoff_requested_at = requester is null ? (DateTime?)null : Moment(MoveDay["signoff"]),
                     closed_note = "",
                     closed_at = closed ? Moment(MoveDay["closed"]) : (DateTime?)null,
@@ -207,8 +203,6 @@ public static partial class E2ESeed
                     updated_at = lastMove,
                     change_id = SeedSql.Id("regulatory_change", journey.Key),
                     close_reason_id = closed ? signedOff : (Guid?)null,
-                    dismissed_by_id = dismissed ? officer : (Guid?)null,
-                    dismissed_reason_id = dismissed ? outOfScope : (Guid?)null,
                     owner_id = owner,
                     signed_off_by_id = closed ? approver : (Guid?)null,
                     signoff_requested_by_id = requester,
@@ -221,7 +215,7 @@ public static partial class E2ESeed
             await seed.Sql.Insert("case_transition", new { id = SeedSql.Id("case_transition", $"{journey.Key}:new"), from_status = "", to_status = "new", at = firstSeen, note = "", case_id = id });
             for (var i = 1; i < path.Length; i++)
             {
-                var by = path[i] switch { "assigned" or "dismissed" => officer, "closed" => approver, "signoff" => requester, _ => owner };
+                var by = path[i] switch { "assigned" => officer, "closed" => approver, "signoff" => requester, _ => owner };
                 await seed.Sql.Insert("case_transition", new
                 {
                     id = SeedSql.Id("case_transition", $"{journey.Key}:{path[i]}"), from_status = path[i - 1], to_status = path[i], at = Moment(MoveDay[path[i]]), note = "", by_user_id = by, case_id = id,

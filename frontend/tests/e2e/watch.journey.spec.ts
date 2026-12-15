@@ -419,17 +419,17 @@ test.describe('the watch feed @seb', () => {
   });
 
   test('each tab answers for itself, and an empty one says so rather than looking broken', async ({ page }) => {
-    // No seeded case is closed and no journey of this edition closes one yet. When the case
-    // journeys bring a closed case to the seed, move this to a tab that stays empty.
+    // The case journeys close and dismiss cases while this runs, so no tab is empty at every
+    // moment: each tab here shows its rows or says it is empty. The empty tab's own words are
+    // CAS-S3's to prove, on the Dismissed tab before it dismisses anything.
     await signInAs(page, LOGINS.complianceOfficer);
     await openFeed(page);
 
     await tab(page, /^Closed/).click();
     await expect(page).toHaveURL(/tab=closed/);
     await expect(tab(page, /^Closed/)).toHaveAttribute('aria-selected', 'true');
-    // Nothing has been closed, so this tab is honestly empty; the triage tab has its own
-    // words and its own next step.
-    await expect(page.getByText('Nothing in this tab')).toBeVisible();
+    // The triage tab has its own words and its own next step.
+    await expect(page.getByText('Nothing in this tab').or(page.locator('[data-change-rows]')).first()).toBeVisible();
 
     await tab(page, /^Needs triage/).click();
     await expect(page).toHaveURL(/\/watch$/);
