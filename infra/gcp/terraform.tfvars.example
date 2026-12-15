@@ -43,5 +43,6 @@ private_services_cidr  = "10.20.16.0/20"
 github_repository         = "" # "owner/repo"
 github_repository_id      = "" # its numeric id
 github_deploy_environment = "gcp-production"
+github_deploy_branch      = "main" # the only branch a deploy may run from
 
 deletion_protection = true

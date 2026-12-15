@@ -247,6 +247,16 @@ variable "github_deploy_environment" {
   default     = "gcp-production"
 }
 
+variable "github_deploy_branch" {
+  description = "The branch the deploy workflow must run from and be read from; a run from any other branch cannot impersonate the deployer."
+  type        = string
+  default     = "main"
+  validation {
+    condition     = can(regex("^[A-Za-z0-9._/-]+$", var.github_deploy_branch))
+    error_message = "github_deploy_branch is a branch name, for example main."
+  }
+}
+
 variable "deletion_protection" {
   description = "Protects the database, the evidence bucket's contents and the services from a destroy."
   type        = bool

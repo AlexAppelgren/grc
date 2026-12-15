@@ -78,6 +78,12 @@ run "plan" {
   }
 
   assert {
+    condition = (strcontains(google_iam_workload_identity_pool_provider.github[0].attribute_condition, "assertion.ref == 'refs/heads/main'")
+    && strcontains(google_iam_workload_identity_pool_provider.github[0].attribute_condition, "assertion.job_workflow_ref == 'example/compliance-watch/.github/workflows/deploy-gcp.yml@refs/heads/main'"))
+    error_message = "Only the deploy workflow as it stands on the deploy branch, run from that branch, can become the deployer."
+  }
+
+  assert {
     condition     = toset(keys(google_project_iam_member.model_users)) == toset(["api", "worker"])
     error_message = "Only the API and the worker hold Agent Platform User; no agent can start another (the proposer the confirmer)."
   }
