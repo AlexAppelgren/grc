@@ -199,7 +199,7 @@ public sealed class WatchModule : IModule
             .RequirePermission(Permissions.RoadmapRead)
             .WithName("createCalendarFeed")
             .WithSummary("Subscribe a calendar to the roadmap")
-            .WithDescription("Mints a .ics address carrying a secret token, shown only in this answer, for download or a calendar client on the internal network. Needs a session signed in within the step-up window or a fresh step-up. At most CALENDAR_FEEDS_PER_USER working subscriptions. Errors: `step_up_required` (403), `feed_limit_reached` (422), `bad_request` (400) for an unknown field.");
+            .WithDescription("Mints a .ics address carrying a secret token, shown only in this answer, for download or a calendar client on the internal network. Needs a fresh step-up with Entra ID; an ordinary sign-in is not enough. At most CALENDAR_FEEDS_PER_USER working subscriptions. Errors: `step_up_required` (403), `feed_limit_reached` (422), `bad_request` (400) for an unknown field.");
 
         g.MapDelete("/calendar-feeds/{feed_id:guid}", async ([FromRoute(Name = "feed_id")] Guid feedId, CalendarLogic logic, CancellationToken ct) =>
             {

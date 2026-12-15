@@ -47,13 +47,14 @@ public sealed class CalendarLogic(AppDb db, Caller caller, Auditor auditor, Watc
     }, ct);
 
     /// <summary>
-    /// Mint one address and show it once. A session made within the step-up window, or one that
-    /// has just confirmed with Entra ID, may subscribe: the address outlives the session. The
+    /// Mint one address and show it once, after a fresh step-up with Entra ID: the address
+    /// outlives the session, and an ordinary sign-in does not satisfy the step-up's Conditional
+    /// Access context (docs/seb/SPEC.md section 4.1). The
     /// membership row is locked before counting, so two calls cannot both mint the last one.
     /// </summary>
     public async Task<HomeCalendarFeedCreated> Create(HttpContext http, CancellationToken ct)
     {
-        var stepUp = await RecentSignIn(ct) ? null : (Guid?)Gates.EnforceStepUp(http);
+        var stepUp = Gates.EnforceStepUp(http);
         var user = caller.UserId!.Value;
         await db.Database.ExecuteSqlAsync($"SELECT id FROM membership WHERE user_id = {user} FOR UPDATE", ct);
         if ((await Live(user, ct)).Count >= settings.CalendarFeedsPerUser)
@@ -67,13 +68,6 @@ public sealed class CalendarLogic(AppDb db, Caller caller, Auditor auditor, Watc
             "Subscribed a calendar client to the roadmap.", After: new { createdAt = feed.CreatedAt }, StepUpEventId: stepUp), ct);
         var url = $"{platform.AppBaseUrl.TrimEnd('/')}{IcsPath}?token={Uri.EscapeDataString($"{prefix}.{secret}")}";
         return new HomeCalendarFeedCreated(Out(feed), url);
-    }
-
-    private async Task<bool> RecentSignIn(CancellationToken ct)
-    {
-        if (caller.SessionId is not { } session) return false;
-        var since = Now.AddMinutes(-platform.StepUpFreshnessMinutes);
-        return await db.UserSessions.AnyAsync(s => s.Id == session && s.UserId == caller.UserId && s.RevokedAt == null && s.CreatedAt >= since, ct);
     }
 
     /// <summary>Stop one of the caller's own addresses. Another person's and an unknown id both answer 404; a second stop succeeds and is audited.</summary>
