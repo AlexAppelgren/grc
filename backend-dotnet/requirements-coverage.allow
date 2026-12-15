@@ -1,0 +1,112 @@
+# Scenarios that apply to the SEB edition and that no .NET test carries yet, and requirements
+# that apply and that no applying scenario covers yet.
+# backend-dotnet/scripts/requirements_coverage_seb.py fails on an applying @integration scenario
+# that has no test and is not here, and on a line here whose scenario now has a test.
+# The file can only shrink: write the test, name it <PREFIX>_S<n>_..., and delete the line.
+# One ID per line, then " # " and why.
+
+# Requirements
+REP-04 # the tenant export and exit are removed (SPEC 11); no scenario describes the export for SEB's own archive that stays
+
+# Scenarios
+ACC-S2 # no .NET test carries it yet
+ACC-S3 # no .NET test carries it yet
+ACC-S9 # A_fresh_step_up_passes_and_a_person_token_never_steps_up proves the step-up half; it does not carry the ID
+ACC-S10 # not built in the .NET backend yet
+ADM-S4 # no .NET test carries it yet
+ADM-S5 # no .NET test carries it yet
+ADM-S18 # no .NET test carries it yet
+AGT-S3 # no .NET test carries it yet
+AGT-S11 # no .NET test carries it yet
+AGT-S12 # no search evaluation runs against the .NET backend yet
+AUD-S1 # no .NET guard that every write route leaves an audit row
+AUD-S2 # The_audit_ledger_refuses_update_and_delete_from_the_app_role proves the trigger; the migrator's hatch has no test
+AUD-S6 # the purge is not built in the .NET backend yet
+AUD-S8 # the purge is not built in the .NET backend yet
+AUD-S9 # no .NET test carries it yet
+CAS-S17 # no .NET test carries it yet
+COL-S2 # no .NET test carries it yet
+COL-S3 # no .NET test carries it yet
+COL-S4 # not built in the .NET backend yet
+COL-S9 # no .NET test carries it yet
+COL-S10 # no .NET test carries it yet
+FP-S4 # no .NET test carries it yet
+FP-S6 # no .NET test carries it yet
+FP-S8 # no .NET test carries it yet
+FP-S9 # no .NET test carries it yet
+FP-S11 # no .NET test carries it yet
+FP-S12 # no .NET test carries it yet
+FP-S13 # no .NET test carries it yet
+FP-S14 # no .NET test carries it yet
+FP-S15 # no .NET test carries it yet
+FP-S16 # no .NET test carries it yet
+FP-S17 # no .NET test carries it yet
+HOM-S8 # no .NET test carries it yet
+HOM-S9 # no .NET test carries it yet
+HOM-S11 # no .NET test carries it yet
+HOM-S12 # no .NET test carries it yet
+HOM-S14 # no .NET test carries it yet
+I18N-S1 # no .NET test carries it yet
+I18N-S2 # no .NET test carries it yet
+ID-S7 # no .NET test or guard says no password column exists
+ID-S14 # CAS_S9_and_S10 asserts 403 step_up_required on a sign-off; no test carries this ID
+ID-S15 # CAS_S9_and_S10 asserts the step-up event on the audit row; no test carries this ID
+ID-S19 # the rule is in MembersLogic.AssertNotLastAdmin; no test
+ID-S20 # A_principal_is_registered_with_a_step_up... proves the principal that replaces the key; it does not carry the ID
+ID-S21 # no .NET test carries it yet
+ID-S26 # CAS_S2 asserts the 403 with requiredPermission; no test carries this ID
+ID-S31 # no .NET test carries it yet
+ID-S38 # no .NET test carries it yet
+ID-S42 # new in the SEB edition; its xUnit test is being written under this ID
+ID-S43 # new in the SEB edition; its xUnit test is being written under this ID
+ID-S44 # new in the SEB edition; its xUnit test is being written under this ID
+ID-S45 # new in the SEB edition; its xUnit test is being written under this ID
+ID-S46 # new in the SEB edition; its xUnit test is being written under this ID
+ID-S47 # new in the SEB edition; its xUnit test is being written under this ID
+ID-S48 # new in the SEB edition; its xUnit test is being written under this ID
+ID-S49 # new in the SEB edition; its xUnit test is being written under this ID
+ID-S50 # new in the SEB edition; its xUnit test is being written under this ID
+ID-S51 # new in the SEB edition; its xUnit test is being written under this ID
+INT-S1 # not built in the .NET backend yet
+INT-S2 # not built in the .NET backend yet
+INT-S3 # not built in the .NET backend yet
+INT-S4 # not built in the .NET backend yet
+INT-S5 # not built in the .NET backend yet
+INV-S7 # no .NET test carries it yet
+INV-S12 # no .NET test carries it yet
+INV-S13 # no .NET test carries it yet
+NFR-S2 # The_app_refuses_to_boot_on_the_migrator_role proves the table owner; superuser and BYPASSRLS have no test
+NFR-S6 # Server-Timing is sent; no test asserts it or the budget
+NFR-S10 # no .NET test carries it yet
+NFR-S11 # no .NET test carries it yet
+NFR-S12 # partly proven by the two PlatformTests on the test identity provider and the E2E seed; no test carries this ID
+NFR-S13 # Every_api_route_carries_a_gate_or_a_reason_it_has_none proves it; it does not carry the ID
+NFR-S14 # Health_answers_ok_with_the_database_and_pgvector proves the healthy answer; a failing part has no test
+NFR-S15 # no .NET test carries it yet
+NFR-S16 # no .NET test carries it yet
+NFR-S20 # no .NET test carries it yet
+PRO-S7 # no .NET test carries it yet
+PRO-S10 # no .NET test carries it yet
+PRO-S11 # no .NET test carries it yet
+PRO-S15 # no .NET test carries it yet
+PRO-S16 # BaselineTests Instruments_file_first... proves it; it does not carry the ID
+PRO-S19 # the translator is not built in the .NET backend yet
+PRO-S20 # BaselineTests Instruments_file_first... proves it; it does not carry the ID
+PRO-S21 # BaselineTests Instruments_file_first... proves it; it does not carry the ID
+REG-S9 # not built in the .NET backend yet
+REG-S11 # REG_S1_REG_S2_REG_S4 asserts stale_write on an old version; no test carries this ID
+REG-S17 # no .NET test carries it yet
+REP-S1 # not built in the .NET backend yet
+REP-S4 # not built in the .NET backend yet
+REP-S6 # no export kind is built in the .NET backend yet
+SRC-S7 # not built in the .NET backend yet
+SRC-S12 # no .NET test carries it yet
+SRC-S13 # no .NET test carries it yet
+SRC-S14 # no .NET test carries it yet
+TEN-S3 # no .NET test carries it yet
+TEN-S5 # no .NET test carries it yet
+VOC-S10 # no .NET test carries it yet
+VOC-S13 # not built in the .NET backend yet
+WAT-S8 # not built in the .NET backend yet
+WAT-S10 # no .NET test carries it yet
+WAT-S12 # no .NET test carries it yet
