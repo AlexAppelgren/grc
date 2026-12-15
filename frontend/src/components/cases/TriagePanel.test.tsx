@@ -143,6 +143,15 @@ describe('triage, needs triage', () => {
     expect(screen.getByRole('combobox', { name: 'Owner' })).toHaveAttribute('aria-invalid', 'true');
   });
 
+  it('leaves the owner out of the request when nobody was chosen, so the answer names the field', async () => {
+    const sent = serve({ status: 422, data: { code: 'validation_error', detail: 'Some fields need attention.', errors: [{ field: 'ownerId', message: 'Field required' }] } });
+    renderPanel(workflowOf(), ['cases.triage']);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm and assign' }));
+
+    expect(await screen.findByText('Choose who owns this case.')).toBeInTheDocument();
+    expect(writes(sent)[0]?.body).toEqual({ urgency: 'act_now' });
+  });
+
   it('a 422 naming a field the form does not show is said in the server’s words', async () => {
     serve({ status: 422, data: { code: 'validation_error', detail: 'Some fields need attention.', errors: [{ field: 'body.ownerId' }, { field: 'body.subStatus' }] } });
     renderPanel(workflowOf(), ['cases.triage']);

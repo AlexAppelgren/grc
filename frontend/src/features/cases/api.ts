@@ -41,8 +41,13 @@ const on = (changeId: string, path: string) => `${CHANGES}/${encodeURIComponent(
 // Triage, dismissal, restore and the one-person close (CAS-02)
 // ---------------------------------------------------------------------------
 
+/**
+ * An owner nobody chose is left out and never sent empty: the API names a missing
+ * owner as the field to fill in (422), and cannot read an empty string as a person (400).
+ */
 export async function triageChange(changeId: string, body: TriageBody, version: number): Promise<Case> {
-  return (await api.post<Case>(on(changeId, 'triage'), body, { version })).data;
+  const { ownerId, ...withoutOwner } = body;
+  return (await api.post<Case>(on(changeId, 'triage'), ownerId === '' ? withoutOwner : body, { version })).data;
 }
 
 export async function dismissChange(changeId: string, body: ReasonBody, version: number): Promise<Case> {
