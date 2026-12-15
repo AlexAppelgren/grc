@@ -25,6 +25,8 @@
   "common.optional": "Valfritt.",
   "common.errorTitle": "Något gick fel",
   "common.errorBody": "Kontrollera anslutningen och försök igen.",
+  "crash.title": "Sidan kunde inte visas",
+  "crash.body": "Något gick fel när sidan skulle byggas upp. Försök igen. Om det fortsätter, skicka feedback och berätta vad du gjorde.",
   "common.unknownDevice": "Okänd enhet",
   "common.on": "{browser} på {os}",
   "problem.generic": "Något gick fel. Försök igen.",

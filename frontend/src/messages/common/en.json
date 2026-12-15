@@ -25,6 +25,8 @@
   "common.optional": "Optional.",
   "common.errorTitle": "Something went wrong",
   "common.errorBody": "Check your connection and try again.",
+  "crash.title": "This page could not be shown",
+  "crash.body": "Something failed while the page was being put together. Try again. If it keeps happening, send feedback and say what you were doing.",
   "common.unknownDevice": "Unknown device",
   "common.on": "{browser} on {os}",
   "problem.generic": "Something went wrong. Try again.",
