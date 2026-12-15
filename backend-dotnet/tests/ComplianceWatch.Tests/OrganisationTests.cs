@@ -142,6 +142,37 @@ public sealed class OrganisationTests(TestApp app)
     }
 
     [Fact]
+    public async Task A_member_who_owns_work_is_removed_only_with_a_new_owner_and_the_refusal_counts_each_kind()
+    {
+        var admin = await app.Person("admin");
+        var member = await app.Person("reader");
+        var heir = await app.Person("reader");
+        var item = Guid.CreateVersion7();
+        await app.Db(async db =>
+        {
+            var kind = await db.LinkKinds.OrderBy(k => k.Key).Select(k => k.Id).FirstAsync(Ct);
+            db.InternalItems.Add(new ComplianceWatch.Data.Entities.InternalItem { Id = item, Name = "Client asset policy", Reference = $"POL-{item:N}", Url = "", ExternalSystem = "", ExternalRef = "", Active = true, KindId = kind, OwnerUserId = member.Id });
+            return await db.SaveChangesAsync(Ct);
+        });
+        await admin.StepUp();
+
+        var refused = await admin.Client.PostAsJsonAsync($"/api/v1/tenant/members/{member.Id}/remove", new { }, Ct);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
+        var problem = await refused.Content.ReadFromJsonAsync<JsonElement>(Ct);
+        Assert.Equal("reassignment_required", problem.GetProperty("code").GetString());
+        var error = Assert.Single(problem.GetProperty("errors").EnumerateArray());
+        Assert.Equal("internal_item", error.GetProperty("field").GetString());
+        // The count is a number of its own, so the screen never reads it out of the sentence.
+        Assert.Equal(1, error.GetProperty("count").GetInt32());
+        Assert.True(await app.Db(db => db.Memberships.AnyAsync(m => m.UserId == member.Id && m.DeactivatedAt == null, Ct)));
+
+        var removed = await admin.Client.PostAsJsonAsync($"/api/v1/tenant/members/{member.Id}/remove", new { owners = new[] { new { kind = "internal_item", userId = heir.Id } } }, Ct);
+        Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
+        Assert.Equal(heir.Id, await app.Db(db => db.InternalItems.Where(i => i.Id == item).Select(i => i.OwnerUserId).SingleAsync(Ct)));
+        Assert.Equal(1, await app.Db(db => db.AuditEvents.CountAsync(a => a.Action == "internal_item.reassigned" && a.SubjectId == item, Ct)));
+    }
+
+    [Fact]
     public async Task TEN_S8_and_TEN_S9_team_membership_is_set_on_the_member_and_removal_ends_it_and_signs_them_out()
     {
         var admin = await app.Person("admin");

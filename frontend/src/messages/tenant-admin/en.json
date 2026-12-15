@@ -128,7 +128,6 @@
   "admin.auditLog.subjectType.briefing": "Briefing",
   "admin.auditLog.subjectType.calendar_feed": "Calendar feed",
   "admin.auditLog.subjectType.case_obligation_link": "Obligation on a case",
-  "admin.auditLog.subjectType.change": "Tags on a regulatory change",
   "admin.auditLog.subjectType.change_case": "Case",
   "admin.auditLog.subjectType.duty_occurrence": "Recurring duty, one occasion",
   "admin.auditLog.subjectType.email_message": "Email",

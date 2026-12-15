@@ -149,7 +149,10 @@ public static class EntraAuth
     internal static Task OnRemoteFailure(RemoteFailureContext ctx, Settings settings)
     {
         var stepUp = ctx.Properties?.Items.ContainsKey(StepUpItem) == true;
-        ctx.Response.Redirect(settings.AppBaseUrl + (stepUp ? "/step-up-done?error=step_up_failed" : "/sign-in?error=signin_failed"));
+        // A sign-in that a page opened in a window of its own (a session that ended during a write)
+        // reports there, so the page learns of the failure without the person closing the window.
+        var window = ctx.Properties?.RedirectUri?.EndsWith("/step-up-done", StringComparison.Ordinal) == true;
+        ctx.Response.Redirect(settings.AppBaseUrl + (stepUp ? "/step-up-done?error=step_up_failed" : window ? "/step-up-done?error=signin_failed" : "/sign-in?error=signin_failed"));
         ctx.HandleResponse();
         return Task.CompletedTask;
     }

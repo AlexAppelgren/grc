@@ -215,6 +215,6 @@ public sealed class RemovalLogic(AppDb db, Caller caller, Auditor auditor, Membe
     private static ProblemException ReassignmentRequired(IEnumerable<TenantOpenWork> counts) =>
         new(422, "reassignment_required", "This member still holds work. Name a new owner for each kind before removing them.")
         {
-            Errors = counts.Select(c => new FieldError(c.Kind, "reassignment_required", $"{c.Count} need a new owner.")).ToList(),
+            Errors = counts.Select(c => new FieldError(c.Kind, "reassignment_required", $"{c.Count} need a new owner.", c.Count)).ToList(),
         };
 }

@@ -33,7 +33,6 @@ export const AUDIT_SUBJECT_TYPES: readonly string[] = [
   'briefing',
   'calendar_feed',
   'case_obligation_link',
-  'change',
   'change_case',
   'duty_occurrence',
   'email_message',

@@ -11326,7 +11326,7 @@ export interface components {
             lastOkAt: null | string;
             /**
              * Format: date-time
-             * @description When its last run ended, whether it worked or failed.
+             * @description When its last run started, whether it worked or failed. The next run is due one interval after this time.
              */
             lastRunAt: string;
             /** @description The job's name, at most 50 characters. */

@@ -128,7 +128,6 @@
   "admin.auditLog.subjectType.briefing": "Briefing",
   "admin.auditLog.subjectType.calendar_feed": "Kalenderflöde",
   "admin.auditLog.subjectType.case_obligation_link": "Skyldighet i ärende",
-  "admin.auditLog.subjectType.change": "Etiketter på regeländring",
   "admin.auditLog.subjectType.change_case": "Ärende",
   "admin.auditLog.subjectType.duty_occurrence": "Återkommande skyldighet, ett tillfälle",
   "admin.auditLog.subjectType.email_message": "E-post",

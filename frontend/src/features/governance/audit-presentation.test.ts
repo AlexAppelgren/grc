@@ -91,16 +91,16 @@ function writtenKinds(): { kinds: Set<string>; handedIn: Set<string> } {
 }
 
 // What the helpers are handed that no call names in place, each read from its callers:
-// `Audit(…)` in Proposals/Apply.cs (instrument, provision, recurring_duty), and the tagging
-// routes, which file a tag on a regulatory change under `change` (Taxonomy/TaggingLogic.cs).
-// Every other value a helper is handed is also written in place somewhere.
-const HANDED_IN_ONLY = ['change', 'instrument', 'provision', 'recurring_duty'];
+// `Audit(…)` in Proposals/Apply.cs (instrument, provision, recurring_duty). Every other value a
+// helper is handed is also written in place somewhere; the tagging routes file a tag under the
+// record's own kind (Taxonomy/TaggingLogic.cs).
+const HANDED_IN_ONLY = ['instrument', 'provision', 'recurring_duty'];
 
 describe('audit presentation', () => {
   it('offers exactly the record kinds the API writes an audit row under', () => {
     const { kinds, handedIn } = writtenKinds();
     // A new expression here is a new helper: read its callers, then add what they hand in above.
-    expect([...handedIn].sort()).toEqual(['body.SubjectType', 'comment.SubjectType', 'subjectType', 'target.AuditType']);
+    expect([...handedIn].sort()).toEqual(['Tables[body.SubjectType]', 'body.SubjectType', 'comment.SubjectType', 'subjectType', 'target.AuditType']);
     expect([...AUDIT_SUBJECT_TYPES].sort()).toEqual([...kinds, ...HANDED_IN_ONLY].sort());
     expect(new Set(AUDIT_SUBJECT_TYPES).size).toBe(AUDIT_SUBJECT_TYPES.length);
     // What the other edition wrote and this API never does.

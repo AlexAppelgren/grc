@@ -459,10 +459,10 @@ public sealed class IdentityTests(TestApp app)
     [Fact]
     public async Task A_step_up_Entra_ID_refuses_goes_back_to_the_pop_up_and_a_refused_sign_in_to_the_sign_in_screen()
     {
-        static async Task<string> After(bool stepUp)
+        static async Task<string> After(bool stepUp, string? returnTo = null)
         {
             var http = new DefaultHttpContext();
-            var properties = new AuthenticationProperties();
+            var properties = new AuthenticationProperties { RedirectUri = returnTo };
             if (stepUp) properties.Items[EntraAuth.StepUpItem] = "1";
             var ctx = new RemoteFailureContext(http, new AuthenticationScheme(EntraAuth.Oidc, null, typeof(OpenIdConnectHandler)), new OpenIdConnectOptions(), new InvalidOperationException("access_denied")) { Properties = properties };
             await EntraAuth.OnRemoteFailure(ctx, new Settings { Environment = "test", DatabaseUrl = "", MigratorDatabaseUrl = "", AppBaseUrl = "https://cw.example" });
@@ -471,6 +471,9 @@ public sealed class IdentityTests(TestApp app)
         }
         Assert.Equal("https://cw.example/step-up-done?error=step_up_failed", await After(stepUp: true));
         Assert.Equal("https://cw.example/sign-in?error=signin_failed", await After(stepUp: false));
+        // A sign-in a page opened in a window of its own reports to that window, not to the sign-in screen.
+        Assert.Equal("https://cw.example/step-up-done?error=signin_failed", await After(stepUp: false, returnTo: "/step-up-done"));
+        Assert.Equal("https://cw.example/sign-in?error=signin_failed", await After(stepUp: false, returnTo: "/watch"));
     }
 }
 

@@ -25,7 +25,8 @@ using Microsoft.Extensions.Logging.Console;
 //                                  prints what the source gateway hands an agent for one address,
 //                                  through the same allowlist, proxy and content screen; it reads
 //                                  no database and stores nothing (ADR 0077)
-// and one for the E2E stack only, refused unless E2E_MODE is on outside production:
+// and one for the E2E stack only, refused unless E2E_MODE is on outside production, and absent
+// from the deployed image (the Dockerfile publishes with -p:E2ESeed=false):
 //   ComplianceWatch.Api seed-e2e   writes the journeys' data (Seed/E2ESeed.cs)
 const string Baseline = "file-library-baseline";
 const string Reindex = "reindex-library";
@@ -45,8 +46,14 @@ if (command == "migrate")
 
 if (command == "seed-e2e")
 {
+#if E2E_SEED
     var counts = await ComplianceWatch.Seed.E2ESeed.Run(settings, TimeProvider.System, builder.Configuration);
     Console.WriteLine($"seed-e2e: {string.Join(", ", counts.Select(c => $"{c.Key} {c.Value}"))}");
+#else
+    // The image that is deployed is built without the seed and its test people (Dockerfile).
+    Console.Error.WriteLine("seed-e2e: this build carries no journey seed.");
+    Environment.ExitCode = 2;
+#endif
     return;
 }
 

@@ -13,7 +13,7 @@ namespace ComplianceWatch.Modules.Governance;
 [Description("What one scheduled job's runs did.")]
 public sealed record SystemHealthJob(
     [property: Description("The job's name, at most 50 characters.")] string Name,
-    [property: Description("When its last run ended, whether it worked or failed.")] DateTime LastRunAt,
+    [property: Description("When its last run started, whether it worked or failed. The next run is due one interval after this time.")] DateTime LastRunAt,
     [property: Description("When it last ran without an error, or null when it never has.")] DateTime? LastOkAt,
     [property: Description("The kind of its last error, a type name of at most 200 characters and never a message, or empty when it never failed. Compare lastErrorAt with lastOkAt to see whether it has recovered.")] string LastError,
     [property: Description("When it last failed, or null when it never has.")] DateTime? LastErrorAt);
