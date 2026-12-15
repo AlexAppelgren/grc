@@ -75,6 +75,60 @@ definition.
    text are neither stored by the platform nor logged. The run's record is the app's
    `agent_run` row and its audit trail.
 
+## Model calls
+
+Every model call is logged with the app, so the run's cost is real and the monthly cap
+can trip (AUD-02, D-147).
+
+- **Counted before.** `count_model_call` is the model agent's `before_model_callback`. It
+  counts the call against `max_model_calls_per_run`. Once the run is closed it answers in
+  the model's place, so no call is made that could not be logged under the run.
+- **Logged after.** `log_model_call` is the `after_model_callback`. It posts to
+  `POST /agent-runs/{runId}/model-calls`: the model, the version Vertex AI reported, the
+  input and output tokens (thinking tokens count as output), the cost in euro cents, the
+  prompt's file and hash, the stop reason, and the model's text and tool calls without
+  its thinking. The log call ends before the model's answer is used, so no tool runs on
+  an answer that was not logged.
+- **The cost** is worked out here, from `CW_PRICE_INPUT_MINOR_PER_MTOK` and
+  `CW_PRICE_OUTPUT_MINOR_PER_MTOK` (euro cents per million tokens, defaults 400 and 2000
+  like the app's `LLM_PRICE_*`), rounded up to a whole cent per call, as the app rounds
+  its own calls.
+- **A call that is not logged stops the run.** A lost connection or a 5xx answer is tried
+  again first, `CW_MODEL_CALL_LOG_ATTEMPTS` times in all (default 3). Any other refusal,
+  or the last failed attempt, closes the run as `failed` and names the reason. The run
+  fails instead of going on because an unlogged call breaks "every model call is
+  logged" and hides spend from the cap. It is retried first because one dropped
+  connection should not cost a sweep. The route takes no idempotency key, so a retry
+  whose first answer was lost can log a call twice. That counts too much, never too
+  little.
+- **The app can stop the run here.** When the answer says the run is no longer `running`
+  (the cap was passed or AI is switched off), the agent stops and closes nothing.
+- **Not logged:** a model call that failed returns no usage, so it is counted against the
+  budget and not logged.
+- scope-researcher's principal needs the scope `agent-runs:write` for this route. Without
+  it the first model call stops the run with `scope_missing`.
+
+What this rests on in the ADK documentation (fetched 2026-12-15):
+
+- <https://adk.dev/callbacks/types-of-callbacks/>: the before-model callback runs "just
+  before the `generate_content_async` (or equivalent) request is sent to the LLM", and
+  when it returns an `LlmResponse` "the call to the LLM is skipped". The after-model
+  callback is "called just after a response (`LlmResponse`) is received from the LLM,
+  before it's processed further by the invoking agent", with the arguments
+  `callback_context: CallbackContext, llm_response: LlmResponse`.
+- <https://adk.dev/callbacks/design-patterns-and-best-practices/>: "In Python, declare a
+  callback async def when it must await something itself"; "ADK awaits it". The same page
+  advises against network calls in a callback because the agent's loop waits for it. Here
+  the wait is the point.
+- <https://adk.dev/live/events/> and <https://adk.dev/events/>: `usage_metadata` carries
+  the token counts (`prompt_token_count`, `candidates_token_count`, `total_token_count`,
+  `cached_content_token_count`), and an event builds on `LlmResponse`. That
+  `LlmResponse` itself carries `usage_metadata`, `model_version`, `finish_reason` and
+  `partial` is read from the pinned `google-adk` package, not from a documentation page.
+- <https://aistudio.google.com/docs/thinking> (where `ai.google.dev/gemini-api/docs/thinking`
+  redirects): "When thinking is turned on, response pricing is the sum of output tokens
+  and thinking tokens."
+
 ## Fetching
 
 An agent never reaches the internet. Its runtime has no route to the egress proxy, and
@@ -151,6 +205,9 @@ not a limit and a value out of bounds. Terraform's `agent_deploy` output does no
 | `CW_FETCH_WAIT_SECONDS` | 120 | 1 to 900 | The wait for the source gateway to end one fetch |
 | `CW_RUN_MESSAGE_MAX_CHARS` | 2000000 | 1000 to 20000000 | The start message a run takes |
 | `CW_RUN_MAX_SECONDS` | 10800 | 1 to 86400 | One run, start to end |
+| `CW_MODEL_CALL_LOG_ATTEMPTS` | 3 | 1 to 10 | How often one model call's log row is sent before the run stops |
+| `CW_PRICE_INPUT_MINOR_PER_MTOK` | 400 | 0 to 1000000000 | Euro cents per million input tokens, for the cost a model call reports |
+| `CW_PRICE_OUTPUT_MINOR_PER_MTOK` | 2000 | 0 to 1000000000 | Euro cents per million output tokens |
 
 ## Test
 

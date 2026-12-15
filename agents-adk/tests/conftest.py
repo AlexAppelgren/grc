@@ -23,6 +23,7 @@ from cw_agents.settings import Settings  # noqa: E402
 
 RUN_ID = "11111111-1111-4111-8111-111111111111"
 PROPOSAL_ID = "22222222-2222-4222-8222-222222222222"
+LOG_ID = "55555555-5555-4555-8555-555555555555"
 
 
 def definition_dir(key: str) -> Path:
@@ -47,12 +48,16 @@ class Recorder:
             response = self.answer(request)
             if response is not None:
                 return response
-        if request.method == "POST" and request.url.path.endswith("/agent-runs"):
-            return httpx.Response(201, json={"id": RUN_ID, "status": "running"})
+        if request.url.path.endswith("/model-calls"):
+            return httpx.Response(200, json={"id": LOG_ID, "run": {"id": RUN_ID, "status": "running"}})
         return httpx.Response(200, json={"ok": True})
 
     def calls(self) -> list[tuple[str, str]]:
-        return [(r.method, r.url.path.removeprefix("/api/v1")) for r in self.requests]
+        """What the run asked of the API, without the log row of each model call."""
+        return [(r.method, r.url.path.removeprefix("/api/v1")) for r in self.requests if not r.url.path.endswith("/model-calls")]
+
+    def model_calls(self) -> list[dict[str, Any]]:
+        return [json.loads(r.content) for r in self.requests if r.url.path.endswith("/model-calls")]
 
     def body(self, method: str, suffix: str) -> dict[str, Any]:
         for r in self.requests:
@@ -85,7 +90,14 @@ class ScriptedLlm(BaseLlm):
             parts = [types.Part(text=step)]
         else:
             parts = [types.Part(function_call=types.FunctionCall(name=name, args=args)) for name, args in step]
-        yield LlmResponse(content=types.Content(role="model", parts=parts), model_version="gemini-test-001")
+        yield LlmResponse(
+            content=types.Content(role="model", parts=parts),
+            model_version="gemini-test-001",
+            finish_reason=types.FinishReason.STOP,
+            usage_metadata=types.GenerateContentResponseUsageMetadata(
+                prompt_token_count=1000, candidates_token_count=200, thoughts_token_count=50
+            ),
+        )
 
 
 def start_message(root: Any, **changed: Any) -> str:

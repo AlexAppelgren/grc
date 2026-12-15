@@ -6,7 +6,15 @@ from dataclasses import dataclass
 
 # The limits a deploy may set through the settings file's `runner_env` (deploy.py). Each has
 # a default and bounds below.
-LIMITS = ("CW_HTTP_TIMEOUT_SECONDS", "CW_FETCH_WAIT_SECONDS", "CW_RUN_MESSAGE_MAX_CHARS", "CW_RUN_MAX_SECONDS")
+LIMITS = (
+    "CW_HTTP_TIMEOUT_SECONDS",
+    "CW_FETCH_WAIT_SECONDS",
+    "CW_RUN_MESSAGE_MAX_CHARS",
+    "CW_RUN_MAX_SECONDS",
+    "CW_MODEL_CALL_LOG_ATTEMPTS",
+    "CW_PRICE_INPUT_MINOR_PER_MTOK",
+    "CW_PRICE_OUTPUT_MINOR_PER_MTOK",
+)
 
 
 @dataclass(frozen=True)
@@ -18,6 +26,11 @@ class Settings:
     fetch_wait_seconds: float  # how long the fetch tool waits for the app's source gateway to end one fetch
     run_message_max_chars: int  # the longest start message a run takes; the app's holds at most one fetched page
     run_max_seconds: float  # the longest a run may take, start to end; keep it under the app's AGENT_RUN_MAX_MINUTES
+    model_call_log_attempts: int  # how often the log row of one model call is sent before the run stops
+    # What a million tokens cost in euro cents, as the app's LLM_PRICE_INPUT_MINOR_PER_MTOK and
+    # LLM_PRICE_OUTPUT_MINOR_PER_MTOK say it: the agent reports each call's cost from these.
+    price_input_minor_per_mtok: int
+    price_output_minor_per_mtok: int
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "Settings":
@@ -43,4 +56,7 @@ class Settings:
             fetch_wait_seconds=number("CW_FETCH_WAIT_SECONDS", "120", 1, 900),
             run_message_max_chars=int(number("CW_RUN_MESSAGE_MAX_CHARS", "2000000", 1000, 20_000_000)),
             run_max_seconds=number("CW_RUN_MAX_SECONDS", "10800", 1, 86_400),
+            model_call_log_attempts=int(number("CW_MODEL_CALL_LOG_ATTEMPTS", "3", 1, 10)),
+            price_input_minor_per_mtok=int(number("CW_PRICE_INPUT_MINOR_PER_MTOK", "400", 0, 1_000_000_000)),
+            price_output_minor_per_mtok=int(number("CW_PRICE_OUTPUT_MINOR_PER_MTOK", "2000", 0, 1_000_000_000)),
         )

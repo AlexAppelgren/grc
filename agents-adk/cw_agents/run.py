@@ -7,6 +7,7 @@ import contextlib
 import hashlib
 import json
 import logging
+import math
 import time
 import uuid
 from collections.abc import AsyncGenerator
@@ -14,6 +15,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+import httpx
 from google.adk.agents import BaseAgent, LlmAgent
 from google.adk.agents.callback_context import CallbackContext
 from google.adk.agents.invocation_context import InvocationContext
@@ -22,7 +24,7 @@ from google.adk.models import Gemini, LlmRequest, LlmResponse
 from google.genai import types
 from pydantic import ConfigDict
 
-from .api import MachineApi, RunStopped
+from .api import ApiError, MachineApi, RunStopped
 from .settings import Settings
 
 log = logging.getLogger("cw_agents")
@@ -76,6 +78,10 @@ class BudgetSpent(Exception):
 
 class BudgetMissing(Exception):
     """The definition sets no limit for something the run counts. Never read as "no limit"."""
+
+
+class ModelCallNotLogged(Exception):
+    """The app did not take the log row of a model call. The run stops: no call goes unlogged."""
 
 
 # What a run counts, as (the counter, the definition's budget it is held to): model calls,
@@ -227,8 +233,8 @@ class RunGuard(BaseAgent):
         except RunStopped as stopped:
             state.finished = True  # the server closed it; nothing left to close
             log.info("run %s stopped by the server: %s", run_id, stopped)
-        except (BudgetSpent, BudgetMissing) as budget:
-            error = str(budget)
+        except (BudgetSpent, BudgetMissing, ModelCallNotLogged) as stop:
+            error = str(stop)
         except TimeoutError:
             # Also a timeout from inside a step; then the run's own time is not the reason.
             error = "TimeoutError: the agent stopped on an error"
@@ -276,14 +282,75 @@ async def finish(api: MachineApi, state: RunState, status: str, error: str | Non
 
 
 def count_model_call(callback_context: CallbackContext, llm_request: LlmRequest) -> LlmResponse | None:
-    """Every model call is counted against the definition's budget before it is made."""
-    run_of(callback_context.invocation_id).spend("modelCall")
+    """Every model call is counted against the definition's budget before it is made. Once
+    the run is closed no further call is made: the answer given here takes its place, since
+    a call after the close could not be logged under the run."""
+    state = run_of(callback_context.invocation_id)
+    if state.finished:
+        return LlmResponse(content=types.Content(role="model", parts=[types.Part(text="The run is closed.")]))
+    state.spend("modelCall")
     return None
 
 
-def keep_model_version(callback_context: CallbackContext, llm_response: LlmResponse) -> LlmResponse | None:
+_LOG_RETRY_SECONDS = 1.0
+
+
+def _kept_of(response: LlmResponse) -> str:
+    """What the AI log keeps of a model call: its text and its tool calls, never its thinking."""
+    kept: list[dict[str, Any]] = []
+    for part in (response.content.parts or []) if response.content else []:
+        if part.thought:
+            continue
+        if part.function_call:
+            kept.append({"tool": part.function_call.name, "args": part.function_call.args})
+        elif part.text:
+            kept.append({"text": part.text})
+    return json.dumps(kept, ensure_ascii=False, default=str)
+
+
+async def log_model_call(callback_context: CallbackContext, llm_response: LlmResponse) -> LlmResponse | None:
+    """Every model call is logged (POST /agent-runs/{runId}/model-calls): the model and the
+    version Vertex AI reported, the tokens, the cost at the configured prices and what the
+    model answered. The app adds it to the run's spend and stops a run over the cap.
+
+    A call the app did not log stops the run. A lost connection or a 5xx answer is tried
+    again first, CW_MODEL_CALL_LOG_ATTEMPTS times in all; the route takes no idempotency
+    key, so a retry whose first answer was lost can log a call twice, which errs on the
+    side of the cap."""
+    if llm_response.partial:
+        return None  # a streamed fragment; the whole response follows with the usage
+    state = run_of(callback_context.invocation_id)
     if llm_response.model_version:
-        run_of(callback_context.invocation_id).model_version = llm_response.model_version
+        state.model_version = llm_response.model_version
+    settings = Settings.from_env()
+    usage = llm_response.usage_metadata
+    tokens_in = (usage.prompt_token_count or 0) if usage else 0
+    # Thinking tokens are output the model produced and are billed as output.
+    tokens_out = (usage.candidates_token_count or 0) + (usage.thoughts_token_count or 0) if usage else 0
+    cost = (tokens_in * settings.price_input_minor_per_mtok + tokens_out * settings.price_output_minor_per_mtok) / 1_000_000
+    body = {
+        "model": state.model,
+        "modelVersion": state.model_version or state.model,
+        "inputTokens": tokens_in,
+        "outputTokens": tokens_out,
+        "costMinor": math.ceil(cost),
+        "promptTemplate": state.prompt_template,
+        "promptHash": state.prompt_hash,
+        "stopReason": str(getattr(llm_response.finish_reason, "name", llm_response.finish_reason or ""))[:40] or None,
+        "output": _kept_of(llm_response),
+    }
+    for attempt in range(1, settings.model_call_log_attempts + 1):
+        try:
+            logged = await machine_api().call("POST", f"/agent-runs/{state.run_id}/model-calls", body=body)
+            break
+        except (ApiError, httpx.TransportError) as failure:
+            # The code or the error's type only: never a message that could carry content.
+            why = failure.code if isinstance(failure, ApiError) else type(failure).__name__
+            if (isinstance(failure, ApiError) and failure.status < 500) or attempt == settings.model_call_log_attempts:
+                raise ModelCallNotLogged(f"a model call could not be logged ({why}); the run stops") from None
+            await asyncio.sleep(_LOG_RETRY_SECONDS * attempt)
+    if logged["run"]["status"] != "running":
+        raise RunStopped("the app stopped the run when it logged a model call")
     return None
 
 
@@ -312,7 +379,7 @@ def build_root(
         static_instruction=definition.prompt,
         tools=tools,
         before_model_callback=count_model_call,
-        after_model_callback=keep_model_version,
+        after_model_callback=log_model_call,
     )
     return RunGuard(
         name=definition.key.replace("-", "_"),

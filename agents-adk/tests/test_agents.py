@@ -63,6 +63,8 @@ async def test_a_confirmer_run_decides_and_closes_the_run_the_app_opened(api: Re
     closed = api.body("PATCH", f"/agent-runs/{RUN_ID}")
     # The model said 0 model calls; the guard's own count wins.
     assert closed["status"] == "succeeded" and closed["stats"]["modelCalls"] == 3
+    # Nothing is asked of the model once the run is closed: that call could not be logged.
+    assert ScriptedLlm.steps == ["Finished."] and len(api.model_calls()) == 3
 
 
 async def test_a_failure_still_closes_the_run_as_failed(api: Recorder) -> None:
@@ -185,7 +187,9 @@ async def test_the_researcher_writes_nothing_and_reports_its_events(api: Recorde
     last = json.loads(events[-1].content.parts[0].text)["cwRunReport"]
     assert last["runId"] == RUN_ID and last["status"] == "succeeded"
     assert last["proposals"][0]["kind"] == "new_obligation"
-    assert last["counters"]["sourcesChecked"] == 2 and last["counters"]["modelCalls"] == 3
+    # The report closed the run, so the model was not called a third time.
+    assert last["counters"]["sourcesChecked"] == 2 and last["counters"]["modelCalls"] == 2
+    assert ScriptedLlm.steps == ["done"] and len(api.model_calls()) == 2
 
 
 def _sweeper() -> Any:
