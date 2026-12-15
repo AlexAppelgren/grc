@@ -1,17 +1,35 @@
-# The SEB edition: the .NET backend, its image, the GCP Terraform and the Agent Runtime
-# agents. Separate from CI (ci.yml), which builds the Django edition and deploys nothing to
-# GCP; neither workflow changes what the other runs.
+# The SEB edition: the .NET backend, its image, the GCP Terraform, the Agent Runtime agents
+# and the frontend against the .NET contract. Separate from CI (ci.yml), which builds the
+# Django edition and deploys nothing to GCP; neither workflow changes what the other runs.
+#
+# It runs what scripts/prepush-seb.sh runs, with the same tools, versions and flags, so a
+# green run of the script predicts a green run here. Change a command here and there together.
 #
 # Gates, each blocking:
 #   dotnet      build with warnings as errors (TreatWarningsAsErrors is also set in
-#               Directory.Build.props), then the test suite on a real pgvector database
-#               with infra/db/init.sql's roles, then the image builds
+#               Directory.Build.props), the test suite on a real pgvector database with
+#               infra/db/init.sql's roles, the NuGet audit, the requirements coverage of
+#               the edition, then both images build
 #   terraform   fmt -check, validate and the mocked plan tests in infra/gcp/tests
-#   agents      ruff, the offline run tests and a byte-compile of every module
+#   config-scan Trivy's misconfiguration scan of infra/gcp and of both Dockerfiles, with
+#               the accepted findings in .trivyignore.yaml
+#   agents      ruff, the offline run tests, a byte-compile of every module and a dry-run
+#               deploy of every agent
+#   cve         osv-scanner on the frontend's lockfile and the agents' requirements
+#   codeql      C# (backend-dotnet) and Python (agents-adk only), suite security-extended,
+#               gated by .github/scripts/codeql_gate.py with the accepted findings in
+#               .github/codeql-accepted.json under the languages csharp-seb and python-seb.
+#               codeql.yml analyses the Django edition and does not reach these folders
+#   frontend    the types are the ones generated from the .NET contract, then lint,
+#               typecheck, unit tests with coverage floors, message catalogs and the build
+#   e2e         the @seb journeys on the real stack: the .NET API and worker, a seeded
+#               database, a test identity provider in place of Entra ID and a production
+#               Next build (frontend/tests/e2e/support/start-backend-seb.sh)
 #
 # Conventions as in ci.yml: every `uses:` pinned to a full commit SHA with its version, no
-# `${{ }}` inside a `run:` body, explicit read-only permissions, a timeout on every job.
-# Secrets and variables needed: none.
+# `${{ }}` inside a `run:` body, explicit read-only permissions, a timeout on every job, and
+# no checkout leaves its token in the git configuration.
+# Secrets and variables needed: none beyond the automatic GITHUB_TOKEN.
 
 name: SEB edition
 
@@ -25,8 +43,17 @@ on:
       - agents-adk/**
       - backend/agents/**
       - backend/apps/library/baseline/**
+      - backend/apps/*/app.md
+      - frontend/**
+      - docs/seb/**
+      - scripts/**
+      - PRD.md
+      - generate-types-seb.sh
+      - .trivyignore.yaml
       - .github/workflows/dotnet.yml
-      - .github/actions/init-db/**
+      - .github/actions/**
+      - .github/scripts/**
+      - .github/codeql-accepted.json
   pull_request:
     paths:
       - backend-dotnet/**
@@ -35,8 +62,17 @@ on:
       - agents-adk/**
       - backend/agents/**
       - backend/apps/library/baseline/**
+      - backend/apps/*/app.md
+      - frontend/**
+      - docs/seb/**
+      - scripts/**
+      - PRD.md
+      - generate-types-seb.sh
+      - .trivyignore.yaml
       - .github/workflows/dotnet.yml
-      - .github/actions/init-db/**
+      - .github/actions/**
+      - .github/scripts/**
+      - .github/codeql-accepted.json
   workflow_dispatch:
 
 permissions:
@@ -46,9 +82,15 @@ concurrency:
   group: seb-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # As ci.yml: pinned exactly so a runner image change cannot move it.
+  NODE_VERSION: "22.23.2"
+  DOTNET_NOLOGO: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+
 jobs:
   dotnet:
-    name: .NET build and tests
+    name: .NET build, tests and audit
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     services:
@@ -65,14 +107,14 @@ jobs:
           --health-interval 5s
           --health-timeout 3s
           --health-retries 20
-    env:
-      DOTNET_NOLOGO: "1"
-      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
     defaults:
       run:
+        shell: bash
         working-directory: backend-dotnet
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
@@ -89,12 +131,24 @@ jobs:
       - name: Tests
         run: dotnet test --solution ComplianceWatch.slnx -c Release --no-build
 
+      # `dotnet list package` exits 0 when it finds a vulnerable package, so its text decides.
+      - name: No package with a known vulnerability
+        run: |
+          set -euo pipefail
+          out="$(dotnet list ComplianceWatch.slnx package --vulnerable --include-transitive)"
+          echo "$out"
+          if grep -q "has the following vulnerable packages" <<< "$out"; then exit 1; fi
+
+      - name: Requirements coverage, SEB edition
+        working-directory: .
+        run: python3 backend-dotnet/scripts/requirements_coverage_seb.py
+
       - name: API image builds
         run: docker build --build-context agents=../backend/agents --build-context baseline=../backend/apps/library/baseline --build-arg APP_VERSION=ci -t cw-api:ci .
 
       - name: Web image builds
         working-directory: frontend
-        run: docker build --build-arg API_INTERNAL_URL=https://api.invalid -t cw-web:ci .
+        run: docker build --build-arg API_INTERNAL_URL=https://api.invalid --build-arg APP_VERSION=ci -t cw-web:ci .
 
   terraform:
     name: Terraform (infra/gcp)
@@ -102,9 +156,12 @@ jobs:
     timeout-minutes: 10
     defaults:
       run:
+        shell: bash
         working-directory: infra/gcp
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
         with:
@@ -122,15 +179,53 @@ jobs:
       - name: Plan tests (mocked providers, no cloud access)
         run: terraform test
 
+  # The binary scripts/prepush-seb.sh downloads (scripts/lib/scan-tools.sh), with the same
+  # checksum and the same flags, so the scan here and the scan before a push are one scan.
+  config-scan:
+    name: Misconfiguration scan (Trivy)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Fetch Trivy
+        shell: bash
+        env:
+          TRIVY_URL: https://github.com/aquasecurity/trivy/releases/download/v0.70.0/trivy_0.70.0_Linux-64bit.tar.gz
+          TRIVY_SHA256: 8b4376d5d6befe5c24d503f10ff136d9e0c49f9127a4279fd110b727929a5aa9
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/trivy.tar.gz"
+          curl --fail --location --silent --show-error --retry 10 --retry-all-errors --retry-max-time 300 \
+            --output "$archive" "$TRIVY_URL"
+          echo "$TRIVY_SHA256  $archive" | sha256sum --check --strict
+          mkdir -p "$RUNNER_TEMP/trivy"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/trivy"
+
+      - name: Terraform and both Dockerfiles
+        shell: bash
+        run: |
+          set -euo pipefail
+          for target in infra/gcp backend-dotnet frontend; do
+            echo "==> $target"
+            "$RUNNER_TEMP/trivy/trivy" config --quiet --exit-code 1 --ignorefile .trivyignore.yaml \
+              --skip-dirs node_modules --skip-dirs .next --skip-dirs bin --skip-dirs obj "$target"
+          done
+
   agents:
     name: Agents (agents-adk)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
       run:
+        shell: bash
         working-directory: agents-adk
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -141,14 +236,14 @@ jobs:
 
       - name: Lint and format
         run: |
-          ruff check .
-          ruff format --check .
+          python -m ruff check .
+          python -m ruff format --check .
 
       - name: Byte-compile
         run: python -m compileall -q cw_agents watch_sweeper library_confirmer scope_researcher deploy.py
 
       - name: Run tests
-        run: python -m pytest
+        run: python -m pytest -q
 
       - name: Every agent builds from its newest definition
         env:
@@ -158,3 +253,243 @@ jobs:
           for agent in watch-sweeper library-confirmer scope-researcher; do
             python deploy.py "$agent" --settings "$RUNNER_TEMP/agent-deploy.json" --dry-run > /dev/null
           done
+
+  # ci.yml's `cve` job scans the Django edition's lockfile and the frontend's. This one adds
+  # the agents' requirements, which nothing else scans. The .NET packages are audited in
+  # the `dotnet` job, by NuGet's own advisory data.
+  cve:
+    name: Dependency CVEs (frontend and agents)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Refuse to scan an empty or missing file
+        shell: bash
+        run: |
+          set -euo pipefail
+          for lockfile in frontend/package-lock.json agents-adk/requirements.txt agents-adk/requirements-dev.txt; do
+            if [ ! -s "$lockfile" ]; then
+              echo "::error file=$lockfile::$lockfile is missing or empty; the scan would pass on nothing"
+              exit 1
+            fi
+          done
+          git ls-files --error-unmatch frontend/package-lock.json agents-adk/requirements.txt agents-adk/requirements-dev.txt
+
+      - name: Every accepted advisory has an expiry
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/osv_ignores_gate.py self-test
+          python3 .github/scripts/osv_ignores_gate.py
+
+      - name: osv-scanner on the frontend's lockfile and the agents' requirements
+        uses: google/osv-scanner-action/osv-scanner-action@a345acffa64b0eaede81a3d9aae6141214d9c8fc # v2.6.0
+        with:
+          scan-args: |-
+            --lockfile=frontend/package-lock.json
+            --lockfile=requirements.txt:agents-adk/requirements.txt
+            --lockfile=requirements.txt:agents-adk/requirements-dev.txt
+
+  # The same action, bundle, suite and gate as codeql.yml, on the two folders it does not
+  # analyse. Each language has its own label in .github/codeql-accepted.json (csharp-seb,
+  # python-seb), so an acceptance for the Django edition's Python never covers the agents'.
+  codeql:
+    name: CodeQL (${{ matrix.language }}, ${{ matrix.source }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      # The whole analysis on a pull request too, as in codeql.yml (D-105): with the
+      # diff-informed queries every accepted finding outside the diff reads as stale.
+      CODEQL_ACTION_DIFF_INFORMED_QUERIES: "false"
+    permissions:
+      contents: read
+      # Upload SARIF to code scanning.
+      security-events: write
+      # Read workflow metadata for the upload (needed on private repositories).
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: csharp
+            source: backend-dotnet
+          - language: python
+            source: agents-adk
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # As codeql.yml: the bundle the pinned action names, fetched with retries and
+      # checked, the one scripts/prepush-seb.sh verifies locally (scripts/lib/scan-tools.sh).
+      - name: Fetch the CodeQL bundle
+        shell: bash
+        env:
+          BUNDLE_URL: https://github.com/github/codeql-action/releases/download/codeql-bundle-v2.27.1/codeql-bundle-linux64.tar.gz
+          BUNDLE_SHA256: 1d380f79896ededc654c7b21fafb3360136f1aeb678ad4df4df9af3910c6b815
+        run: |
+          set -euo pipefail
+          bundle="$RUNNER_TEMP/codeql-bundle-linux64.tar.gz"
+          curl --fail --location --silent --show-error --retry 10 --retry-all-errors --retry-max-time 600 \
+            --output "$bundle" "$BUNDLE_URL"
+          echo "$BUNDLE_SHA256  $bundle" | sha256sum --check --strict
+
+      - name: Initialise CodeQL
+        uses: github/codeql-action/init@2892aa5e19bbd11bc0cff5427e3b750a04d9e3c2 # v4.38.2
+        with:
+          tools: ${{ runner.temp }}/codeql-bundle-linux64.tar.gz
+          languages: ${{ matrix.language }}
+          build-mode: none
+          queries: security-extended
+          config: |
+            paths:
+              - ${{ matrix.source }}
+
+      - name: Analyse and upload SARIF
+        uses: github/codeql-action/analyze@2892aa5e19bbd11bc0cff5427e3b750a04d9e3c2 # v4.38.2
+        with:
+          category: /language:${{ matrix.language }}-seb
+          output: sarif-results
+          upload: always
+
+      - name: Keep the SARIF for two weeks
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: codeql-sarif-${{ matrix.language }}-seb-${{ github.run_id }}-${{ github.run_attempt }}
+          path: sarif-results
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Gate on medium and above, per fingerprint
+        shell: bash
+        env:
+          CODEQL_LANGUAGE: ${{ matrix.language }}
+        run: |
+          set -euo pipefail
+          python3 .github/scripts/codeql_gate.py \
+            --sarif-dir sarif-results \
+            --accepted .github/codeql-accepted.json \
+            --language "$CODEQL_LANGUAGE-seb"
+
+  # The gates of ci.yml's `frontend` job, on the tree whose types come from the .NET
+  # contract (backend-dotnet/openapi.json). The contract itself is held by the .NET suite
+  # (OpenApiTests); the first step holds that the frontend's types were generated from it.
+  frontend:
+    name: Frontend gates (the .NET contract)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      # Where the web server passes /api on to; a production build refuses to run without it (frontend/next.config.ts).
+      API_INTERNAL_URL: http://localhost:8000
+    defaults:
+      run:
+        shell: bash
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up frontend toolchain
+        uses: ./.github/actions/setup-frontend
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Types are generated from the .NET contract
+        run: |
+          set -euo pipefail
+          npx openapi-typescript ../backend-dotnet/openapi.json -o "$RUNNER_TEMP/api.generated.check.ts" > /dev/null
+          diff -q "$RUNNER_TEMP/api.generated.check.ts" src/types/api.generated.ts
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests with coverage thresholds
+        run: npm run test:coverage
+
+      - name: Message catalogs
+        run: npm run check:messages
+
+      - name: Build
+        run: npm run build
+
+  # One command boots the real stack (CLAUDE.md section 11): Playwright's webServer runs
+  # start-backend-seb.sh, which builds the .NET API, migrates a throwaway database from
+  # zero, seeds it, starts a test identity provider in Docker and the worker, then a
+  # production Next build. No API is mocked and no token is injected.
+  e2e:
+    name: E2E (the @seb journeys)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services:
+      db:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres-dev-only
+          POSTGRES_DB: compliance_watch
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d compliance_watch"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      CI: "true"
+    defaults:
+      run:
+        shell: bash
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: backend-dotnet/global.json
+
+      - name: Set up frontend toolchain
+        uses: ./.github/actions/setup-frontend
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Create database roles and extensions
+        uses: ./.github/actions/init-db
+        with:
+          container-id: ${{ job.services.db.id }}
+
+      # The start script recreates the throwaway database with psql and stops if it is missing.
+      - name: A PostgreSQL client is on the runner
+        run: command -v psql || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
+
+      - name: Run the @seb journeys
+        run: npm run test:e2e -- --grep @seb --trace off
+
+      - name: Upload screenshots and logs
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: playwright-seb-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            frontend/test-results
+            frontend/playwright-report
+          if-no-files-found: warn
+          retention-days: 14

@@ -7,8 +7,8 @@
 #   bash scripts/prepush-seb.sh         secrets, the .NET build and suite, the dependency
 #                                       audits, the requirements coverage, Terraform, the
 #                                       infrastructure scan, the agents, the frontend gates
-#   bash scripts/prepush-seb.sh --all   also CodeQL (C# and the agents' Python) and the
-#                                       @seb journeys on the real stack
+#   bash scripts/prepush-seb.sh --all   also both image builds, CodeQL (C# and the agents'
+#                                       Python) and the @seb journeys on the real stack
 #
 # Needs: PostgreSQL 16 with pgvector on localhost (infra/db/init.sql), the .NET SDK of
 # backend-dotnet/global.json, Python 3.12, Node 22 with `npm ci` done in frontend/.
@@ -28,6 +28,12 @@ case "${1:-}" in --all) all=1 ;; "") ;; *) die "usage: bash scripts/prepush-seb.
 
 pinned() { grep -qF "$2" "$1" || die "$1 no longer pins '$2'; update the matching pin in scripts/lib/scan-tools.sh"; }
 pinned .github/workflows/dotnet.yml "terraform_version: 1.17.3"
+pinned infra/gcp/versions.tf 'required_version = "1.17.3"'
+pinned .github/workflows/dotnet.yml "trivy_0.70.0_Linux-64bit.tar.gz"
+pinned .github/workflows/dotnet.yml "TRIVY_SHA256: 8b4376d5d6befe5c24d503f10ff136d9e0c49f9127a4279fd110b727929a5aa9"
+pinned .github/workflows/dotnet.yml "google/osv-scanner-action/osv-scanner-action@a345acffa64b0eaede81a3d9aae6141214d9c8fc"
+pinned .github/workflows/dotnet.yml "codeql-bundle-v2.27.1/codeql-bundle-linux64.tar.gz"
+pinned .github/workflows/dotnet.yml "BUNDLE_SHA256: 1d380f79896ededc654c7b21fafb3360136f1aeb678ad4df4df9af3910c6b815"
 
 . scripts/lib/scan-tools.sh
 
@@ -66,13 +72,22 @@ done
 venv="$TOOLS/agents-venv-$(sha256sum agents-adk/requirements-dev.txt agents-adk/requirements.txt | sha256sum | cut -c1-12)"
 [ -x "$venv/bin/python" ] || { python3 -m venv "$venv" && "$venv/bin/python" -m pip install -q -r agents-adk/requirements-dev.txt; }
 gate "Agents: lint and format" agents-adk bash -c '"$0" -m ruff check . && "$0" -m ruff format --check .' "$venv/bin/python"
+gate "Agents: byte-compile" agents-adk "$venv/bin/python" -m compileall -q cw_agents watch_sweeper library_confirmer scope_researcher deploy.py
 gate "Agents: tests" agents-adk "$venv/bin/python" -m pytest -q
+# The settings dotnet.yml hands the dry run: made-up names, nothing is deployed.
+agent_settings='{"project":"ci","region":"europe-west4","model":"gemini-2.5-pro","model_location":"eu","api_base_url":"https://cw.invalid/api/v1","machine_audience":"https://cw.invalid/api","network_attachment":"n","dns_domain":"cw.invalid.","vpc_network":"cw-vpc","staging_bucket":"gs://ci","service_accounts":{"watch-sweeper":"a","library-confirmer":"b","scope-researcher":"c"}}'
+printf '%s' "$agent_settings" > "$TOOLS/agent-deploy.json"
+gate "Agents: every agent builds from its newest definition" agents-adk bash -c \
+  'for agent in watch-sweeper library-confirmer scope-researcher; do "$0" deploy.py "$agent" --settings "$1" --dry-run > /dev/null || exit 1; done' "$venv/bin/python" "$TOOLS/agent-deploy.json"
 osv="$(tool osv-scanner-2.6.0 osv-scanner$x "$osv_url" "$osv_sha")"
+gate "CVE: every accepted advisory has an expiry" . bash -c 'python3 .github/scripts/osv_ignores_gate.py self-test && python3 .github/scripts/osv_ignores_gate.py'
 gate "CVE: osv-scanner (frontend and agents)" . "$osv" --lockfile=frontend/package-lock.json \
   --lockfile=requirements.txt:agents-adk/requirements.txt --lockfile=requirements.txt:agents-adk/requirements-dev.txt
 
 # --- The frontend: the same gates as ci.yml's `frontend` job, against the .NET contract ---
 [ -d frontend/node_modules ] || die "frontend/node_modules is missing; run 'npm ci' in frontend/ first"
+# Where the web server passes /api on to; a production build refuses to run without it (frontend/next.config.ts).
+export API_INTERNAL_URL="${API_INTERNAL_URL:-http://localhost:8000}"
 gate "Frontend: lint" frontend npm run lint
 gate "Frontend: types" frontend npm run typecheck
 gate "Frontend: unit tests and coverage floors" frontend npm run test:coverage
@@ -80,15 +95,21 @@ gate "Frontend: message catalogs" frontend npm run check:messages
 gate "Frontend: production build" frontend npm run build
 
 if [ "$all" = 1 ]; then
-  # CodeQL on an export of the snapshot, as CI's checkout: the suite and the gate that
-  # codeql.yml uses for the Django edition, on the languages it does not analyse.
+  # Both images build (dotnet.yml `dotnet`); they are not started.
+  gate "API image builds" backend-dotnet docker build --build-context agents=../backend/agents \
+    --build-context baseline=../backend/apps/library/baseline --build-arg APP_VERSION=ci -t cw-api:ci .
+  gate "Web image builds" frontend docker build --build-arg API_INTERNAL_URL=https://api.invalid --build-arg APP_VERSION=ci -t cw-web:ci .
+
+  # CodeQL on an export of the snapshot, as CI's checkout (dotnet.yml `codeql`): the suite
+  # and the gate that codeql.yml uses for the Django edition, on the folders it does not
+  # analyse. C# is backend-dotnet; Python is agents-adk and nothing else.
   codeql="$(tool codeql-2.27.1 codeql/codeql$x "$codeql_url" "$codeql_sha")"
-  rm -rf sarif-results/seb-src && mkdir -p sarif-results/seb-src
-  git archive "$snapshot" backend-dotnet agents-adk | tar -x -C sarif-results/seb-src
-  for lang in csharp python; do
-    rm -rf "sarif-results/seb-$lang" && mkdir -p "sarif-results/seb-$lang"
+  for pair in csharp:backend-dotnet python:agents-adk; do
+    lang="${pair%%:*}" source="${pair#*:}"
+    rm -rf "sarif-results/seb-$lang" "sarif-results/seb-src-$lang" && mkdir -p "sarif-results/seb-$lang" "sarif-results/seb-src-$lang"
+    git archive "$snapshot" "$source" | tar -x -C "sarif-results/seb-src-$lang"
     gate "CodeQL $lang: database" . "$codeql" database create "sarif-results/seb-$lang-db" --overwrite --language="$lang" \
-      --build-mode=none --source-root=sarif-results/seb-src --threads=0
+      --build-mode=none --source-root="sarif-results/seb-src-$lang" --threads=0
     gate "CodeQL $lang: analyse (security-extended)" . "$codeql" database analyze "sarif-results/seb-$lang-db" \
       "codeql/$lang-queries:codeql-suites/$lang-security-extended.qls" --format=sarif-latest \
       --output="sarif-results/seb-$lang/$lang.sarif" --sarif-category="/language:$lang-seb" --threads=0
