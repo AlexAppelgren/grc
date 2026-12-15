@@ -76,6 +76,23 @@ public sealed class PlatformTests(TestApp app)
         Assert.Contains("ENTRA_AUTHORITY", refused.Message);
     }
 
+    private static Settings Production(string scannerHost = "") => new()
+    {
+        Environment = "production", DatabaseUrl = "", MigratorDatabaseUrl = "", AppBaseUrl = "https://compliance.seb.test", ScannerHost = scannerHost,
+    };
+
+    [Fact]
+    public void In_production_the_worker_refuses_to_boot_without_a_scanner_and_no_other_process_needs_one()
+    {
+        var refused = Assert.Throws<InvalidOperationException>(() => Production().GuardProcess("worker"));
+        Assert.Contains("SCANNER_HOST", refused.Message);
+        Production(scannerHost: "127.0.0.1").GuardProcess("worker");
+        // Only the worker has the ClamAV sidecar: the API stores a file and the worker scans it.
+        foreach (var command in new[] { "api", "migrate", "file-library-baseline" }) Production().GuardProcess(command);
+        // Local, test and E2E boots run on the mock scanner.
+        (Production() with { Environment = "test" }).GuardProcess("worker");
+    }
+
     [Fact]
     public async Task The_E2E_seed_refuses_to_run_without_E2E_MODE()
     {

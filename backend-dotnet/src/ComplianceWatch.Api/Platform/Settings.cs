@@ -70,6 +70,8 @@ public sealed record Settings
     public string LocalStoragePath { get; init; } = "";
     public string ScannerHost { get; init; } = "";
     public int ScannerPort { get; init; } = 3310;
+    /// <summary>The longest one scan may take, from the connect to the scanner's answer.</summary>
+    public int ScannerTimeoutSeconds { get; init; } = 60;
     public string SmtpHost { get; init; } = "";
     public int SmtpPort { get; init; } = 25;
     public string MailFrom { get; init; } = "";
@@ -126,6 +128,7 @@ public sealed record Settings
             LocalStoragePath = Str("LOCAL_STORAGE_PATH"),
             ScannerHost = Str("SCANNER_HOST"),
             ScannerPort = Int("SCANNER_PORT", 3310, 1, 65535),
+            ScannerTimeoutSeconds = Int("SCANNER_TIMEOUT_SECONDS", 60, 1, 3600),
             SmtpHost = Str("SMTP_HOST"),
             SmtpPort = Int("SMTP_PORT", 25, 1, 65535),
             MailFrom = Str("MAIL_FROM"),
@@ -164,5 +167,18 @@ public sealed record Settings
         // Which Gemini version processes inside the EU changes by model; SEB names it (docs/seb/SPEC.md, O-03).
         if (System.Environment.GetEnvironmentVariable("GEMINI_MODEL") is null or "")
             throw new InvalidOperationException("Set GEMINI_MODEL in production to a model the EU endpoint serves");
+    }
+
+    /// <summary>
+    /// What one process cannot do its work without in production, checked at its boot on top of
+    /// the guards every process shares. The command is the one Program.cs runs: api, worker,
+    /// migrate or file-library-baseline.
+    /// </summary>
+    public void GuardProcess(string command)
+    {
+        if (!IsProduction) return;
+        // Only the worker scans evidence, on its ClamAV sidecar. Without a scanner every file would stay pending.
+        if (command == "worker" && ScannerHost.Length == 0)
+            throw new InvalidOperationException("SCANNER_HOST is required for the worker in production");
     }
 }

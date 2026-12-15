@@ -5,6 +5,7 @@ using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Google.Apis.Auth.OAuth2;
 using Google.Cloud.Storage.V1;
 using Google.GenAI;
@@ -65,9 +66,16 @@ public interface IObjectStorage
 
 public enum ScanVerdict { Clean, Infected }
 
+/// <summary>A scan's answer. The signature names what was found and is set only on an infected file.</summary>
+public sealed record ScanResult(ScanVerdict Verdict, string? Signature = null);
+
 public interface IVirusScanner
 {
-    Task<ScanVerdict> Scan(Stream content, CancellationToken ct);
+    /// <summary>
+    /// Clean or infected. A scanner that cannot be reached, answers late or answers anything
+    /// else throws: an error is never a verdict, so the caller tries again.
+    /// </summary>
+    Task<ScanResult> Scan(Stream content, CancellationToken ct);
 }
 
 public static class AdapterRegistration
@@ -280,27 +288,68 @@ public sealed class LocalStorage(Settings settings) : IObjectStorage
     }
 }
 
-/// <summary>clamd's INSTREAM command over TCP (CAS-05, D-101). The scanner runs as an internal Cloud Run service.</summary>
-public sealed class ClamdScanner(Settings settings) : IVirusScanner
+/// <summary>
+/// clamd's INSTREAM command over TCP (CAS-05, D-101), to the ClamAV sidecar of the worker.
+/// The bytes go in chunks of a 4-byte big-endian length and the bytes, ended by a zero length.
+/// The answer is one line ending in a NUL: `stream: OK`, `stream: NAME FOUND` or an error.
+/// SCANNER_TIMEOUT_SECONDS bounds the connect, the upload, the scan and the answer together.
+/// </summary>
+public sealed partial class ClamdScanner(Settings settings) : IVirusScanner
 {
-    public async Task<ScanVerdict> Scan(Stream content, CancellationToken ct)
+    /// <summary>The most answer read back. Protocol framing, not policy.</summary>
+    private const int MaxReplyBytes = 1024;
+
+    // ClamAV signature names: letters, digits and the punctuation its databases use.
+    [GeneratedRegex(@"^stream: ([A-Za-z0-9._:/+-]{1,200})(?:\([0-9a-f]{1,128}:[0-9]{1,20}\))? FOUND\z")]
+    private static partial Regex Found();
+
+    public async Task<ScanResult> Scan(Stream content, CancellationToken ct)
     {
-        using var tcp = new TcpClient();
-        await tcp.ConnectAsync(settings.ScannerHost, settings.ScannerPort, ct);
-        await using var net = tcp.GetStream();
-        await net.WriteAsync("zINSTREAM\0"u8.ToArray(), ct);
-        var buffer = new byte[64 * 1024];
-        int read;
-        while ((read = await content.ReadAsync(buffer, ct)) > 0)
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        deadline.CancelAfter(TimeSpan.FromSeconds(settings.ScannerTimeoutSeconds));
+        try
         {
-            var size = BitConverter.GetBytes(System.Net.IPAddress.HostToNetworkOrder(read));
-            await net.WriteAsync(size, ct);
-            await net.WriteAsync(buffer.AsMemory(0, read), ct);
+            using var tcp = new TcpClient();
+            await tcp.ConnectAsync(settings.ScannerHost, settings.ScannerPort, deadline.Token);
+            await using var net = tcp.GetStream();
+            await net.WriteAsync("zINSTREAM\0"u8.ToArray(), deadline.Token);
+            var buffer = new byte[64 * 1024];
+            int read;
+            while ((read = await content.ReadAsync(buffer, deadline.Token)) > 0)
+            {
+                var size = BitConverter.GetBytes(System.Net.IPAddress.HostToNetworkOrder(read));
+                await net.WriteAsync(size, deadline.Token);
+                await net.WriteAsync(buffer.AsMemory(0, read), deadline.Token);
+            }
+            await net.WriteAsync(new byte[4], deadline.Token);
+            var reply = new byte[MaxReplyBytes + 1];
+            var length = 0;
+            while (length < reply.Length && !reply.AsSpan(0, length).Contains((byte)0)
+                   && (read = await net.ReadAsync(reply.AsMemory(length), deadline.Token)) > 0)
+                length += read;
+            return Parse(reply.AsSpan(0, length));
         }
-        await net.WriteAsync(new byte[4], ct);
-        using var reader = new StreamReader(net, Encoding.ASCII);
-        var reply = await reader.ReadToEndAsync(ct);
-        return reply.TrimEnd('\0', '\n').EndsWith("OK", StringComparison.Ordinal) ? ScanVerdict.Clean : ScanVerdict.Infected;
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new TimeoutException("The scanner did not answer in time.");
+        }
+    }
+
+    /// <summary>
+    /// The verdict in clamd's answer. Only `stream: OK` is clean and only `stream: NAME FOUND`
+    /// is infected. An answer that is cut short, too long, followed by more bytes or of any
+    /// other shape (clamd's own errors among them) throws.
+    /// </summary>
+    public static ScanResult Parse(ReadOnlySpan<byte> reply)
+    {
+        if (reply.Length is > 1 and <= MaxReplyBytes && reply.IndexOf((byte)0) == reply.Length - 1)
+        {
+            // A byte outside ASCII decodes to a question mark, which neither shape holds.
+            var line = Encoding.ASCII.GetString(reply[..^1]);
+            if (line == "stream: OK") return new ScanResult(ScanVerdict.Clean);
+            if (Found().Match(line) is { Success: true } found) return new ScanResult(ScanVerdict.Infected, found.Groups[1].Value);
+        }
+        throw new InvalidDataException("The scanner's answer was neither OK nor FOUND.");
     }
 }
 
@@ -373,10 +422,12 @@ public sealed class MockMailer : IMailer
 /// <summary>Treats the EICAR test string as infected, everything else as clean.</summary>
 public sealed class MockScanner : IVirusScanner
 {
-    public async Task<ScanVerdict> Scan(Stream content, CancellationToken ct)
+    public async Task<ScanResult> Scan(Stream content, CancellationToken ct)
     {
         using var reader = new StreamReader(content, leaveOpen: true);
         var text = await reader.ReadToEndAsync(ct);
-        return text.Contains("EICAR-STANDARD-ANTIVIRUS-TEST-FILE", StringComparison.Ordinal) ? ScanVerdict.Infected : ScanVerdict.Clean;
+        return text.Contains("EICAR-STANDARD-ANTIVIRUS-TEST-FILE", StringComparison.Ordinal)
+            ? new ScanResult(ScanVerdict.Infected, "Eicar-Test-Signature")
+            : new ScanResult(ScanVerdict.Clean);
     }
 }
