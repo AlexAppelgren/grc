@@ -80,7 +80,6 @@ PRO-S10 # no .NET test carries it yet
 PRO-S11 # no .NET test carries it yet
 PRO-S15 # no .NET test carries it yet
 PRO-S16 # BaselineTests Instruments_file_first... proves it; it does not carry the ID
-PRO-S19 # the translator is not built in the .NET backend yet
 PRO-S20 # BaselineTests Instruments_file_first... proves it; it does not carry the ID
 PRO-S21 # BaselineTests Instruments_file_first... proves it; it does not carry the ID
 REG-S9 # not built in the .NET backend yet
