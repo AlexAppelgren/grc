@@ -1,6 +1,51 @@
 {
   "components": {
     "schemas": {
+      "AgentDecision": {
+        "description": "The model call behind a confirming agent's decision, logged against the proposal in the agent's run (AUD-02).",
+        "properties": {
+          "citations": {
+            "description": "The public pages the decision rests on, 1 to 20.",
+            "items": {
+              "$ref": "#/components/schemas/AiCitation"
+            },
+            "type": "array"
+          },
+          "model": {
+            "description": "Which model decided, 1 to 120 characters, as the agent reports it.",
+            "type": "string"
+          },
+          "modelVersion": {
+            "description": "Which version of that model, 1 to 120 characters.",
+            "type": "string"
+          },
+          "output": {
+            "description": "What the model concluded and why, 1 to 20000 characters.",
+            "type": "string"
+          },
+          "promptHash": {
+            "description": "A hash of the prompt sent, at most 128 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "promptTemplate": {
+            "description": "The prompt's name and version, at most 200 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "model",
+          "modelVersion",
+          "output",
+          "citations"
+        ],
+        "type": "object"
+      },
       "AgentRef": {
         "description": "One of the research agents, named the way a screen may label it: its definition key, which never changes, and its id.",
         "properties": {
@@ -17,6 +62,24 @@
         "required": [
           "id",
           "key"
+        ],
+        "type": "object"
+      },
+      "AiCitation": {
+        "description": "A public page a decision rests on.",
+        "properties": {
+          "label": {
+            "description": "The page in words, 1 to 500 characters.",
+            "type": "string"
+          },
+          "url": {
+            "description": "The page's link, 1 to 2000 characters.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "url"
         ],
         "type": "object"
       },
@@ -2391,6 +2454,218 @@
         ],
         "type": "object"
       },
+      "LibraryUpdateDay": {
+        "description": "The changes applied on one day in the organisation's time zone.",
+        "properties": {
+          "date": {
+            "description": "The day.",
+            "format": "date",
+            "type": "string"
+          },
+          "items": {
+            "description": "Its changes, newest first.",
+            "items": {
+              "$ref": "#/components/schemas/LibraryUpdateRow"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "date",
+          "items"
+        ],
+        "type": "object"
+      },
+      "LibraryUpdateInstrument": {
+        "description": "A regulation a new_instrument update added.",
+        "properties": {
+          "id": {
+            "description": "The instrument's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "officialRef": {
+            "description": "Its official reference.",
+            "type": "string"
+          },
+          "shortName": {
+            "description": "Its short name.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "shortName",
+          "officialRef"
+        ],
+        "type": "object"
+      },
+      "LibraryUpdateRow": {
+        "description": "One change that reached the shared library since the reader last looked.",
+        "properties": {
+          "appliedAt": {
+            "description": "When it was applied.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "confirmedByAgent": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentRef",
+                "description": "The confirming agent, or null when a person approved."
+              }
+            ]
+          },
+          "effectiveFrom": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PartialDate",
+                "description": "The legal date the new wording binds from, or null."
+              }
+            ]
+          },
+          "id": {
+            "description": "The approved change behind it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "inFootprint": {
+            "description": "True when the duty is inside the footprint.",
+            "type": "boolean"
+          },
+          "instrument": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LibraryUpdateInstrument",
+                "description": "The regulation a new_instrument added, or null."
+              }
+            ]
+          },
+          "kind": {
+            "description": "Its fixed kind, as ProposalRow.kind lists.",
+            "type": "string"
+          },
+          "outsideReason": {
+            "description": "Why the footprint would hide it, one entry per facet.",
+            "items": {
+              "$ref": "#/components/schemas/OutsideReason"
+            },
+            "type": "array"
+          },
+          "proposedByAgent": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentRef",
+                "description": "The proposing agent, or null."
+              }
+            ]
+          },
+          "target": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProposalTarget",
+                "description": "The duty that changed or arrived, or null."
+              }
+            ]
+          },
+          "verifiedOrigin": {
+            "description": "Who confirmed it. The values are `agent` (machine-confirmed) and `user`.",
+            "type": "string"
+          },
+          "versionNumber": {
+            "description": "The version it created, or null.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "vocabulary": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VocabRef",
+                "description": "The row of that list, labelled as it is today, or null."
+              }
+            ]
+          },
+          "vocabularyList": {
+            "description": "Which shared list or dimension changed, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "appliedAt",
+          "effectiveFrom",
+          "versionNumber",
+          "target",
+          "instrument",
+          "vocabularyList",
+          "vocabulary",
+          "inFootprint",
+          "outsideReason",
+          "verifiedOrigin",
+          "confirmedByAgent",
+          "proposedByAgent"
+        ],
+        "type": "object"
+      },
+      "LibraryUpdatesPage": {
+        "description": "What changed in the shared library since the reader last marked it seen.",
+        "properties": {
+          "days": {
+            "description": "The page's changes, grouped by day, newest first.",
+            "items": {
+              "$ref": "#/components/schemas/LibraryUpdateDay"
+            },
+            "type": "array"
+          },
+          "since": {
+            "description": "Where the list starts: the reader's bookmark, or LIBRARY_UPDATES_DEFAULT_DAYS back.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "total": {
+            "description": "How many changes match.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "since",
+          "days",
+          "total"
+        ],
+        "type": "object"
+      },
       "LocalizedText": {
         "description": "One language of a text, saying whether it is the original and whether a machine translated it and no person has confirmed it yet.",
         "properties": {
@@ -3229,6 +3504,61 @@
         ],
         "type": "object"
       },
+      "ObligationScopeChange": {
+        "description": "One obligation's scope change in a re-tag batch.",
+        "properties": {
+          "add": {
+            "description": "Terms to add, as dimension:key, at most PROPOSAL_SCOPE_MAX_TERMS (20).",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "obligationId": {
+            "description": "The shared obligation in force whose scope changes.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "remove": {
+            "description": "Terms to take off, as dimension:key, at most PROPOSAL_SCOPE_MAX_TERMS (20).",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "source": {
+            "description": "Why: an https link or a provision's stable key, at most PROPOSAL_SOURCE_MAX_CHARS (2000) characters.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "obligationId",
+          "source"
+        ],
+        "type": "object"
+      },
+      "ObligationScopePayload": {
+        "description": "A re-tag: many obligations, each changing only its scope terms.",
+        "properties": {
+          "changes": {
+            "description": "One entry per obligation, 1 to PROPOSAL_BATCH_MAX_ROWS (100).",
+            "items": {
+              "$ref": "#/components/schemas/ObligationScopeChange"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "changes"
+        ],
+        "type": "object"
+      },
       "ObligationVersionRef": {
         "description": "A version of an obligation's summary as a row carries it.",
         "properties": {
@@ -3463,6 +3793,122 @@
         ],
         "type": "object"
       },
+      "PrivateProposalApproveBody": {
+        "description": "The approval of one of the organisation's own proposals.",
+        "properties": {
+          "note": {
+            "default": "",
+            "description": "The approver's sentence to the proposer, at most 2000 characters.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PrivateProposalPage": {
+        "description": "A page of the organisation's own proposals waiting for a decision.",
+        "properties": {
+          "items": {
+            "description": "The rows, oldest first, at most `limit` (1 to 100).",
+            "items": {
+              "$ref": "#/components/schemas/PrivateProposalRow"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many wait.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
+      "PrivateProposalRejectBody": {
+        "description": "The refusal of one of the organisation's own proposals.",
+        "properties": {
+          "note": {
+            "default": "",
+            "description": "The sentence the proposer reads, 1 to 2000 characters.",
+            "type": "string"
+          },
+          "rejectionCode": {
+            "default": "",
+            "description": "The key of a live row of the rejection_reason list.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PrivateProposalRow": {
+        "description": "A proposal of the organisation's own records, as its own queue shows it.",
+        "properties": {
+          "createdAt": {
+            "description": "When it was filed.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "fieldSources": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Per changed field, the https link its value came from.",
+            "type": "object"
+          },
+          "id": {
+            "description": "The proposal's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "isMine": {
+            "description": "True when the reader filed it, which four eyes will not let them decide.",
+            "type": "boolean"
+          },
+          "kind": {
+            "description": "Its fixed kind: new_instrument, new_obligation or new_control.",
+            "type": "string"
+          },
+          "origin": {
+            "description": "Who made it: agent or user.",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/JsonElement",
+            "description": "What was proposed, in the shape its kind names."
+          },
+          "sourceUrl": {
+            "description": "The page the record is read from.",
+            "type": "string"
+          },
+          "status": {
+            "description": "Where it stands: open, approved, rejected or superseded.",
+            "type": "string"
+          },
+          "title": {
+            "description": "The request in one line.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "title",
+          "origin",
+          "isMine",
+          "payload",
+          "fieldSources",
+          "sourceUrl",
+          "createdAt"
+        ],
+        "type": "object"
+      },
       "ProposalAccepted": {
         "description": "A library change filed as a proposal: nothing changes until a second person or agent approves it.",
         "properties": {
@@ -3477,14 +3923,14 @@
         "type": "object"
       },
       "ProposalAgentRef": {
-        "description": "An agent named on a proposal: its definition key and the version that acted.",
+        "description": "A platform agent named on a proposal, by its definition key and the version the platform runs now.",
         "properties": {
           "key": {
-            "description": "The agent definition's key.",
+            "description": "The agent definition's own key, stable and never changed, for example `watch-sweeper`.",
             "type": "string"
           },
           "version": {
-            "description": "The definition's version that acted.",
+            "description": "The version of the definition the platform runs for this agent now, counting from 1; the decision's audit row keeps the version it ran then.",
             "format": "int32",
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
@@ -3499,11 +3945,206 @@
         ],
         "type": "object"
       },
-      "ProposalRow": {
-        "description": "A proposal for the shared library, as the queue shows it.",
+      "ProposalAppliedVersion": {
+        "description": "The obligation version an approval wrote.",
+        "properties": {
+          "effectiveFrom": {
+            "description": "The legal date it binds from, or null when none was given.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "id": {
+            "description": "The version's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "versionNumber": {
+            "description": "Its number, counting from 1.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "versionNumber",
+          "effectiveFrom"
+        ],
+        "type": "object"
+      },
+      "ProposalApproveAll": {
+        "description": "The reviewer's latest Approve all run, as the worker last wrote it.",
+        "properties": {
+          "approved": {
+            "description": "How many it approved so far.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "refusals": {
+            "description": "The first 20 refusals with their reasons.",
+            "items": {
+              "$ref": "#/components/schemas/ProposalApproveAllRefusal"
+            },
+            "type": "array"
+          },
+          "refused": {
+            "description": "How many it could not approve so far.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "startedAt": {
+            "description": "When the run started, ISO 8601 UTC; null when idle.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "description": "Where the run stands. The values are `idle` (no run in the last PROPOSALS_APPROVE_ALL_KEEP_S seconds), `running` and `finished`.",
+            "type": "string"
+          },
+          "total": {
+            "description": "How many waiting proposals the run lists.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "updatedAt": {
+            "description": "When the worker last wrote progress, ISO 8601 UTC; null when idle.",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "total",
+          "approved",
+          "refused",
+          "refusals",
+          "startedAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "ProposalApproveAllBody": {
+        "description": "Approve all: every waiting proposal under the queue's filters, approved by the worker one by one.",
+        "properties": {
+          "kind": {
+            "description": "Comma-separated fixed kinds to keep, at most 200 characters; null for every kind.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "origin": {
+            "description": "Who filed them: agent or user; null for both.",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "ProposalApproveAllRefusal": {
+        "description": "One proposal Approve all could not approve, and why.",
+        "properties": {
+          "code": {
+            "description": "The refusal's problem code, for example four_eyes_violation.",
+            "type": "string"
+          },
+          "detail": {
+            "description": "The refusal in words.",
+            "type": "string"
+          },
+          "id": {
+            "description": "The proposal's id.",
+            "type": "string"
+          },
+          "title": {
+            "description": "Its title.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "code",
+          "detail"
+        ],
+        "type": "object"
+      },
+      "ProposalApproveBody": {
+        "description": "The reviewer's word that this change may enter the shared library, and the corrections they made first.",
         "properties": {
           "agentRunId": {
-            "description": "The agent run it was filed under, or null.",
+            "description": "The open run of the deciding agent's own principal; a person sends none.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "decision": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentDecision",
+                "description": "An agent's model call behind the decision; a person sends none."
+              }
+            ]
+          },
+          "fieldSources": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The fresh source of every value the corrections change, keyed as the queue names the field.",
+            "type": [
+              "null",
+              "object"
+            ]
+          },
+          "note": {
+            "default": "",
+            "description": "The reviewer's sentence to the proposer, stored on the proposal and never in an audit value.",
+            "type": "string"
+          },
+          "payloadOverrides": {
+            "description": "A person's corrections, merged field by field over the payload; an agent sends none.",
+            "type": [
+              "null",
+              "object"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "ProposalBatch": {
+        "description": "A batch as a reviewer decides it: the queue's row and every row beneath it.",
+        "properties": {
+          "agentRunId": {
+            "description": "The agent run that filed it, or null for a person's.",
             "format": "uuid",
             "type": [
               "null",
@@ -3511,7 +4152,7 @@
             ]
           },
           "appliedAt": {
-            "description": "When the approval wrote it, or null.",
+            "description": "When it reached the library, or null unless approved.",
             "format": "date-time",
             "type": [
               "null",
@@ -3519,7 +4160,7 @@
             ]
           },
           "changeId": {
-            "description": "The change it came from, or null.",
+            "description": "The regulatory change that prompted it, or null when none was linked.",
             "format": "uuid",
             "type": [
               "null",
@@ -3533,7 +4174,7 @@
               },
               {
                 "$ref": "#/components/schemas/NamedRef",
-                "description": "The person who corrected it, or null."
+                "description": "The person who corrected the payload on the way to approving it, or null."
               }
             ]
           },
@@ -3544,7 +4185,7 @@
               },
               {
                 "$ref": "#/components/schemas/ProposalAgentRef",
-                "description": "The agent that corrected it, or null."
+                "description": "The agent that corrected it, or null; agents never correct today."
               }
             ]
           },
@@ -3554,7 +4195,7 @@
             "type": "string"
           },
           "effectiveFrom": {
-            "description": "The legal date it takes effect, or null.",
+            "description": "The legal date the change comes into force, or null.",
             "format": "date",
             "type": [
               "null",
@@ -3562,11 +4203,14 @@
             ]
           },
           "fieldSources": {
-            "$ref": "#/components/schemas/JsonElement",
-            "description": "A source per field, or empty."
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Per changed field, an https link or a provision's stable key, each at most 2000 characters.",
+            "type": "object"
           },
           "fromOrganisation": {
-            "description": "Always false in this edition: there is one organisation.",
+            "description": "Always false: every proposal is the organisation's own.",
             "type": "boolean"
           },
           "id": {
@@ -3575,24 +4219,24 @@
             "type": "string"
           },
           "isBatch": {
-            "description": "Whether it carries many rows.",
+            "description": "True for a batch, whose rows GET /proposal-batches/{batch_id} reads.",
             "type": "boolean"
           },
           "kind": {
-            "description": "What it proposes, such as `vocabulary_create` or `term_update`.",
+            "description": "What it changes. A fixed kind: vocabulary_create, vocabulary_relabel, vocabulary_retire, vocabulary_restore, vocabulary_merge, term_create, term_update, new_obligation_version, new_instrument, new_obligation, new_provision, new_provision_version, new_recurring_duty, new_control, new_instrument_summary, new_translations or obligation_scope (a batch).",
             "type": "string"
           },
           "model": {
-            "description": "The model that drafted it, or empty.",
+            "description": "The model that drafted it, at most 200 characters, or empty.",
             "type": "string"
           },
           "origin": {
-            "description": "`user` for a person, `agent` for an agent.",
+            "description": "Who made it. The values are `agent` and `user`.",
             "type": "string"
           },
           "payload": {
             "$ref": "#/components/schemas/JsonElement",
-            "description": "What it proposes, as the approval would write it."
+            "description": "What was proposed, in the shape its kind names, kept as it arrived even when a reviewer corrected it."
           },
           "proposedBy": {
             "oneOf": [
@@ -3601,7 +4245,7 @@
               },
               {
                 "$ref": "#/components/schemas/NamedRef",
-                "description": "The person who proposed it, or null."
+                "description": "The person who proposed it, or null for an agent's proposal."
               }
             ]
           },
@@ -3612,20 +4256,20 @@
               },
               {
                 "$ref": "#/components/schemas/ProposalAgentRef",
-                "description": "The agent that proposed it, or null."
+                "description": "The agent that filed it, or null."
               }
             ]
           },
           "rejectionCode": {
-            "description": "Why it was rejected, or empty.",
+            "description": "The key of the rejection_reason row it was refused with, or empty.",
             "type": "string"
           },
           "reviewNote": {
-            "description": "The reviewer's note, or empty.",
+            "description": "The reviewer's sentence to the proposer, or empty.",
             "type": "string"
           },
           "reviewedAt": {
-            "description": "When it was decided, or null.",
+            "description": "When it was decided, or null while open.",
             "format": "date-time",
             "type": [
               "null",
@@ -3639,7 +4283,7 @@
               },
               {
                 "$ref": "#/components/schemas/NamedRef",
-                "description": "The person who decided it, or null."
+                "description": "The person who decided it, never the proposer; null while open or when an agent decided."
               }
             ]
           },
@@ -3650,19 +4294,19 @@
               },
               {
                 "$ref": "#/components/schemas/ProposalAgentRef",
-                "description": "The agent that decided it, or null."
+                "description": "The independent agent that decided it, never the proposing agent; null otherwise."
               }
             ]
           },
           "riskFlags": {
-            "description": "Risk flag keys the screen raised; empty when none.",
+            "description": "What the injection screen found: empty, or `embedded_instructions`, which keeps the approval for a person.",
             "items": {
               "type": "string"
             },
             "type": "array"
           },
           "rowCount": {
-            "description": "How many rows a batch carries.",
+            "description": "How many records a batch changes; 0 for a single proposal.",
             "format": "int32",
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
@@ -3670,20 +4314,31 @@
               "string"
             ]
           },
+          "rows": {
+            "description": "Every row of the batch.",
+            "items": {
+              "$ref": "#/components/schemas/ProposalBatchRow"
+            },
+            "type": "array"
+          },
+          "scopeSuggestion": {
+            "description": "Scope terms an agent suggests. Always empty today.",
+            "type": "array"
+          },
           "sourceLabel": {
-            "description": "The source's label, or empty.",
+            "description": "The source in words, at most 500 characters.",
             "type": "string"
           },
           "sourceUrl": {
-            "description": "The source's https link, or empty.",
+            "description": "The page the proposal was drawn from, or empty.",
             "type": "string"
           },
           "status": {
-            "description": "`open` until a second person or agent decides it.",
+            "description": "Where it stands. The values are `open` (waiting), `approved` (applied, see appliedAt), `rejected` (refused with a reason) and `superseded`.",
             "type": "string"
           },
           "targetId": {
-            "description": "The record it targets, or null for a new one.",
+            "description": "The record it changes, or null.",
             "format": "uuid",
             "type": [
               "null",
@@ -3691,11 +4346,1176 @@
             ]
           },
           "targetType": {
-            "description": "The kind of record it targets, such as a list name or `taxonomy_term`.",
+            "description": "What it changes when it changes one record: `obligation` or `provision`; empty when it creates one and for a batch.",
             "type": "string"
           },
           "title": {
-            "description": "A one-line title.",
+            "description": "The request in one line, at most 500 characters.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rows"
+        ],
+        "type": "object"
+      },
+      "ProposalBatchDecision": {
+        "description": "A decision on a batch: the rows named, and what happens to every row still pending.",
+        "properties": {
+          "note": {
+            "default": "",
+            "description": "The reviewer's sentence, at most 2000 characters.",
+            "type": "string"
+          },
+          "rest": {
+            "description": "What every other pending row gets: `approved`, `rejected`, or null to leave them pending.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "restRejectionCode": {
+            "default": "",
+            "description": "The reason for a rejected rest.",
+            "type": "string"
+          },
+          "rows": {
+            "description": "Decisions on named rows.",
+            "items": {
+              "$ref": "#/components/schemas/ProposalBatchRowDecision"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "ProposalBatchInput": {
+        "description": "A batch: one request that changes many shared library records the same way.",
+        "properties": {
+          "agentRunId": {
+            "description": "The open run of the calling agent; a person names none.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "kind": {
+            "description": "The batch kind. The one value is `obligation_scope`.",
+            "type": "string"
+          },
+          "model": {
+            "default": "",
+            "description": "The model or pipeline that drafted it, at most 200 characters.",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/ObligationScopePayload",
+            "description": "The changes."
+          },
+          "sourceLabel": {
+            "default": "",
+            "description": "The source in words, at most 500 characters.",
+            "type": "string"
+          },
+          "sourceUrl": {
+            "default": "",
+            "description": "The authority's page, an https link, at most 2000 characters.",
+            "type": "string"
+          },
+          "title": {
+            "description": "The request in one line, 1 to 500 characters.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "payload"
+        ],
+        "type": "object"
+      },
+      "ProposalBatchRow": {
+        "description": "One record a batch would change, with its preview and the decision made on it.",
+        "properties": {
+          "after": {
+            "$ref": "#/components/schemas/ProposalBatchRowPayload",
+            "description": "The fields as approving the row would leave them."
+          },
+          "before": {
+            "$ref": "#/components/schemas/ProposalBatchRowPayload",
+            "description": "The fields as the library held them when the batch was filed."
+          },
+          "decidedAt": {
+            "description": "When it was decided, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "decidedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "Who decided it, or null while pending."
+              }
+            ]
+          },
+          "decision": {
+            "description": "Where the row stands. The values are `pending`, `approved` and `rejected`.",
+            "type": "string"
+          },
+          "id": {
+            "description": "The row's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "rejectionCode": {
+            "description": "The rejection_reason key it was refused with, or empty.",
+            "type": "string"
+          },
+          "source": {
+            "description": "The source the proposer gave for this record.",
+            "type": "string"
+          },
+          "stale": {
+            "description": "True when the record changed since the batch was filed: the row can only be rejected.",
+            "type": "boolean"
+          },
+          "subjectId": {
+            "description": "The record the row changes.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "subjectType": {
+            "description": "What the row changes. The one value is `obligation`.",
+            "type": "string"
+          },
+          "target": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProposalTarget",
+                "description": "The record by its own title and reference, or null."
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "subjectType",
+          "subjectId",
+          "target",
+          "before",
+          "after",
+          "source",
+          "stale",
+          "decision",
+          "rejectionCode",
+          "decidedBy",
+          "decidedAt"
+        ],
+        "type": "object"
+      },
+      "ProposalBatchRowDecision": {
+        "description": "One row's decision.",
+        "properties": {
+          "decision": {
+            "description": "The values are `approved` and `rejected`.",
+            "type": "string"
+          },
+          "rejectionCode": {
+            "default": "",
+            "description": "A live rejection_reason key for a rejection; empty for an approval.",
+            "type": "string"
+          },
+          "rowId": {
+            "description": "The row.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rowId",
+          "decision"
+        ],
+        "type": "object"
+      },
+      "ProposalBatchRowPayload": {
+        "description": "The fields of a record a batch row changes.",
+        "properties": {
+          "terms": {
+            "description": "The obligation's scope terms, as dimension:key, sorted.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "terms"
+        ],
+        "type": "object"
+      },
+      "ProposalCitedProvision": {
+        "description": "A provision a version adds to or drops from its obligation's citations.",
+        "properties": {
+          "key": {
+            "description": "The provision's stable key.",
+            "type": "string"
+          },
+          "referenceLabel": {
+            "description": "The provision's reference as the law numbers it, or empty when the library no longer holds it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "referenceLabel"
+        ],
+        "type": "object"
+      },
+      "ProposalCreateBody": {
+        "description": "One change somebody wants made to the shared library, with the source behind every value it would write. Fields the schema does not name answer 422.",
+        "properties": {
+          "agentRunId": {
+            "description": "The open run of the calling agent this was found in. Required from a key bound to an agent; a person names none.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "changeId": {
+            "description": "The regulatory change that prompted it.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "effectiveFrom": {
+            "description": "The legal date the change starts binding; for a version or a new obligation or provision it equals the payload's effectiveFrom.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fieldSources": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Per field the payload sets, where its value came from: an https link or a provision's stable key, each at most PROPOSAL_SOURCE_MAX_CHARS (2000) characters.",
+            "type": [
+              "null",
+              "object"
+            ]
+          },
+          "kind": {
+            "description": "What is asked for, which decides the shape of payload; one of the fixed kinds ProposalRow.kind lists, except obligation_scope (a batch) and new_control (filed by the organisation's own agent).",
+            "type": "string"
+          },
+          "model": {
+            "default": "",
+            "description": "The model or pipeline that drafted it, at most 200 characters.",
+            "type": "string"
+          },
+          "payload": {},
+          "sourceLabel": {
+            "default": "",
+            "description": "The source in words, at most 500 characters.",
+            "type": "string"
+          },
+          "sourceUrl": {
+            "default": "",
+            "description": "The authority's page, at most 2000 characters, an https link. Required for a new record.",
+            "type": "string"
+          },
+          "targetId": {
+            "description": "The record changed, with targetType.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "targetType": {
+            "default": "",
+            "description": "What it changes, at most 64 characters: `obligation` for new_obligation_version and new_recurring_duty, `provision` for new_provision_version; empty for a new record.",
+            "type": "string"
+          },
+          "title": {
+            "description": "The request in one line, 1 to 500 characters.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "title"
+        ],
+        "type": "object"
+      },
+      "ProposalDetail": {
+        "description": "One proposal as a reviewer decides it: the row, the wording it replaces against the wording it proposes, and the source behind every changed field.",
+        "properties": {
+          "agentRunId": {
+            "description": "The agent run that filed it, or null for a person's.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "appliedAt": {
+            "description": "When it reached the library, or null unless approved.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "appliedVersion": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProposalAppliedVersion",
+                "description": "The version the approval wrote, or null unless approved."
+              }
+            ]
+          },
+          "changeId": {
+            "description": "The regulatory change that prompted it, or null when none was linked.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "correctedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "The person who corrected the payload on the way to approving it, or null."
+              }
+            ]
+          },
+          "correctedByAgent": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProposalAgentRef",
+                "description": "The agent that corrected it, or null; agents never correct today."
+              }
+            ]
+          },
+          "createdAt": {
+            "description": "When it was filed.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "currentSummary": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LocalizedText",
+                "description": "The wording the version replaces, or null."
+              }
+            ]
+          },
+          "diff": {
+            "description": "Sentence by sentence, the current wording against the proposed one.",
+            "items": {
+              "$ref": "#/components/schemas/DiffSegment"
+            },
+            "type": "array"
+          },
+          "effectiveFrom": {
+            "description": "The legal date the change comes into force, or null.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fieldSources": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Per changed field, an https link or a provision's stable key, each at most 2000 characters.",
+            "type": "object"
+          },
+          "fromOrganisation": {
+            "description": "Always false: every proposal is the organisation's own.",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "The proposal's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "instrumentShortName": {
+            "description": "The short name of the instrument a new record sits under, or empty.",
+            "type": "string"
+          },
+          "isBatch": {
+            "description": "True for a batch, whose rows GET /proposal-batches/{batch_id} reads.",
+            "type": "boolean"
+          },
+          "isMine": {
+            "description": "True when the reader filed it.",
+            "type": "boolean"
+          },
+          "kind": {
+            "description": "What it changes. A fixed kind: vocabulary_create, vocabulary_relabel, vocabulary_retire, vocabulary_restore, vocabulary_merge, term_create, term_update, new_obligation_version, new_instrument, new_obligation, new_provision, new_provision_version, new_recurring_duty, new_control, new_instrument_summary, new_translations or obligation_scope (a batch).",
+            "type": "string"
+          },
+          "language": {
+            "description": "The language the diff compares, the version's original; empty for other kinds.",
+            "type": "string"
+          },
+          "model": {
+            "description": "The model that drafted it, at most 200 characters, or empty.",
+            "type": "string"
+          },
+          "origin": {
+            "description": "Who made it. The values are `agent` and `user`.",
+            "type": "string"
+          },
+          "originalSummary": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LocalizedText",
+                "description": "A translation's original summary, or null."
+              }
+            ]
+          },
+          "originalTitle": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LocalizedText",
+                "description": "A translation's original title, or null."
+              }
+            ]
+          },
+          "payload": {
+            "$ref": "#/components/schemas/JsonElement",
+            "description": "What was proposed, in the shape its kind names, kept as it arrived even when a reviewer corrected it."
+          },
+          "proposedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "The person who proposed it, or null for an agent's proposal."
+              }
+            ]
+          },
+          "proposedByAgent": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProposalAgentRef",
+                "description": "The agent that filed it, or null."
+              }
+            ]
+          },
+          "proposedText": {
+            "description": "The proposed wording in that language.",
+            "type": "string"
+          },
+          "provisionsAdded": {
+            "description": "Provisions the version starts citing.",
+            "items": {
+              "$ref": "#/components/schemas/ProposalCitedProvision"
+            },
+            "type": "array"
+          },
+          "provisionsRemoved": {
+            "description": "Provisions the version stops citing.",
+            "items": {
+              "$ref": "#/components/schemas/ProposalCitedProvision"
+            },
+            "type": "array"
+          },
+          "refLabelAfter": {
+            "description": "The citation after, or null when left alone.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "refLabelBefore": {
+            "description": "The citation before.",
+            "type": "string"
+          },
+          "rejectionCode": {
+            "description": "The key of the rejection_reason row it was refused with, or empty.",
+            "type": "string"
+          },
+          "rejectionReason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VocabRef",
+                "description": "The reason it was refused, by key and label, or null."
+              }
+            ]
+          },
+          "reviewNote": {
+            "description": "The reviewer's sentence to the proposer, or empty.",
+            "type": "string"
+          },
+          "reviewedAt": {
+            "description": "When it was decided, or null while open.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reviewedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "The person who decided it, never the proposer; null while open or when an agent decided."
+              }
+            ]
+          },
+          "reviewedByAgent": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProposalAgentRef",
+                "description": "The independent agent that decided it, never the proposing agent; null otherwise."
+              }
+            ]
+          },
+          "riskFlags": {
+            "description": "What the injection screen found: empty, or `embedded_instructions`, which keeps the approval for a person.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "rowCount": {
+            "description": "How many records a batch changes; 0 for a single proposal.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "scopeAfter": {
+            "description": "The scope terms after, or null when the version leaves the scope alone.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "scopeBefore": {
+            "description": "The obligation's scope terms before, as dimension:key.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "scopeSuggestion": {
+            "description": "Scope terms an agent suggests. Always empty today.",
+            "type": "array"
+          },
+          "sourceLabel": {
+            "description": "The source in words, at most 500 characters.",
+            "type": "string"
+          },
+          "sourceUrl": {
+            "description": "The page the proposal was drawn from, or empty.",
+            "type": "string"
+          },
+          "sources": {
+            "description": "One source per changed field.",
+            "items": {
+              "$ref": "#/components/schemas/ProposalSource"
+            },
+            "type": "array"
+          },
+          "status": {
+            "description": "Where it stands. The values are `open` (waiting), `approved` (applied, see appliedAt), `rejected` (refused with a reason) and `superseded`.",
+            "type": "string"
+          },
+          "target": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProposalTarget",
+                "description": "The record it changes, or null."
+              }
+            ]
+          },
+          "targetId": {
+            "description": "The record it changes, or null.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "targetType": {
+            "description": "What it changes when it changes one record: `obligation` or `provision`; empty when it creates one and for a batch.",
+            "type": "string"
+          },
+          "title": {
+            "description": "The request in one line, at most 500 characters.",
+            "type": "string"
+          },
+          "titleAfter": {
+            "description": "The title after, or null when the version leaves it alone.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "titleBefore": {
+            "description": "The obligation's title before.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ProposalPage": {
+        "description": "A page of the review queue.",
+        "properties": {
+          "items": {
+            "description": "The rows, at most `limit` (1 to 100).",
+            "items": {
+              "$ref": "#/components/schemas/ProposalQueueRow"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many rows match the filters.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
+      "ProposalQueueRow": {
+        "description": "A queue row with the record it would change and whether the reader filed it.",
+        "properties": {
+          "agentRunId": {
+            "description": "The agent run that filed it, or null for a person's.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "appliedAt": {
+            "description": "When it reached the library, or null unless approved.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "changeId": {
+            "description": "The regulatory change that prompted it, or null when none was linked.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "correctedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "The person who corrected the payload on the way to approving it, or null."
+              }
+            ]
+          },
+          "correctedByAgent": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProposalAgentRef",
+                "description": "The agent that corrected it, or null; agents never correct today."
+              }
+            ]
+          },
+          "createdAt": {
+            "description": "When it was filed.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "effectiveFrom": {
+            "description": "The legal date the change comes into force, or null.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fieldSources": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Per changed field, an https link or a provision's stable key, each at most 2000 characters.",
+            "type": "object"
+          },
+          "fromOrganisation": {
+            "description": "Always false: every proposal is the organisation's own.",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "The proposal's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "isBatch": {
+            "description": "True for a batch, whose rows GET /proposal-batches/{batch_id} reads.",
+            "type": "boolean"
+          },
+          "isMine": {
+            "description": "True when the reader filed it, which four eyes will not let them decide.",
+            "type": "boolean"
+          },
+          "kind": {
+            "description": "What it changes. A fixed kind: vocabulary_create, vocabulary_relabel, vocabulary_retire, vocabulary_restore, vocabulary_merge, term_create, term_update, new_obligation_version, new_instrument, new_obligation, new_provision, new_provision_version, new_recurring_duty, new_control, new_instrument_summary, new_translations or obligation_scope (a batch).",
+            "type": "string"
+          },
+          "model": {
+            "description": "The model that drafted it, at most 200 characters, or empty.",
+            "type": "string"
+          },
+          "origin": {
+            "description": "Who made it. The values are `agent` and `user`.",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/JsonElement",
+            "description": "What was proposed, in the shape its kind names, kept as it arrived even when a reviewer corrected it."
+          },
+          "proposedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "The person who proposed it, or null for an agent's proposal."
+              }
+            ]
+          },
+          "proposedByAgent": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProposalAgentRef",
+                "description": "The agent that filed it, or null."
+              }
+            ]
+          },
+          "rejectionCode": {
+            "description": "The key of the rejection_reason row it was refused with, or empty.",
+            "type": "string"
+          },
+          "reviewNote": {
+            "description": "The reviewer's sentence to the proposer, or empty.",
+            "type": "string"
+          },
+          "reviewedAt": {
+            "description": "When it was decided, or null while open.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reviewedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "The person who decided it, never the proposer; null while open or when an agent decided."
+              }
+            ]
+          },
+          "reviewedByAgent": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProposalAgentRef",
+                "description": "The independent agent that decided it, never the proposing agent; null otherwise."
+              }
+            ]
+          },
+          "riskFlags": {
+            "description": "What the injection screen found: empty, or `embedded_instructions`, which keeps the approval for a person.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "rowCount": {
+            "description": "How many records a batch changes; 0 for a single proposal.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "scopeSuggestion": {
+            "description": "Scope terms an agent suggests. Always empty today.",
+            "type": "array"
+          },
+          "sourceLabel": {
+            "description": "The source in words, at most 500 characters.",
+            "type": "string"
+          },
+          "sourceUrl": {
+            "description": "The page the proposal was drawn from, or empty.",
+            "type": "string"
+          },
+          "status": {
+            "description": "Where it stands. The values are `open` (waiting), `approved` (applied, see appliedAt), `rejected` (refused with a reason) and `superseded`.",
+            "type": "string"
+          },
+          "target": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProposalTarget",
+                "description": "The record it changes, named by the library, or null."
+              }
+            ]
+          },
+          "targetId": {
+            "description": "The record it changes, or null.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "targetType": {
+            "description": "What it changes when it changes one record: `obligation` or `provision`; empty when it creates one and for a batch.",
+            "type": "string"
+          },
+          "title": {
+            "description": "The request in one line, at most 500 characters.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "isMine"
+        ],
+        "type": "object"
+      },
+      "ProposalRejectBody": {
+        "description": "A refusal: a live reason and a note the proposer reads.",
+        "properties": {
+          "agentRunId": {
+            "description": "The open run of the deciding agent's own principal; a person sends none.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "decision": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentDecision",
+                "description": "An agent's model call behind the decision; a person sends none."
+              }
+            ]
+          },
+          "note": {
+            "default": "",
+            "description": "The sentence the proposer reads, never blank.",
+            "type": "string"
+          },
+          "rejectionCode": {
+            "default": "",
+            "description": "The key of a live row of the rejection_reason list.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ProposalRow": {
+        "description": "One row of the review queue: a change somebody wants made to the shared library, and how far it has got. Until `status` is `approved` the library still says what it said before.",
+        "properties": {
+          "agentRunId": {
+            "description": "The agent run that filed it, or null for a person's.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "appliedAt": {
+            "description": "When it reached the library, or null unless approved.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "changeId": {
+            "description": "The regulatory change that prompted it, or null when none was linked.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "correctedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "The person who corrected the payload on the way to approving it, or null."
+              }
+            ]
+          },
+          "correctedByAgent": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProposalAgentRef",
+                "description": "The agent that corrected it, or null; agents never correct today."
+              }
+            ]
+          },
+          "createdAt": {
+            "description": "When it was filed.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "effectiveFrom": {
+            "description": "The legal date the change comes into force, or null.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fieldSources": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Per changed field, an https link or a provision's stable key, each at most 2000 characters.",
+            "type": "object"
+          },
+          "fromOrganisation": {
+            "description": "Always false: every proposal is the organisation's own.",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "The proposal's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "isBatch": {
+            "description": "True for a batch, whose rows GET /proposal-batches/{batch_id} reads.",
+            "type": "boolean"
+          },
+          "kind": {
+            "description": "What it changes. A fixed kind: vocabulary_create, vocabulary_relabel, vocabulary_retire, vocabulary_restore, vocabulary_merge, term_create, term_update, new_obligation_version, new_instrument, new_obligation, new_provision, new_provision_version, new_recurring_duty, new_control, new_instrument_summary, new_translations or obligation_scope (a batch).",
+            "type": "string"
+          },
+          "model": {
+            "description": "The model that drafted it, at most 200 characters, or empty.",
+            "type": "string"
+          },
+          "origin": {
+            "description": "Who made it. The values are `agent` and `user`.",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/JsonElement",
+            "description": "What was proposed, in the shape its kind names, kept as it arrived even when a reviewer corrected it."
+          },
+          "proposedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "The person who proposed it, or null for an agent's proposal."
+              }
+            ]
+          },
+          "proposedByAgent": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProposalAgentRef",
+                "description": "The agent that filed it, or null."
+              }
+            ]
+          },
+          "rejectionCode": {
+            "description": "The key of the rejection_reason row it was refused with, or empty.",
+            "type": "string"
+          },
+          "reviewNote": {
+            "description": "The reviewer's sentence to the proposer, or empty.",
+            "type": "string"
+          },
+          "reviewedAt": {
+            "description": "When it was decided, or null while open.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reviewedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "The person who decided it, never the proposer; null while open or when an agent decided."
+              }
+            ]
+          },
+          "reviewedByAgent": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProposalAgentRef",
+                "description": "The independent agent that decided it, never the proposing agent; null otherwise."
+              }
+            ]
+          },
+          "riskFlags": {
+            "description": "What the injection screen found: empty, or `embedded_instructions`, which keeps the approval for a person.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "rowCount": {
+            "description": "How many records a batch changes; 0 for a single proposal.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "scopeSuggestion": {
+            "description": "Scope terms an agent suggests. Always empty today.",
+            "type": "array"
+          },
+          "sourceLabel": {
+            "description": "The source in words, at most 500 characters.",
+            "type": "string"
+          },
+          "sourceUrl": {
+            "description": "The page the proposal was drawn from, or empty.",
+            "type": "string"
+          },
+          "status": {
+            "description": "Where it stands. The values are `open` (waiting), `approved` (applied, see appliedAt), `rejected` (refused with a reason) and `superseded`.",
+            "type": "string"
+          },
+          "targetId": {
+            "description": "The record it changes, or null.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "targetType": {
+            "description": "What it changes when it changes one record: `obligation` or `provision`; empty when it creates one and for a batch.",
+            "type": "string"
+          },
+          "title": {
+            "description": "The request in one line, at most 500 characters.",
             "type": "string"
           }
         },
@@ -3729,7 +5549,60 @@
           "appliedAt",
           "isBatch",
           "rowCount",
+          "scopeSuggestion",
           "createdAt"
+        ],
+        "type": "object"
+      },
+      "ProposalSource": {
+        "description": "Where one changed field's value came from.",
+        "properties": {
+          "field": {
+            "description": "The field, as the queue names it, for example `summaries.sv`.",
+            "type": "string"
+          },
+          "label": {
+            "description": "The source in words: the proposal's source label for a link, else the provision's stable key.",
+            "type": "string"
+          },
+          "url": {
+            "description": "The https link, or empty when the source is a provision the library holds.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "label",
+          "url"
+        ],
+        "type": "object"
+      },
+      "ProposalTarget": {
+        "description": "The library record a proposal points at, named by the library's own wording.",
+        "properties": {
+          "id": {
+            "description": "The record's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "instrumentShortName": {
+            "description": "The short name of the instrument it belongs to.",
+            "type": "string"
+          },
+          "referenceLabel": {
+            "description": "Where the record sits in its instrument, as the source numbers it.",
+            "type": "string"
+          },
+          "title": {
+            "description": "The record's title in the reader's language, or its original.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "referenceLabel",
+          "instrumentShortName"
         ],
         "type": "object"
       },
@@ -4442,6 +6315,67 @@
           "verifiedOrigin",
           "confirmedByAgent",
           "proposedByAgent"
+        ],
+        "type": "object"
+      },
+      "TenantProposalPage": {
+        "description": "A page of the organisation's proposals.",
+        "properties": {
+          "items": {
+            "description": "The rows, oldest first, at most `limit` (1 to 100).",
+            "items": {
+              "$ref": "#/components/schemas/TenantProposalRow"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many match.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
+      "TenantProposalRow": {
+        "description": "A proposal as the list of the organisation's own requests shows it: what was asked and how far it got.",
+        "properties": {
+          "createdAt": {
+            "description": "When it was filed.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "description": "The proposal's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "description": "Its fixed kind, as ProposalRow.kind lists.",
+            "type": "string"
+          },
+          "status": {
+            "description": "Where it stands: open, approved, rejected or superseded.",
+            "type": "string"
+          },
+          "title": {
+            "description": "The request in one line.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "title",
+          "createdAt"
         ],
         "type": "object"
       },
@@ -6756,6 +8690,68 @@
         ]
       }
     },
+    "/api/v1/library-updates": {
+      "get": {
+        "description": "The approved changes applied since the reader's bookmark, or LIBRARY_UPDATES_DEFAULT_DAYS back, grouped by the organisation's own day, newest first, each named by the record it touched, with the version it created and who confirmed it (`agent` for machine-confirmed). A duty outside the organisation's footprint is left out unless `outsideFootprint` is true, and every row says why the footprint would hide it. A record's summary or translations are not listed. Needs `library.read`. Errors: `permission_denied` (403), `validation_error` (422) for a limit or offset out of range.",
+        "operationId": "listLibraryUpdates",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "outsideFootprint",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryUpdatesPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See what changed in the library since you last looked",
+        "tags": [
+          "Proposals"
+        ]
+      }
+    },
     "/api/v1/me": {
       "get": {
         "description": "The first call every screen makes after sign-in: the signed-in person, the organisation, their roles and the permissions those roles grant, whether a step-up is fresh, and the counts behind Today's decide-now panel. It changes nothing. Errors: `unauthenticated` (401) without a signed-in session.",
@@ -7109,6 +9105,552 @@
         "summary": "Record that you checked an obligation against its source",
         "tags": [
           "Library"
+        ]
+      }
+    },
+    "/api/v1/private-proposals": {
+      "get": {
+        "description": "Proposals of the organisation's own instruments, obligations and controls waiting for a decision, oldest first, each saying whether the reader filed it. Needs `private_records.approve`. Errors: `permission_denied` (403), `validation_error` (422) for a limit or offset out of range.",
+        "operationId": "listPrivateProposals",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateProposalPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See the proposals of the organisation's own records",
+        "tags": [
+          "Proposals"
+        ]
+      }
+    },
+    "/api/v1/private-proposals/{proposal_id}/approve": {
+      "post": {
+        "description": "Writes the organisation's own record the proposal describes, in the same transaction. Never the proposer and never an agent. Needs `private_records.approve` and a fresh step-up. Errors: `permission_denied` (403), `step_up_required` (403), `not_found` (404), `four_eyes_violation` (409), `invalid_transition` (409), `duplicate_key` (409), `validation_error` (422).",
+        "operationId": "approvePrivateProposal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrivateProposalApproveBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateProposalRow"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Approve a proposal of the organisation's own records",
+        "tags": [
+          "Proposals"
+        ]
+      }
+    },
+    "/api/v1/private-proposals/{proposal_id}/reject": {
+      "post": {
+        "description": "Refuses it with a live reason and a note the proposer reads; nothing is written. Never the proposer. Needs `private_records.approve`. Errors: `permission_denied` (403), `not_found` (404), `four_eyes_violation` (409), `invalid_transition` (409), `reason_required` (422).",
+        "operationId": "rejectPrivateProposal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrivateProposalRejectBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateProposalRow"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Refuse a proposal of the organisation's own records",
+        "tags": [
+          "Proposals"
+        ]
+      }
+    },
+    "/api/v1/proposal-batches": {
+      "post": {
+        "description": "Files a re-tag of many shared obligations as one batch with a row per obligation, each previewed as its scope before and after; nothing changes until a second person decides the rows. Answers 201, or 200 with the batch an earlier submission with the same `Idempotency-Key` and body made. A person needs `proposals.review`; an agent's machine principal needs `proposals:write` and its open run. Errors: `permission_denied` (403), `unknown_key` (422) for a kind, obligation or term that names nothing, `batch_too_large` (422) past PROPOSAL_BATCH_MAX_ROWS, `source_missing` (422), `validation_error` (422), `licensed_text` (422), `run_not_open` (422), `run_budget_exhausted` (422), `idempotency_conflict` (409).",
+        "operationId": "createProposalBatch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposalBatchInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalBatch"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalBatch"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "Propose one change to many library records",
+        "tags": [
+          "Proposals"
+        ]
+      }
+    },
+    "/api/v1/proposal-batches/{batch_id}": {
+      "get": {
+        "description": "The batch with each row's scope before and after, its source and its decision; a pending row whose record changed since the batch was filed reads `stale` and can only be rejected. Needs `proposals.review`. Errors: `permission_denied` (403), `not_found` (404).",
+        "operationId": "getProposalBatch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalBatch"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Read a batch with every row and its preview",
+        "tags": [
+          "Proposals"
+        ]
+      }
+    },
+    "/api/v1/proposal-batches/{batch_id}/decide": {
+      "post": {
+        "description": "Decides named rows and, with `rest`, every other pending row; approved rows are applied to the library in the same transaction. The batch closes when no row is pending. Never the person who asked for it. Needs `proposals.review` and a fresh step-up. Errors: `permission_denied` (403), `step_up_required` (403), `not_found` (404), `four_eyes_violation` (409), `invalid_transition` (409) for a decided batch or row, `stale_write` (409) for a row whose record changed, `unknown_key` (422) for a row not in the batch, `reason_required` (422), `validation_error` (422).",
+        "operationId": "decideProposalBatch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposalBatchDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalBatch"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Approve or reject the rows of a batch",
+        "tags": [
+          "Proposals"
+        ]
+      }
+    },
+    "/api/v1/proposals": {
+      "get": {
+        "description": "The review queue, oldest first unless `order` is `newest`, narrowed by comma-separated `status` and `kind`, by `targetList` (the list or dimension a vocabulary or term proposal changes), by `origin` (`agent` or `user`) and by `notMine`, which leaves out what the reader filed. Each row names the record it would change and whether the reader filed it. The organisation's own records wait in their own queue. A person holding `proposals.review`, or an agent's machine principal holding the scope `proposals:review` and bound to an agent definition (403 `permission_denied` without it, 403 `agent_not_bound` for a principal bound to none). Errors: `unknown_key` (422) for an origin or order that is not one, `validation_error` (422) for a limit or offset out of range.",
+        "operationId": "listProposals",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "targetList",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "origin",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "notMine",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See the changes waiting to enter the shared library",
+        "tags": [
+          "Proposals"
+        ]
+      },
+      "post": {
+        "description": "Files one change with the source behind every value it would write; nothing in the library changes until a second, independent person or agent approves it. Answers 201 with the new proposal, or 200 with the one an earlier submission with the same `Idempotency-Key` (at most 200 characters) and the same body made. A person needs `proposals.create` or `library_vocab.manage`; an agent's machine principal needs `proposals:write` and names its open run in `agentRunId`. Errors: `permission_denied` (403), `read_only_credential` (403), `unknown_key` (422) for a kind or key that names nothing, `validation_error` (422) for a malformed payload, `source_missing` (422) for a changed value without its source, `licensed_text` (422) for a standard's text, `run_not_open` (422), `run_budget_exhausted` (422), `not_found` (404) for another principal's run, `idempotency_conflict` (409), `duplicate_key` (409).",
+        "operationId": "createProposal",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposalCreateBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalRow"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalRow"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "Propose a change to the shared library",
+        "tags": [
+          "Proposals"
+        ]
+      }
+    },
+    "/api/v1/proposals/approve-all": {
+      "get": {
+        "description": "The reader's latest Approve all run as the worker last wrote it: `idle` when none ran in the last PROPOSALS_APPROVE_ALL_KEEP_S seconds, else `running` or `finished` with how many were approved and refused, and the first 20 refusals with their reasons. Needs `proposals.review`. Errors: `permission_denied` (403).",
+        "operationId": "readApproveAllProposals",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalApproveAll"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See how far your approval of every waiting proposal has got",
+        "tags": [
+          "Proposals"
+        ]
+      },
+      "post": {
+        "description": "Approves, one by one in the worker, every proposal waiting in the shared queue at this moment under `kind` and `origin`, leaving out the reader's own, flagged ones and batches. Each approval goes through the same four-eyes checks as a single one; a refusal is counted with its reason and the run goes on. It stops when the reader's session is revoked, their account deactivated or `proposals.review` taken away. Answers 202 with the run. Needs `proposals.review` and a fresh step-up. Errors: `permission_denied` (403), `step_up_required` (403), `approval_running` (409) while the reader's previous run still runs, `unknown_key` (422) for an origin that is not one.",
+        "operationId": "approveAllProposals",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposalApproveAllBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalApproveAll"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "summary": "Approve every waiting proposal",
+        "tags": [
+          "Proposals"
+        ]
+      }
+    },
+    "/api/v1/proposals/{proposal_id}": {
+      "get": {
+        "description": "The proposal with the record it changes, the wording it replaces against the wording it proposes, sentence by sentence, the source behind every changed field, and the scope, title, citation and cited provisions before and after. An approved proposal is read against what it replaced. A person holding `proposals.review`, or an agent's machine principal holding the scope `proposals:review` and bound to an agent definition (403 `permission_denied` without it, 403 `agent_not_bound` for a principal bound to none). Errors: `not_found` (404).",
+        "operationId": "getProposal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalDetail"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Read one proposal as a reviewer decides it",
+        "tags": [
+          "Proposals"
+        ]
+      }
+    },
+    "/api/v1/proposals/{proposal_id}/approve": {
+      "post": {
+        "description": "Applies the proposal to the library in the same transaction, as a new version with its effective date where the record is versioned; nothing is overwritten. A person may correct the payload first, giving the fresh source of every value they change, and approves with a fresh step-up. An agent approves as filed, names the model call behind its decision in `decision` and its open run in `agentRunId`, and the record it writes reads as machine-confirmed, naming both agents. The approver is never the proposer: not the same person, machine principal or agent definition. A person holding `proposals.review`, or an agent's machine principal holding the scope `proposals:review` and bound to an agent definition (403 `permission_denied` without it, 403 `agent_not_bound` for a principal bound to none). Errors: `step_up_required` (403), `not_found` (404), `four_eyes_violation` (409), `invalid_transition` (409) for a proposal already decided or a batch, `person_review_required` (409) for a kind, a correction or an organisation's own record an agent may not approve, `risk_flagged` (409) for flagged text before an agent, `stale_write` (409), `duplicate_key` (409), `validation_error` (422), `source_missing` (422), `run_not_open` (422).",
+        "operationId": "approveProposal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposalApproveBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalRow"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Let a proposed change into the shared library",
+        "tags": [
+          "Proposals"
+        ]
+      }
+    },
+    "/api/v1/proposals/{proposal_id}/reject": {
+      "post": {
+        "description": "Refuses the proposal with a live reason from the rejection reason list and a note the proposer reads; nothing in the library changes. The reviewer is never the proposer. An agent names the model call behind its decision and its open run. A person holding `proposals.review`, or an agent's machine principal holding the scope `proposals:review` and bound to an agent definition (403 `permission_denied` without it, 403 `agent_not_bound` for a principal bound to none). Errors: `not_found` (404), `four_eyes_violation` (409), `invalid_transition` (409), `reason_required` (422) without a live reason and a note, `validation_error` (422), `run_not_open` (422).",
+        "operationId": "rejectProposal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "proposal_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposalRejectBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalRow"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Refuse a proposed change with a reason",
+        "tags": [
+          "Proposals"
         ]
       }
     },
@@ -7773,6 +10315,75 @@
         ]
       }
     },
+    "/api/v1/tenant/proposals": {
+      "get": {
+        "description": "The proposals filed in the organisation, oldest first, narrowed by comma-separated `status` and `kind` and by `targetList`: what was asked, how far it got and when. No reviewer, note or payload. Needs `vocab.manage`. Errors: `permission_denied` (403), `validation_error` (422) for a limit or offset out of range.",
+        "operationId": "listTenantProposals",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "targetList",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantProposalPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See how far the organisation's requests to the library have got",
+        "tags": [
+          "Proposals"
+        ]
+      }
+    },
     "/api/v1/vocab": {
       "get": {
         "description": "Every vocabulary list with how many active and retired values it holds and the fixed kinds its values may carry; library lists first. Not paginated: the set is short and fixed by the product. Any signed-in person.",
@@ -8368,6 +10979,9 @@
     },
     {
       "name": "Library"
+    },
+    {
+      "name": "Proposals"
     },
     {
       "name": "Taxonomy"
