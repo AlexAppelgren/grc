@@ -292,8 +292,9 @@ agent can pull. To close that:
   check off.
 - **(SEB) A break-glass rule**: who may deploy an unsigned image in an emergency, and who
   is told.
-- **The ClamAV image and the bootstrap image by digest.** Both are named by tag today
-  (`clamav_image`, `bootstrap_image`). A tag can be moved; a digest cannot.
+- **The ClamAV image is not SEB's.** It is named by digest (`clamav_image`), so it cannot
+  change unseen, but it is Docker Hub's build and carries no signature of SEB's. The
+  policy needs an exception for it, or SEB copies and signs it after review.
 - **Migrations before code.** The deploy migrates the database and then moves the
   services. A migration that the old code cannot live with breaks the app between the
   two steps, and there is no canary. Until there is one, migrations must stay compatible

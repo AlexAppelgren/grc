@@ -435,6 +435,12 @@ run "plan" {
     && google_cloud_run_v2_service.web.template[0].containers[0].liveness_probe[0].http_get[0].path == "/robots.txt")
     error_message = "The web server has a startup and a liveness check that do not depend on the API."
   }
+
+  assert {
+    condition = (can(regex("/dockerhub/clamav/clamav@sha256:[0-9a-f]{64}$", google_cloud_run_v2_service.worker.template[0].containers[1].image))
+    && can(regex("@sha256:[0-9a-f]{64}$", google_cloud_run_v2_service.api.template[0].containers[0].image)))
+    error_message = "The ClamAV sidecar and the placeholder image are named by digest, never by a tag that can be moved."
+  }
 }
 
 run "pgaudit_never_records_data_statements" {
@@ -617,4 +623,14 @@ run "an_agent_runs_in_the_agents_region_only" {
   }
 
   expect_failures = [var.agent_runtime_resources]
+}
+
+run "the_scanner_image_is_named_by_digest" {
+  command = plan
+
+  variables {
+    clamav_image = "clamav/clamav:1.5.5"
+  }
+
+  expect_failures = [var.clamav_image]
 }

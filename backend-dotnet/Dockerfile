@@ -6,8 +6,9 @@
 # Cloud Run passes the command as the container's args, which replace CMD below.
 #
 # Build context: backend-dotnet/, plus two named contexts: agents=backend/agents (the versioned
-# agent definitions the worker reads, AGT-01) and baseline=backend/apps/library/baseline (the
-# library baseline file-library-baseline files, ADR 0065; only its data, not its notes or checker):
+# agent definitions the worker reads, AGT-01; only each version's definition and prompt, not
+# its notes or evaluation cases) and baseline=backend/apps/library/baseline (the library
+# baseline file-library-baseline files, ADR 0065; only its data, not its notes or checker):
 #   docker build --build-context agents=backend/agents --build-context baseline=backend/apps/library/baseline backend-dotnet
 # Both stages are pinned by digest, so a rebuild of the same
 # commit gets the same base (infra/gcp/VERIFICATION.md names the tags and where they came from).
@@ -24,6 +25,13 @@ COPY db/migrations/ db/migrations/
 # The project copies db/migrations/*.sql into the output, where Migrator looks for them.
 RUN dotnet publish src/ComplianceWatch.Api/ComplianceWatch.Api.csproj -c Release --no-restore -o /app \
     && test -f /app/db/migrations/0001_baseline.sql
+# The agent definitions, without what the app never reads: the notes (README.md) and the
+# evaluation cases (evals/, eval.yaml). Done here because this stage has a shell and the
+# runtime image has none. What is left out is named, so a new file a definition needs is
+# never dropped by mistake.
+COPY --from=agents . /agents/
+RUN find /agents -depth \( -name README.md -o -name eval.yaml -o -name evals \) -exec rm -r {} + \
+    && test -f /agents/watch-sweeper/v1/definition.yaml && test -f /agents/watch-sweeper/v1/prompt.md
 
 # Chiseled Ubuntu: no shell, no package manager, a non-root user (app) by default. The -extra
 # variant carries ICU and tzdata, which the app needs (InvariantGlobalization is false and
@@ -31,7 +39,7 @@ RUN dotnet publish src/ComplianceWatch.Api/ComplianceWatch.Api.csproj -c Release
 FROM mcr.microsoft.com/dotnet/aspnet:11.0.1-resolute-chiseled-extra@sha256:d593c0a912867bbc887bc558ac2dce9bee7d78a37d9be693bec77e45a8a00d33
 WORKDIR /app
 COPY --from=build /app ./
-COPY --from=agents . ./agents/
+COPY --from=build /agents ./agents/
 COPY --from=baseline *.json ./baseline/
 COPY --from=baseline summaries/*.json ./baseline/summaries/
 COPY --from=baseline provisions/*.json ./baseline/provisions/

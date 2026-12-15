@@ -406,15 +406,23 @@ variable "web_max_instances" {
 }
 
 variable "bootstrap_image" {
-  description = "The image the services and the job start with before the first deploy. The deploy workflow replaces it; Terraform ignores the image afterwards."
+  description = "The image the services and the jobs start with before the first deploy, named by digest. The deploy workflow replaces it; Terraform ignores the image afterwards. The default is Google's sample container as its tag latest stood on 2026-12-15. If Google has removed that digest by the time of a first apply, read the current one from the registry and set it here."
   type        = string
-  default     = "us-docker.pkg.dev/cloudrun/container/hello"
+  default     = "us-docker.pkg.dev/cloudrun/container/hello@sha256:44bfcbb0d45a7e7354093bf16c66c8c3bc955151b5c7c6f52e1c19f008c4c8f6"
+  validation {
+    condition     = can(regex("@sha256:[0-9a-f]{64}$", var.bootstrap_image))
+    error_message = "bootstrap_image names an image by digest (name@sha256:...): a tag can be moved to another image, a digest cannot."
+  }
 }
 
 variable "clamav_image" {
-  description = "The ClamAV image, pulled through the Docker Hub remote repository, pinned to a version."
+  description = "The ClamAV image, pulled through the Docker Hub remote repository, named by digest. The default is clamav/clamav 1.5.5 (the digest of that tag's image index on Docker Hub, read 2026-12-15). To move to a new version, read the new tag's digest from Docker Hub and set it here."
   type        = string
-  default     = "clamav/clamav:1.5.5"
+  default     = "clamav/clamav@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd"
+  validation {
+    condition     = can(regex("^clamav/clamav@sha256:[0-9a-f]{64}$", var.clamav_image))
+    error_message = "clamav_image is clamav/clamav@sha256:<digest>: a tag can be moved to another image, a digest cannot."
+  }
 }
 
 variable "evidence_noncurrent_days" {

@@ -17,3 +17,17 @@ misconfigurations:
       nothing of ours has an address in it, and Google's documentation does not say that the
       setting can be made on a proxy-only subnet (infra/gcp/VERIFICATION.md).
     expired_at: 2027-06-15
+  # The API image (backend-dotnet/Dockerfile) has no HEALTHCHECK. The path is relative to
+  # the scanned folder, so it would also match frontend/Dockerfile; that image has a
+  # HEALTHCHECK, so there is nothing there for this entry to hide.
+  - id: DS-0026
+    paths:
+      - "Dockerfile"
+    statement: >-
+      One image runs four commands: the API, the worker and two jobs (migrate,
+      file-library-baseline). The jobs listen on nothing, so one HEALTHCHECK cannot be right
+      for all four. The runtime image is chiseled: it has no shell and no HTTP client to
+      run a check with. The two services are checked by Cloud Run's startup and liveness
+      probes (infra/gcp/run.tf), and a plan test holds those. Revisit if the app gains a
+      command that checks itself.
+    expired_at: 2027-06-15
