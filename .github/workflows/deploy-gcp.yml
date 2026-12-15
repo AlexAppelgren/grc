@@ -3,23 +3,32 @@
 # the Django edition.
 #
 # Steps:
+#   0. Refuse a commit that has not passed the edition's checks: the workflow "SEB edition"
+#      (dotnet.yml) must have a successful run on this exact commit. That workflow runs on
+#      a push only when the edition's files changed, so a commit that changed nothing of
+#      the edition has no run: start "SEB edition" by hand on the branch, wait for it, then
+#      start this workflow.
 #   1. Sign in to Google Cloud with workload identity federation. GitHub's OIDC token is
 #      exchanged for the deploy service account; no key exists.
-#   2. Build the API image (api, worker and both jobs share it) and the web image, and push
-#      both to Artifact Registry, tagged with the commit. Tags are immutable, so an image
-#      that already exists for this commit is reused, never overwritten.
+#   2. Build the API image (api, worker and both jobs share it) and the web image, each
+#      once, and push both to Artifact Registry, tagged with the commit. Tags are immutable,
+#      so an image that already exists for this commit is reused, never overwritten. Then
+#      read each image's digest from the registry.
 #   3. Point the migrate job at the new image and run it, waiting for it to finish. A failed
 #      migration stops the deploy before any service moves. Point the file-library-baseline
 #      job at it too, without running it: a person files the baseline (infra/gcp/README.md).
 #   4. Move api, worker and web to the new images. `services update` changes the image and
 #      nothing else; Terraform owns every other setting.
+#   Steps 3 and 4 name each image by its digest, never by its tag, so the job and the three
+#   services run the very bytes that were built in step 2.
 #
 # Needs, on the GitHub environment `gcp-production` (infra/gcp/README.md, step 6):
 #   vars.GCP_PROJECT                     the project id
 #   vars.GCP_REGION                      the region, europe-north1 or europe-north2
 #   vars.GCP_WORKLOAD_IDENTITY_PROVIDER  terraform output github_workload_identity_provider
 #   vars.GCP_DEPLOY_SERVICE_ACCOUNT      terraform output deploy_service_account
-# No secrets. Conventions as in ci.yml: actions pinned by SHA, no `${{ }}` in `run:`.
+# No secrets. Conventions as in ci.yml: actions pinned by SHA, no `${{ }}` in `run:`, and
+# no checkout leaves its token in the git configuration.
 
 name: Deploy to GCP (SEB)
 
@@ -34,8 +43,38 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Its own job, so the token that may read workflow runs never meets the Google sign-in,
+  # and the deploy job's environment and its reviewers are asked only for a commit that passed.
+  checks:
+    name: The commit passed the edition's checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read # list the runs of dotnet.yml
+    steps:
+      - name: A successful run of "SEB edition" exists for this commit
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          COMMIT: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$REPOSITORY/actions/workflows/dotnet.yml/runs?head_sha=$COMMIT&status=success&per_page=100" > "$RUNNER_TEMP/runs.json"
+          passed="$(COMMIT="$COMMIT" python3 -c '
+          import json, os, sys
+          runs = json.load(open(sys.argv[1]))["workflow_runs"]
+          print(sum(1 for r in runs if r["head_sha"] == os.environ["COMMIT"] and r["conclusion"] == "success"))
+          ' "$RUNNER_TEMP/runs.json")"
+          if [ "$passed" -lt 1 ]; then
+            echo "::error::No successful run of the workflow \"SEB edition\" exists for $COMMIT. Run it on this commit and deploy when it is green."
+            exit 1
+          fi
+          echo "$passed successful run(s) of \"SEB edition\" for $COMMIT"
+
   deploy:
     name: Build, migrate, deploy
+    needs: checks
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     environment: gcp-production
@@ -48,6 +87,8 @@ jobs:
       TAG: ${{ github.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
         with:
@@ -62,6 +103,10 @@ jobs:
           gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
           echo "REGISTRY=$REGION-docker.pkg.dev/$PROJECT/compliance-watch" >> "$GITHUB_ENV"
 
+      # Each image is built once and then named by its digest, read back from the registry:
+      # the digest is what was pushed (or what an earlier run pushed for this commit), and
+      # nothing can move it. The registry's own answer is used, not Docker's local view,
+      # so a reused image and a new one are read the same way.
       - name: API image
         run: |
           set -euo pipefail
@@ -72,7 +117,10 @@ jobs:
             docker build --build-context agents=backend/agents --build-context baseline=backend/apps/library/baseline --build-arg APP_VERSION="$TAG" -t "$image" backend-dotnet
             docker push "$image"
           fi
-          echo "API_IMAGE=$image" >> "$GITHUB_ENV"
+          digest="$(docker buildx imagetools inspect "$image" --format '{{json .Manifest}}' | python3 -c 'import json, sys; print(json.load(sys.stdin)["digest"])')"
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          echo "API_IMAGE=$REGISTRY/api@$digest" >> "$GITHUB_ENV"
+          echo "api: $REGISTRY/api@$digest"
 
       - name: Web image
         run: |
@@ -84,10 +132,13 @@ jobs:
           if gcloud artifacts docker images describe "$image" > /dev/null 2>&1; then
             echo "$image exists; reusing it"
           else
-            docker build --build-arg API_INTERNAL_URL="$api_url" -t "$image" frontend
+            docker build --build-arg API_INTERNAL_URL="$api_url" --build-arg APP_VERSION="$TAG" -t "$image" frontend
             docker push "$image"
           fi
-          echo "WEB_IMAGE=$image" >> "$GITHUB_ENV"
+          digest="$(docker buildx imagetools inspect "$image" --format '{{json .Manifest}}' | python3 -c 'import json, sys; print(json.load(sys.stdin)["digest"])')"
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          echo "WEB_IMAGE=$REGISTRY/web@$digest" >> "$GITHUB_ENV"
+          echo "web: $REGISTRY/web@$digest"
 
       - name: Migrate
         run: |

@@ -148,9 +148,13 @@ Steps marked **(SEB)** need a decision or an access only SEB has.
    - Set `github_repository` and `github_repository_id` in tfvars and apply again.
    - No keys are created.
 6. **Deploy.** Run the workflow **Deploy to GCP (SEB)** (`.github/workflows/deploy-gcp.yml`).
-   It builds and pushes both images, runs `migrate` and waits for it, then moves `api`,
-   `worker` and `web` to the new images. It gives the job `file-library-baseline` the new
-   image too, but never runs it (step 8).
+   - It deploys only a commit that passed the edition's checks: the workflow **SEB edition**
+     must have a successful run on that exact commit. A commit that changed none of the
+     edition's files has no such run; start **SEB edition** by hand on the branch first.
+   - It builds and pushes both images once, reads each image's digest from the registry,
+     runs `migrate` and waits for it, then moves `api`, `worker` and `web`. The job and the
+     services are given the digest, never the tag.
+   - It gives the job `file-library-baseline` the new image too, but never runs it (step 8).
 7. **Agents.** Follow `agents-adk/README.md`:
    - `terraform output -json agent_deploy`, then `python deploy.py <agent>` for each agent.
    - Put the resource name each deploy prints in `agent_runtime_resources` and apply. The
