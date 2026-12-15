@@ -1,15 +1,17 @@
 'use client';
 
 import Link from 'next/link';
+import { useState } from 'react';
 
 import { BackLink } from '@/components/admin/AdminGate';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { PageHead } from '@/components/ui/PageHead';
+import { Pager } from '@/components/ui/Pager';
 import { Meta, Rows } from '@/components/ui/Panel';
 import { PillRow } from '@/components/ui/PillRow';
 import { ErrorState, LoadingState } from '@/components/ui/States';
 import { useFormatContext } from '@/features/identity/hooks';
-import { useMembers } from '@/features/tenant-admin/hooks';
+import { MEMBERS_PAGE, useMembers } from '@/features/tenant-admin/hooks';
 import { presentMember } from '@/features/tenant-admin/members-presentation';
 import type { Member } from '@/features/tenant-admin/types';
 import { useT } from '@/shared/i18n/LocaleProvider';
@@ -47,7 +49,8 @@ function MemberRow({ member }: { member: Member }) {
 
 export function MembersScreen() {
   const t = useT();
-  const members = useMembers();
+  const [offset, setOffset] = useState(0);
+  const members = useMembers(offset);
 
   return (
     <>
@@ -57,14 +60,19 @@ export function MembersScreen() {
         <LoadingState rows={3} />
       ) : members.isError ? (
         <ErrorState title={t('admin.members.errorTitle')} onRetry={() => void members.refetch()} />
-      ) : members.data.items.length === 0 ? (
+      ) : members.data.total === 0 ? (
         <EmptyState title={t('admin.members.emptyTitle')} body={t('admin.members.emptyBody')} />
       ) : (
-        <Rows data-members-list="">
-          {members.data.items.map((member) => (
-            <MemberRow key={member.userId} member={member} />
-          ))}
-        </Rows>
+        <>
+          <Rows data-members-list="">
+            {members.data.items.map((member) => (
+              <MemberRow key={member.userId} member={member} />
+            ))}
+          </Rows>
+          {members.data.total > MEMBERS_PAGE ? (
+            <Pager offset={offset} limit={MEMBERS_PAGE} shown={members.data.items.length} total={members.data.total} onOffset={setOffset} />
+          ) : null}
+        </>
       )}
     </>
   );

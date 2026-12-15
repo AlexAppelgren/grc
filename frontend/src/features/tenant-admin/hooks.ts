@@ -23,7 +23,10 @@ import type {
 
 export const adminKeys = {
   tenant: ['tenant'] as const,
+  /** The prefix of every members read: invalidating it refreshes the list's pages and each member. */
   members: ['tenant', 'members'] as const,
+  membersPage: (offset: number) => ['tenant', 'members', 'page', offset] as const,
+  member: (userId: string) => ['tenant', 'members', userId] as const,
   memberSessions: (userId: string) => ['tenant', 'members', userId, 'sessions'] as const,
   roles: ['tenant', 'roles'] as const,
   securityLog: (offset: number, limit: number) => ['tenant', 'security-log', offset, limit] as const,
@@ -32,9 +35,8 @@ export const adminKeys = {
 };
 
 export const SECURITY_LOG_PAGE = 20;
-// Members and keys: one page at the server's maximum; a tenant
-// with more than a hundred members gets paging in a later chunk.
-export const ADMIN_LIST_PAGE = 100;
+/** The members list's page. */
+export const MEMBERS_PAGE = 50;
 
 export function useTenant(enabled = true): UseQueryResult<Tenant> {
   return useQuery({ queryKey: adminKeys.tenant, queryFn: admin.getTenant, enabled });
@@ -63,8 +65,13 @@ export function useLanguages(enabled = true): UseQueryResult<LanguageRef[]> {
   return useQuery({ queryKey: adminKeys.languages, queryFn: admin.listLanguages, staleTime: 5 * 60_000, enabled });
 }
 
-export function useMembers(): UseQueryResult<Page<Member>> {
-  return useQuery({ queryKey: adminKeys.members, queryFn: () => admin.listMembers({ limit: ADMIN_LIST_PAGE, offset: 0 }) });
+export function useMembers(offset: number): UseQueryResult<Page<Member>> {
+  return useQuery({ queryKey: adminKeys.membersPage(offset), queryFn: () => admin.listMembers({ limit: MEMBERS_PAGE, offset }), placeholderData: (previous) => previous });
+}
+
+/** One member wherever they sit in the list; null when nobody has that id. */
+export function useMember(userId: string): UseQueryResult<Member | null> {
+  return useQuery({ queryKey: adminKeys.member(userId), queryFn: () => admin.findMember(userId) });
 }
 
 function useInvalidateMembers(): () => Promise<void> {

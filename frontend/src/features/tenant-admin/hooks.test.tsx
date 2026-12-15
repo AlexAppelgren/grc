@@ -4,10 +4,11 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { installAdapter, queryWrapper, resetApiForTests } from '@/shared/testing/api-adapter';
 
 import {
-  ADMIN_LIST_PAGE,
+  MEMBERS_PAGE,
   adminKeys,
   useCreateRole,
   useLanguages,
+  useMember,
   useMembers,
   useMemberSessions,
   usePermissionsReference,
@@ -61,11 +62,11 @@ describe('tenant-admin hooks', () => {
     expect(renderHook(() => useLanguages(false), { wrapper: queryWrapper().wrapper }).result.current.fetchStatus).toBe('idle');
   });
 
-  it('members: lists at the page maximum, mutations invalidate the list', async () => {
+  it('members: lists one page at an offset, mutations invalidate the list', async () => {
     const sent = installAdapter((s) => ({ status: s.method === 'delete' ? 204 : 200, data: s.method === 'get' ? page : { userId: 'u1', id: 'i1' } }));
     const { wrapper } = queryWrapper();
-    await settled(renderHook(() => useMembers(), { wrapper }));
-    expect(sent[0]?.params).toEqual({ limit: ADMIN_LIST_PAGE, offset: 0 });
+    await settled(renderHook(() => useMembers(50), { wrapper }));
+    expect(sent[0]?.params).toEqual({ limit: MEMBERS_PAGE, offset: 50 });
 
     await renderHook(() => useUpdateMember(), { wrapper }).result.current.mutateAsync({ userId: 'u1', body: { title: 'x' } });
     await renderHook(() => useRevokeMemberSessions(), { wrapper }).result.current.mutateAsync('u1');
@@ -76,6 +77,22 @@ describe('tenant-admin hooks', () => {
       ['patch', '/api/v1/tenant/members/u1'],
       ['delete', '/api/v1/tenant/members/u1/sessions'],
     ]);
+  });
+
+  it('one member: found by id past the first hundred, and null when nobody has the id', async () => {
+    const sent = installAdapter((s) => {
+      const offset = (s.params as { offset: number }).offset;
+      return { status: 200, data: { items: [{ userId: offset === 100 ? 'u-late' : 'u-early' }], total: 101 } };
+    });
+    const { wrapper } = queryWrapper();
+    expect(await settled(renderHook(() => useMember('u-late'), { wrapper }))).toEqual({ userId: 'u-late' });
+    expect(sent.map((s) => s.params)).toEqual([
+      { limit: 100, offset: 0 },
+      { limit: 100, offset: 100 },
+    ]);
+    const nobody = renderHook(() => useMember('u-nobody'), { wrapper });
+    await waitFor(() => expect(nobody.result.current.isSuccess).toBe(true));
+    expect(nobody.result.current.data).toBeNull();
   });
 
   it('member sessions: reads one member and does not retry a 404', async () => {
