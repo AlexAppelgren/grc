@@ -1,0 +1,4 @@
+# Accepted Trivy findings for the SEB edition (scripts/prepush-seb.sh, .github/workflows/dotnet.yml).
+# One entry per finding and path, each with a statement that says why it is accepted and an
+# expiry date, so that the list cannot become a mute. Fix a finding before you accept it.
+misconfigurations: []

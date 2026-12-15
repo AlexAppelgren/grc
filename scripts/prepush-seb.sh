@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# Pre-push gates for the SEB edition (CLAUDE.md section 0): runs locally what
+# .github/workflows/dotnet.yml runs, with the same tools, versions and flags, so a green
+# run here predicts a green run there. scripts/prepush.sh does the same for the Django
+# edition; the two share scripts/lib/scan-tools.sh (pins, downloader, snapshot, gate()).
+#
+#   bash scripts/prepush-seb.sh         secrets, the .NET build and suite, the dependency
+#                                       audits, the requirements coverage, Terraform, the
+#                                       infrastructure scan, the agents, the frontend gates
+#   bash scripts/prepush-seb.sh --all   also CodeQL (C# and the agents' Python) and the
+#                                       @seb journeys on the real stack
+#
+# Needs: PostgreSQL 16 with pgvector on localhost (infra/db/init.sql), the .NET SDK of
+# backend-dotnet/global.json, Python 3.12, Node 22 with `npm ci` done in frontend/.
+# Scanners and Terraform download once into <main checkout>/.tools/ and are verified
+# against their published SHA-256. Stops at the first failing gate and prints the command
+# that reproduces it. Commands are copied from dotnet.yml: change them there and here together.
+set -euo pipefail
+
+me=prepush-seb
+die() { echo "$me: $*" >&2; exit 2; }
+root="$(git rev-parse --show-toplevel)"
+cd "$root"
+main="$(git worktree list --porcelain | awk '/^worktree /{print substr($0,10); exit}')"
+TOOLS="$(cd "$main" && pwd)/.tools"
+all=0
+case "${1:-}" in --all) all=1 ;; "") ;; *) die "usage: bash scripts/prepush-seb.sh [--all]" ;; esac
+
+pinned() { grep -qF "$2" "$1" || die "$1 no longer pins '$2'; update the matching pin in scripts/lib/scan-tools.sh"; }
+pinned .github/workflows/dotnet.yml "terraform_version: 1.17.3"
+
+. scripts/lib/scan-tools.sh
+
+export DOTNET_ROOT="${DOTNET_ROOT:-$HOME/.dotnet}"
+export PATH="$DOTNET_ROOT:$PATH" DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+
+# --- Secrets and merge leftovers, in the work as `git add -A` would commit it ---
+gitleaks="$(tool gitleaks-8.30.1 gitleaks$x "$gitleaks_url" "$gitleaks_sha")"
+gate "gitleaks" . "$gitleaks" git --config .gitleaks.toml --redact --exit-code=2 --log-opts="$snapshot --remotes=origin"
+gate "No conflict markers" . bash -c '! git grep -nE "^(<<<<<<<|>>>>>>>)( |$)" "$0" -- . ":!*.png" ":!*.jpg"' "$snapshot"
+
+# --- The .NET backend (dotnet.yml `dotnet`) ---
+gate ".NET: build, warnings as errors" backend-dotnet dotnet build ComplianceWatch.slnx -c Release -warnaserror -v q
+gate ".NET: tests" backend-dotnet dotnet test --solution ComplianceWatch.slnx -c Release --no-build
+# `dotnet list package` exits 0 when it finds a vulnerable package, so its text decides.
+gate ".NET: no package with a known vulnerability" backend-dotnet bash -c \
+  'out="$(dotnet list ComplianceWatch.slnx package --vulnerable --include-transitive)" && ! grep -q "has the following vulnerable packages" <<< "$out" || { echo "$out"; exit 1; }'
+gate "Requirements coverage, SEB edition" . python3 backend-dotnet/scripts/requirements_coverage_seb.py
+# The contract itself is held by the suite (OpenApiTests); here, that the frontend's types were generated from it.
+gate "Types: generated from the .NET contract" frontend bash -c \
+  'npx openapi-typescript ../backend-dotnet/openapi.json -o "$0" >/dev/null && diff -q "$0" src/types/api.generated.ts' "$TOOLS/api.generated.check.ts"
+
+# --- Terraform (dotnet.yml `terraform`) and the infrastructure scan ---
+terraform="$(tool terraform-1.17.3 terraform$x "$terraform_url" "$terraform_sha")"
+gate "Terraform: format" infra/gcp "$terraform" fmt -check -recursive -diff
+gate "Terraform: validate" infra/gcp bash -c '"$0" init -backend=false -input=false >/dev/null && "$0" validate' "$terraform"
+gate "Terraform: plan tests (mocked providers)" infra/gcp "$terraform" test
+rm -rf infra/gcp/.terraform   # the provider cache only; .terraform.lock.hcl is committed and stays
+trivy="$(tool trivy-0.70.0 trivy$x "$trivy_url" "$trivy_sha")"
+for target in infra/gcp backend-dotnet frontend; do
+  gate "Trivy: misconfiguration in $target" . "$trivy" config --quiet --exit-code 1 --ignorefile .trivyignore.yaml \
+    --skip-dirs node_modules --skip-dirs .next --skip-dirs bin --skip-dirs obj "$target"
+done
+
+# --- The agents (dotnet.yml `agents`), in an environment of their pinned requirements ---
+venv="$TOOLS/agents-venv-$(sha256sum agents-adk/requirements-dev.txt agents-adk/requirements.txt | sha256sum | cut -c1-12)"
+[ -x "$venv/bin/python" ] || { python3 -m venv "$venv" && "$venv/bin/python" -m pip install -q -r agents-adk/requirements-dev.txt; }
+gate "Agents: lint and format" agents-adk bash -c '"$0" -m ruff check . && "$0" -m ruff format --check .' "$venv/bin/python"
+gate "Agents: tests" agents-adk "$venv/bin/python" -m pytest -q
+osv="$(tool osv-scanner-2.6.0 osv-scanner$x "$osv_url" "$osv_sha")"
+gate "CVE: osv-scanner (frontend and agents)" . "$osv" --lockfile=frontend/package-lock.json \
+  --lockfile=requirements.txt:agents-adk/requirements.txt --lockfile=requirements.txt:agents-adk/requirements-dev.txt
+
+# --- The frontend: the same gates as ci.yml's `frontend` job, against the .NET contract ---
+[ -d frontend/node_modules ] || die "frontend/node_modules is missing; run 'npm ci' in frontend/ first"
+gate "Frontend: lint" frontend npm run lint
+gate "Frontend: types" frontend npm run typecheck
+gate "Frontend: unit tests and coverage floors" frontend npm run test:coverage
+gate "Frontend: message catalogs" frontend npm run check:messages
+gate "Frontend: production build" frontend npm run build
+
+if [ "$all" = 1 ]; then
+  # CodeQL on an export of the snapshot, as CI's checkout: the suite and the gate that
+  # codeql.yml uses for the Django edition, on the languages it does not analyse.
+  codeql="$(tool codeql-2.27.1 codeql/codeql$x "$codeql_url" "$codeql_sha")"
+  rm -rf sarif-results/seb-src && mkdir -p sarif-results/seb-src
+  git archive "$snapshot" backend-dotnet agents-adk | tar -x -C sarif-results/seb-src
+  for lang in csharp python; do
+    rm -rf "sarif-results/seb-$lang" && mkdir -p "sarif-results/seb-$lang"
+    gate "CodeQL $lang: database" . "$codeql" database create "sarif-results/seb-$lang-db" --overwrite --language="$lang" \
+      --build-mode=none --source-root=sarif-results/seb-src --threads=0
+    gate "CodeQL $lang: analyse (security-extended)" . "$codeql" database analyze "sarif-results/seb-$lang-db" \
+      "codeql/$lang-queries:codeql-suites/$lang-security-extended.qls" --format=sarif-latest \
+      --output="sarif-results/seb-$lang/$lang.sarif" --sarif-category="/language:$lang-seb" --threads=0
+    gate "CodeQL $lang: gate" . python3 .github/scripts/codeql_gate.py \
+      --sarif-dir "sarif-results/seb-$lang" --accepted .github/codeql-accepted.json --language "$lang-seb"
+  done
+  gate "E2E: the @seb journeys on the real stack" frontend npm run test:e2e -- --grep @seb --trace off
+fi
+
+echo; echo "$me: all gates green"; printf '%s\n' "${timings[@]}"
