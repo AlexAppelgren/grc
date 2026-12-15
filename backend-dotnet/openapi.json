@@ -1,6 +1,52 @@
 {
   "components": {
     "schemas": {
+      "AgentDecision": {
+        "additionalProperties": false,
+        "description": "The model call behind an agent's confirmation, logged as agent_review.",
+        "properties": {
+          "citations": {
+            "description": "The pages it rests on, at most 20.",
+            "items": {
+              "$ref": "#/components/schemas/AiCitation"
+            },
+            "type": "array"
+          },
+          "model": {
+            "description": "The model, 1 to 120 characters.",
+            "type": "string"
+          },
+          "modelVersion": {
+            "description": "The model version, 1 to 120 characters.",
+            "type": "string"
+          },
+          "output": {
+            "description": "What the model concluded, 1 to 20000 characters.",
+            "type": "string"
+          },
+          "promptHash": {
+            "description": "A hash of the prompt, at most 128 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "promptTemplate": {
+            "description": "The prompt template's name, at most 200 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "output",
+          "model",
+          "modelVersion",
+          "citations"
+        ],
+        "type": "object"
+      },
       "AgentRef": {
         "description": "One of the research agents, named the way a screen may label it: its definition key, which never changes, and its id.",
         "properties": {
@@ -17,6 +63,24 @@
         "required": [
           "id",
           "key"
+        ],
+        "type": "object"
+      },
+      "AiCitation": {
+        "description": "A page or source a model output rests on.",
+        "properties": {
+          "label": {
+            "description": "What the page is called, 1 to 500 characters.",
+            "type": "string"
+          },
+          "url": {
+            "description": "Its address, http or https, at most 2000 characters.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "url"
         ],
         "type": "object"
       },
@@ -1694,6 +1758,416 @@
           "pendingRequest",
           "markets",
           "scopeItems"
+        ],
+        "type": "object"
+      },
+      "HomeBriefing": {
+        "description": "A week's briefing: the in-footprint changes first seen that week, the lead and what is coming up.",
+        "properties": {
+          "comingUp": {
+            "description": "The next dated regulatory items.",
+            "items": {
+              "$ref": "#/components/schemas/HomeRoadmapItem"
+            },
+            "type": "array"
+          },
+          "emailSentAt": {
+            "description": "When the briefing was mailed, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "items": {
+            "description": "The week's items, most urgent first.",
+            "items": {
+              "$ref": "#/components/schemas/WatchChangeRow"
+            },
+            "type": "array"
+          },
+          "lead": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WatchChangeRow",
+                "description": "The first item, or null for a quiet week."
+              }
+            ]
+          },
+          "weekEnd": {
+            "description": "The Sunday it ends.",
+            "format": "date",
+            "type": "string"
+          },
+          "weekStart": {
+            "description": "The Monday the week starts.",
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "weekStart",
+          "weekEnd",
+          "lead",
+          "items",
+          "comingUp",
+          "emailSentAt"
+        ],
+        "type": "object"
+      },
+      "HomeCalendarFeed": {
+        "description": "A calendar subscription. The token is shown once, at creation, and never again.",
+        "properties": {
+          "createdAt": {
+            "description": "When it was created.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "description": "The subscription's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "lastUsedAt": {
+            "description": "When a calendar last read it, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "revokedAt": {
+            "description": "When it was revoked, or null while live.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "createdAt",
+          "lastUsedAt",
+          "revokedAt"
+        ],
+        "type": "object"
+      },
+      "HomeCalendarFeedCreated": {
+        "description": "A new calendar subscription and its address, which carries the secret token and is shown only now.",
+        "properties": {
+          "feed": {
+            "$ref": "#/components/schemas/HomeCalendarFeed",
+            "description": "The subscription."
+          },
+          "url": {
+            "description": "The .ics address with its token, at most 2000 characters.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "feed",
+          "url"
+        ],
+        "type": "object"
+      },
+      "HomeCalendarFeedInput": {
+        "additionalProperties": false,
+        "description": "A new calendar subscription. Takes no fields.",
+        "type": "object"
+      },
+      "HomeRoadmap": {
+        "description": "The dated items ahead and the quarters they fall in.",
+        "properties": {
+          "items": {
+            "description": "The items, by date.",
+            "items": {
+              "$ref": "#/components/schemas/HomeRoadmapItem"
+            },
+            "type": "array"
+          },
+          "quarters": {
+            "description": "The distinct quarters, in order.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "quarters"
+        ],
+        "type": "object"
+      },
+      "HomeRoadmapItem": {
+        "description": "One dated item on the roadmap.",
+        "properties": {
+          "changeId": {
+            "description": "The change, or null.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "date": {
+            "description": "The date.",
+            "format": "date",
+            "type": "string"
+          },
+          "datePrecision": {
+            "description": "day, month, quarter or year.",
+            "type": "string"
+          },
+          "id": {
+            "description": "type:recordId, at most 300 characters.",
+            "type": "string"
+          },
+          "itemType": {
+            "description": "change_date, internal_deadline, action_due, review_due, gap_target, certificate_expiry, certificate_audit or duty_due.",
+            "type": "string"
+          },
+          "kind": {
+            "description": "regulatory or internal.",
+            "type": "string"
+          },
+          "label": {
+            "description": "What the date is, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "obligations": {
+            "description": "The confirmed obligation links of a change.",
+            "items": {
+              "$ref": "#/components/schemas/WatchObligationLink"
+            },
+            "type": "array"
+          },
+          "owner": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/HomeWorkWho",
+                "description": "Who it belongs to, or null."
+              }
+            ]
+          },
+          "quarter": {
+            "description": "Its quarter, YYYY-Qn.",
+            "type": "string"
+          },
+          "sourceLabel": {
+            "description": "The source's name, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "description": "The case's category, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subject": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/HomeRoadmapSubject",
+                "description": "What it is about, or null."
+              }
+            ]
+          },
+          "title": {
+            "description": "The title, at most 500 characters.",
+            "type": "string"
+          },
+          "urgency": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VocabRef",
+                "description": "The urgency, or null."
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "itemType",
+          "date",
+          "datePrecision",
+          "quarter",
+          "title",
+          "label",
+          "sourceLabel",
+          "changeId",
+          "status",
+          "urgency",
+          "owner",
+          "subject",
+          "obligations"
+        ],
+        "type": "object"
+      },
+      "HomeRoadmapSubject": {
+        "description": "What an internal roadmap item is about.",
+        "properties": {
+          "entity": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "The legal entity, or null."
+              }
+            ]
+          },
+          "gapId": {
+            "description": "The gap, or null.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "licenceId": {
+            "description": "The licence, or null.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "obligationId": {
+            "description": "The obligation, or null.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "entity",
+          "obligationId",
+          "licenceId",
+          "gapId"
+        ],
+        "type": "object"
+      },
+      "HomeUpcomingItem": {
+        "description": "A dated change ahead.",
+        "properties": {
+          "authorityLabel": {
+            "description": "The authority as published, at most 300 characters.",
+            "type": "string"
+          },
+          "changeId": {
+            "description": "The change.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "changeType": {
+            "$ref": "#/components/schemas/VocabRef",
+            "description": "Its type."
+          },
+          "keyDate": {
+            "description": "The key date.",
+            "format": "date",
+            "type": "string"
+          },
+          "keyDateLabel": {
+            "description": "What the date is, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "keyDatePrecision": {
+            "description": "day, month, quarter or year.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sourceUrl": {
+            "description": "The source's address, at most 2000 characters.",
+            "type": "string"
+          },
+          "suggestedUrgency": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VocabRef",
+                "description": "The suggested urgency, or null."
+              }
+            ]
+          },
+          "title": {
+            "description": "Its title, at most 300 characters.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "changeId",
+          "title",
+          "changeType",
+          "authorityLabel",
+          "keyDate",
+          "keyDatePrecision",
+          "keyDateLabel",
+          "suggestedUrgency",
+          "sourceUrl"
+        ],
+        "type": "object"
+      },
+      "HomeWorkWho": {
+        "description": "Who an item belongs to: a person or a team.",
+        "properties": {
+          "person": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "The person, or null."
+              }
+            ]
+          },
+          "team": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VocabRef",
+                "description": "The team, or null."
+              }
+            ]
+          }
+        },
+        "required": [
+          "person",
+          "team"
         ],
         "type": "object"
       },
@@ -5344,6 +5818,2248 @@
           "createdAt"
         ],
         "type": "object"
+      },
+      "WatchCaseObligationDecision": {
+        "description": "The organisation's decision about one suggested obligation link on its case.",
+        "properties": {
+          "decidedAt": {
+            "description": "When it was decided.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "decidedByName": {
+            "description": "Who decided, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "decision": {
+            "description": "accepted or removed.",
+            "type": "string"
+          },
+          "obligationId": {
+            "description": "The obligation.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "obligationId",
+          "decision",
+          "decidedAt",
+          "decidedByName"
+        ],
+        "type": "object"
+      },
+      "WatchCaseWorkflow": {
+        "description": "The case on a change page with its workflow: the people, reasons, assessment and the moves the state machine allows the reader.",
+        "properties": {
+          "allowedTransitions": {
+            "description": "The categories the reader may move the case to now.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "assessment": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CasesAssessment",
+                "description": "The assessment, or null before it starts."
+              }
+            ]
+          },
+          "canRequestSignoff": {
+            "description": "True when the state machine allows the move to signoff now.",
+            "type": "boolean"
+          },
+          "category": {
+            "description": "new, assigned, assessing, implementing, signoff, closed or dismissed.",
+            "type": "string"
+          },
+          "closeReason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VocabRef",
+                "description": "The close reason, or null."
+              }
+            ]
+          },
+          "closedAt": {
+            "description": "When it was closed, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "closedNote": {
+            "description": "The closing note, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dismissedAt": {
+            "description": "When, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "dismissedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "Who dismissed it, or null."
+              }
+            ]
+          },
+          "dismissedReason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VocabRef",
+                "description": "The dismissal reason, or null."
+              }
+            ]
+          },
+          "footprintMatch": {
+            "description": "True when the change matched the footprint.",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "The case's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "obligationDecisions": {
+            "description": "Decisions on the suggested links.",
+            "items": {
+              "$ref": "#/components/schemas/WatchCaseObligationDecision"
+            },
+            "type": "array"
+          },
+          "openActionCount": {
+            "description": "Live actions not yet done.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "owner": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "The owner, or null."
+              }
+            ]
+          },
+          "ownerId": {
+            "description": "The owner's id, or null.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ownerTeam": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VocabRef",
+                "description": "The owning team, or null."
+              }
+            ]
+          },
+          "signedOffBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "Who signed off, or null."
+              }
+            ]
+          },
+          "signoffRequestedAt": {
+            "description": "When, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "signoffRequestedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "Who asked for sign-off, or null."
+              }
+            ]
+          },
+          "soWhatConfirmed": {
+            "description": "False while it is still an AI draft.",
+            "type": "boolean"
+          },
+          "soWhatConfirmedAt": {
+            "description": "When a person confirmed it, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "soWhatConfirmedByName": {
+            "description": "Who confirmed it, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "soWhatText": {
+            "description": "The \"So what?\", or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subStatus": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VocabRef",
+                "description": "The sub-status, or null."
+              }
+            ]
+          },
+          "triagedAt": {
+            "description": "When, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "triagedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "Who triaged it, or null."
+              }
+            ]
+          },
+          "urgency": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VocabRef",
+                "description": "The urgency, or null."
+              }
+            ]
+          },
+          "urgencyConfirmed": {
+            "description": "True once a person confirmed the urgency.",
+            "type": "boolean"
+          },
+          "version": {
+            "description": "The case's version, for If-Match.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "category",
+          "urgency",
+          "urgencyConfirmed",
+          "ownerId",
+          "footprintMatch",
+          "soWhatText",
+          "soWhatConfirmed",
+          "soWhatConfirmedAt",
+          "soWhatConfirmedByName",
+          "obligationDecisions",
+          "subStatus",
+          "owner",
+          "ownerTeam",
+          "triagedBy",
+          "triagedAt",
+          "dismissedReason",
+          "dismissedBy",
+          "dismissedAt",
+          "signoffRequestedBy",
+          "signoffRequestedAt",
+          "signedOffBy",
+          "closeReason",
+          "closedNote",
+          "closedAt",
+          "assessment",
+          "openActionCount",
+          "canRequestSignoff",
+          "allowedTransitions",
+          "version"
+        ],
+        "type": "object"
+      },
+      "WatchChange": {
+        "description": "A change's library half as every reader reads it.",
+        "properties": {
+          "agentRunId": {
+            "description": "The run that registered it, or null.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "authorityId": {
+            "description": "The library authority, or null.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "authorityLabel": {
+            "description": "The authority as published.",
+            "type": "string"
+          },
+          "changeType": {
+            "$ref": "#/components/schemas/VocabRef",
+            "description": "Its type."
+          },
+          "documents": {
+            "description": "The pages it was found on.",
+            "items": {
+              "$ref": "#/components/schemas/WatchChangeDocument"
+            },
+            "type": "array"
+          },
+          "duplicateCount": {
+            "description": "How many pages are further sightings.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "events": {
+            "description": "Its timeline.",
+            "items": {
+              "$ref": "#/components/schemas/WatchChangeEvent"
+            },
+            "type": "array"
+          },
+          "firstSeenAt": {
+            "description": "When it was first seen.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "flags": {
+            "description": "Its flags.",
+            "items": {
+              "$ref": "#/components/schemas/VocabRef"
+            },
+            "type": "array"
+          },
+          "id": {
+            "description": "The change's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "keyDate": {
+            "description": "The key date, or null.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "keyDateLabel": {
+            "description": "What the key date is, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "keyDatePrecision": {
+            "description": "day, month, quarter or year.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "model": {
+            "description": "The model the run classified with, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "obligations": {
+            "description": "The obligations it affects.",
+            "items": {
+              "$ref": "#/components/schemas/WatchObligationLink"
+            },
+            "type": "array"
+          },
+          "origin": {
+            "description": "agent or user.",
+            "type": "string"
+          },
+          "publishedOn": {
+            "description": "When it was published, or null.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "publishedPrecision": {
+            "description": "day, month, quarter or year.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "recurrenceRule": {
+            "description": "A recurrence rule, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "soWhatDraft": {
+            "description": "The AI-drafted \"So what?\", labelled as AI output until a person confirms it on a case, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sourceLabel": {
+            "description": "The source's name.",
+            "type": "string"
+          },
+          "sourceUrl": {
+            "description": "The source's address.",
+            "type": "string"
+          },
+          "stableKey": {
+            "description": "Its permanent name.",
+            "type": "string"
+          },
+          "status": {
+            "description": "active, superseded or withdrawn.",
+            "type": "string"
+          },
+          "suggestedUrgency": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VocabRef",
+                "description": "The suggested urgency, or null."
+              }
+            ]
+          },
+          "summary": {
+            "description": "What it is about.",
+            "type": "string"
+          },
+          "terms": {
+            "description": "Its scope terms.",
+            "items": {
+              "$ref": "#/components/schemas/VocabRef"
+            },
+            "type": "array"
+          },
+          "title": {
+            "description": "Its title.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "stableKey",
+          "title",
+          "changeType",
+          "authorityLabel",
+          "authorityId",
+          "publishedOn",
+          "publishedPrecision",
+          "summary",
+          "soWhatDraft",
+          "suggestedUrgency",
+          "keyDate",
+          "keyDatePrecision",
+          "keyDateLabel",
+          "recurrenceRule",
+          "flags",
+          "sourceLabel",
+          "sourceUrl",
+          "status",
+          "terms",
+          "events",
+          "documents",
+          "duplicateCount",
+          "obligations",
+          "origin",
+          "model",
+          "agentRunId",
+          "firstSeenAt"
+        ],
+        "type": "object"
+      },
+      "WatchChangeCase": {
+        "description": "The organisation's own case beside a change.",
+        "properties": {
+          "category": {
+            "description": "new, assigned, assessing, implementing, signoff, closed or dismissed.",
+            "type": "string"
+          },
+          "footprintMatch": {
+            "description": "True when the change matched the footprint when the case opened.",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "The case's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "obligationDecisions": {
+            "description": "Decisions on the suggested links.",
+            "items": {
+              "$ref": "#/components/schemas/WatchCaseObligationDecision"
+            },
+            "type": "array"
+          },
+          "ownerId": {
+            "description": "The owner, or null.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "soWhatConfirmed": {
+            "description": "False while the \"So what?\" is still an AI draft.",
+            "type": "boolean"
+          },
+          "soWhatConfirmedAt": {
+            "description": "When a person confirmed it, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "soWhatConfirmedByName": {
+            "description": "Who confirmed it, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "soWhatText": {
+            "description": "The case's \"So what?\", or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subStatus": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VocabRef",
+                "description": "The case's sub-status, or null."
+              }
+            ]
+          },
+          "urgency": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VocabRef",
+                "description": "The case's urgency, or null."
+              }
+            ]
+          },
+          "urgencyConfirmed": {
+            "description": "True once a person confirmed the urgency.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "category",
+          "urgency",
+          "urgencyConfirmed",
+          "ownerId",
+          "footprintMatch",
+          "soWhatText",
+          "soWhatConfirmed",
+          "soWhatConfirmedAt",
+          "soWhatConfirmedByName",
+          "obligationDecisions",
+          "subStatus"
+        ],
+        "type": "object"
+      },
+      "WatchChangeDetail": {
+        "description": "One change with its library facts, timeline, pages, links and the organisation's case and workflow.",
+        "properties": {
+          "agentRunId": {
+            "description": "The run that registered it, or null.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "authorityId": {
+            "description": "The library authority, or null.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "authorityLabel": {
+            "description": "The authority as published.",
+            "type": "string"
+          },
+          "case": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WatchCaseWorkflow",
+                "description": "The case and its workflow, or null."
+              }
+            ]
+          },
+          "changeType": {
+            "$ref": "#/components/schemas/VocabRef",
+            "description": "Its type."
+          },
+          "changeTypeFact": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WatchFact",
+                "description": "Its type with provenance."
+              }
+            ]
+          },
+          "documents": {
+            "description": "Its pages.",
+            "items": {
+              "$ref": "#/components/schemas/WatchChangeDocument"
+            },
+            "type": "array"
+          },
+          "duplicateCount": {
+            "description": "How many pages are further sightings.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "events": {
+            "description": "Its timeline.",
+            "items": {
+              "$ref": "#/components/schemas/WatchChangeEvent"
+            },
+            "type": "array"
+          },
+          "firstSeenAt": {
+            "description": "When it was first seen.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "flags": {
+            "description": "Its flags with provenance.",
+            "items": {
+              "$ref": "#/components/schemas/WatchFact"
+            },
+            "type": "array"
+          },
+          "id": {
+            "description": "The change's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "inFootprint": {
+            "description": "True when it deserves attention under the footprint.",
+            "type": "boolean"
+          },
+          "keyDate": {
+            "description": "The key date, or null.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "keyDateLabel": {
+            "description": "What the key date is, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "keyDatePrecision": {
+            "description": "day, month, quarter or year.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "model": {
+            "description": "The model, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "obligations": {
+            "description": "The obligations it affects.",
+            "items": {
+              "$ref": "#/components/schemas/WatchObligationLink"
+            },
+            "type": "array"
+          },
+          "origin": {
+            "description": "agent or user.",
+            "type": "string"
+          },
+          "publishedOn": {
+            "description": "When it was published, or null.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "publishedPrecision": {
+            "description": "day, month, quarter or year.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "recurrenceRule": {
+            "description": "A recurrence rule, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "soWhatDraft": {
+            "description": "The AI-drafted \"So what?\", or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sourceLabel": {
+            "description": "The source's name.",
+            "type": "string"
+          },
+          "sourceUrl": {
+            "description": "The source's address.",
+            "type": "string"
+          },
+          "stableKey": {
+            "description": "Its permanent name.",
+            "type": "string"
+          },
+          "status": {
+            "description": "active, superseded or withdrawn.",
+            "type": "string"
+          },
+          "suggestedUrgency": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VocabRef",
+                "description": "The suggested urgency, or null."
+              }
+            ]
+          },
+          "summary": {
+            "description": "What it is about.",
+            "type": "string"
+          },
+          "terms": {
+            "description": "Its scope terms with provenance.",
+            "items": {
+              "$ref": "#/components/schemas/WatchFact"
+            },
+            "type": "array"
+          },
+          "title": {
+            "description": "Its title.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "stableKey",
+          "title",
+          "changeType",
+          "changeTypeFact",
+          "authorityLabel",
+          "authorityId",
+          "publishedOn",
+          "publishedPrecision",
+          "summary",
+          "soWhatDraft",
+          "suggestedUrgency",
+          "keyDate",
+          "keyDatePrecision",
+          "keyDateLabel",
+          "recurrenceRule",
+          "flags",
+          "sourceLabel",
+          "sourceUrl",
+          "status",
+          "terms",
+          "events",
+          "documents",
+          "duplicateCount",
+          "obligations",
+          "origin",
+          "model",
+          "agentRunId",
+          "firstSeenAt",
+          "inFootprint",
+          "case"
+        ],
+        "type": "object"
+      },
+      "WatchChangeDocument": {
+        "description": "A page a change was found on. The fetched text itself is never returned.",
+        "properties": {
+          "fetchedAt": {
+            "description": "When it was fetched, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "id": {
+            "description": "The page's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "isDuplicate": {
+            "description": "True for a further sighting.",
+            "type": "boolean"
+          },
+          "isPrimary": {
+            "description": "True for the page the change is chiefly about.",
+            "type": "boolean"
+          },
+          "publisher": {
+            "description": "Its publisher, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "riskFlags": {
+            "description": "What the content screen found, for example embedded_instructions. A flag marks the page, not the reform.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": {
+            "description": "Its headline, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "url": {
+            "description": "Its address.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "title",
+          "publisher",
+          "fetchedAt",
+          "isPrimary",
+          "isDuplicate",
+          "riskFlags"
+        ],
+        "type": "object"
+      },
+      "WatchChangeDocumentInput": {
+        "additionalProperties": false,
+        "description": "A page a change was found on.",
+        "properties": {
+          "contentHash": {
+            "description": "A hash of the fetched body, at most 128 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fetchedAt": {
+            "description": "When the run fetched it.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isDuplicate": {
+            "default": false,
+            "description": "True for a further sighting of the same text.",
+            "type": "boolean"
+          },
+          "isPrimary": {
+            "default": false,
+            "description": "True for the one page the change is chiefly about.",
+            "type": "boolean"
+          },
+          "publisher": {
+            "description": "Who published it, at most 200 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "riskFlags": {
+            "description": "Risk flags the run's own screen found in the body, at most 50 keys of 40 characters.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "title": {
+            "description": "The page's headline, at most 500 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "url": {
+            "description": "The page's address, http or https, 1 to 2000 characters. Unique on its change.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object"
+      },
+      "WatchChangeEvent": {
+        "description": "One milestone of a change's timeline.",
+        "properties": {
+          "datePrecision": {
+            "description": "day, month, quarter or year.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "eventDate": {
+            "description": "The date, or null.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "id": {
+            "description": "The entry's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "label": {
+            "description": "What happens.",
+            "type": "string"
+          },
+          "occurred": {
+            "description": "True once it has happened.",
+            "type": "boolean"
+          },
+          "sortOrder": {
+            "description": "Its place on the timeline.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "sourceUrl": {
+            "description": "Where the source states it, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "eventDate",
+          "datePrecision",
+          "occurred",
+          "sortOrder",
+          "sourceUrl"
+        ],
+        "type": "object"
+      },
+      "WatchChangeEventInput": {
+        "additionalProperties": false,
+        "description": "One milestone of a change's path. The date is a plain date with its precision.",
+        "properties": {
+          "datePrecision": {
+            "description": "day (the default), month, quarter or year.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "eventDate": {
+            "description": "The date, or null when the source states none.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "label": {
+            "description": "What happens, 1 to 200 characters; the entry's key on its change.",
+            "type": "string"
+          },
+          "occurred": {
+            "default": false,
+            "description": "True once it has happened.",
+            "type": "boolean"
+          },
+          "sortOrder": {
+            "default": 0,
+            "description": "Its place on the timeline, 0 or more.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "sourceUrl": {
+            "description": "Where the source states it, http or https, at most 2000 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "label"
+        ],
+        "type": "object"
+      },
+      "WatchChangeInput": {
+        "additionalProperties": false,
+        "description": "A reform a run sighted, or a library editor files by hand.",
+        "properties": {
+          "agentRunId": {
+            "description": "The open run this is filed under. Required for an agent.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "authorityCode": {
+            "description": "An authority key from GET /authorities, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "authorityLabel": {
+            "description": "The authority as published, 1 to 200 characters.",
+            "type": "string"
+          },
+          "changeType": {
+            "description": "A change_type key, at most 80 characters.",
+            "type": "string"
+          },
+          "changeTypeConfidence": {
+            "description": "The type's confidence from 0 to 1.",
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ]
+          },
+          "documents": {
+            "description": "The pages it was found on, at most 50, at most one primary.",
+            "items": {
+              "$ref": "#/components/schemas/WatchChangeDocumentInput"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "events": {
+            "description": "The timeline, at most 50 entries.",
+            "items": {
+              "$ref": "#/components/schemas/WatchChangeEventInput"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "flags": {
+            "description": "flag keys, at most 50.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "keyDate": {
+            "description": "The key date, or null.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "keyDateLabel": {
+            "description": "What the key date is, at most 200 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "keyDatePrecision": {
+            "description": "day (the default), month, quarter or year.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "model": {
+            "description": "The model the run classified with, at most 200 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "obligationLinks": {
+            "description": "The obligations it affects, at most 200.",
+            "items": {
+              "$ref": "#/components/schemas/WatchObligationLinkInput"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "publishedOn": {
+            "description": "When it was published, or null.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "publishedPrecision": {
+            "description": "day (the default), month, quarter or year.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "recurrenceRule": {
+            "description": "An RFC 5545 recurrence rule for a recurring duty, at most 500 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "soWhat": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WatchSoWhatInput",
+                "description": "A drafted \"So what?\", or null."
+              }
+            ]
+          },
+          "sourceLabel": {
+            "description": "The source's name, 1 to 300 characters.",
+            "type": "string"
+          },
+          "sourceUrl": {
+            "description": "The source's address, http or https, 1 to 2000 characters.",
+            "type": "string"
+          },
+          "stableKey": {
+            "description": "The reform's permanent name, 1 to 120 characters of letters, digits, - and _. A known key merges instead of creating.",
+            "type": "string"
+          },
+          "suggestedUrgency": {
+            "description": "An urgency key, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "summary": {
+            "description": "What it is about, 1 to 4000 characters.",
+            "type": "string"
+          },
+          "termIds": {
+            "description": "Taxonomy term ids, at most 100. A new change carries at least one regime term.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "title": {
+            "description": "The title, 1 to 300 characters.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "stableKey",
+          "title",
+          "changeType",
+          "authorityLabel",
+          "summary",
+          "sourceLabel",
+          "sourceUrl"
+        ],
+        "type": "object"
+      },
+      "WatchChangePage": {
+        "description": "One page of the watch feed.",
+        "properties": {
+          "items": {
+            "description": "The rows.",
+            "items": {
+              "$ref": "#/components/schemas/WatchChangeRow"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many rows match.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
+      "WatchChangePatch": {
+        "additionalProperties": false,
+        "description": "A correction of a change's library facts. Unsent and null fields stay; flags and termIds replace their whole set.",
+        "properties": {
+          "changeType": {
+            "description": "A change_type key.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "flags": {
+            "description": "The whole set of flag keys, at most 50.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "keyDate": {
+            "description": "A new key date.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "keyDateLabel": {
+            "description": "What the key date is, at most 200 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "keyDatePrecision": {
+            "description": "day, month, quarter or year.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "soWhat": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WatchSoWhatInput",
+                "description": "A drafted \"So what?\"."
+              }
+            ]
+          },
+          "status": {
+            "description": "active, superseded or withdrawn. A library editor's only.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "summary": {
+            "description": "A new summary, 1 to 4000 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "supersededBy": {
+            "description": "The change that replaced this one. A library editor's only.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "termIds": {
+            "description": "The whole set of taxonomy term ids, at most 100, with at least one regime.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "title": {
+            "description": "A new title, 1 to 300 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "WatchChangeRow": {
+        "description": "One row of the watch feed: the change's library half and the organisation's case.",
+        "properties": {
+          "authorityId": {
+            "description": "The library authority, or null.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "authorityLabel": {
+            "description": "The authority as published.",
+            "type": "string"
+          },
+          "case": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WatchChangeCase",
+                "description": "The organisation's case, or null."
+              }
+            ]
+          },
+          "changeType": {
+            "$ref": "#/components/schemas/WatchFact",
+            "description": "Its type with provenance."
+          },
+          "firstSeenAt": {
+            "description": "When it was first seen.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "flags": {
+            "description": "Its flags with provenance.",
+            "items": {
+              "$ref": "#/components/schemas/WatchFact"
+            },
+            "type": "array"
+          },
+          "id": {
+            "description": "The change's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "inFootprint": {
+            "description": "True when it deserves attention under the footprint. Never that it applies or that anyone complies.",
+            "type": "boolean"
+          },
+          "keyDate": {
+            "description": "The key date, or null.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "keyDateLabel": {
+            "description": "What the key date is, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "keyDatePrecision": {
+            "description": "day, month, quarter or year.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "market": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VocabRef",
+                "description": "The watched market that adds it, or null."
+              }
+            ]
+          },
+          "publishedOn": {
+            "description": "When it was published, or null.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "publishedPrecision": {
+            "description": "day, month, quarter or year.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "stableKey": {
+            "description": "Its permanent name.",
+            "type": "string"
+          },
+          "status": {
+            "description": "active, superseded or withdrawn.",
+            "type": "string"
+          },
+          "suggestedUrgency": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VocabRef",
+                "description": "The suggested urgency, or null."
+              }
+            ]
+          },
+          "terms": {
+            "description": "Its scope terms with provenance.",
+            "items": {
+              "$ref": "#/components/schemas/WatchFact"
+            },
+            "type": "array"
+          },
+          "title": {
+            "description": "Its title.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "stableKey",
+          "title",
+          "changeType",
+          "authorityLabel",
+          "authorityId",
+          "publishedOn",
+          "publishedPrecision",
+          "keyDate",
+          "keyDatePrecision",
+          "keyDateLabel",
+          "status",
+          "flags",
+          "terms",
+          "suggestedUrgency",
+          "inFootprint",
+          "market",
+          "firstSeenAt",
+          "case"
+        ],
+        "type": "object"
+      },
+      "WatchConsoleChangePage": {
+        "description": "One page of the library team's change queue.",
+        "properties": {
+          "items": {
+            "description": "The rows.",
+            "items": {
+              "$ref": "#/components/schemas/WatchConsoleChangeRow"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many rows match.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
+      "WatchConsoleChangeRow": {
+        "description": "A change as the library team's queue shows it, with how many of its facts nobody has confirmed.",
+        "properties": {
+          "authorityId": {
+            "description": "The library authority, or null.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "authorityLabel": {
+            "description": "The authority as published.",
+            "type": "string"
+          },
+          "changeType": {
+            "$ref": "#/components/schemas/WatchFact",
+            "description": "Its type with provenance."
+          },
+          "firstSeenAt": {
+            "description": "When it was first seen.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "flags": {
+            "description": "Its flags with provenance.",
+            "items": {
+              "$ref": "#/components/schemas/WatchFact"
+            },
+            "type": "array"
+          },
+          "id": {
+            "description": "The change's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "obligations": {
+            "description": "Its obligation links.",
+            "items": {
+              "$ref": "#/components/schemas/WatchObligationLink"
+            },
+            "type": "array"
+          },
+          "publishedOn": {
+            "description": "When it was published, or null.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "publishedPrecision": {
+            "description": "day, month, quarter or year.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "riskFlagged": {
+            "description": "True when a page carries a content screen flag, so no agent may confirm it.",
+            "type": "boolean"
+          },
+          "stableKey": {
+            "description": "Its permanent name.",
+            "type": "string"
+          },
+          "status": {
+            "description": "active, superseded or withdrawn.",
+            "type": "string"
+          },
+          "terms": {
+            "description": "Its scope terms with provenance.",
+            "items": {
+              "$ref": "#/components/schemas/WatchFact"
+            },
+            "type": "array"
+          },
+          "title": {
+            "description": "Its title.",
+            "type": "string"
+          },
+          "unconfirmedCount": {
+            "description": "How many facts nobody has confirmed.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "stableKey",
+          "title",
+          "changeType",
+          "authorityLabel",
+          "authorityId",
+          "publishedOn",
+          "publishedPrecision",
+          "status",
+          "flags",
+          "terms",
+          "obligations",
+          "unconfirmedCount",
+          "firstSeenAt",
+          "riskFlagged"
+        ],
+        "type": "object"
+      },
+      "WatchCurationConfirmInput": {
+        "additionalProperties": false,
+        "description": "The curated facts of a change to confirm for the shared library.",
+        "properties": {
+          "agentRunId": {
+            "description": "An agent's open run; a person sends none.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "changeType": {
+            "description": "The change's current type key, to confirm it.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "decision": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentDecision",
+                "description": "An agent's model call; a person sends none."
+              }
+            ]
+          },
+          "flags": {
+            "description": "Flag keys the change carries, at most 50.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "obligationIds": {
+            "description": "Obligation ids the change is linked to, at most 200.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "termIds": {
+            "description": "Term ids the change carries, at most 100.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "WatchFact": {
+        "description": "One curated fact of a change (its type, a flag or a scope term) with who suggested and who confirmed it.",
+        "properties": {
+          "confidence": {
+            "description": "The suggester's confidence from 0 to 1, or null.",
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ]
+          },
+          "confirmedByAgent": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentRef",
+                "description": "The agent that confirmed it, or null."
+              }
+            ]
+          },
+          "confirmedOrigin": {
+            "description": "Who confirmed it: agent (machine-confirmed, never read as a person's) or user; null while unconfirmed.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ref": {
+            "$ref": "#/components/schemas/VocabRef",
+            "description": "The fact itself."
+          },
+          "suggested": {
+            "description": "True while nobody has confirmed it; a suggestion is never a settled fact.",
+            "type": "boolean"
+          },
+          "suggestedByAgent": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentRef",
+                "description": "The agent that suggested it, or null for a person or nobody."
+              }
+            ]
+          }
+        },
+        "required": [
+          "ref",
+          "confidence",
+          "suggested",
+          "confirmedOrigin",
+          "suggestedByAgent",
+          "confirmedByAgent"
+        ],
+        "type": "object"
+      },
+      "WatchObligationChangePage": {
+        "description": "The changes linked to one obligation and how many still have open work.",
+        "properties": {
+          "items": {
+            "description": "The rows, confirmed links first.",
+            "items": {
+              "$ref": "#/components/schemas/WatchChangeRow"
+            },
+            "type": "array"
+          },
+          "openCount": {
+            "description": "Open cases among every linked change: open work, never non-compliance.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "total": {
+            "description": "How many rows match.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "openCount"
+        ],
+        "type": "object"
+      },
+      "WatchObligationLink": {
+        "description": "A library obligation a change affects, with the library's confirmation of the link.",
+        "properties": {
+          "confidence": {
+            "description": "The suggester's confidence from 0 to 1, or null.",
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ]
+          },
+          "confirmed": {
+            "description": "True once an independent agent or a person confirmed the link for the library.",
+            "type": "boolean"
+          },
+          "confirmedByAgent": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentRef",
+                "description": "The agent that confirmed it, or null."
+              }
+            ]
+          },
+          "confirmedOrigin": {
+            "description": "agent or user once confirmed, else null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instrumentShortName": {
+            "description": "The instrument's short name, one to three words.",
+            "type": "string"
+          },
+          "obligationId": {
+            "description": "The obligation's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "origin": {
+            "description": "Who filed the link: agent or user.",
+            "type": "string"
+          },
+          "refLabel": {
+            "description": "The obligation's reference inside its instrument.",
+            "type": "string"
+          },
+          "suggestedByAgent": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentRef",
+                "description": "The agent that suggested it, or null."
+              }
+            ]
+          },
+          "title": {
+            "description": "The obligation's title in the reader's language, or its stable key.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "obligationId",
+          "title",
+          "instrumentShortName",
+          "refLabel",
+          "origin",
+          "confidence",
+          "confirmed",
+          "confirmedOrigin",
+          "suggestedByAgent",
+          "confirmedByAgent"
+        ],
+        "type": "object"
+      },
+      "WatchObligationLinkInput": {
+        "additionalProperties": false,
+        "description": "A library obligation a change affects.",
+        "properties": {
+          "confidence": {
+            "description": "The suggester's confidence from 0 to 1.",
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ]
+          },
+          "obligationId": {
+            "description": "An active obligation of the library.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "obligationId"
+        ],
+        "type": "object"
+      },
+      "WatchSoWhatInput": {
+        "additionalProperties": false,
+        "description": "The drafted \"So what?\" a run wrote with a model, logged as AI output until a person confirms it on a case.",
+        "properties": {
+          "citations": {
+            "description": "The pages it rests on, at most 20.",
+            "items": {
+              "$ref": "#/components/schemas/AiCitation"
+            },
+            "type": "array"
+          },
+          "model": {
+            "description": "The model, 1 to 120 characters.",
+            "type": "string"
+          },
+          "modelVersion": {
+            "description": "The model version, 1 to 120 characters.",
+            "type": "string"
+          },
+          "promptHash": {
+            "description": "A hash of the prompt, at most 128 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "promptTemplate": {
+            "description": "The prompt template's name, at most 200 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "text": {
+            "description": "The draft, 1 to 4000 characters.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "model",
+          "modelVersion",
+          "citations"
+        ],
+        "type": "object"
+      },
+      "WatchSourceCheckInput": {
+        "additionalProperties": false,
+        "description": "One line of the coverage log: a run checked a source, or re-checked one library record, and how it went.",
+        "properties": {
+          "checkedAt": {
+            "description": "When the check ran; now when omitted.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "error": {
+            "description": "What went wrong; required when failed, refused when ok.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "itemsFound": {
+            "description": "How many items the check found, 0 or more; a failed check stores 0.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "kind": {
+            "default": "sweep",
+            "description": "sweep (the default) or recheck.",
+            "type": "string"
+          },
+          "sourceName": {
+            "description": "The registered source's name, 1 to 300 characters, as GET /sources gives it.",
+            "type": "string"
+          },
+          "status": {
+            "description": "ok or failed.",
+            "type": "string"
+          },
+          "subjectId": {
+            "description": "For a recheck: the record's id. A sweep sends none.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subjectType": {
+            "description": "For a recheck: instrument, provision or obligation. A sweep sends none.",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "sourceName",
+          "status"
+        ],
+        "type": "object"
+      },
+      "WatchSourceCoverage": {
+        "description": "A source with the last line of its coverage log and whether it has gone stale.",
+        "properties": {
+          "lastCheckedAt": {
+            "description": "When the latest sweep ran, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastError": {
+            "description": "What the latest sweep's failure said, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastStatus": {
+            "description": "ok, failed, or never when no sweep has run.",
+            "type": "string"
+          },
+          "overdue": {
+            "description": "True when the latest SOURCE_STALE_AFTER_CHECKS sweeps failed, or the last good one is older than the cadence plus SOURCE_STALE_GRACE_HOURS.",
+            "type": "boolean"
+          },
+          "source": {
+            "$ref": "#/components/schemas/WatchSourceOut",
+            "description": "The source."
+          }
+        },
+        "required": [
+          "source",
+          "lastCheckedAt",
+          "lastStatus",
+          "lastError",
+          "overdue"
+        ],
+        "type": "object"
+      },
+      "WatchSourceInput": {
+        "additionalProperties": false,
+        "description": "A source to register.",
+        "properties": {
+          "authorityId": {
+            "description": "The authority it belongs to, from GET /authorities, or null.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "checkFrequency": {
+            "default": "daily",
+            "description": "daily (the default), weekly or monthly.",
+            "type": "string"
+          },
+          "kind": {
+            "description": "A source_kind key, at most 80 characters.",
+            "type": "string"
+          },
+          "name": {
+            "description": "A unique name, 1 to 200 characters.",
+            "type": "string"
+          },
+          "url": {
+            "description": "Its address, http or https, at most 2000 characters, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "WatchSourceOut": {
+        "description": "A registered place the agents check.",
+        "properties": {
+          "active": {
+            "description": "False when automated checks are off, as a standards publisher's are.",
+            "type": "boolean"
+          },
+          "authorityId": {
+            "description": "The authority it belongs to, or null.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "checkFrequency": {
+            "description": "How often a sweep reads it: daily, weekly or monthly.",
+            "type": "string"
+          },
+          "id": {
+            "description": "The source's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/VocabRef",
+            "description": "Its kind, a source_kind vocabulary row."
+          },
+          "name": {
+            "description": "Its unique name, which a run reports against.",
+            "type": "string"
+          },
+          "url": {
+            "description": "Its address, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "url",
+          "kind",
+          "authorityId",
+          "checkFrequency",
+          "active"
+        ],
+        "type": "object"
+      },
+      "WatchSourcePatch": {
+        "additionalProperties": false,
+        "description": "A change to a registered source. Unsent and null fields stay as they are; name and kind never move.",
+        "properties": {
+          "active": {
+            "description": "Switch automated checks on or off.",
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "checkFrequency": {
+            "description": "daily, weekly or monthly.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "url": {
+            "description": "A new address, http or https, at most 2000 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "type": "object"
       }
     }
   },
@@ -5417,6 +8133,42 @@
         "summary": "Change, complete or reopen an action",
         "tags": [
           "Cases"
+        ]
+      }
+    },
+    "/api/v1/agent-runs/{runId}/source-checks": {
+      "post": {
+        "description": "An agent logs one sweep or re-check of a source inside its own open run, audited. A re-check counts against WATCH_RUN_MAX_RECHECKS. Errors: `run_not_open` (409/422) for a run that is not the caller's open run, `not_found` (404), `unknown_source` and `source_inactive` (422), `run_budget_exhausted` (422), `validation_error` (422).",
+        "operationId": "recordSourceCheck",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "runId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchSourceCheckInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "summary": "Log a source check",
+        "tags": [
+          "Watch"
         ]
       }
     },
@@ -5541,6 +8293,655 @@
         "summary": "List the authorities that issue the rules we watch",
         "tags": [
           "Library"
+        ]
+      }
+    },
+    "/api/v1/briefings/current": {
+      "get": {
+        "description": "The running week, computed live: the in-footprint changes first seen this week with open cases, most urgent first, the lead, and what is coming up. An unconfirmed So what is an AI draft. emailSentAt is null.",
+        "operationId": "getCurrentBriefing",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeBriefing"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Read this week's briefing",
+        "tags": [
+          "Home"
+        ]
+      }
+    },
+    "/api/v1/briefings/{weekStart}": {
+      "get": {
+        "description": "The stored briefing of the week starting on this Monday, the cases in the order the mail named them. Errors: `not_found` (404) for any other weekday and for a week never sent.",
+        "operationId": "getBriefing",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "weekStart",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeBriefing"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Read a past week's briefing",
+        "tags": [
+          "Home"
+        ]
+      }
+    },
+    "/api/v1/calendar-feeds": {
+      "get": {
+        "description": "The caller's working subscriptions and the newest CALENDAR_FEED_REVOKED_SHOWN stopped ones. An address is never shown again after creation. Idle ones are stopped first.",
+        "operationId": "listCalendarFeeds",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/HomeCalendarFeed"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "List your calendar subscriptions",
+        "tags": [
+          "Home"
+        ]
+      },
+      "post": {
+        "description": "Mints a .ics address carrying a secret token, shown only in this answer, for download or a calendar client on the internal network. Needs a session signed in within the step-up window or a fresh step-up. At most CALENDAR_FEEDS_PER_USER working subscriptions. Errors: `step_up_required` (403), `feed_limit_reached` (422), `bad_request` (400) for an unknown field.",
+        "operationId": "createCalendarFeed",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/HomeCalendarFeedInput"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeCalendarFeedCreated"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "Subscribe a calendar to the roadmap",
+        "tags": [
+          "Home"
+        ]
+      }
+    },
+    "/api/v1/calendar-feeds/{feedId}": {
+      "delete": {
+        "description": "Stops one of the caller's own subscriptions at once, audited; stopping one already stopped succeeds. Errors: `not_found` (404), also for another person's.",
+        "operationId": "revokeCalendarFeed",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "feedId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "summary": "Stop a calendar subscription",
+        "tags": [
+          "Home"
+        ]
+      }
+    },
+    "/api/v1/calendar/feed.ics": {
+      "get": {
+        "description": "The roadmap's day-precise regulatory dates as iCalendar, library facts only. The token in the query, at most 128 characters, is the whole credential. Errors: `not_found` (404), the same for unknown, malformed, revoked and expired tokens and for an owner who left or lost `roadmap.read`; `rate_limited` (429) past CALENDAR_FEED_RATE_PER_MINUTE.",
+        "operationId": "getCalendarIcs",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/calendar": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Fetch a calendar subscription",
+        "tags": [
+          "Home"
+        ]
+      }
+    },
+    "/api/v1/changes": {
+      "get": {
+        "description": "Regulatory changes newest dated first with the organisation's case on each, filtered by tab, status, urgency, terms, change type, owner, footprint (in, all or watched), ISO week, unconfirmed So what, and text. inFootprint says a change deserves attention, never that it applies. Errors: `validation_error` (422) for a bad filter, including any `inFootprint`.",
+        "operationId": "listChanges",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "tab",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "urgency",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "termId",
+            "schema": {
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "changeType",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ownerId",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "inFootprint",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "footprint",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "week",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "unconfirmedSoWhat",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchChangePage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Read the watch feed",
+        "tags": [
+          "Watch"
+        ]
+      },
+      "post": {
+        "description": "An agent with `changes:write` inside its open run, or a person with `proposals.review`, files a regulatory change; a known stable key merges into the existing one (200) rather than creating (201). Fetched content is screened and flagged. Errors: `scope_missing`, `permission_denied`, `read_only_credential` (403), `run_not_open`, `run_budget_exhausted`, `unknown_key`, `regime_required`, `standard_term_only_on_standards`, `jurisdiction_term_mirrored`, `validation_error` (422).",
+        "operationId": "createChange",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchChangeInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchChange"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchChange"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "Register a change",
+        "tags": [
+          "Watch"
+        ]
+      }
+    },
+    "/api/v1/changes/{changeId}": {
+      "get": {
+        "description": "The change with its documents, events, provenance, linked obligations and the organisation's case with its allowed moves. Errors: `not_found` (404).",
+        "operationId": "getChange",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "changeId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchChangeDetail"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Read one change",
+        "tags": [
+          "Watch"
+        ]
+      },
+      "patch": {
+        "description": "An agent with `changes:write` or a person with `proposals.review` corrects the facts. Overturning a confirmed fact needs a person with a fresh step-up. Errors: `not_found` (404), `step_up_required`, `scope_missing`, `permission_denied`, `read_only_credential` (403), `confirmed_fact`, `editor_only_field`, `unknown_key`, `validation_error` (422).",
+        "operationId": "updateChange",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "changeId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchChangePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchChange"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Correct a change's facts",
+        "tags": [
+          "Watch"
+        ]
+      }
+    },
+    "/api/v1/changes/{changeId}/confirmation": {
+      "post": {
+        "description": "A second principal confirms the suggested type, flags, terms and obligation links: a person with `proposals.review` and a fresh step-up, or a different agent with `proposals:review`; never the suggester. Errors: `not_found` (404), `step_up_required`, `scope_missing`, `agent_not_bound`, `permission_denied` (403), `own_suggestion`, `same_agent`, `risk_flagged` (409), `validation_error` (422).",
+        "operationId": "confirmChangeCuration",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "changeId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchCurationConfirmInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchConsoleChangeRow"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Confirm a change's curation",
+        "tags": [
+          "Watch"
+        ]
+      }
+    },
+    "/api/v1/changes/{changeId}/documents": {
+      "post": {
+        "description": "An agent attaches a fetched document; the same address again is a replay and changes nothing. Errors: `not_found` (404), `validation_error` (422), including a second primary document.",
+        "operationId": "addChangeDocument",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "changeId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchChangeDocumentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchChangeDocument"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "Attach a document to a change",
+        "tags": [
+          "Watch"
+        ]
+      }
+    },
+    "/api/v1/changes/{changeId}/events": {
+      "post": {
+        "description": "Adds a dated step to a change's timeline; the same label and date again is a replay. Same writers as `updateChange`. Errors: `not_found` (404), `duplicate_key` (409), `scope_missing`, `permission_denied`, `read_only_credential` (403), `validation_error` (422).",
+        "operationId": "addChangeEvent",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "changeId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchChangeEventInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchChangeEvent"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "Add a dated event",
+        "tags": [
+          "Watch"
+        ]
+      }
+    },
+    "/api/v1/changes/{changeId}/events/{eventId}": {
+      "patch": {
+        "description": "Corrects one event of this change. Same writers as `updateChange`. Errors: `not_found` (404), also for another change's event, `scope_missing`, `permission_denied`, `read_only_credential` (403), `validation_error` (422).",
+        "operationId": "updateChangeEvent",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "changeId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "eventId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchChangeEventInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchChangeEvent"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Correct a dated event",
+        "tags": [
+          "Watch"
+        ]
+      }
+    },
+    "/api/v1/changes/{changeId}/obligations": {
+      "put": {
+        "description": "Replaces the suggested obligation links; removing a confirmed one needs a person with a fresh step-up. Same writers as `updateChange`. Errors: `not_found` (404), `step_up_required`, `scope_missing`, `permission_denied`, `read_only_credential` (403), `confirmed_fact`, `unknown_key`, `validation_error` (422).",
+        "operationId": "replaceChangeObligations",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "changeId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "$ref": "#/components/schemas/WatchObligationLinkInput"
+                },
+                "type": "array"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WatchObligationLink"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Replace a change's obligation links",
+        "tags": [
+          "Watch"
         ]
       }
     },
@@ -6325,6 +9726,76 @@
         ]
       }
     },
+    "/api/v1/console/changes": {
+      "get": {
+        "description": "Changes with unconfirmed curation (confirmed=false, the default) or all of them, by authority and text. Errors: `validation_error` (422) for a bad filter.",
+        "operationId": "listConsoleChanges",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "confirmed",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "authorityId",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchConsoleChangePage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Work the library team's change queue",
+        "tags": [
+          "Watch"
+        ]
+      }
+    },
     "/api/v1/evidence/{evidence_id}": {
       "delete": {
         "description": "Marks the evidence removed; the row and its hash stay. Errors: `case_closed` (409) on a closed or dismissed case; `evidence_locked` (409) while it waits for sign-off; 404 for an unknown or removed piece.",
@@ -6936,6 +10407,63 @@
         ]
       }
     },
+    "/api/v1/obligations/{obligationId}/changes": {
+      "get": {
+        "description": "The changes linked to one obligation, confirmed links first, with how many still have open work: open work, never non-compliance. Errors: `not_found` (404).",
+        "operationId": "listObligationChanges",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "obligationId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchObligationChangePage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "List the changes touching an obligation",
+        "tags": [
+          "Watch"
+        ]
+      }
+    },
     "/api/v1/obligations/{obligation_id}": {
       "get": {
         "description": "One obligation by its UUID or its stable key (letters, digits, hyphens and underscores, at most 120 characters), with the version in force on asOf (today by default), its versions, scope, footprint verdict, cited provisions, related duties, provenance and, where the caller may read it, the register overlay. A read: it changes nothing and writes no audit row. It takes a person holding `library.read` or a machine credential holding the scope `library:read`; otherwise 401 `unauthenticated` or 403 `permission_denied`. A record the caller may not read answers the same 404 `not_found` as an id that names nothing, so no id can be probed for. Errors: `validation_error` (422) for a malformed address or date.",
@@ -7222,6 +10750,176 @@
         "summary": "List the languages a record can be read in",
         "tags": [
           "Library"
+        ]
+      }
+    },
+    "/api/v1/roadmap": {
+      "get": {
+        "description": "Every dated change with open in-scope work and the organisation's own deadlines from today (or from) to to, earliest first, with the quarters they fall in. Register deadlines need `register.read`, case deadlines `cases.read`. Errors: `validation_error` (422) for an unknown kind.",
+        "operationId": "getRoadmap",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeRoadmap"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Read the roadmap",
+        "tags": [
+          "Home"
+        ]
+      }
+    },
+    "/api/v1/sources": {
+      "get": {
+        "description": "Every source the agents watch, by name, with its last check. A person with `watch.read` or `sources.manage`, or an agent credential with `library:read`. Errors: `permission_denied` (403) for a person without either permission or an agent access credential, `scope_missing` (403) for a credential without `library:read`.",
+        "operationId": "listSources",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WatchSourceOut"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "List the watched sources",
+        "tags": [
+          "Watch"
+        ]
+      },
+      "post": {
+        "description": "Adds a source to the registry, audited. A standards body or a standards publisher's host starts inactive. Errors: `validation_error` (422) for a bad field, `unknown_key` (422) for an unknown kind or authority, `duplicate_key` (409) for a name already registered.",
+        "operationId": "createSource",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchSourceInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchSourceOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "Register a source",
+        "tags": [
+          "Watch"
+        ]
+      }
+    },
+    "/api/v1/sources/coverage": {
+      "get": {
+        "description": "Each active source with its last sweep, last success and whether it is overdue (SOURCE_STALE_AFTER_CHECKS sweeps missed plus SOURCE_STALE_GRACE_HOURS). Same readers and errors as `listSources`.",
+        "operationId": "getSourceCoverage",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WatchSourceCoverage"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See which sources are overdue",
+        "tags": [
+          "Watch"
+        ]
+      }
+    },
+    "/api/v1/sources/{sourceId}": {
+      "patch": {
+        "description": "Changes a source's address, check frequency or whether it is active, audited with before and after. Errors: `not_found` (404), `validation_error` (422), including activating a standards publisher's host.",
+        "operationId": "updateSource",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sourceId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchSourcePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WatchSourceOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Change a source",
+        "tags": [
+          "Watch"
         ]
       }
     },
@@ -7770,6 +11468,57 @@
         "summary": "Stop watching a country",
         "tags": [
           "Taxonomy"
+        ]
+      }
+    },
+    "/api/v1/upcoming": {
+      "get": {
+        "description": "Every active library change with a key date still ahead, earliest first; library facts only. A person with `roadmap.read`, or an agent credential with `upcoming:read`; an agent access credential reads its footprint and entry scope only. Errors: `permission_denied`, `scope_missing` (403), `validation_error` (422) for bad paging.",
+        "operationId": "listUpcoming",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/HomeUpcomingItem"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "List the dates ahead",
+        "tags": [
+          "Home"
         ]
       }
     },
@@ -8364,6 +12113,9 @@
       "name": "Feedback"
     },
     {
+      "name": "Home"
+    },
+    {
       "name": "Identity"
     },
     {
@@ -8371,6 +12123,9 @@
     },
     {
       "name": "Taxonomy"
+    },
+    {
+      "name": "Watch"
     }
   ]
 }
