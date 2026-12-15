@@ -30,11 +30,11 @@
   "problem.generic": "Something went wrong. Try again.",
   "problem.network": "The server could not be reached. Check your connection and try again.",
   "problem.stepUpCancelled": "The action was not confirmed, so nothing changed.",
-  "stepUp.title": "Confirm with your passkey",
-  "stepUp.body": "This action needs a fresh confirmation from you. Your device will ask for a fingerprint, face or PIN.",
-  "stepUp.waiting": "Waiting for your passkey…",
+  "stepUp.title": "Confirm it is you",
+  "stepUp.body": "This action needs a fresh confirmation from you. Sign in again with Entra ID in the window that opens; this page keeps what you were doing.",
+  "stepUp.waiting": "Waiting for you to sign in in the other window…",
   "stepUp.refused": "The confirmation did not go through. Try again or cancel.",
-  "stepUp.use": "Use passkey",
+  "stepUp.use": "Sign in with Entra ID",
   "pill.guidance": "Guidance",
   "pill.guidanceComplyOrExplain": "Guidance, comply or explain",
   "pill.binding": "Binding",
@@ -62,5 +62,8 @@
   "common.rename": "Rename",
   "common.retire": "Retire",
   "common.revoke": "Revoke",
-  "common.showMore": "Show more"
+  "common.showMore": "Show more",
+  "stepUp.blocked": "Your browser blocked the sign-in window. Allow pop-ups for this site, then try again.",
+  "stepUp.done.title": "Confirmation received",
+  "stepUp.done.body": "You can close this window and go back to what you were doing."
 }

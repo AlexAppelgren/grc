@@ -1,0 +1,9 @@
+line-length = 130
+target-version = "py312"
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP", "BLE", "S", "RUF"]
+ignore = ["S101"]
+
+[lint.isort]
+known-first-party = ["cw_agents", "watch_sweeper", "library_confirmer", "scope_researcher"]

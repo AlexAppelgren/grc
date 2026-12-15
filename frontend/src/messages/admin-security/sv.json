@@ -12,7 +12,7 @@
   "admin.security.sessions.absoluteAbove": "Högst {max} timmar. Välj {max} eller färre.",
   "admin.security.sessions.invalid": "Ange ett heltal på minst 1, eller lämna tomt.",
   "admin.security.sessions.applies": "Nya gränser gäller sessioner från deras nästa förnyelse.",
-  "admin.security.saveHint": "När du sparar ber vi om din passkey.",
+  "admin.security.saveHint": "När du sparar ber vi dig logga in igen.",
   "admin.security.saved": "Sparat. Nya gränser gäller sessioner från deras nästa förnyelse.",
-  "admin.security.stepUpCancelled": "Inget sparades. Att spara kräver din passkey."
+  "admin.security.stepUpCancelled": "Inget sparades. Att spara kräver att du loggar in igen."
 }

@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { installAdapter, resetApiForTests } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 
 import * as agents from './api';
 
@@ -13,7 +12,6 @@ const scope = { jurisdictions: ['se'], terms: [] };
 describe('agents api', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('reads and writes the platform definitions, their versions and settings in the console', async () => {

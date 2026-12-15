@@ -1,6 +1,7 @@
 using ComplianceWatch.Data;
 using Google.Apis.Auth.OAuth2;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Cryptography.X509Certificates;
 using Npgsql;
 
 namespace ComplianceWatch.Platform.Db;
@@ -31,10 +32,20 @@ public static class Database
         return builder.ConnectionString;
     }
 
-    public static NpgsqlDataSource DataSource(string url, bool iamAuth)
+    public static NpgsqlDataSource DataSource(string url, bool iamAuth, string serverCa = "")
     {
         var builder = new NpgsqlDataSourceBuilder(ToConnectionString(url));
         builder.UseVector();
+        if (serverCa.Length > 0)
+        {
+            // Cloud SQL's per-instance CA: verifying the CA also verifies the server, and the
+            // certificate names no address to check on a private IP, so VerifyCA, not VerifyFull.
+            // The PEM may hold the current and the next CA while a rotation is under way.
+            var roots = new X509Certificate2Collection();
+            roots.ImportFromPem(serverCa);
+            builder.ConnectionStringBuilder.SslMode = SslMode.VerifyCA;
+            builder.UseRootCertificates(roots);
+        }
         if (iamAuth)
         {
             // Cloud SQL IAM database authentication: no stored password; the service
@@ -54,7 +65,7 @@ public static class Database
 
     public static IServiceCollection AddAppDb(this IServiceCollection services, Settings settings)
     {
-        var dataSource = DataSource(settings.DatabaseUrl, settings.DbIamAuth);
+        var dataSource = DataSource(settings.DatabaseUrl, settings.DbIamAuth, settings.DbServerCa);
         services.AddSingleton(dataSource);
         services.AddDbContext<AppDb>(options => options
             .UseNpgsql(dataSource, npgsql => npgsql.UseVector())

@@ -23,7 +23,7 @@
   "console.agentKeys.scopesHint": "Give the key the least it needs. None of these writes to the library: an agent proposes, and a different person or agent approves.",
   "console.agentKeys.scopesRequired": "Pick at least one scope.",
   "console.agentKeys.createAction": "Create the key",
-  "console.agentKeys.stepUpNote": "Creating a key asks for your passkey.",
+  "console.agentKeys.stepUpNote": "Creating a key asks you to sign in again.",
   "console.agentKeys.secretTitle": "Copy the key now",
   "console.agentKeys.secretBody": "We keep only a hash of it, so this is the last time it is on screen. Put it where the agent runner keeps its secrets.",
   "console.agentKeys.copy": "Copy the key",

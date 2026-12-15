@@ -6,7 +6,6 @@ import ConsoleAgentKeysPage from '@/app/(console)/console/agent-keys/page';
 import { AgentKeysScreen } from '@/components/console/AgentKeysScreen';
 import { PermissionsProvider } from '@/shared/navigation/require-permission';
 import { installAdapter, queryWrapper, resetApiForTests, type Answer, type Sent } from '@/shared/testing/api-adapter';
-import { REFRESH_PATH } from '@/shared/utils/api-client';
 
 // Platform agent keys (ID-10, AGT-01, ADM-02): the list bound to its agent,
 // creating one behind a passkey, revoking one, and the invariant that decides
@@ -71,7 +70,7 @@ function renderIn(node: ReactNode) {
 }
 
 const rowOf = (id: string) => document.querySelector(`[data-agent-key-id="${id}"]`) as HTMLElement;
-const writes = (sent: Sent[]) => sent.filter((s) => s.method === 'post' && s.path !== REFRESH_PATH);
+const writes = (sent: Sent[]) => sent.filter((s) => s.method === 'post');
 
 async function fillAndSubmit(): Promise<void> {
   fireEvent.click(await screen.findByRole('button', { name: 'Create a key' }));

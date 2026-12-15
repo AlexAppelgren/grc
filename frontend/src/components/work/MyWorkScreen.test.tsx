@@ -8,7 +8,6 @@ import type { WorkItem, WorkPage } from '@/features/my-work/types';
 import { LocaleProvider } from '@/shared/i18n/LocaleProvider';
 import { PermissionsProvider } from '@/shared/navigation/require-permission';
 import { installAdapter, queryWrapper, resetApiForTests, type Sent } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 
 import { MyWorkScreen } from './MyWorkScreen';
 
@@ -28,12 +27,10 @@ const RETAIL = { id: 'unit-retail', name: 'Retail Banking' };
 
 const me: Me = {
   user: { id: 'u-anna', email: 'owner@example-bank.test', name: 'Anna Nilsson', locale: 'en' },
-  tenant: { id: 't1', name: 'Example Bank AB', slug: 'example-bank', timezone: 'Europe/Stockholm' },
+  organisation: { id: 't1', name: 'Example Bank AB', timezone: 'Europe/Stockholm' },
   roles: [],
   permissions: ['register.read', 'cases.read'],
   platformRoles: [],
-  enrolmentPending: false,
-  passkeyCount: 1,
   stepUpValidUntil: null,
   counts: null,
   lastVisitAt: null,
@@ -115,7 +112,6 @@ function serve(work: (sent: Sent) => { status: number; data?: unknown }, session
 
 beforeEach(() => {
   resetApiForTests();
-  tokenStore.set('tok');
   nav.search = '';
   nav.replace.mockReset();
   window.localStorage.clear();

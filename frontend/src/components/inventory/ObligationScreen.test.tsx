@@ -9,7 +9,6 @@ import { PermissionsProvider } from '@/shared/navigation/require-permission';
 import { withPanels } from '@/features/register/testing';
 import type { RegisterEntityStatus, RegisterEntry } from '@/features/register/types';
 import { installAdapter, queryWrapper, resetApiForTests } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 
 import { ObligationScreen, diffSentence, effectiveIn, languageChoices, originalLanguage, summaryChoices, textIn } from './ObligationScreen';
 import type { LocalizedText, ObligationDetail, ObligationVersionRow, VersionDiff } from '@/features/library/types';
@@ -305,7 +304,6 @@ describe('the summary\'s language chips', () => {
 describe('ObligationScreen', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('session-token');
   });
 
   it('heads the page with its pills, the regulation one click away, and the title', async () => {
@@ -343,7 +341,6 @@ describe('ObligationScreen', () => {
       [worked, SPAN],
     ] as const) {
       resetApiForTests();
-      tokenStore.set('session-token');
       serve(research, register, [...span]);
       const shown = renderIn(<ObligationScreen obligationId="ob-1" />);
       await screen.findByRole('heading', { level: 1, name: TITLE });
@@ -379,7 +376,6 @@ describe('ObligationScreen', () => {
     shown.unmount();
 
     resetApiForTests();
-    tokenStore.set('session-token');
     serve(research);
     renderIn(<ObligationScreen obligationId="ob-1" />);
     expect(await screen.findByText('Nobody has decided yet.')).toBeInTheDocument();
@@ -393,7 +389,6 @@ describe('ObligationScreen', () => {
     await waitFor(() => expect(card('Our position').querySelector('[data-panel-mount="Units"]')).not.toBeNull());
     shown.unmount();
     resetApiForTests();
-    tokenStore.set('session-token');
     serve(research);
     renderIn(<ObligationScreen obligationId="ob-1" />);
     await screen.findByText('Nobody has decided yet.');
@@ -478,7 +473,6 @@ describe('ObligationScreen', () => {
     shown.unmount();
 
     resetApiForTests();
-    tokenStore.set('session-token');
     serve({ ...research, provisions: [] });
     renderIn(<ObligationScreen obligationId="ob-1" />);
     await screen.findByRole('heading', { level: 1, name: TITLE });
@@ -631,7 +625,6 @@ describe('ObligationScreen', () => {
     gone.unmount();
 
     resetApiForTests();
-    tokenStore.set('session-token');
     serve(500);
     renderIn(<ObligationScreen obligationId="ob-1" />);
     expect(await screen.findByText('Could not load this obligation')).toBeInTheDocument();
@@ -723,7 +716,6 @@ describe('ObligationScreen', () => {
     withoutReport.unmount();
 
     resetApiForTests();
-    tokenStore.set('session-token');
     const sent = serve(research);
     renderIn(<ObligationScreen obligationId="ob-1" />);
     await screen.findByRole('heading', { level: 1, name: TITLE });

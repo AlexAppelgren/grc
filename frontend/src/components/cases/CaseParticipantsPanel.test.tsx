@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { CaseWorkflow } from '@/features/cases/types';
 import type { ChangeDetail } from '@/features/watch/api';
 import { installAdapter, resetApiForTests, type Answer, type Sent } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 import { renderWith } from '@/shared/testing/render';
 
 import { CaseParticipantsPanel } from './CaseParticipantsPanel';
@@ -30,7 +29,7 @@ function workflowOf(overrides: Partial<CaseWorkflow> = {}): CaseWorkflow {
 
 function serve({ meId, items = [erik, legal], write = () => ({ status: 204 }) }: { meId: string; items?: unknown[]; write?: (sent: Sent) => Answer }) {
   return installAdapter((s) => {
-    if (s.path === '/api/v1/me') return { status: 200, data: { user: { id: meId, name: 'Me', locale: 'en' }, tenant: { timezone: 'Europe/Stockholm' }, permissions: [], enrolmentPending: false } };
+    if (s.path === '/api/v1/me') return { status: 200, data: { user: { id: meId, name: 'Me', locale: 'en' }, organisation: { timezone: 'Europe/Stockholm' }, permissions: [] } };
     if (s.path === '/api/v1/reference/people') return { status: 200, data: [ERIK, ANNA] };
     if (s.path === '/api/v1/tenant/teams') return { status: 200, data: { items: [{ key: 'legal', label: 'Legal', active: true, email: '', memberCount: 2, orgUnitId: null }], total: 1 } };
     if (s.method === 'get') return { status: 200, data: { items, total: items.length } };
@@ -51,7 +50,6 @@ function row(id: string): HTMLElement {
 describe('CaseParticipantsPanel', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('shows the owner read-only, who added each row, and to a reader only Leave on their own row', async () => {

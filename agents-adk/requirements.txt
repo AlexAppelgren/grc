@@ -1,0 +1,13 @@
+# What every agent needs on Agent Runtime, exact pins. deploy.py passes these lines as the
+# deployed agent's requirements; the same file sets up a local environment for the tests
+# (with requirements-dev.txt).
+google-cloud-aiplatform[agent_engines,adk]==2.12.0
+google-adk==2.16.1
+google-genai==2.34.0
+google-auth==2.63.6
+requests==2.34.2
+httpx==0.29.0
+pypdf==7.4.0
+pydantic==2.14.4
+cloudpickle==3.1.3
+pyyaml==6.0.5

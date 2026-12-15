@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { VocabularyScreen } from '@/components/admin/VocabularyScreen';
 import { installAdapter, resetApiForTests, type Answer, type Sent } from '@/shared/testing/api-adapter';
-import { REFRESH_PATH, api, pathOf } from '@/shared/utils/api-client';
+import { api, pathOf } from '@/shared/utils/api-client';
 import { renderWith } from '@/shared/testing/render';
 
 // A library list on the tenant surface lists what this bank itself proposed
@@ -159,8 +159,8 @@ describe('the suggestions waiting on a tenant list', () => {
     await renderTags();
     fireEvent.click(await screen.findByRole('button', { name: 'Suggested (1)' }));
     fireEvent.click(within(document.querySelector('[data-suggestion="s-1"]') as HTMLElement).getByRole('button', { name: 'Add' }));
-    await waitFor(() => expect(sent.filter((s) => s.method === 'post' && s.path !== REFRESH_PATH)).toHaveLength(1));
-    const post = sent.find((s) => s.method === 'post' && s.path !== REFRESH_PATH);
+    await waitFor(() => expect(sent.filter((s) => s.method === 'post')).toHaveLength(1));
+    const post = sent.find((s) => s.method === 'post');
     expect([post?.path, post?.body]).toEqual([TAGS_PATH, { key: 'pension_transfers', labels: { en: 'Pension transfers' }, usageNote: 'Moving a pension between providers.' }]);
     // The inbox is read again, so the answered suggestion leaves it.
     await waitFor(() => expect(suggestionReads(sent).length).toBeGreaterThanOrEqual(2));
@@ -171,7 +171,7 @@ describe('the suggestions waiting on a tenant list', () => {
     await renderTags();
     fireEvent.click(await screen.findByRole('button', { name: 'Suggested (1)' }));
     fireEvent.click(screen.getByRole('button', { name: 'Decline' }));
-    await waitFor(() => expect(sent.filter((s) => s.method === 'post' && s.path !== REFRESH_PATH).map((s) => s.path)).toEqual(['/api/v1/vocab/tenant_tag/suggestions/s-1/decline']));
+    await waitFor(() => expect(sent.filter((s) => s.method === 'post').map((s) => s.path)).toEqual(['/api/v1/vocab/tenant_tag/suggestions/s-1/decline']));
   });
 
   it.each([
@@ -217,16 +217,23 @@ describe('the suggestions waiting on a tenant list', () => {
   });
 
   it('reads the inbox beside the lists, never after them', async () => {
-    let listsAnswered = false;
-    const before: boolean[] = [];
-    installAdapter((sent) => {
-      if (sent.path === SUGGESTIONS_PATH) before.push(!listsAnswered);
-      if (sent.path === '/api/v1/vocab') listsAnswered = true;
-      return { status: 404, data: { code: 'not_found', detail: '' } };
+    // The lists read is held until the inbox read arrives: a page that waited for the
+    // lists before asking for its inbox would never send it while the lists are held.
+    let inboxAsked: () => void = () => undefined;
+    const asked = new Promise<boolean>((resolve) => {
+      inboxAsked = () => resolve(true);
     });
+    const beside: boolean[] = [];
+    installAdapter(() => ({ status: 404, data: { code: 'not_found', detail: '' } }));
+    const scripted = api.defaults.adapter as AxiosAdapter;
+    api.defaults.adapter = async (config) => {
+      if (pathOf(config) === SUGGESTIONS_PATH) inboxAsked();
+      if (pathOf(config) === '/api/v1/vocab') beside.push(await Promise.race([asked, new Promise<boolean>((resolve) => setTimeout(() => resolve(false), 1_000))]));
+      return scripted(config);
+    };
     await renderTags(['vocab.manage'], false);
-    await waitFor(() => expect(before.length).toBeGreaterThan(0));
-    expect(before[0]).toBe(true);
+    await waitFor(() => expect(beside.length).toBeGreaterThan(0));
+    expect(beside[0]).toBe(true);
   });
 });
 
@@ -276,7 +283,7 @@ describe('the jurisdictions on the console', () => {
   }
 
   const row = (key: string) => document.querySelector(`[data-value-key="${key}"]`) as HTMLElement;
-  const writes = (sent: Sent[]) => sent.filter((s) => s.method !== 'get' && s.path !== REFRESH_PATH);
+  const writes = (sent: Sent[]) => sent.filter((s) => s.method !== 'get');
 
   it('offers new labels and a retirement on a seeded market, and never an addition or a merge', async () => {
     jurisdictionServer({ status: 500 });

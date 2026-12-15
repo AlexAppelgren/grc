@@ -40,7 +40,7 @@
   "console.changeFacts.confirm": "Bekräfta",
   "console.changeFacts.confirmRest": "Bekräfta resten",
   "console.changeFacts.confirmLink": "Bekräfta för biblioteket",
-  "console.changeFacts.confirmHint": "När du bekräftar står du bakom de här uppgifterna, så som de visas, för alla organisationer. Du ombeds använda din passkey, och en uppgift du själv har lagt in bekräftas av någon annan.",
+  "console.changeFacts.confirmHint": "När du bekräftar står du bakom de här uppgifterna, så som de visas, för alla organisationer. Du ombeds logga in igen, och en uppgift du själv har lagt in bekräftas av någon annan.",
   "console.changeFacts.ownSuggestion": "Du lade in det här själv, så någon annan bekräftar det.",
   "console.changeFacts.changedMeanwhile": "Ändringen uppdaterades medan du läste den. Kontrollera uppgifterna igen och bekräfta det du ser."
 }

@@ -6,7 +6,6 @@ import ConsoleSourcesPage from '@/app/(console)/console/sources/page';
 import { SourcesScreen } from '@/components/console/SourcesScreen';
 import { PermissionsProvider } from '@/shared/navigation/require-permission';
 import { installAdapter, queryWrapper, resetApiForTests, type Answer, type Sent } from '@/shared/testing/api-adapter';
-import { REFRESH_PATH } from '@/shared/utils/api-client';
 
 // The console's Sources page (WAT-01, ADM-02, ruling 3): the registry, its
 // last checks, the three filters the card draws, and the two things this page
@@ -117,7 +116,7 @@ describe('console sources', () => {
     renderIn(<SourcesScreen />);
     await screen.findByText(fi.name);
     const paths = [...new Set(sent.map((s) => s.path))].sort();
-    expect(paths).toEqual([COVERAGE_PATH, ME_PATH, REFRESH_PATH, SOURCES_PATH].sort());
+    expect(paths).toEqual([COVERAGE_PATH, ME_PATH, SOURCES_PATH].sort());
   });
 
   it('is read-only: it writes nothing, and no control the console cannot pass is offered', async () => {
@@ -125,7 +124,7 @@ describe('console sources', () => {
     renderIn(<SourcesScreen />);
     await screen.findByText(fi.name);
 
-    expect(sent.every((s) => s.method === 'get' || s.path === REFRESH_PATH)).toBe(true);
+    expect(sent.every((s) => s.method === 'get')).toBe(true);
     for (const label of ['Add a source', 'Edit', 'Pause', 'Resume', 'Check now', 'Re-check']) {
       expect(screen.queryByRole('button', { name: label })).toBeNull();
     }

@@ -1,115 +1,46 @@
-'use client';
-
-import { useRouter } from 'next/navigation';
-import { useEffect, useState, useSyncExternalStore } from 'react';
-
 import { AuthPanel } from '@/components/auth/AuthFrame';
-import { Button, ButtonBar } from '@/components/ui/Button';
-import { ProblemAlert, StatusLine } from '@/components/ui/States';
-import { heldInvitation } from '@/features/identity/held-invitation';
-import { useSession, useSignIn } from '@/features/identity/hooks';
-import { useT } from '@/shared/i18n/LocaleProvider';
-import { homeOf, PUBLIC_HOME } from '@/shared/navigation/registry';
-import { problemStatus } from '@/shared/utils/problem';
-import { isWebAuthnAvailable, WebAuthnFailure } from '@/shared/webauthn';
+import { buttonVariants } from '@/components/ui/Button';
+import { createT, defaultLocale } from '@/shared/i18n';
+import { entraSignInHref } from '@/shared/navigation/sign-in';
+import { cn } from '@/shared/utils/cn';
 
-// Sign in (design/screens/auth-sign-in.html, ID-03): one action, no
-// username, the passkey is discoverable. The recovery panel
-// (auth-recovery.html) is a state of this screen, not a route. A signed-in
-// person lands on their own home: Today, or the console for platform staff,
-// once the session the ceremony refreshed says which.
+// Sign in (SEB edition, backend-dotnet/PORTING.md): one action, which leaves
+// for Entra ID with a page load. The API is its own backend for frontend: it
+// runs the sign-in, sets the HttpOnly session cookie and sends the person back
+// to `returnTo`, the page they asked for, which this screen received from the
+// api client or the session gate (shared/navigation/sign-in.ts). A refused
+// sign-in comes back here with `error`: `no_access` when Entra ID signed the
+// person in but they hold no role in this service, anything else when the
+// sign-in itself did not go through. The screen never asks the API whether
+// there is a session, so it can never send itself round in a loop. It renders
+// on the server, in the default language (no person is known yet), so the
+// action is in the first byte.
 
-function subscribeNever(): () => void {
-  return () => undefined;
-}
+const t = createT(defaultLocale);
 
-function RecoveryPanel({ onBack }: { onBack: () => void }) {
-  const t = useT();
+/** The values arrive from the address bar as they were typed: anything but one string is ignored. */
+type Param = string | string[] | undefined;
+
+const one = (value: Param): string | null => (typeof value === 'string' ? value : null);
+
+export function SignInScreen({ returnTo, error: errorParam }: { returnTo?: Param; error?: Param }) {
+  const error = one(errorParam);
+  const failure = error === null ? null : error === 'no_access' ? t('auth.signIn.noAccess') : t('auth.signIn.failed');
   return (
-    <AuthPanel aria-labelledby="recovery-title">
-      <h1 id="recovery-title" className="mb-2">
-        {t('auth.recovery.title')}
+    <AuthPanel aria-labelledby="sign-in-title">
+      <h1 id="sign-in-title" className="mb-2">
+        {t('auth.signIn.title')}
       </h1>
-      <p className="text-muted">{t('auth.recovery.lede')}</p>
-      <div className="my-3 rounded-control bg-subtle px-3 py-2.5">{t('auth.recovery.body')}</div>
-      <p className="text-muted">{t('auth.recovery.lastAdmin')}</p>
-      <ButtonBar>
-        <Button variant="outline" onClick={onBack}>
-          {t('auth.recovery.back')}
-        </Button>
-      </ButtonBar>
-    </AuthPanel>
-  );
-}
-
-export function SignInScreen() {
-  const t = useT();
-  const router = useRouter();
-  const session = useSession();
-  const signIn = useSignIn();
-  const [recovery, setRecovery] = useState(false);
-  // The server renders "supported"; the browser answers for itself after hydration.
-  const supported = useSyncExternalStore(subscribeNever, isWebAuthnAvailable, () => true);
-
-  useEffect(() => {
-    // Back to the invitation it came from (D-122), else the person's own home.
-    if (session.status === 'signed-in') router.replace(heldInvitation() === null ? homeOf(session.me) : '/invite');
-    if (session.status === 'enrolment') router.replace('/enrol');
-  }, [session.status, session.me, router]);
-
-  if (recovery) return <RecoveryPanel onBack={() => setRecovery(false)} />;
-
-  const failure = signIn.error;
-  let failureText: string | null = null;
-  if (failure instanceof WebAuthnFailure) {
-    failureText = failure.kind === 'unsupported' ? t('auth.signIn.unsupported') : t('auth.signIn.cancelled');
-  } else if (problemStatus(failure) === 401) {
-    failureText = t('auth.signIn.refused');
-  }
-
-  // The way back to the public page, where every Sign in starts. A plain link,
-  // as the one under the panel is (AuthFrame): with the app on its own host the
-  // public page is on another, so the router must not fetch it ahead of the click.
-  const back = `← ${t('common.back')}`;
-  return (
-    <>
-      <a href={PUBLIC_HOME} className="mb-3 inline-block font-semibold underline">
-        {back}
+      <p className="mb-5 text-muted">{t('auth.signIn.lede')}</p>
+      {failure === null ? null : (
+        <p role="alert" className="mb-4 text-meta text-negative" data-sign-in-error={error}>
+          {failure}
+        </p>
+      )}
+      {/* A plain link: the API answers it with a redirect to Entra ID, which the router must not fetch ahead. */}
+      <a href={entraSignInHref(one(returnTo))} className={cn(buttonVariants({ variant: 'primary' }), 'w-full no-underline')}>
+        {t('auth.signIn.button')}
       </a>
-      <AuthPanel aria-labelledby="sign-in-title" aria-busy={signIn.isPending}>
-        <h1 id="sign-in-title" className="mb-2">
-          {t('auth.signIn.title')}
-        </h1>
-        <p className="mb-5 text-muted">{t('auth.signIn.lede')}</p>
-        {supported ? (
-          <Button className="w-full" disabled={signIn.isPending} onClick={() => signIn.mutate()}>
-            {signIn.isPending ? t('auth.signIn.waiting') : t('auth.signIn.button')}
-          </Button>
-        ) : (
-          <p role="alert" className="text-meta text-negative">
-            {t('auth.signIn.unsupported')}
-          </p>
-        )}
-        {signIn.isPending ? <StatusLine>{t('auth.signIn.waitingHint')}</StatusLine> : null}
-        {failureText !== null ? (
-          <p role="alert" className="mt-2.5 text-meta text-negative">
-            {failureText}
-          </p>
-        ) : failure !== null && failure !== undefined ? (
-          <ProblemAlert error={failure} />
-        ) : null}
-        <div className="mt-5 grid gap-2 border-t border-line pt-4 text-meta">
-          <button type="button" className="text-left font-semibold underline" onClick={() => router.push('/enrol')}>
-            {t('auth.signIn.firstTime')}
-          </button>
-          <button type="button" className="text-left font-semibold underline" onClick={() => router.push('/add-device')}>
-            {t('auth.signIn.addDevice')}
-          </button>
-          <button type="button" className="text-left font-semibold underline" onClick={() => setRecovery(true)}>
-            {t('auth.signIn.lostPasskeys')}
-          </button>
-        </div>
-      </AuthPanel>
-    </>
+    </AuthPanel>
   );
 }

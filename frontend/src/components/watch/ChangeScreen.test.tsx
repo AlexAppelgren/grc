@@ -7,7 +7,6 @@ import { createT } from '@/shared/i18n';
 import { LocaleProvider } from '@/shared/i18n/LocaleProvider';
 import { PermissionsProvider } from '@/shared/navigation/require-permission';
 import { installAdapter, queryWrapper, resetApiForTests, type Answer, type Sent } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 import { defaultFormatContext } from '@/shared/utils/format';
 import { session } from '@/shared/testing/fixtures';
 
@@ -293,7 +292,6 @@ describe('the obligations affected', () => {
 
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   /** The session read answers a signed-in reader, every write answers `answer`; what is returned is the writes alone. */
@@ -421,7 +419,6 @@ describe('the obligations affected', () => {
 describe('the change screen', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('reads the change and lays out the card’s panels', async () => {

@@ -1,0 +1,86 @@
+# Provider claims this deployment relies on
+
+Every outside-world fact the Dockerfiles, the Terraform, the agents and the workflows rely
+on, with where it was checked. The checks were made on 2026-12-14 and 2026-12-15, from the
+provider's own documentation, registry or package source, and not from memory. A claim
+marked *inferred* is a reading of the documentation that no page states outright. It
+names what would prove it.
+
+## Images
+
+| Claim | Source |
+|---|---|
+| .NET 11 images exist: SDK `11.0.101-resolute`, runtime `aspnet:11.0.1-resolute-chiseled-extra`. They are pinned by digest (`sha256:6a14ece7…` and `sha256:d593c0a9…`) | https://mcr.microsoft.com/v2/dotnet/sdk/tags/list, https://mcr.microsoft.com/v2/dotnet/aspnet/tags/list and the manifests of those tags (registry API) |
+| Chiseled images have no shell or package manager and run as the non-root `app` user (`APP_UID` 1654). The `-extra` variant adds ICU and tzdata, needed because the app sets `InvariantGlobalization=false` | https://github.com/dotnet/dotnet-docker/blob/main/documentation/ubuntu-chiseled.md; confirmed with `docker inspect` on the built image (User `app`, `ASPNETCORE_HTTP_PORTS=8080`) |
+| `clamav/clamav:1.5.5` is a current tag | https://hub.docker.com/v2/repositories/clamav/clamav/tags |
+
+## Cloud Run
+
+| Claim | Source |
+|---|---|
+| A service's ingress container must listen for HTTP on its port; a service takes no raw TCP. ClamAV's TCP port 3310 is therefore served by a sidecar on localhost, not by a separate service | https://docs.cloud.google.com/run/docs/container-contract |
+| Direct VPC egress sends `ALL_TRAFFIC` or `PRIVATE_RANGES_ONLY` through the VPC. Only `ALL_TRAFFIC` keeps internet-bound traffic on the VPC, where the proxy and the absence of NAT apply. Direct VPC *ingress* exists only for worker pools | https://docs.cloud.google.com/run/docs/configuring/vpc-direct-vpc |
+| Multi-container services (sidecars): containers are named with `--container`, and the `--image` after it belongs to that container | https://docs.cloud.google.com/run/docs/deploying#sidecars, https://docs.cloud.google.com/sdk/gcloud/reference/run/deploy |
+| `roles/run.developer` holds `run.jobs.run`, `run.jobs.update`, `run.executions.get` and `run.services.update`. A deployer also needs `iam.serviceAccounts.actAs` on the service identity (Service Account User) | https://docs.cloud.google.com/run/docs/reference/iam/roles |
+
+## Network and egress
+
+| Claim | Source |
+|---|---|
+| Secure Web Proxy in explicit mode: clients name it as their HTTPS proxy and policies match hosts with `inUrlList(host(), …)` and source ranges with `inIpRange(source.ip, …)` | https://docs.cloud.google.com/secure-web-proxy/docs/overview, https://docs.cloud.google.com/secure-web-proxy/docs/deployment-modes, https://docs.cloud.google.com/secure-web-proxy/docs/cel-matcher-language-reference, https://docs.cloud.google.com/secure-web-proxy/docs/url-list-syntax-reference |
+| Provisioning the proxy creates its own Cloud NAT (`swg-autogen-nat`) that only the proxy uses | https://docs.cloud.google.com/secure-web-proxy/docs/quickstart, https://docs.cloud.google.com/secure-web-proxy/docs/use-cloud-nat-for-swp |
+| Secure Web Proxy serves Cloud Run egress | https://docs.cloud.google.com/secure-web-proxy/docs/cloud-run-and-serverless |
+| Why the proxy and not Cloud NGFW FQDN rules. With only a PSC interface, an agent's traffic enters the VPC, which by default gives it no path to the internet; Google recommends a proxy inside the VPC. One proxy then serves the agents and the services | https://docs.cloud.google.com/gemini/platform/scale/runtime/private-service-connect-interface, https://codelabs.developers.google.com/agent-engine-psc-interface-swp |
+| Private Google Access does not serve endpoints ending in `rep.googleapis.com`. The EU Gemini endpoint therefore goes through the proxy, and every other Google API the app uses goes direct (`NO_PROXY`) | https://docs.cloud.google.com/vpc/docs/private-google-access, https://docs.cloud.google.com/vpc/docs/access-regional-google-apis-endpoints, https://docs.cloud.google.com/vpc/docs/regional-service-endpoints |
+
+## Cloud SQL
+
+| Claim | Source |
+|---|---|
+| IAM database authentication: the `cloudsql.iam_authentication` flag; IAM logins need SSL; a service account's database user is its email without `.gserviceaccount.com`, at most 63 characters | https://docs.cloud.google.com/sql/docs/postgres/iam-authentication |
+| An IAM database user gets no database privileges by default; they are granted with SQL. That is why `db/roles.sql` grants `cw_app` | https://docs.cloud.google.com/sql/docs/postgres/add-manage-iam-users |
+| `postgres` and users created through the API are in `cloudsqlsuperuser` (CREATEROLE, CREATEDB, not SUPERUSER); users created with SQL are not | https://docs.cloud.google.com/sql/docs/postgres/users |
+| *Inferred:* `cloudsqlsuperuser` can run `ALTER SCHEMA public OWNER TO cw_migrator` and `CREATE EXTENSION vector, citext, pg_trgm`. Proven on a local emulation (a non-superuser role with the same attributes) but not on Cloud SQL itself | The first run of `db/roles.sql` on the instance proves or refutes it |
+
+## Vertex AI, Gemini and Agent Runtime
+
+| Claim | Source |
+|---|---|
+| Agent Runtime (formerly Agent Engine) is offered in europe-west1, -west2, -west3, -west4, -west6, -west8 and europe-southwest1, and not in europe-north1 or -north2. Hence `agent_region` | https://docs.cloud.google.com/gemini/platform/resources/agent-locations |
+| The EU multi-region endpoint `aiplatform.eu.rep.googleapis.com` serves Gemini with processing in the EU | https://docs.cloud.google.com/vertex-ai/generative-ai/docs/learn/multi-region-endpoints, https://docs.cloud.google.com/vertex-ai/generative-ai/docs/learn/data-residency, https://docs.cloud.google.com/vertex-ai/generative-ai/docs/learn/locations |
+| `gemini-3.1-pro` (model ID `gemini-3.1-pro-preview`) is available on the global endpoint only, so it has no EU residency. Terraform's default model is therefore `gemini-2.5-pro` | https://docs.cloud.google.com/vertex-ai/generative-ai/docs/models/gemini/3-1-pro |
+| google-genai maps `location="eu"` to `https://aiplatform.eu.rep.googleapis.com/` | Package source, google-genai 2.34.0 (`_api_client.py`), installed from PyPI |
+| ADK `Gemini(model=…, client_kwargs={…})` passes `client_kwargs` to `google.genai.Client` | Package source, google-adk 2.16.1, `google/adk/models/google_llm.py` |
+| Deploy: `vertexai.Client(project, location).agent_engines.create(agent=AdkApp(agent=…), config={…})`. The config keys used are `service_account`, `psc_interface_config` (`network_attachment`, `dns_peering_configs[{domain, target_project, target_network}]`), `env_vars`, `requirements`, `extra_packages`, `staging_bucket`, `display_name`, `description`, `labels` | https://docs.cloud.google.com/gemini/platform/scale/runtime/deploy-an-agent; `vertexai._genai.types.AgentEngineConfig` in google-cloud-aiplatform 2.12.0 |
+| `AdkApp(session_service_builder=…)` replaces the default (managed Vertex AI sessions when deployed). `async_stream_query(message, user_id, session_id=None, session_events=…)` creates a session when none is given | Package source, google-cloud-aiplatform 2.12.0, `vertexai/agent_engines/templates/adk.py` |
+| Telemetry is controlled by the `GOOGLE_CLOUD_AGENT_ENGINE_ENABLE_TELEMETRY` environment variable; the `enable_tracing` argument is deprecated | Deprecation warning raised by google-cloud-aiplatform 2.12.0 `AdkApp` |
+| Using an agent: the REST `:query` and `:streamQuery` methods with `class_method`, such as `async_stream_query`. `aiplatform.reasoningEngines.query` is in `roles/aiplatform.user` and `roles/aiplatform.viewer` | https://docs.cloud.google.com/gemini/platform/scale/runtime/use-an-adk-agent, https://docs.cloud.google.com/gemini/platform/scale/runtime/manage-agent-access, https://docs.cloud.google.com/gemini/platform/reference/rest/v1/projects.locations.reasoningEngines |
+| An agent can run as its own service account (`service_account`) | https://docs.cloud.google.com/gemini/platform/scale/runtime/manage-agent-access |
+| PSC interface: the Vertex AI service agent needs Compute Network Admin, or a custom role with `compute.networkAttachments.get`/`update` and `compute.regionOperations.get`. The attachment's subnet is at least /28 | https://docs.cloud.google.com/gemini/platform/scale/runtime/private-service-connect-interface |
+| DNS peering: each `domain` ends with a dot, and the Vertex AI service agent needs `roles/dns.peer` on the project that holds the zone | https://docs.cloud.google.com/vertex-ai/docs/reference/rest/v1/PscInterfaceConfig and its `DnsPeeringConfig` |
+| CMEK on a deployed agent is supported only on single-region endpoints | https://docs.cloud.google.com/vertex-ai/generative-ai/docs/agent-engine/deploy |
+| *Inferred:* the agent's runtime issues Google ID tokens for its service account through the metadata server. If it does not, `cw_agents.api.google_id_token` falls back to the IAM Credentials `generateIdToken` for the agent's own account | The first deployed run shows which path it took |
+
+## Entra ID
+
+See `ENTRA.md`, section "Sources": federated credentials (issuer
+`https://accounts.google.com`, subject = the service account's unique ID, audience
+`api://AzureADTokenExchange`), app roles, assignment, authentication context (`acrs`,
+`c1` to `c99`), optional claims (`auth_time`, `acrs`, `email`), exposing an API, and
+redirect URI rules.
+
+## Toolchain and versions
+
+| Claim | Source |
+|---|---|
+| Terraform 1.17.3 (SHA256-checked download); providers `google` and `google-beta` 8.12.0 | https://releases.hashicorp.com/terraform/1.17.3/, https://registry.terraform.io/v1/providers/hashicorp/google/versions, https://registry.terraform.io/v1/providers/hashicorp/google-beta/versions |
+| PyPI pins: google-cloud-aiplatform 2.12.0, google-adk 2.16.1, google-genai 2.34.0, google-auth 2.63.6, httpx 0.29.0, pypdf 7.4.0 | https://pypi.org/pypi/&lt;name&gt;/json for each package |
+| GitHub Actions commit SHAs: actions/setup-dotnet v6.1.0, hashicorp/setup-terraform v4.0.1, google-github-actions/auth v3.0.0, google-github-actions/setup-gcloud v3.0.1, actions/setup-python v7.1.0. actions/checkout v7.0.1 is as pinned in ci.yml | `git ls-remote https://github.com/<repo>.git refs/tags/<tag>` |
+| Workload identity federation from GitHub: issuer `https://token.actions.githubusercontent.com/`, `google.subject=assertion.sub`, an attribute condition is mandatory. Name-based claims such as `repository` can be re-registered after a deletion, while the numeric `repository_id` cannot, so the condition and the binding use the ID. GitHub's token carries `environment` when the job uses one | https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines, https://docs.github.com/en/actions/reference/security/oidc |
+
+## Cloud SQL server certificate (checked 2026-12-15)
+
+- Per-instance CA: "verifying the CA also verifies the server identity since each instance has a unique CA", and DNS name verification is possible "only for instances that are configured with Private Service Connect". Hence `VerifyCA`. https://docs.cloud.google.com/sql/docs/postgres/configure-ssl-instance
+- The SAN field "contains the hostname (DNS name of the instance) only for instances enabled with Private Service Connect"; rotation is user-initiated, and before it the downloaded `server-ca.pem` holds "both the current and the new server certificates". https://docs.cloud.google.com/sql/docs/postgres/authorize-ssl
+- IAM database authentication "can only be performed over an SSL connection". https://docs.cloud.google.com/sql/docs/postgres/iam-authentication
+- `google_sql_ca_certs` exposes `certs[*].cert` (provider hashicorp/google 8.12.0 schema, read with `terraform providers schema -json`).

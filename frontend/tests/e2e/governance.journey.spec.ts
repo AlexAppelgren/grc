@@ -132,7 +132,7 @@ test.describe('governance journeys', () => {
       await expect(event.locator('[data-audit-diff] [data-field="scopes"] [data-after]')).toContainText('tenant:read');
       await expect(event.locator('[data-audit-diff] [data-field="scopes"] [data-before]')).toHaveText('Not set');
       // The passkey marker: this action was completed with a step-up.
-      await expect(event.getByText('Confirmed with a passkey')).toBeVisible();
+      await expect(event.getByText('Confirmed by signing in again')).toBeVisible();
 
       // Filtering to that record leaves the log showing it and nothing else.
       await event.locator('[data-only-record]').click();
@@ -496,12 +496,12 @@ test.describe('governance journeys', () => {
       // The asker is never offered the decision: the approval is someone else's.
       await expect(panel(askerPage)).toHaveAttribute('data-tenant-reach', 'pending');
       await expect(askerPage.locator('[data-reach-pending="mine"]')).toBeVisible();
-      await expect(askerPage.getByRole('button', { name: 'Approve with passkey' })).toHaveCount(0);
+      await expect(askerPage.getByRole('button', { name: 'Approve and confirm' })).toHaveCount(0);
 
       // The second member approves with their passkey, and reach is on.
       await page.goto('/admin/security');
       await expect(page.locator('[data-reach-pending="other"]')).toContainText('Magnus Öberg asked to switch this on');
-      await page.getByRole('button', { name: 'Approve with passkey' }).click();
+      await page.getByRole('button', { name: 'Approve and confirm' }).click();
       await confirmWithPasskey(page, page.getByText('Approved. Entries whose own reach is on read our register decisions from their next call.'));
       await expect(panel(page)).toHaveAttribute('data-tenant-reach', 'on');
       await expect(panel(page)).toContainText('switched on by Erik Holm');

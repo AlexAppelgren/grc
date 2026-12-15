@@ -2,7 +2,6 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { installAdapter, resetApiForTests, type Answer, type Sent } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 import { renderWith } from '@/shared/testing/render';
 
 import { ObligationLinksPanel } from './ObligationLinksPanel';
@@ -46,7 +45,6 @@ function renderPanel(permissions: string[]) {
 describe('ObligationLinksPanel', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('lists each link with its kind label and reference, opens only a web address, and offers a reader no control', async () => {

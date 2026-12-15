@@ -5,22 +5,23 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
 
+import { useFeedbackButton } from '@/components/feedback/FeedbackDialog';
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/components/ui/sidebar';
 import { BellIcon, showsAccountLink, UnreadCount, useUnreadCount, withUnread } from '@/features/collab/NotificationBell';
 import { isDemoFrame } from '@/features/demo/frame';
-import { useSession, useSetLanguage, useSignOut, useSwitchContext } from '@/features/identity/hooks';
+import { useSession, useSetLanguage, useSignOut } from '@/features/identity/hooks';
 import type { Me } from '@/features/identity/types';
 import { useLanguages } from '@/features/tenant-admin/hooks';
 import type { LanguageRef } from '@/features/tenant-admin/types';
 import { isLocale } from '@/shared/i18n';
 import { useLocale, useT } from '@/shared/i18n/LocaleProvider';
-import { leaveForPublicPage } from '@/shared/navigation/leave';
-import { ACCOUNT_PARENT, childDestinations, homeOf } from '@/shared/navigation/registry';
+import { ACCOUNT_PARENT, childDestinations } from '@/shared/navigation/registry';
+import { SIGN_IN } from '@/shared/navigation/sign-in';
 
-// The signed-in person as one quiet row in the rail's footer: name, then
-// organisation and roles, and a menu for my passkeys, my sessions, where to
-// work (for a person who holds a bank and the console, D-122), the interface
-// language and sign out, with Notifications first and the unread
+// The signed-in person as one quiet row in the rail's footer: name, then the
+// organisation, and a menu for my sessions and my feedback, Send feedback (the
+// one global action, SEB edition), the interface language and sign out, with
+// Notifications first and the unread
 // dot on the row's icon (NotificationBell.tsx). No avatar, no bordered card (the "who"
 // panel it replaces). The prototype's "Switch user" never ships
 // (design/README.md). Below 1024 px the More sheet lays the same account out
@@ -33,15 +34,9 @@ import { ACCOUNT_PARENT, childDestinations, homeOf } from '@/shared/navigation/r
 const MENU_ITEM =
   'flex w-full cursor-pointer items-center rounded-md px-2 py-1.5 text-body text-sidebar-foreground no-underline outline-hidden data-[highlighted]:bg-sidebar-accent data-[disabled]:opacity-45';
 
-export function secondLine(organisation: string | null, roles: string, t: ReturnType<typeof useT>): string {
-  if (organisation !== null && roles.length > 0) return t('shell.orgRoles', { organisation, roles });
-  return organisation ?? roles;
-}
-
-/** The line under the name. Platform staff have no organisation and hold platform roles (Library editor). */
-export function accountLine(me: Me, t: ReturnType<typeof useT>): string {
-  const roles = [...me.roles, ...me.platformRoles].map((role) => role.label).join(', ');
-  return secondLine(me.tenant?.name ?? null, roles, t);
+/** The line under the name: the organisation. Roles come from Entra ID app roles and are not shown. */
+export function accountLine(me: Me): string {
+  return me.organisation?.name ?? '';
 }
 
 /**
@@ -50,7 +45,12 @@ export function accountLine(me: Me, t: ReturnType<typeof useT>): string {
  * ("Svenska"); only those the interface has a catalog for are offered, the
  * rest are content languages (I18N-01). Choosing the language in use saves nothing.
  */
-export function useInterfaceLanguages(): { options: LanguageRef[]; choose: (key: string) => void; pending: boolean; failed: boolean } {
+export function useInterfaceLanguages(): {
+  options: LanguageRef[];
+  choose: (key: string) => void;
+  pending: boolean;
+  failed: boolean;
+} {
   const { me } = useSession();
   const languages = useLanguages(me !== null);
   const setLanguage = useSetLanguage();
@@ -64,39 +64,18 @@ export function useInterfaceLanguages(): { options: LanguageRef[]; choose: (key:
   };
 }
 
-/** The radio value of the platform console; a bank's is its id, a UUID, which never reads this. */
-const CONSOLE_CONTEXT = 'console';
-
 /**
- * Where a person can work and the switch between them (D-122), shared by the
- * rail's menu and the More sheet. Offered only to someone who holds more than
- * one place; a bank reads its own name, the console the catalog's. Choosing
- * another place runs the passkey step-up (the api client opens the prompt on
- * the route's 403 step_up_required and retries), then loads that place's home.
+ * Signs out, then loads the sign-in screen whatever the server answered, so
+ * nothing the page held stays in memory. The rail's menu and the More sheet
+ * share it. In the public page's demo there is no session to end, so it starts
+ * the demo over at Today instead of framing the sign-in screen in itself.
  */
-export function useContextSwitch(): { options: { value: string; label: string }[]; current: string; choose: (value: string) => void; pending: boolean } {
-  const t = useT();
-  const { me } = useSession();
-  const switchContext = useSwitchContext((tenantId) => window.location.assign(homeOf({ tenant: tenantId === null ? null : { id: tenantId } })));
-  const contexts = me?.contexts ?? [];
-  const current = contexts.find((row) => row.current)?.tenantId ?? CONSOLE_CONTEXT;
-  return {
-    options: contexts.length > 1 ? contexts.map((row) => ({ value: row.tenantId ?? CONSOLE_CONTEXT, label: row.tenantName ?? t('shell.console') })) : [],
-    current,
-    choose: (value) => {
-      if (value !== current) switchContext.mutate(value === CONSOLE_CONTEXT ? null : value);
-    },
-    pending: switchContext.isPending,
-  };
-}
-
-/**
- * Signs out, then leaves for the public page whatever the server answered. The rail's menu and the More sheet share it.
- * In the public page's demo there is no session to end, so it starts the demo over at Today instead of framing the page in itself.
- */
-export function useSignOutToPublicPage(): { pending: boolean; signOut: () => void } {
+export function useSignOutToSignIn(): {
+  pending: boolean;
+  signOut: () => void;
+} {
   const router = useRouter();
-  const signOut = useSignOut(() => (isDemoFrame() ? router.replace('/') : leaveForPublicPage()));
+  const signOut = useSignOut(() => (isDemoFrame() ? router.replace('/') : window.location.replace(SIGN_IN)));
   return { pending: signOut.isPending, signOut: () => signOut.mutate() };
 }
 
@@ -105,10 +84,9 @@ export function AccountMenu() {
   const locale = useLocale();
   const { me } = useSession();
   const { isCompact } = useSidebar();
-  const { pending, signOut } = useSignOutToPublicPage();
+  const { pending, signOut } = useSignOutToSignIn();
   const languages = useInterfaceLanguages();
-  const contexts = useContextSwitch();
-  const contextLabel = useId();
+  const { openFeedback } = useFeedbackButton();
   const languageLabel = useId();
   const languageError = useId();
   const unread = useUnreadCount();
@@ -126,7 +104,7 @@ export function AccountMenu() {
   // The session gate renders the shell only for a signed-in person.
   if (me === null) return null;
 
-  const detail = accountLine(me, t);
+  const detail = accountLine(me);
   const links = childDestinations(ACCOUNT_PARENT, me.permissions).filter((d) => showsAccountLink(d.id, me));
 
   return (
@@ -134,7 +112,13 @@ export function AccountMenu() {
       <SidebarMenuItem>
         <DropdownMenu.Root open={open} onOpenChange={setOpen}>
           <DropdownMenu.Trigger asChild>
-            <SidebarMenuButton size="lg" tooltip={me.user.name} aria-label={t('shell.accountFor', { name: withUnread(me.user.name, unread, t) })}>
+            <SidebarMenuButton
+              size="lg"
+              tooltip={me.user.name}
+              aria-label={t('shell.accountFor', {
+                name: withUnread(me.user.name, unread, t),
+              })}
+            >
               <BellIcon id="account" count={unread} ring="sidebar" />
               <span className="grid min-w-0 flex-1 leading-tight">
                 <span className="truncate">{me.user.name}</span>
@@ -174,27 +158,14 @@ export function AccountMenu() {
               </DropdownMenu.Item>
             ))}
             <DropdownMenu.Separator className="mx-1 my-1 h-px bg-sidebar-border" />
-            {contexts.options.length > 1 ? (
+            {openFeedback === null ? null : (
               <>
-                <DropdownMenu.Label id={contextLabel} className="px-2 py-1.5 text-meta text-sidebar-muted-foreground">
-                  {t('shell.workIn')}
-                </DropdownMenu.Label>
-                <DropdownMenu.RadioGroup aria-labelledby={contextLabel} value={contexts.current} onValueChange={contexts.choose}>
-                  {contexts.options.map((row) => (
-                    // Closes on a choice: the passkey prompt opens next.
-                    <DropdownMenu.RadioItem key={row.value} value={row.value} disabled={contexts.pending} className={`${MENU_ITEM} justify-between gap-2`}>
-                      {row.label}
-                      <DropdownMenu.ItemIndicator>
-                        <svg viewBox="0 0 24 24" aria-hidden="true" className="size-4 fill-current">
-                          <circle cx="12" cy="12" r="4" />
-                        </svg>
-                      </DropdownMenu.ItemIndicator>
-                    </DropdownMenu.RadioItem>
-                  ))}
-                </DropdownMenu.RadioGroup>
+                <DropdownMenu.Item className={MENU_ITEM} onSelect={openFeedback} data-send-feedback="">
+                  {t('feedback.send')}
+                </DropdownMenu.Item>
                 <DropdownMenu.Separator className="mx-1 my-1 h-px bg-sidebar-border" />
               </>
-            ) : null}
+            )}
             {languages.options.length > 1 ? (
               <>
                 <DropdownMenu.Label id={languageLabel} className="px-2 py-1.5 text-meta text-sidebar-muted-foreground">

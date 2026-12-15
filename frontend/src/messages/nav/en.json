@@ -15,7 +15,6 @@
   "nav.console.changeFacts": "Change facts",
   "nav.console.agentKeys": "Agent keys",
   "nav.console.evaluation": "Evaluation",
-  "nav.console.tenants": "Tenants",
   "nav.admin.organisation": "Organisation",
   "nav.admin.licences": "Licences",
   "nav.admin.members": "Members",
@@ -23,7 +22,6 @@
   "nav.admin.apiKeys": "API keys",
   "nav.admin.securityLog": "Security log",
   "nav.admin.auditLog": "Audit log",
-  "nav.me.passkeys": "My passkeys",
   "nav.me.sessions": "My sessions",
   "nav.me.calendarFeeds": "My calendar feeds",
   "shell.skipToContent": "Skip to content",
@@ -33,13 +31,13 @@
   "shell.account": "Account",
   "shell.loading": "Loading your session…",
   "shell.accountFor": "{name}, account menu",
-  "shell.orgRoles": "{organisation} · {roles}",
   "shell.console": "Platform console",
-  "shell.workIn": "Work in",
   "sidebar.collapse": "Minimise menu",
   "sidebar.expand": "Expand menu",
   "nav.admin.vocabularies": "Vocabularies",
   "nav.admin.footprint": "Regulatory scope",
   "nav.notifications": "Notifications",
-  "nav.me.outOfOffice": "Out of office"
+  "nav.me.outOfOffice": "Out of office",
+  "nav.me.feedback": "My feedback",
+  "nav.admin.feedback": "Feedback"
 }

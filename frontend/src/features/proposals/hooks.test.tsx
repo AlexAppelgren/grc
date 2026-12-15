@@ -2,7 +2,6 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { installAdapter, queryWrapper, resetApiForTests } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 
 import {
   approveInTurn,
@@ -25,7 +24,6 @@ import type { RetagRequest } from './types';
 describe('proposals hooks', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('reads the queue for one status', async () => {

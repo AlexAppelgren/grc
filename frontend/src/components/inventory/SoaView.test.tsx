@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { RegisterStatementOfApplicability } from '@/features/register/types';
 import { installAdapter, resetApiForTests, type Sent } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 import { renderWith } from '@/shared/testing/render';
 
 import { SoaView } from './SoaView';
@@ -68,7 +67,7 @@ const statement = {
 
 function serve(answer: RegisterStatementOfApplicability | null): Sent[] {
   return installAdapter((sent) => {
-    if (sent.path === '/api/v1/me') return { status: 200, data: { user: { id: 'me', name: 'Me', locale: 'en' }, tenant: { timezone: 'Europe/Stockholm' }, permissions: ['register.read'], enrolmentPending: false } };
+    if (sent.path === '/api/v1/me') return { status: 200, data: { user: { id: 'me', name: 'Me', locale: 'en' }, organisation: { timezone: 'Europe/Stockholm' }, permissions: ['register.read'] } };
     if (sent.path === '/api/v1/obligations/ob-std/statement-of-applicability') {
       return answer === null ? { status: 500, data: { code: 'internal_error', detail: '' } } : { status: 200, data: answer };
     }
@@ -89,7 +88,6 @@ function unitRow(reference: string): HTMLElement {
 describe('SoaView', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('asks for the statement of the one entity', async () => {

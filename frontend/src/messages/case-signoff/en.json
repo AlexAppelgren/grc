@@ -14,7 +14,7 @@
   "caseSignoff.approve": "Sign off and close",
   "caseSignoff.sendBack": "Send back",
   "caseSignoff.fourEyes": "You asked for this sign-off, so you can't give it. A second person has to sign off.",
-  "caseSignoff.stepUpCancelled": "The case was not signed off. Sign off and close needs your passkey.",
+  "caseSignoff.stepUpCancelled": "The case was not signed off. Sign off and close needs you to sign in again.",
   "caseSignoff.sendBackTitle": "Send back for more work?",
   "caseSignoff.sendBackBody": "The case goes back to implementing and its actions can be changed again. {name} can ask for sign-off again when it is ready.",
   "caseSignoff.sendBackNote": "What needs to change",

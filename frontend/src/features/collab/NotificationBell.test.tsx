@@ -46,14 +46,11 @@ const t = createT('en');
 function me(unreadNotifications: number | null): Me {
   return {
     user: { id: 'u1', email: 'sara@example.test', name: 'Sara Lindqvist', locale: 'en' },
-    tenant: { id: 't1', name: 'Example Bank AB', slug: 'example', timezone: 'Europe/Stockholm' },
-    roles: [{ key: 'officer', kind: null, label: 'Compliance officer' }],
+    organisation: { id: 't1', name: 'Example Bank AB', timezone: 'Europe/Stockholm' },
+    roles: ['officer'],
     permissions: ['watch.read', 'library.read'],
     platformRoles: [],
-    contexts: [],
     headOf: [],
-    enrolmentPending: false,
-    passkeyCount: 1,
     stepUpValidUntil: null,
     counts: unreadNotifications === null ? null : { triage: 0, proposals: 0, assignedToMe: 0, unreadNotifications, signoffs: 0, riskAcceptances: 0, supportAccessRequests: 0, tenantReachRequests: 0 },
     lastVisitAt: null,
@@ -78,9 +75,10 @@ afterEach(() => {
 });
 
 function renderShell(unread: number | null, platform = false) {
-  session.me = platform ? { ...me(unread), tenant: null, permissions: ['proposals.review'] } : me(unread);
+  const shown = platform ? { ...me(unread), roles: [], platformRoles: ['library_editor'], permissions: ['proposals.review'] } : me(unread);
+  session.me = shown;
   return render(
-    <PermissionsProvider permissions={session.me.permissions}>
+    <PermissionsProvider permissions={shown.permissions}>
       <AppShell surface={platform ? 'console' : 'tenant'}>
         <h1>{'Page'}</h1>
       </AppShell>
@@ -160,12 +158,12 @@ describe('the bell in the shell', () => {
     expect(first?.querySelector('[data-unread-count]')).toHaveTextContent('2');
   });
 
-  it('offers platform staff, who belong to no bank, no Notifications row and no dot', () => {
+  it('offers a library team member who holds no organisation role no Notifications row and no dot', () => {
     renderShell(null, true);
     fireEvent.click(within(tabBar()).getByRole('button', { name: 'More' }));
     const account = within(screen.getByRole('dialog', { name: 'More' })).getByRole('group', { name: 'Account' });
     expect(within(account).queryByRole('link', { name: /Notifications/ })).toBeNull();
-    expect(within(account).getByRole('link', { name: 'My passkeys' })).toBeInTheDocument();
+    expect(within(account).getByRole('link', { name: 'My sessions' })).toBeInTheDocument();
     expect(document.querySelector('[data-unread-dot]')).toBeNull();
   });
 });

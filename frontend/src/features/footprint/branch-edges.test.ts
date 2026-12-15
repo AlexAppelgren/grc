@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { nearMatches } from '@/features/vocabularies/vocabulary-presentation';
 import { installAdapter, resetApiForTests } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 
 import * as footprint from './api';
 import { pendingAdditions, toggleTerm } from './footprint-presentation';
@@ -16,7 +15,6 @@ const request = { id: 'r1', status: 'rejected', requestedAt: '2026-09-18T12:00:0
 describe('footprint edges', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('sends If-Match on a rejection and a withdrawal when the version is known', async () => {

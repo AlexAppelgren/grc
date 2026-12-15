@@ -30,11 +30,11 @@
   "problem.generic": "Något gick fel. Försök igen.",
   "problem.network": "Servern kunde inte nås. Kontrollera anslutningen och försök igen.",
   "problem.stepUpCancelled": "Åtgärden bekräftades inte, så inget ändrades.",
-  "stepUp.title": "Bekräfta med din nyckel",
-  "stepUp.body": "Den här åtgärden kräver en färsk bekräftelse från dig. Din enhet ber om fingeravtryck, ansikte eller PIN.",
-  "stepUp.waiting": "Väntar på din nyckel…",
+  "stepUp.title": "Bekräfta att det är du",
+  "stepUp.body": "Den här åtgärden kräver en färsk bekräftelse från dig. Logga in igen med Entra ID i fönstret som öppnas; den här sidan behåller det du höll på med.",
+  "stepUp.waiting": "Väntar på att du loggar in i det andra fönstret…",
   "stepUp.refused": "Bekräftelsen gick inte igenom. Försök igen eller avbryt.",
-  "stepUp.use": "Använd nyckel",
+  "stepUp.use": "Logga in med Entra ID",
   "pill.guidance": "Vägledning",
   "pill.guidanceComplyOrExplain": "Vägledning, följ eller förklara",
   "pill.binding": "Bindande",
@@ -62,5 +62,8 @@
   "common.rename": "Byt namn",
   "common.retire": "Avveckla",
   "common.revoke": "Återkalla",
-  "common.showMore": "Visa fler"
+  "common.showMore": "Visa fler",
+  "stepUp.blocked": "Webbläsaren blockerade inloggningsfönstret. Tillåt popup-fönster för den här webbplatsen och försök igen.",
+  "stepUp.done.title": "Bekräftelsen är mottagen",
+  "stepUp.done.body": "Du kan stänga det här fönstret och gå tillbaka till det du höll på med."
 }

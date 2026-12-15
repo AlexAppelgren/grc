@@ -18,6 +18,8 @@ public sealed record Settings
     public required string MigratorDatabaseUrl { get; init; }
     /// <summary>Cloud SQL IAM database authentication: the password is a short-lived Google token.</summary>
     public bool DbIamAuth { get; init; }
+    /// <summary>The database server's CA certificates as PEM. Set, the connection is verified against them.</summary>
+    public string DbServerCa { get; init; } = "";
 
     /// <summary>The address people open, for example https://compliance.seb.internal. The API sits under /api on it (ADR 0068).</summary>
     public required string AppBaseUrl { get; init; }
@@ -85,6 +87,7 @@ public sealed record Settings
             DatabaseUrl = Str("DATABASE_URL", "postgres://cw_app:cw-app-dev-only@localhost:5432/compliance_watch"),
             MigratorDatabaseUrl = Str("MIGRATOR_DATABASE_URL", "postgres://cw_migrator:cw-migrator-dev-only@localhost:5432/compliance_watch"),
             DbIamAuth = Bool("DB_IAM_AUTH"),
+            DbServerCa = Str("DB_SERVER_CA"),
             AppBaseUrl = Str("APP_BASE_URL", "http://localhost:3000").TrimEnd('/'),
             EntraTenantId = Str("ENTRA_TENANT_ID"),
             EntraClientId = Str("ENTRA_CLIENT_ID"),
@@ -135,6 +138,8 @@ public sealed record Settings
             throw new InvalidOperationException("ENTRA_TENANT_ID and ENTRA_CLIENT_ID are required in production");
         if (!EntraFederatedCredential && EntraClientSecret.Length == 0)
             throw new InvalidOperationException("Set ENTRA_FEDERATED_CREDENTIAL or ENTRA_CLIENT_SECRET in production");
+        if (DbServerCa.Length == 0)
+            throw new InvalidOperationException("DB_SERVER_CA is required in production, so the database's certificate is verified");
         if (MachineAudience.Length == 0)
             throw new InvalidOperationException("MACHINE_AUDIENCE is required in production");
         if (DataProtectionKmsKey.Length == 0)

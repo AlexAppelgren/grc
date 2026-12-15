@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { installAdapter, resetApiForTests } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 
 import * as watch from './api';
 
@@ -12,7 +11,6 @@ import * as watch from './api';
 describe('watch api', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('reads the feed with its filters, repeating termId rather than sending an array', async () => {

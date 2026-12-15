@@ -67,7 +67,7 @@
   "gaps.way.acceptRisk": "Accept the risk",
   "gaps.way.startRemediation": "Start remediation",
   "gaps.way.close": "Close gap",
-  "gaps.way.approve": "Approve with passkey",
+  "gaps.way.approve": "Approve and confirm",
   "gaps.way.reopen": "Reopen",
   "gaps.done.saved": "Gap saved.",
   "gaps.done.remediating": "Remediation started.",
@@ -93,7 +93,7 @@
   "gaps.problem.movedOn": "This gap has moved on: it is no longer waiting for approval.",
   "gaps.problem.pending": "Someone has already asked to accept this risk.",
   "gaps.problem.notApprover": "Only someone who may accept risk can approve this.",
-  "gaps.problem.stepUp": "Confirm with your passkey to approve. The confirmation was cancelled or timed out.",
+  "gaps.problem.stepUp": "Confirm by signing in again to approve. The confirmation was cancelled or timed out.",
   "gaps.problem.doesNotApply": "The obligation does not apply here, so no gap can be recorded on it.",
   "gaps.reload": "Reload"
 }

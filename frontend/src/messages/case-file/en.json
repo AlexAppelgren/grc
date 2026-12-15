@@ -10,5 +10,5 @@
   "caseFile.download": "Download the case file",
   "caseFile.exportFailed": "The file could not be prepared. Try again.",
   "caseFile.exportExpired": "The file is no longer kept. Export it again.",
-  "caseFile.stepUpCancelled": "Nothing was exported. Export needs your passkey."
+  "caseFile.stepUpCancelled": "Nothing was exported. Export needs you to sign in again."
 }

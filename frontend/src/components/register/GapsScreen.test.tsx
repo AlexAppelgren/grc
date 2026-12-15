@@ -278,7 +278,7 @@ describe('the way out', () => {
     expect(within(panel).getByText('Waiting for approval')).toHaveAttribute('data-pill', 'warning');
     expect(within(panel).getByText('You asked for this, so someone else has to approve it.')).toBeInTheDocument();
     expect(within(panel).getByText('A compensating control covers it')).toBeInTheDocument();
-    expect(within(panel).queryByRole('button', { name: 'Approve with passkey' })).toBeNull();
+    expect(within(panel).queryByRole('button', { name: 'Approve and confirm' })).toBeNull();
   });
 
   it('lets a second person approve, and renders a four-eyes refusal from its code', async () => {
@@ -286,9 +286,9 @@ describe('the way out', () => {
     renderIn(<GapsScreen />, APPROVER);
     await openRecord();
     expect(within(wayOut()).getByText(/^Sara Lindqvist asks to accept the risk, 22 Sept? 2026\.$/)).toBeInTheDocument();
-    fireEvent.click(within(wayOut()).getByRole('button', { name: 'Approve with passkey' }));
+    fireEvent.click(within(wayOut()).getByRole('button', { name: 'Approve and confirm' }));
     const dialog = await screen.findByRole('dialog', { name: 'Accept the risk of "Currency exchange cost is missing from the ex ante view"?' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve with passkey' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve and confirm' }));
     expect(await within(wayOut()).findByText('You asked for this, so someone else has to approve it.')).toHaveAttribute('data-problem-code', 'four_eyes_violation');
     expect(sent.find((s) => s.method === 'post' && s.path.includes('/gaps'))?.path).toBe('/api/v1/gaps/g-1/accept-risk/approve');
   });

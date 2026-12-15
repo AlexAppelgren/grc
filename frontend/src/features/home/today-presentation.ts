@@ -35,7 +35,6 @@ const DECIDE_NOW: readonly { key: keyof MeCounts; message: MessageKey; permissio
   { key: 'triage', message: 'today.decideNow.triage', permission: 'cases.triage', href: '/watch' },
   { key: 'signoffs', message: 'today.decideNow.signoffs', permission: 'cases.signoff', href: '/watch?tab=inProgress' },
   { key: 'riskAcceptances', message: 'today.decideNow.riskAcceptances', permission: 'risk.accept.approve', href: '/gaps' },
-  { key: 'supportAccessRequests', message: 'today.decideNow.supportAccessRequests', permission: 'security.manage', href: '/admin/support-access' },
   { key: 'tenantReachRequests', message: 'today.decideNow.tenantReachRequests', permission: 'security.manage', href: '/admin/security' },
   { key: 'assignedToMe', message: 'today.decideNow.assignedToMe', permission: null, href: '/watch' },
   { key: 'proposals', message: 'today.decideNow.proposals', permission: 'proposals.create', href: null },

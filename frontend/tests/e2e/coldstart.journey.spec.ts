@@ -164,7 +164,7 @@ test.describe('cold start', () => {
 
     await approver.goto('/admin/footprint');
     await approver.locator('[data-pending-request]').getByRole('button', { name: 'Approve' }).click();
-    await approver.getByRole('dialog', { name: /^Approve ".+"\?$/ }).getByRole('button', { name: 'Approve with passkey' }).click();
+    await approver.getByRole('dialog', { name: /^Approve ".+"\?$/ }).getByRole('button', { name: 'Approve and confirm' }).click();
     const prompt = approver.getByRole('dialog', { name: 'Confirm with your passkey' });
     const approved = approver.getByText('Approved. The regulatory scope has changed.');
     await expect(prompt.or(approved).first()).toBeVisible();

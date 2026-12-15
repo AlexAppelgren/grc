@@ -2,7 +2,6 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { installAdapter, queryWrapper, resetApiForTests } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 
 import { useObligationTitle } from './hooks';
 
@@ -33,7 +32,6 @@ function obligation(id: string, title: { text: string; language: string; isOrigi
 describe('useObligationTitle', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('names the obligation by its title, or by its instrument when it has none, and nothing while it loads', async () => {

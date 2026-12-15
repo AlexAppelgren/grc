@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { approveFootprintRequest } from '@/features/footprint/api';
 import { createT } from '@/shared/i18n';
 import { installAdapter, resetApiForTests } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 
 import { exactDuplicateFrom, nearDuplicateFrom, presentListSummary, valueTone } from './vocabulary-presentation';
 
@@ -63,7 +62,6 @@ describe('a list the catalog does not know', () => {
 describe('an approval before the version is known', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('is sent without If-Match', async () => {

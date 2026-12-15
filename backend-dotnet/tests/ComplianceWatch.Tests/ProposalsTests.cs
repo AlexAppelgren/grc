@@ -1,3 +1,5 @@
+using ComplianceWatch.Modules;
+using AgentDecision = ComplianceWatch.Modules.Watch.AgentDecision;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;

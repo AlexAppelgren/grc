@@ -430,9 +430,10 @@ test.describe('shared journeys', () => {
   });
 });
 
-/** What NFR-S7 reads of the signed-in person: their tenant, if any, and their permissions, as `GET /me` sends them. */
+/** What NFR-S7 reads of the signed-in person: their roles, which decide the surface, and their permissions, as `GET /me` sends them. */
 interface MeRead {
-  tenant: object | null;
+  roles: unknown[];
+  platformRoles: unknown[];
   permissions: string[];
 }
 

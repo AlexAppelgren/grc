@@ -46,6 +46,8 @@ const TENANT_ADMIN_PERMISSIONS = [
   // Every system role holds audit.read (PRD section 6), so every member
   // reaches Admin for the audit log and the organisation profile (AUD-01).
   'audit.read',
+  // The product team triages what people send from the feedback button (FBK-03).
+  'feedback.manage',
 ] as const;
 
 // Seeing the footprint is enough to request a change or to approve one; the
@@ -84,13 +86,12 @@ export const destinations: readonly Destination[] = [
   { id: 'admin-footprint', href: '/admin/footprint', labelKey: 'nav.admin.footprint', surface: 'tenant', anyOfPermissions: FOOTPRINT_PERMISSIONS, group: 'admin', parent: 'admin' },
   { id: 'admin-api-keys', href: '/admin/api-keys', labelKey: 'nav.admin.apiKeys', surface: 'tenant', anyOfPermissions: ['integrations.manage'], group: 'admin', parent: 'admin' },
   { id: 'admin-security-log', href: '/admin/security-log', labelKey: 'nav.admin.securityLog', surface: 'tenant', anyOfPermissions: ['security.manage'], group: 'admin', parent: 'admin' },
-  // Support access (TEN-06, D-49): any member reads who from platform support
-  // asked and who was let in; approve, decline and revoke need security.manage.
-  { id: 'admin-support-access', href: '/admin/support-access', labelKey: 'nav.admin.supportAccess', surface: 'tenant', anyOfPermissions: [], group: 'admin', parent: 'admin' },
   { id: 'admin-audit-log', href: '/admin/audit-log', labelKey: 'nav.admin.auditLog', surface: 'tenant', anyOfPermissions: ['audit.read'], group: 'admin', parent: 'admin' },
   // Agents (c11-fe-admin-agents, AGT-03, AGT-04): bleqq's watch reads under watch.read, so every
   // member reaches it; the controls on the page are drawn only for agents.manage (ruling 6).
   { id: 'admin-agents', href: '/admin/agents', labelKey: 'nav.admin.agents', surface: 'tenant', anyOfPermissions: ['watch.read'], group: 'admin', parent: 'admin' },
+  // Feedback triage (FBK-03): the product team answers what people sent and decides its status.
+  { id: 'admin-feedback', href: '/admin/feedback', labelKey: 'nav.admin.feedback', surface: 'tenant', anyOfPermissions: ['feedback.manage'], group: 'admin', parent: 'admin' },
   { id: 'admin-ai-log', href: '/admin/ai-log', labelKey: 'nav.admin.aiLog', surface: 'tenant', anyOfPermissions: ['ai_log.read'], group: 'admin', parent: 'admin' },
   // The bank's workflow policy (COL-02, TEN-01): its own section, gated by
   // workflow.manage rather than by the organisation profile's grants.
@@ -106,11 +107,9 @@ export const destinations: readonly Destination[] = [
   { id: 'notifications', href: '/notifications', labelKey: 'nav.notifications', surface: 'tenant', anyOfPermissions: [], group: 'account', parent: ACCOUNT_PARENT },
   // A person's own absence with a delegate (TEN-04, c10-fe-prefs-and-ooo).
   { id: 'me-out-of-office', href: '/me/out-of-office', labelKey: 'nav.me.outOfOffice', surface: 'tenant', anyOfPermissions: [], group: 'account', parent: ACCOUNT_PARENT },
-  { id: 'me-passkeys', href: '/me/passkeys', labelKey: 'nav.me.passkeys', surface: 'tenant', anyOfPermissions: [], group: 'account', parent: ACCOUNT_PARENT },
+  // What the person sent from the feedback button and the team's answers (FBK-02).
+  { id: 'me-feedback', href: '/me/feedback', labelKey: 'nav.me.feedback', surface: 'tenant', anyOfPermissions: ['feedback.create'], group: 'account', parent: ACCOUNT_PARENT },
   { id: 'me-sessions', href: '/me/sessions', labelKey: 'nav.me.sessions', surface: 'tenant', anyOfPermissions: [], group: 'account', parent: ACCOUNT_PARENT },
-  // A person's own access tokens (ACC-03): every member's, since a token held stays
-  // listed and revocable after tokens.create is gone; the page says why there is no Create.
-  { id: 'me-tokens', href: '/me/tokens', labelKey: 'nav.me.tokens', surface: 'tenant', anyOfPermissions: [], group: 'account', parent: ACCOUNT_PARENT },
   // A person's own calendar feeds (HOM-04): the grant the roadmap itself
   // needs, because a feed is the roadmap in another app.
   { id: 'me-calendar-feeds', href: '/me/calendar-feeds', labelKey: 'nav.me.calendarFeeds', surface: 'tenant', anyOfPermissions: ['roadmap.read'], group: 'account', parent: ACCOUNT_PARENT },
@@ -125,14 +124,11 @@ export const destinations: readonly Destination[] = [
   // console card draws and they sit in More.
   { id: 'console-change-facts', href: '/console/change-facts', labelKey: 'nav.console.changeFacts', surface: 'console', anyOfPermissions: ['proposals.review'], group: 'primary' },
   { id: 'console-sources', href: '/console/sources', labelKey: 'nav.console.sources', surface: 'console', anyOfPermissions: ['sources.manage'], dockRank: 4, group: 'primary' },
-  { id: 'console-tenants', href: '/console/tenants', labelKey: 'nav.console.tenants', surface: 'console', anyOfPermissions: ['tenants.manage'], dockRank: 3, group: 'primary' },
   { id: 'console-agent-keys', href: '/console/agent-keys', labelKey: 'nav.console.agentKeys', surface: 'console', anyOfPermissions: ['agent_definitions.manage'], group: 'primary' },
   // Agent definitions (c11-fe-console-agents, AGT-03): beside Agent keys, the platform admin's.
   { id: 'console-agents', href: '/console/agents', labelKey: 'nav.console.agents', surface: 'console', anyOfPermissions: ['agent_definitions.manage'], group: 'primary' },
   // The search evaluation set (SRC-05): the library editor's, beside Sources.
   { id: 'console-evaluation', href: '/console/evaluation', labelKey: 'nav.console.evaluation', surface: 'console', anyOfPermissions: ['eval.manage'], group: 'primary' },
-  // Support access (TEN-06): the platform admin asks a bank to read, and enters a grant it approved.
-  { id: 'console-support-access', href: '/console/support-access', labelKey: 'nav.console.supportAccess', surface: 'console', anyOfPermissions: ['support_access.grant'], group: 'primary' },
 ];
 
 // Admin's tab bar (D-137): a row of groups, then the pages of the current group. Every admin
@@ -144,10 +140,10 @@ export interface AdminGroup {
 }
 
 export const ADMIN_GROUPS: readonly AdminGroup[] = [
-  { id: 'people', labelKey: 'admin.group.people', pages: ['admin-members', 'admin-roles'] },
+  { id: 'people', labelKey: 'admin.group.people', pages: ['admin-members', 'admin-roles', 'admin-feedback'] },
   { id: 'organisation', labelKey: 'admin.group.organisation', pages: ['admin-organisation', 'admin-licences', 'admin-footprint', 'admin-vocabularies', 'admin-workflow'] },
   { id: 'agents', labelKey: 'admin.group.agents', pages: ['admin-agents', 'admin-agents-access', 'admin-api-keys'] },
-  { id: 'security', labelKey: 'admin.group.security', pages: ['admin-security', 'admin-support-access'] },
+  { id: 'security', labelKey: 'admin.group.security', pages: ['admin-security'] },
   { id: 'logs', labelKey: 'admin.group.logs', pages: ['admin-audit-log', 'admin-security-log', 'admin-ai-log'] },
 ];
 
@@ -168,23 +164,22 @@ export function currentAdminPage(pages: readonly Destination[], pathname: string
 export const CONSOLE_HOME = '/console';
 
 /**
- * A person's own surface, read from the principal and never from a role name:
- * platform staff sign in without a tenant and work in the console; everyone
- * else works in their organisation. Before a session exists it is the
- * tenant's, whose gate sends the visitor to sign in.
+ * A person's own surface, read from what they hold and never from a role name.
+ * SEB edition: one organisation, and Entra ID app roles set both the
+ * organisation's roles and the library team's, so one session can hold both.
+ * Someone who holds only library roles works in the console; everyone else
+ * works in the organisation. Before a session exists it is the organisation's,
+ * whose gate sends the visitor to sign in.
  */
-export function surfaceOf(me: { tenant: object | null } | null): Surface {
-  return me !== null && me.tenant === null ? 'console' : 'tenant';
+export function surfaceOf(me: { roles: readonly unknown[]; platformRoles: readonly unknown[] } | null): Surface {
+  return me !== null && me.roles.length === 0 && me.platformRoles.length > 0 ? 'console' : 'tenant';
 }
 
 /** The public page, outside the session gate: where a person without a session ends up. */
 export const PUBLIC_HOME = '/welcome';
 
-/** Where the public page's Sign in goes: the passkey sign-in flow. */
-export const SIGN_IN = '/sign-in';
-
 /** Where sign-in and the logo take a person: Today, or the console. */
-export function homeOf(me: { tenant: object | null } | null): string {
+export function homeOf(me: { roles: readonly unknown[]; platformRoles: readonly unknown[] } | null): string {
   return surfaceOf(me) === 'console' ? CONSOLE_HOME : '/';
 }
 

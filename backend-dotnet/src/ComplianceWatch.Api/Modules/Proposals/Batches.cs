@@ -1,5 +1,6 @@
 using System.Text.Json;
 using ComplianceWatch.Data;
+using ComplianceWatch.Platform;
 using ComplianceWatch.Data.Entities;
 using ComplianceWatch.Platform.Audit;
 using ComplianceWatch.Platform.Http;
@@ -132,7 +133,7 @@ internal sealed class ProposalBatches(AppDb db, ProposalChecks checks, ProposalL
             }
         }
         var rows = await Preview(payload, sourceLabel, ct);
-        var riskFlags = Screen.All([title, body.Model, sourceLabel, sourceUrl, .. payload.Changes.Select(c => c.Source)]);
+        var riskFlags = ContentScreen.ScreenAll([title, body.Model, sourceLabel, sourceUrl, .. payload.Changes.Select(c => c.Source)]);
         if (run is not null) await logic.Spend(run, ct);
         var proposal = new Proposal
         {

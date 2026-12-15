@@ -1,50 +1,33 @@
-// The identity feature's names for the chunk 1 contract. Every shape is an
-// alias over the generated schemas in src/types/api.generated.ts (from the
-// backend's OpenAPI export; `bash generate-types.sh` regenerates them). A local
-// definition remains only where the generator cannot express the shape, each
-// with a one-line reason.
+// The identity feature's names. Shapes are aliases over the generated schemas
+// in src/types/api.generated.ts where the SEB edition keeps them; a local
+// definition remains only where the generator cannot express the shape yet,
+// each with a one-line reason.
 
 import type { components } from '@/types/api.generated';
-import type { CreationOptionsJson, RequestOptionsJson } from '@/shared/webauthn';
 
 type Schemas = components['schemas'];
 
 /** A vocabulary row as the API sends it: key and kind, and the label in the user's language. */
 export type RoleRef = Schemas['VocabRef'];
 
-export type Me = Schemas['Me'];
+/** The one organisation the SEB edition serves: its name and the timezone its local day is read in. */
+export interface MeOrganisation {
+  id: string;
+  name: string;
+  timezone: string;
+}
+
+// Local until the .NET OpenAPI export replaces api.generated.ts: /me names the
+// organisation instead of the tenant (SEB edition), the roles are keys set
+// from Entra ID app roles (backend-dotnet Modules/Me/Me.cs), and the bank
+// switch, the enrolment session and the passkey count are gone with passkeys
+// and tenants.
+export type Me = Omit<Schemas['Me'], 'tenant' | 'contexts' | 'enrolmentPending' | 'passkeyCount' | 'roles' | 'platformRoles'> & {
+  organisation: MeOrganisation;
+  /** The keys of the person's roles. Screens decide from `permissions`, never from these. */
+  roles: string[];
+  platformRoles: string[];
+};
 export type MeUpdate = Schemas['MePatch'];
 
-// Local: the backend types the session kind as a plain string; the fixed kind list lives here.
-export type SessionKind = 'enrolment' | 'full';
-
-export type TokenResponse = Omit<Schemas['SessionTokens'], 'sessionKind'> & { sessionKind: SessionKind };
-
-export type CodeRequestBody = Schemas['CodeRequestBody'];
-export type CodeVerifyBody = Schemas['CodeVerifyBody'];
-export type InvitationCodeVerifyBody = Schemas['InvitationCodeVerifyBody'];
-/** The bank an enrolled person has just joined through its invitation (D-122). */
-export type InvitationAccepted = Schemas['InvitationAccepted'];
-
-// Local: the backend types the device type as a plain string; the fixed kind list (synced or device-bound) lives here.
-export type PasskeyDeviceType = 'single_device' | 'multi_device';
-
-export type Passkey = Omit<Schemas['PasskeyOut'], 'deviceType'> & { deviceType: PasskeyDeviceType };
-export type PasskeyUpdate = Schemas['PasskeyPatch'];
-
-// Local: src/shared/webauthn.ts owns the options JSON its parsers read (the generated ones allow null where the parsers do not).
-export type PasskeyRegistrationOptions = CreationOptionsJson;
-export type PasskeyRequestOptions = RequestOptionsJson;
-
-export type RegisterVerifyBody = Schemas['PasskeyRegisterBody'];
-
-/** A device asking to be let in by a passkey on another device (D-135). */
-export type DeviceLinkStarted = Schemas['DeviceLinkStarted'];
-export type DeviceLinkApproved = Schemas['DeviceLinkApproved'];
-
-/** `accessToken` is set when an enrolment session was upgraded to a full session; null when a full session added a passkey. */
-export type RegisterVerifyResponse = Omit<Schemas['PasskeyRegistered'], 'passkey' | 'sessionKind'> & { passkey: Passkey; sessionKind: SessionKind };
-
-export type AssertionVerifyBody = Schemas['PasskeyAssertBody'];
-export type StepUpVerifyResponse = Schemas['StepUpResult'];
 export type UserSession = Schemas['SessionOut'];

@@ -31,7 +31,7 @@ Six tones
   warning: warning
   negative: negative
   brand: brand
-  information outlined: Tenant tag
+  information outlined: Organisation tag
 Change row
   notice: Adopted rule
   negative: Act now
@@ -188,13 +188,6 @@ Agent access
   information: Service
   information: Revoked
   information: search read
-Support access
-  warning: Waiting for approval
-  notice: Active
-  information: Ended
-  information: Revoked
-  information: Declined
-  information: Lapsed
 Our own records
   information outlined: Private to us
   information outlined: Outsourcing policy
@@ -209,6 +202,9 @@ Our own records
   warning: Waiting for your agent
   notice: Our agent is researching
   positive: Researched
+Feedback
+  notice: New
+  information: Done
 `.trim();
 
 async function settled(page: Page): Promise<void> {

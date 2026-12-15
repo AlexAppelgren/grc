@@ -7,7 +7,7 @@ import { getMe } from '@/features/identity/api';
 import { identityKeys } from '@/features/identity/hooks';
 import type { Me } from '@/features/identity/types';
 import { installAdapter, queryWrapper, resetApiForTests, type Answer, type Sent } from '@/shared/testing/api-adapter';
-import { api, tokenStore } from '@/shared/utils/api-client';
+import { api } from '@/shared/utils/api-client';
 
 import {
   COLLAB_PAGE,
@@ -72,7 +72,6 @@ const readIds = (result: { current: ReturnType<typeof useInboxAndMe> }) =>
 describe('collab hooks: the inbox', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('reads the inbox a page at a time, and only the unread ones for the bell', async () => {
@@ -194,7 +193,6 @@ describe('collab hooks: the inbox', () => {
 describe('collab hooks: the notification switches', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   function renderSwitches(answers: { prefs?: number }) {
@@ -245,7 +243,6 @@ describe('collab hooks: the notification switches', () => {
 describe('collab hooks: comments', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   const subject = { subjectType: 'change_case', subjectId: 'case-1' };
@@ -306,7 +303,6 @@ describe('collab hooks: comments', () => {
 describe('collab hooks: an optimistic step that fails before any call', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('sends nothing and leaves the inbox, the bell and the switches exactly as they were', async () => {

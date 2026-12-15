@@ -2,7 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { installAdapter, queryWrapper, resetApiForTests } from '@/shared/testing/api-adapter';
-import { api, tokenStore } from '@/shared/utils/api-client';
+import { api } from '@/shared/utils/api-client';
 
 import { framesOf, sseResponse, stubFetch } from './ask-testing';
 import { searchKeys, useAsk, useRateAnswer, useSearchResults } from './hooks';
@@ -10,7 +10,6 @@ import { searchKeys, useAsk, useRateAnswer, useSearchResults } from './hooks';
 describe('search hooks', () => {
   it('asks nothing while there is no query yet', async () => {
     resetApiForTests();
-    tokenStore.set('tok');
     const sent = installAdapter(() => ({ status: 200, data: { items: [], asOf: '2026-09-20' } }));
     const { wrapper } = queryWrapper();
     renderHook(() => useSearchResults(null), { wrapper });
@@ -19,7 +18,6 @@ describe('search hooks', () => {
 
   it('reads the results once a query is given', async () => {
     resetApiForTests();
-    tokenStore.set('tok');
     const sent = installAdapter(() => ({ status: 200, data: { items: [{ id: 'h-1' }], asOf: '2026-09-20' } }));
     const { wrapper } = queryWrapper();
     const result = renderHook(() => useSearchResults({ q: 'FFFS 2017:2', limit: 20 }), { wrapper });
@@ -41,7 +39,6 @@ describe('useAsk', () => {
   function asking(): void {
     resetApiForTests();
     api.defaults.baseURL = 'http://app.test';
-    tokenStore.set('tok');
   }
 
   afterEach(() => {
@@ -144,7 +141,6 @@ describe('useAsk', () => {
 describe('useRateAnswer', () => {
   it('posts the verdict on the answer', async () => {
     resetApiForTests();
-    tokenStore.set('tok');
     const sent = installAdapter(() => ({ status: 204 }));
     const { wrapper } = queryWrapper();
     const { result } = renderHook(() => useRateAnswer('ans-1'), { wrapper });

@@ -1,3 +1,4 @@
+using AgentDecision = ComplianceWatch.Modules.Watch.AgentDecision;
 using System.ComponentModel;
 using System.Text.Json;
 using ComplianceWatch.Modules.Library;
@@ -127,19 +128,6 @@ public sealed record ProposalCreateBody(
     [property: Description("The authority's page, at most 2000 characters, an https link. Required for a new record.")] string SourceUrl = "",
     [property: Description("The legal date the change starts binding; for a version or a new obligation or provision it equals the payload's effectiveFrom.")] DateOnly? EffectiveFrom = null);
 
-[Description("A public page a decision rests on.")]
-public sealed record AiCitation(
-    [property: Description("The page in words, 1 to 500 characters.")] string Label,
-    [property: Description("The page's link, 1 to 2000 characters.")] string Url);
-
-[Description("The model call behind a confirming agent's decision, logged against the proposal in the agent's run (AUD-02).")]
-public sealed record AgentDecision(
-    [property: Description("Which model decided, 1 to 120 characters, as the agent reports it.")] string Model,
-    [property: Description("Which version of that model, 1 to 120 characters.")] string ModelVersion,
-    [property: Description("What the model concluded and why, 1 to 20000 characters.")] string Output,
-    [property: Description("The public pages the decision rests on, 1 to 20.")] IReadOnlyList<AiCitation> Citations,
-    [property: Description("The prompt's name and version, at most 200 characters.")] string? PromptTemplate = null,
-    [property: Description("A hash of the prompt sent, at most 128 characters.")] string? PromptHash = null);
 
 [Description("The reviewer's word that this change may enter the shared library, and the corrections they made first.")]
 public sealed record ProposalApproveBody(

@@ -645,15 +645,24 @@ public sealed class CasesTests(TestApp app)
         var iso = await app.Db(db => db.TaxonomyTerms.Where(t => t.Key == "iso_iec_27001").Select(t => t.Id).SingleAsync(Ct));
         var change = await Change(term: iso);
         Assert.False(await app.Db(db => db.ChangeCases.Where(c => c.ChangeId == change).Select(c => c.FootprintMatch).SingleAsync(Ct)));
+        var added = Guid.CreateVersion7();
         await app.Db(async db =>
         {
-            db.FootprintTerms.Add(new Data.Entities.FootprintTerm { Id = Guid.CreateVersion7(), AddedAt = DateTime.UtcNow, TermId = iso });
+            db.FootprintTerms.Add(new Data.Entities.FootprintTerm { Id = added, AddedAt = DateTime.UtcNow, TermId = iso });
             return await db.SaveChangesAsync(Ct);
         });
-        var organisation = await app.Db(db => db.Organisations.Select(o => o.Id).SingleAsync(Ct));
-        await Handle<FootprintMatching>(await Record(new AuditEntry("footprint.change_approved", "footprint", organisation, "Regulatory scope", "Approved.")));
-        Assert.True(await app.Db(db => db.ChangeCases.Where(c => c.ChangeId == change).Select(c => c.FootprintMatch).SingleAsync(Ct)));
-        Assert.True(await app.Db(db => db.AuditEvents.AnyAsync(a => a.Action == "case.footprint_match_recomputed", Ct)));
+        try
+        {
+            var organisation = await app.Db(db => db.Organisations.Select(o => o.Id).SingleAsync(Ct));
+            await Handle<FootprintMatching>(await Record(new AuditEntry("footprint.change_approved", "footprint", organisation, "Regulatory scope", "Approved.")));
+            Assert.True(await app.Db(db => db.ChangeCases.Where(c => c.ChangeId == change).Select(c => c.FootprintMatch).SingleAsync(Ct)));
+            Assert.True(await app.Db(db => db.AuditEvents.AnyAsync(a => a.Action == "case.footprint_match_recomputed", Ct)));
+        }
+        finally
+        {
+            // The scope is shared by every test: put it back so the standard stays out of scope elsewhere.
+            await app.Db(db => db.FootprintTerms.Where(f => f.Id == added).ExecuteDeleteAsync(Ct));
+        }
     }
 
     private async Task RunJob<TJob>() where TJob : IScheduledJob
@@ -724,6 +733,7 @@ public sealed class CasesTests(TestApp app)
     {
         var cast = await People();
         await WaitingForSignoff(cast);
+        await Change();
         var officer = (await Ok(cast.Officer, HttpMethod.Get, "/me")).GetProperty("counts");
         Assert.True(officer.GetProperty("triage").GetInt32() >= 1);
         Assert.Equal(0, officer.GetProperty("signoffs").GetInt32());

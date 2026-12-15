@@ -282,7 +282,7 @@ async function sendDraft(page: Page, heading: string): Promise<void> {
 async function approveWithPasskey(approver: Page): Promise<void> {
   await approver.goto('/admin/footprint');
   await approver.locator('[data-pending-request]').getByRole('button', { name: 'Approve' }).click();
-  await approver.getByRole('dialog', { name: /^Approve ".+"\?$/ }).getByRole('button', { name: 'Approve with passkey' }).click();
+  await approver.getByRole('dialog', { name: /^Approve ".+"\?$/ }).getByRole('button', { name: 'Approve and confirm' }).click();
   // Step-up: settle on the prompt or the outcome, since a sign-in moments ago may still count.
   const prompt = approver.getByRole('dialog', { name: 'Confirm with your passkey' });
   const done = approver.getByText('Approved. The regulatory scope has changed.');
@@ -455,7 +455,7 @@ test.describe('register journeys', () => {
     await expect(pill(way, 'Waiting for approval')).toHaveAttribute('data-pill', 'warning');
     await expect(pill(gap, 'Open')).toHaveAttribute('data-pill', 'negative');
     await expect(way.getByText('You asked for this, so someone else has to approve it.')).toBeVisible();
-    await expect(way.getByRole('button', { name: 'Approve with passkey' })).toHaveCount(0);
+    await expect(way.getByRole('button', { name: 'Approve and confirm' })).toHaveCount(0);
 
     const approver = await secondPerson(browser, apiGuard, testInfo, LOGINS.approver);
     try {
@@ -465,8 +465,8 @@ test.describe('register journeys', () => {
       const theirWay = theirs.locator('[data-gap-way-out]');
       await expect(theirWay.getByText(/^Sara Lindqvist asks to accept the risk, /)).toBeVisible();
       await expect(theirWay.getByText('Compensating control')).toBeVisible();
-      await theirWay.getByRole('button', { name: 'Approve with passkey' }).click();
-      await approver.getByRole('dialog', { name: `Accept the risk of "${title}"?` }).getByRole('button', { name: 'Approve with passkey' }).click();
+      await theirWay.getByRole('button', { name: 'Approve and confirm' }).click();
+      await approver.getByRole('dialog', { name: `Accept the risk of "${title}"?` }).getByRole('button', { name: 'Approve and confirm' }).click();
       // Step-up: settle on the prompt or the outcome, since a sign-in moments ago may still count.
       const prompt = approver.getByRole('dialog', { name: 'Confirm with your passkey' });
       const done = theirs.getByText('Risk accepted.');

@@ -64,10 +64,15 @@ public sealed class SessionStore(IServiceScopeFactory scopes, IDataProtectionPro
         var session = await db.UserSessions.AsNoTracking().FirstOrDefaultAsync(s => s.Id == id);
         var now = clock.GetUtcNow().UtcDateTime;
         if (session is null || session.RevokedAt is not null || session.ExpiresAt <= now) return null;
-        if (session.LastSeenAt.AddMinutes(settings.SessionIdleMinutes) <= now)
+        // The organisation's security policy, when set, replaces the platform's limits (ID-08).
+        var policy = await db.SecurityPolicies.AsNoTracking().Select(p => new { p.SessionIdleMinutes, p.SessionAbsoluteHours }).FirstOrDefaultAsync();
+        var idle = policy?.SessionIdleMinutes ?? settings.SessionIdleMinutes;
+        var absolute = policy?.SessionAbsoluteHours ?? settings.SessionAbsoluteHours;
+        var reason = session.CreatedAt.AddHours(absolute) <= now ? "expired" : session.LastSeenAt.AddMinutes(idle) <= now ? "idle" : null;
+        if (reason is not null)
         {
             await db.UserSessions.Where(s => s.Id == id && s.RevokedAt == null)
-                .ExecuteUpdateAsync(u => u.SetProperty(s => s.RevokedAt, now).SetProperty(s => s.RevokedReason, "idle"));
+                .ExecuteUpdateAsync(u => u.SetProperty(s => s.RevokedAt, now).SetProperty(s => s.RevokedReason, reason));
             return null;
         }
         if (session.LastSeenAt.AddMinutes(1) <= now) // one write a minute at most

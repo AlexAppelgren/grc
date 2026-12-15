@@ -20,3 +20,8 @@ public sealed record NamedRef(
 public sealed record AgentRef(
     [property: Description("The agent definition's id.")] Guid Id,
     [property: Description("The agent definition's key, for example watch-sweeper.")] string Key);
+
+[Description("One public page a model's output rests on, so a reader can check a sentence against its source rather than trust it. Stored on the generation row as JSON.")]
+public sealed record AiCitation(
+    [property: Description("How the cited source reads in a sentence, 1 to 500 characters, in the publisher's own words. Reported by whoever made the model call: check it by opening url.")] string Label,
+    [property: Description("The page's address, http or https, at most 2000 characters.")] string Url);

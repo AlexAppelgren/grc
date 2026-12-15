@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { installAdapter, resetApiForTests } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 
 import * as collab from './api';
 
@@ -11,7 +10,6 @@ import * as collab from './api';
 describe('collab api', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('reads and marks the inbox', async () => {
@@ -20,9 +18,9 @@ describe('collab api', () => {
     await collab.markAllNotificationsRead();
     await collab.markNotificationRead('n-1');
     expect(sent.map((s) => [s.method, s.path, s.params, s.authorization])).toEqual([
-      ['get', '/api/v1/notifications', { unread: true, limit: 20, offset: 0 }, 'Bearer tok'],
-      ['post', '/api/v1/notifications/read-all', null, 'Bearer tok'],
-      ['post', '/api/v1/notifications/n-1/read', null, 'Bearer tok'],
+      ['get', '/api/v1/notifications', { unread: true, limit: 20, offset: 0 }, undefined],
+      ['post', '/api/v1/notifications/read-all', null, undefined],
+      ['post', '/api/v1/notifications/n-1/read', null, undefined],
     ]);
   });
 

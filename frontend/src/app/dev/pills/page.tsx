@@ -7,6 +7,7 @@ import { presentCredential, presentEntry } from '@/features/agent-access/present
 import { presentDefinition, presentResearchRequest, presentRunState, presentTenantAgentState } from '@/features/agents/agents-presentation';
 import { presentCaseStatus, presentOverdue, presentScanState } from '@/features/cases/case-presentation';
 import { presentNotification } from '@/features/collab/collab-presentation';
+import { presentFeedbackStatus } from '@/features/feedback/feedback-presentation';
 import { presentResearch } from '@/features/footprint/footprint-presentation';
 import { presentRoadmapItem, roadmapWhat } from '@/features/home/roadmap-presentation';
 import { presentInstrument } from '@/features/library/instrument-presentation';
@@ -16,7 +17,6 @@ import { presentContributorTeam, presentParticipant } from '@/features/participa
 import { presentPrivateProposal } from '@/features/private-records/private-record-presentation';
 import { presentApplicability, presentGap } from '@/features/register/register-presentation';
 import type { PresentedPill } from '@/features/shared/presentation-types';
-import { presentSupportGrant } from '@/features/support-access/support-access-presentation';
 import { presentChange } from '@/features/watch/change-presentation';
 import { createT, defaultLocale, type Locale } from '@/shared/i18n';
 
@@ -31,6 +31,8 @@ import {
   complianceStatuses,
   credentials,
   definitions,
+  feedbackItems,
+  feedbackStatuses,
   gapStatuses,
   gaps,
   instruments,
@@ -46,7 +48,6 @@ import {
   scopeItemResearch,
   scopes,
   severities,
-  supportGrants,
   tenantAgents,
   urgencies,
   workItems,
@@ -286,10 +287,6 @@ function ThemeColumn({ theme, locale }: { theme: 'light' | 'dark'; locale: Local
         ))}
       </Section>
 
-      <Section title={t('dev.pills.supportAccess')}>
-        <PillRow pills={supportGrants.flatMap((grant) => presentSupportGrant(grant, t))} />
-      </Section>
-
       <Section title={t('dev.pills.ownRecords')}>
         <Record>
           <PillRow pills={presentObligation(privateObligation, 'header', t)} />
@@ -300,6 +297,10 @@ function ThemeColumn({ theme, locale }: { theme: 'light' | 'dark'; locale: Local
           </Record>
         ))}
         <PillRow pills={present(scopeItemResearch.map((research) => presentResearch(research, t)))} />
+      </Section>
+
+      <Section title={t('dev.pills.feedback')}>
+        <PillRow pills={feedbackItems.flatMap((item) => presentFeedbackStatus(item, feedbackStatuses))} />
       </Section>
     </div>
   );

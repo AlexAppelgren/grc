@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { installAdapter, resetApiForTests } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 
 import * as admin from './api';
 
@@ -10,7 +9,6 @@ import * as admin from './api';
 describe('tenant-admin api', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('reads and updates the tenant profile', async () => {
@@ -18,8 +16,8 @@ describe('tenant-admin api', () => {
     expect((await admin.getTenant()).id).toBe('t1');
     await admin.updateTenant({ timezone: 'Europe/Helsinki', contentLanguages: ['fi', 'sv', 'en'] });
     expect(sent.map((s) => [s.method, s.path, s.authorization])).toEqual([
-      ['get', '/api/v1/tenant', 'Bearer tok'],
-      ['patch', '/api/v1/tenant', 'Bearer tok'],
+      ['get', '/api/v1/tenant', undefined],
+      ['patch', '/api/v1/tenant', undefined],
     ]);
     expect(sent[1]?.body).toEqual({ timezone: 'Europe/Helsinki', contentLanguages: ['fi', 'sv', 'en'] });
   });
@@ -31,36 +29,19 @@ describe('tenant-admin api', () => {
   });
 
   it('lists members with paging and manages one member', async () => {
-    const sent = installAdapter((s) => ({ status: s.method === 'delete' || s.path.endsWith('reissue-enrolment') ? 204 : 200, data: s.method === 'get' ? { items: [], total: 0 } : { userId: 'u1' } }));
+    const sent = installAdapter((s) => ({ status: s.method === 'delete' ? 204 : 200, data: s.method === 'get' ? { items: [], total: 0 } : { userId: 'u1' } }));
     expect(await admin.listMembers({ limit: 100, offset: 0 })).toEqual({ items: [], total: 0 });
-    await admin.inviteMember({ email: 'x@y.z', roleKeys: ['reader'], title: '' });
     await admin.updateMember('u1', { roleKeys: ['reader', 'auditor'] });
-    await admin.reissueEnrolment('u1');
     await admin.listMemberSessions('u1');
     await admin.revokeMemberSessions('u1');
     expect(sent.map((s) => [s.method, s.path])).toEqual([
       ['get', '/api/v1/tenant/members'],
-      ['post', '/api/v1/tenant/members'],
       ['patch', '/api/v1/tenant/members/u1'],
-      ['post', '/api/v1/tenant/members/u1/reissue-enrolment'],
       ['get', '/api/v1/tenant/members/u1/sessions'],
       ['delete', '/api/v1/tenant/members/u1/sessions'],
     ]);
     expect(sent[0]?.params).toEqual({ limit: 100, offset: 0 });
-    expect(sent[1]?.body).toEqual({ email: 'x@y.z', roleKeys: ['reader'], title: '' });
-    expect(sent[2]?.body).toEqual({ roleKeys: ['reader', 'auditor'] });
-  });
-
-  it('lists, resends and revokes invitations', async () => {
-    const sent = installAdapter((s) => ({ status: s.method === 'delete' ? 204 : 200, data: s.method === 'get' ? { items: [], total: 0 } : { id: 'i1', status: 'pending' } }));
-    await admin.listInvitations({ limit: 100, offset: 0 });
-    expect((await admin.resendInvitation('i1')).status).toBe('pending');
-    await admin.revokeInvitation('i1');
-    expect(sent.map((s) => [s.method, s.path])).toEqual([
-      ['get', '/api/v1/tenant/invitations'],
-      ['post', '/api/v1/tenant/invitations/i1/resend'],
-      ['delete', '/api/v1/tenant/invitations/i1'],
-    ]);
+    expect(sent[1]?.body).toEqual({ roleKeys: ['reader', 'auditor'] });
   });
 
   it('lists roles and permissions, creates, updates and retires a role', async () => {

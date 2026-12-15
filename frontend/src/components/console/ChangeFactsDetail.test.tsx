@@ -6,7 +6,7 @@ import ConsoleChangeFactsDetailPage from '@/app/(console)/console/change-facts/[
 import { ChangeFactsDetail } from '@/components/console/ChangeFactsDetail';
 import { PermissionsProvider } from '@/shared/navigation/require-permission';
 import { installAdapter, queryWrapper, resetApiForTests, type Answer, type Sent } from '@/shared/testing/api-adapter';
-import { REFRESH_PATH, setStepUpHandler } from '@/shared/utils/api-client';
+import { setStepUpHandler } from '@/shared/utils/api-client';
 
 // One change in the console (WAT-03, WAT-04): the facts an agent put forward
 // with their confidence and their marker, the corrections an editor makes, and
@@ -334,7 +334,7 @@ describe('console change facts detail', () => {
     // verdict beside the library record; the console asks for neither it nor
     // anything else under a bank (NFR-01).
     // The term list is the library's too: the scope's Confirm names a term by its id.
-    await waitFor(() => expect([...new Set(sent.map((s) => s.path))].sort()).toEqual([CHANGES_PATH, ME_PATH, REFRESH_PATH, TERMS_PATH].sort()));
+    await waitFor(() => expect([...new Set(sent.map((s) => s.path))].sort()).toEqual([CHANGES_PATH, ME_PATH, TERMS_PATH].sort()));
     expect(container.querySelector('[data-case-id], [data-footprint]')).toBeNull();
   });
 

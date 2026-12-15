@@ -1,6 +1,8 @@
+using AgentDecision = ComplianceWatch.Modules.Watch.AgentDecision;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using ComplianceWatch.Data;
+using ComplianceWatch.Platform;
 using ComplianceWatch.Data.Entities;
 using ComplianceWatch.Platform.Audit;
 using ComplianceWatch.Platform.Auth;
@@ -142,7 +144,7 @@ internal sealed class ProposalLogic(AppDb db, ProposalChecks checks, ProposalApp
             }
         }
         // The model's name too: the queue shows it as the proposer (AGT-07, H40).
-        var riskFlags = Screen.All([title, body.Model, body.SourceLabel, sourceUrl, .. StringsOf(stored), .. sources.Values]);
+        var riskFlags = ContentScreen.ScreenAll([title, body.Model, body.SourceLabel, sourceUrl, .. StringsOf(stored), .. sources.Values]);
         if (run is not null) await Spend(run, ct);
         var proposal = new Proposal
         {

@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { homeKeys } from '@/features/home/hooks';
 import { useChange, watchKeys } from '@/features/watch/hooks';
 import { installAdapter, queryWrapper, resetApiForTests } from '@/shared/testing/api-adapter';
-import { api, tokenStore } from '@/shared/utils/api-client';
+import { api } from '@/shared/utils/api-client';
 
 import {
   caseKeys,
@@ -39,7 +39,6 @@ const ASSESSMENT = { applies: 'yes' as const, why: 'Ours.', whatMustChange: 'Cri
 describe('cases hooks', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('reads the actions, the evidence and the case file of a case, and nothing while disabled', async () => {
@@ -154,7 +153,6 @@ describe('cases hooks', () => {
 describe('evidence upload progress', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('hears the share of the bytes sent, and 0 while the size is not known', async () => {

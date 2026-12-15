@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { homeKeys } from '@/features/home/hooks';
 import { PermissionsProvider } from '@/shared/navigation/require-permission';
 import { installAdapter, queryWrapper, resetApiForTests, type Sent } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 
 import type { ChangeDetail } from './api';
 import {
@@ -32,7 +31,6 @@ const page = (items: number, total: number) => ({ items: Array.from({ length: it
 describe('watch hooks', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('reads the first page with the list default', async () => {

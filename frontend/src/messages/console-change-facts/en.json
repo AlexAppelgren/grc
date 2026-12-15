@@ -40,7 +40,7 @@
   "console.changeFacts.confirm": "Confirm",
   "console.changeFacts.confirmRest": "Confirm the rest",
   "console.changeFacts.confirmLink": "Confirm for the library",
-  "console.changeFacts.confirmHint": "Confirming stands behind these facts, as they are shown, for every organisation. It asks for your passkey, and a fact you filed yourself is somebody else's to confirm.",
+  "console.changeFacts.confirmHint": "Confirming stands behind these facts, as they are shown, for every organisation. It asks you to sign in again, and a fact you filed yourself is somebody else's to confirm.",
   "console.changeFacts.ownSuggestion": "You filed this yourself, so somebody else confirms it.",
   "console.changeFacts.changedMeanwhile": "This change moved while you were reading it. Check the facts again and confirm what you see."
 }

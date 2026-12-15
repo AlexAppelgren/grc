@@ -2,7 +2,7 @@ import { isAxiosError } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { installAdapter, resetApiForTests } from '@/shared/testing/api-adapter';
-import { api, tokenStore } from '@/shared/utils/api-client';
+import { api } from '@/shared/utils/api-client';
 
 import * as search from './api';
 import { sseResponse, stubFetch } from './ask-testing';
@@ -15,7 +15,6 @@ import type { AskEvent } from './types';
 describe('search api', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('posts the query to POST /search and returns the ranked answer', async () => {
@@ -45,7 +44,6 @@ describe('askQuestion', () => {
     // A browser resolves the relative route against the page; Node needs an
     // origin to resolve it against.
     api.defaults.baseURL = 'http://app.test';
-    tokenStore.set('tok');
   });
 
   afterEach(() => {
@@ -74,7 +72,7 @@ describe('askQuestion', () => {
     const request = requests[0];
     expect(request?.method).toBe('POST');
     expect(new URL(request?.url ?? '').pathname).toBe('/api/v1/ask');
-    expect(request?.headers.get('Authorization')).toBe('Bearer tok');
+    expect(request?.headers.get('Authorization')).toBeNull();
     expect(request?.headers.get('Accept')).toBe('text/event-stream');
     expect(await request?.json()).toEqual({ question: 'What must we disclose?', asOf: '2026-09-20' });
   });
