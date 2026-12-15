@@ -46,6 +46,12 @@ github_repository_id      = "" # its numeric id
 github_deploy_environment = "gcp-production"
 github_deploy_branch      = "main" # the only branch a deploy may run from
 
+# Audit logs: which services record who read and wrote data, how long the audit bucket keeps
+# an entry, and where SEB's SIEM gets its copy (empty: no SIEM sink).
+audit_data_access_services = ["cloudsql.googleapis.com", "storage.googleapis.com", "secretmanager.googleapis.com", "cloudkms.googleapis.com", "aiplatform.googleapis.com"]
+audit_log_retention_days   = 400
+siem_sink_destination      = "" # for example "pubsub.googleapis.com/projects/SIEM_PROJECT/topics/compliance-watch-audit"
+
 # How long a staged agent bundle, and an overwritten one, is kept.
 agent_staging_days = 30
 

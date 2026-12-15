@@ -78,6 +78,15 @@ See `ENTRA.md`, section "Sources": federated credentials (issuer
 `c1` to `c99`), optional claims (`auth_time`, `acrs`, `email`), exposing an API, and
 redirect URI rules.
 
+## Audit logs, alerts and uptime
+
+| Claim | Source |
+|---|---|
+| "Data Access audit logs are disabled by default for all services except some BigQuery services" and are turned on per service and per type: `ADMIN_READ`, `DATA_READ`, `DATA_WRITE`. They "are stored in the _Default bucket unless you've routed them elsewhere". The audit log names are `cloudaudit.googleapis.com/activity`, `/data_access`, `/system_event` and `/policy` (checked 2026-12-15) | https://docs.cloud.google.com/logging/docs/audit/configure-data-access, https://docs.cloud.google.com/logging/docs/audit |
+| A log bucket can be created in `europe-north1` and `europe-north2`. Its retention is 1 to 3650 days (30 when not set). A bucket with a customer-managed key cannot be global, and "the location of the log bucket must match the location of the key". The account that needs the Encrypter/Decrypter role is the `kmsServiceAccountId` of the project's logging settings, which the provider reads as `google_logging_project_cmek_settings.service_account_id`. Once set, a bucket's key can be changed but not removed (checked 2026-12-15) | https://docs.cloud.google.com/logging/docs/region-support, https://docs.cloud.google.com/logging/docs/buckets, https://docs.cloud.google.com/logging/docs/routing/managed-encryption-storage, https://registry.terraform.io/providers/hashicorp/google/8.12.0/docs/resources/logging_project_bucket_config |
+| A sink whose destination is a log bucket in its own project needs no grant: "Cloud Logging automatically authorizes the sink without a service account". For any other destination the sink's writer identity needs the right to write there. A sink's destination is a Pub/Sub topic, a Cloud Storage bucket, a BigQuery dataset or a log bucket (checked 2026-12-15) | https://docs.cloud.google.com/logging/docs/export/configure_export_v2, https://registry.terraform.io/providers/hashicorp/google/8.12.0/docs/resources/logging_project_sink |
+| The `_Required` bucket gets the Admin Activity logs whatever else is configured: "You can't modify or delete the _Required log sink", and its retention cannot be changed (checked 2026-12-15) | https://docs.cloud.google.com/logging/docs/routing/overview, https://docs.cloud.google.com/logging/docs/buckets |
+
 ## Encryption keys
 
 | Claim | Source |

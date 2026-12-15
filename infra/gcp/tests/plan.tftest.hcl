@@ -66,6 +66,12 @@ override_resource {
   values          = { id = "projects/seb-cw-test/locations/europe-north1/keyRings/cw-test/cryptoKeys/secrets" }
 }
 
+override_resource {
+  target          = google_kms_crypto_key.logs
+  override_during = plan
+  values          = { id = "projects/seb-cw-test/locations/europe-north1/keyRings/cw-test/cryptoKeys/logs" }
+}
+
 run "plan" {
   command = plan
 
@@ -255,6 +261,31 @@ run "plan" {
     && google_secret_manager_secret.migrator_database_url.replication[0].user_managed[0].replicas[0].customer_managed_encryption[0].kms_key_name == "projects/seb-cw-test/locations/europe-north1/keyRings/cw-test/cryptoKeys/secrets")
     error_message = "Both image repositories and the migrator's secret are encrypted with SEB's own keys."
   }
+
+  # Audit logging (review finding 4).
+  assert {
+    condition = alltrue([
+      for service in ["cloudsql.googleapis.com", "storage.googleapis.com", "secretmanager.googleapis.com", "cloudkms.googleapis.com", "aiplatform.googleapis.com"] :
+      toset([for c in google_project_iam_audit_config.data_access[service].audit_log_config : c.log_type]) == toset(["ADMIN_READ", "DATA_READ", "DATA_WRITE"])
+      && alltrue([for c in google_project_iam_audit_config.data_access[service].audit_log_config : c.exempted_members == null])
+    ])
+    error_message = "Data Access audit logs are on, with nobody exempted, for every service that holds SEB's data."
+  }
+
+  assert {
+    condition = (google_logging_project_bucket_config.audit.location == "europe-north1"
+      && google_logging_project_bucket_config.audit.retention_days == 400
+    && google_logging_project_bucket_config.audit.cmek_settings[0].kms_key_name == "projects/seb-cw-test/locations/europe-north1/keyRings/cw-test/cryptoKeys/logs")
+    error_message = "The audit bucket is in the app's region, keeps an entry 400 days by default and is encrypted with SEB's own key."
+  }
+
+  assert {
+    condition = (google_logging_project_sink.audit.destination == "logging.googleapis.com/projects/seb-cw-test/locations/europe-north1/buckets/cw-audit"
+      && alltrue([for name in ["activity", "data_access", "system_event", "policy"] : strcontains(google_logging_project_sink.audit.filter, "log_id(\"cloudaudit.googleapis.com/${name}\")")])
+      && length(google_logging_project_sink.audit.exclusions) == 0
+    && length(google_logging_project_sink.siem) == 0)
+    error_message = "Every audit log goes to the audit bucket with nothing excluded, and no SIEM sink exists until SEB names a destination."
+  }
 }
 
 run "pgaudit_never_records_data_statements" {
@@ -278,4 +309,37 @@ run "client_secret_is_encrypted_with_sebs_key" {
     condition     = google_secret_manager_secret.entra_client_secret[0].replication[0].user_managed[0].replicas[0].customer_managed_encryption[0].kms_key_name == "projects/seb-cw-test/locations/europe-north1/keyRings/cw-test/cryptoKeys/secrets"
     error_message = "Where an Entra ID client secret exists, it is encrypted with SEB's own key."
   }
+}
+
+run "siem_sink_carries_every_audit_log" {
+  command = plan
+
+  variables {
+    siem_sink_destination = "pubsub.googleapis.com/projects/seb-siem/topics/compliance-watch-audit"
+  }
+
+  assert {
+    condition     = google_logging_project_sink.siem[0].destination == "pubsub.googleapis.com/projects/seb-siem/topics/compliance-watch-audit" && google_logging_project_sink.siem[0].filter == google_logging_project_sink.audit.filter && length(google_logging_project_sink.siem[0].exclusions) == 0
+    error_message = "The SIEM sink sends what the audit bucket gets, to the destination SEB named."
+  }
+}
+
+run "audit_logs_always_cover_the_data_stores" {
+  command = plan
+
+  variables {
+    audit_data_access_services = ["cloudkms.googleapis.com"]
+  }
+
+  expect_failures = [var.audit_data_access_services]
+}
+
+run "audit_logs_are_kept_at_least_a_month" {
+  command = plan
+
+  variables {
+    audit_log_retention_days = 7
+  }
+
+  expect_failures = [var.audit_log_retention_days]
 }

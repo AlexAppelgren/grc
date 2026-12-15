@@ -201,6 +201,38 @@ variable "regulator_hosts" {
   ]
 }
 
+# -------------------------------------------------------------------------- audit logs
+
+variable "audit_data_access_services" {
+  description = "The Google services whose Data Access audit logs are on (who read and wrote data, who read a secret, who used a key). The default is every service that holds SEB's data: the database (with its pgAudit entries), the buckets, the secrets, the keys and the models and agents."
+  type        = list(string)
+  default     = ["cloudsql.googleapis.com", "storage.googleapis.com", "secretmanager.googleapis.com", "cloudkms.googleapis.com", "aiplatform.googleapis.com"]
+  validation {
+    condition     = alltrue([for s in ["cloudsql.googleapis.com", "storage.googleapis.com", "secretmanager.googleapis.com"] : contains(var.audit_data_access_services, s)]) && alltrue([for s in var.audit_data_access_services : can(regex("^[a-z0-9-]+\\.googleapis\\.com$", s))])
+    error_message = "audit_data_access_services lists service names such as storage.googleapis.com, and always holds the database, the buckets and the secrets."
+  }
+}
+
+variable "audit_log_retention_days" {
+  description = "How many days the audit log bucket keeps an entry. 30 to 3650 days (Cloud Logging itself takes 1 to 3650); the default is the 400 days Google keeps its own copy of the Admin Activity logs."
+  type        = number
+  default     = 400
+  validation {
+    condition     = var.audit_log_retention_days >= 30 && var.audit_log_retention_days <= 3650 && floor(var.audit_log_retention_days) == var.audit_log_retention_days
+    error_message = "audit_log_retention_days is a whole number of days from 30 to 3650."
+  }
+}
+
+variable "siem_sink_destination" {
+  description = "Where the audit logs are also sent for SEB's SIEM, as a log sink destination: pubsub.googleapis.com/projects/P/topics/T, storage.googleapis.com/BUCKET, bigquery.googleapis.com/projects/P/datasets/D or logging.googleapis.com/projects/P/locations/L/buckets/B. Empty (the default) creates no such sink."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.siem_sink_destination == "" || can(regex("^(pubsub|storage|bigquery|logging)\\.googleapis\\.com/[A-Za-z0-9_./-]+$", var.siem_sink_destination))
+    error_message = "siem_sink_destination is empty or a sink destination that starts with pubsub.googleapis.com/, storage.googleapis.com/, bigquery.googleapis.com/ or logging.googleapis.com/."
+  }
+}
+
 # ---------------------------------------------------------------------- sizes and CI
 
 variable "sql_tier" {

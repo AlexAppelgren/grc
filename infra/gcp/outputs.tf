@@ -94,3 +94,13 @@ output "agent_deploy" {
     service_accounts   = { for k, sa in google_service_account.agent : k => sa.email }
   }
 }
+
+output "audit_log_bucket" {
+  description = "The log bucket that holds the audit logs."
+  value       = google_logging_project_bucket_config.audit.id
+}
+
+output "siem_sink_writer" {
+  description = "The identity SEB grants the right to write at siem_sink_destination. Empty when no SIEM sink exists."
+  value       = var.siem_sink_destination == "" ? "" : google_logging_project_sink.siem[0].writer_identity
+}
