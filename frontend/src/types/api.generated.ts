@@ -11270,7 +11270,7 @@ export interface components {
             id: string;
             /** @description The https addresses the page's visible links point to that pass the same address rule, in page order without duplicates, at most 200 unless configured. Only an HTML page has any. */
             links: string[];
-            /** @description Why a fetch was refused or failed, as a stable code, else null. Refused: `address_invalid`, `not_https`, `credentials_in_address`, `port_not_allowed`, `ip_address_not_allowed`, `host_not_allowed`, the same with the prefix `redirect_` for a redirect's target, `too_many_redirects`, `body_too_large`, `content_type_not_read`. Failed: `timeout`, `proxy_refused`, `dns_failed`, `tls_failed`, `connect_failed`, `connection_lost`, `fetch_error`, `parse_error`, `parse_timeout`, `stuck`, `egress_not_configured`. */
+            /** @description Why a fetch was refused or failed, as a stable code, else null. Refused: `address_invalid`, `not_https`, `credentials_in_address`, `port_not_allowed`, `ip_address_not_allowed`, `host_not_allowed`, the same with the prefix `redirect_` for a redirect's target, `too_many_redirects`, `body_too_large`, `content_type_not_read`. Failed: `timeout`, `proxy_refused`, `dns_failed`, `tls_failed`, `connect_failed`, `connection_lost`, `fetch_error`, `parse_error`, `parse_timeout`, `stuck`, `egress_not_configured`, `bot_challenge` (the site met an automated client with a browser challenge in place of the page; AWS WAF and Cloudflare are recognised). */
             reasonCode: null | string;
             /**
              * Format: date-time

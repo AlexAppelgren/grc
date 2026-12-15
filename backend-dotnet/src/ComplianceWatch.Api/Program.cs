@@ -11,7 +11,7 @@ using ComplianceWatch.Platform.Jobs;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Logging.Console;
 
-// One image, five commands (docs/seb/SPEC.md section 8):
+// One image, six commands (docs/seb/SPEC.md section 8):
 //   ComplianceWatch.Api            the API (Cloud Run service "api")
 //   ComplianceWatch.Api worker     the outbox and the schedules (Cloud Run service "worker")
 //   ComplianceWatch.Api migrate    applies db/migrations as the migrator (Cloud Run job "migrate")
@@ -21,13 +21,18 @@ using Microsoft.Extensions.Logging.Console;
 //   ComplianceWatch.Api reindex-library
 //                                  rebuilds the search index from the library, after a seed or a
 //                                  change to how a chunk is built; the worker embeds what it owes
+//   ComplianceWatch.Api fetch-source URL [--summary]
+//                                  prints what the source gateway hands an agent for one address,
+//                                  through the same allowlist, proxy and content screen; it reads
+//                                  no database and stores nothing (ADR 0077)
 // and one for the E2E stack only, refused unless E2E_MODE is on outside production:
 //   ComplianceWatch.Api seed-e2e   writes the journeys' data (Seed/E2ESeed.cs)
 const string Baseline = "file-library-baseline";
 const string Reindex = "reindex-library";
-var command = args.FirstOrDefault(a => a is "api" or "worker" or "migrate" or "seed-e2e" or Baseline or Reindex) ?? "api";
-// The baseline's options are its own, never configuration.
-var builder = WebApplication.CreateBuilder(command == Baseline ? [] : args.Where(a => a != command).ToArray());
+const string FetchSource = ComplianceWatch.Modules.Agents.FetchSourceCommand.Name;
+var command = args.FirstOrDefault(a => a is "api" or "worker" or "migrate" or "seed-e2e" or Baseline or Reindex or FetchSource) ?? "api";
+// The baseline's and the fetch's options are their own, never configuration.
+var builder = WebApplication.CreateBuilder(command is Baseline or FetchSource ? [] : args.Where(a => a != command).ToArray());
 var settings = Settings.Load(builder.Configuration);
 settings.GuardProcess(command);
 
@@ -47,7 +52,8 @@ if (command == "seed-e2e")
 
 builder.Logging.ClearProviders();
 // Structured JSON on stdout: Cloud Logging reads it. A person's name and id at most, tenant content never.
-builder.Logging.AddConsole(o => o.FormatterName = CloudLogFormatter.Name).AddConsoleFormatter<CloudLogFormatter, ConsoleFormatterOptions>();
+// fetch-source prints one JSON document and nothing else: its reason code says what a log line would.
+if (command != FetchSource) builder.Logging.AddConsole(o => o.FormatterName = CloudLogFormatter.Name).AddConsoleFormatter<CloudLogFormatter, ConsoleFormatterOptions>();
 builder.Services.AddSingleton(settings);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHttpContextAccessor();
@@ -94,6 +100,12 @@ if (command == "worker")
 }
 
 var app = builder.Build();
+if (command == FetchSource)
+{
+    Environment.ExitCode = await ComplianceWatch.Modules.Agents.FetchSourceCommand.Run(
+        app.Services, args.SkipWhile(a => a != FetchSource).Skip(1).ToList(), Console.Out, Console.Error, CancellationToken.None);
+    return;
+}
 await DbRoleGuard.Check(app.Services.GetRequiredService<Npgsql.NpgsqlDataSource>());
 // The source gateway's settings guard a trust boundary, so a bad one stops the boot, in the api too.
 _ = app.Services.GetRequiredService<ComplianceWatch.Modules.Agents.FetchSettings>();

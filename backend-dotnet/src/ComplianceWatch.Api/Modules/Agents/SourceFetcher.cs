@@ -38,6 +38,9 @@ public sealed class FetchEgress(HttpMessageHandler? handler) : IDisposable
     public void Dispose() => Client?.Dispose();
 }
 
+/// <summary>How one fetch ended: done, refused or failed, with the stable reason and what was read.</summary>
+public sealed record FetchOutcome(string Status, string ReasonCode = "", string? FinalUrl = null, int? HttpStatus = null, string ContentType = "", string Sha256 = "", PageRead? Page = null);
+
 /// <summary>
 /// The fetcher (AGT-07, D-157, ADR 0077): the only code that fetches a page for an agent, and it
 /// has no model in it. It runs in the worker. Each loop claims one queued row with SKIP LOCKED,
@@ -54,8 +57,6 @@ public sealed class SourceFetcher(IServiceScopeFactory scopes, FetchSettings set
     private static readonly int[] Redirects = [301, 302, 303, 307, 308];
     private static readonly TimeSpan Idle = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan StuckCheck = TimeSpan.FromSeconds(30);
-
-    private sealed record Outcome(string Status, string ReasonCode = "", string? FinalUrl = null, int? HttpStatus = null, string ContentType = "", string Sha256 = "", PageRead? Page = null);
 
     protected override Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -87,7 +88,7 @@ public sealed class SourceFetcher(IServiceScopeFactory scopes, FetchSettings set
     public async Task<bool> FetchNext(CancellationToken ct)
     {
         if (await Claim(ct) is not { } row) return false;
-        var outcome = await Go(row.Url, ct);
+        var outcome = await Fetch(row.Url, ct);
         await Store(row.Id, outcome, ct);
         return true;
     }
@@ -117,12 +118,12 @@ public sealed class SourceFetcher(IServiceScopeFactory scopes, FetchSettings set
         {
             var stuck = await db.SourceFetches.FromSql($"SELECT * FROM source_fetch WHERE status = 'fetching' AND started_at < {cutoff} ORDER BY started_at, id FOR UPDATE SKIP LOCKED")
                 .AsTracking().ToListAsync(ct);
-            foreach (var row in stuck) await End(db, auditor, row, new Outcome("failed", "stuck"), ct);
+            foreach (var row in stuck) await End(db, auditor, row, new FetchOutcome("failed", "stuck"), ct);
             return stuck.Count;
         }, ct);
     }
 
-    private async Task Store(Guid id, Outcome outcome, CancellationToken ct)
+    private async Task Store(Guid id, FetchOutcome outcome, CancellationToken ct)
     {
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDb>();
@@ -135,7 +136,7 @@ public sealed class SourceFetcher(IServiceScopeFactory scopes, FetchSettings set
         }, ct);
     }
 
-    private async Task End(AppDb db, Auditor auditor, SourceFetch row, Outcome outcome, CancellationToken ct)
+    private async Task End(AppDb db, Auditor auditor, SourceFetch row, FetchOutcome outcome, CancellationToken ct)
     {
         var page = outcome.Page ?? PageRead.Nothing;
         row.Status = outcome.Status;
@@ -164,12 +165,12 @@ public sealed class SourceFetcher(IServiceScopeFactory scopes, FetchSettings set
     }
 
     /// <summary>Fetches one address through the proxy: GET only, at most FETCH_MAX_REDIRECTS redirects each checked as the first address was, the whole of it within FETCH_TIMEOUT_SECONDS and FETCH_MAX_BYTES.</summary>
-    private async Task<Outcome> Go(string requested, CancellationToken stopping)
+    public async Task<FetchOutcome> Fetch(string requested, CancellationToken stopping)
     {
-        if (egress.Client is not { } client) return new Outcome("failed", "egress_not_configured");
+        if (egress.Client is not { } client) return new FetchOutcome("failed", "egress_not_configured");
         // The allowlist may have changed since the request was queued.
         var (current, reason) = SourceAddress.Check(requested, settings.AllowedHosts);
-        if (current is null) return new Outcome("refused", reason);
+        if (current is null) return new FetchOutcome("refused", reason);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(stopping);
         deadline.CancelAfter(TimeSpan.FromSeconds(settings.TimeoutSeconds));
         try
@@ -186,23 +187,27 @@ public sealed class SourceFetcher(IServiceScopeFactory scopes, FetchSettings set
                     var next = Uri.TryCreate(new Uri(current), locations.First(), out var joined) ? joined.AbsoluteUri : null;
                     var from = current;
                     (current, reason) = SourceAddress.Check(next, settings.AllowedHosts);
-                    if (current is null) return new Outcome("refused", "redirect_" + reason, from, status);
+                    if (current is null) return new FetchOutcome("refused", "redirect_" + reason, from, status);
                     continue;
                 }
+                // A site that meets an automated client with a browser challenge sends a script in place of the page. AWS WAF and
+                // Cloudflare each mark that answer with a header. An agent must not read it as a page that says nothing.
+                if (response.Headers.Contains("x-amzn-waf-action") || (response.Headers.TryGetValues("cf-mitigated", out var mitigated) && mitigated.Contains("challenge")))
+                    return new FetchOutcome("failed", "bot_challenge", current, status);
                 var header = response.Content.Headers.TryGetValues("Content-Type", out var types) ? types.First() : "";
                 if (header.Length > 200) header = header[..200];
-                if (await Body(response, deadline.Token) is not { } body) return new Outcome("refused", "body_too_large", current, status, PageReader.MediaType(header));
+                if (await Body(response, deadline.Token) is not { } body) return new FetchOutcome("refused", "body_too_large", current, status, PageReader.MediaType(header));
                 return await Read(current, status, header, body, stopping);
             }
-            return new Outcome("refused", "too_many_redirects", current);
+            return new FetchOutcome("refused", "too_many_redirects", current);
         }
         catch (OperationCanceledException) when (!stopping.IsCancellationRequested)
         {
-            return new Outcome("failed", "timeout");
+            return new FetchOutcome("failed", "timeout");
         }
         catch (HttpRequestException e)
         {
-            return new Outcome("failed", e.HttpRequestError switch
+            return new FetchOutcome("failed", e.HttpRequestError switch
             {
                 HttpRequestError.ProxyTunnelError => "proxy_refused",
                 HttpRequestError.NameResolutionError => "dns_failed",
@@ -213,7 +218,7 @@ public sealed class SourceFetcher(IServiceScopeFactory scopes, FetchSettings set
         }
         catch (IOException)
         {
-            return new Outcome("failed", "connection_lost");
+            return new FetchOutcome("failed", "connection_lost");
         }
     }
 
@@ -233,9 +238,9 @@ public sealed class SourceFetcher(IServiceScopeFactory scopes, FetchSettings set
     }
 
     /// <summary>Reduces the body to what an agent may read, on a thread of its own and within FETCH_PARSE_SECONDS. An answer of 400 or above keeps its status and no text.</summary>
-    private async Task<Outcome> Read(string finalUrl, int status, string contentType, byte[] body, CancellationToken stopping)
+    private async Task<FetchOutcome> Read(string finalUrl, int status, string contentType, byte[] body, CancellationToken stopping)
     {
-        var done = new Outcome("done", "", finalUrl, status, PageReader.MediaType(contentType), Convert.ToHexStringLower(SHA256.HashData(body)));
+        var done = new FetchOutcome("done", "", finalUrl, status, PageReader.MediaType(contentType), Convert.ToHexStringLower(SHA256.HashData(body)));
         if (status >= 400) return done;
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(stopping);
         deadline.CancelAfter(TimeSpan.FromSeconds(settings.ParseSeconds));
