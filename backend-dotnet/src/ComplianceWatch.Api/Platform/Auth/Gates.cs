@@ -61,6 +61,9 @@ public static class Gates
             return await next(ctx);
         });
 
+    /// <summary>Where the step-up this request proved fresh is kept, for the audit row.</summary>
+    public const string VerifiedStepUpItem = "cw.step_up_verified";
+
     /// <summary>For logic whose step-up depends on the caller kind (a person steps up, an agent does not).</summary>
     public static Guid EnforceStepUp(HttpContext http)
     {
@@ -75,6 +78,7 @@ public static class Gates
                 StepUpUrl = "/api/v1/auth/step-up",
             };
         }
+        http.Items[VerifiedStepUpItem] = caller.StepUpEventId.Value;
         return caller.StepUpEventId.Value;
     }
 

@@ -171,6 +171,27 @@ public sealed class PlatformTests(TestApp app)
         Assert.Contains("library", error.MessageText, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public async Task An_audit_row_names_a_step_up_only_when_a_gate_proved_it_fresh_for_that_request()
+    {
+        var admin = await app.Person("admin");
+        var member = await app.Person("reader");
+        Task<Guid?> Stamp(string action) => app.Db(db => db.AuditEvents.Where(a => a.Action == action && a.ActorId == admin.Id).OrderByDescending(a => a.Id).Select(a => a.StepUpEventId).FirstAsync(Ct));
+
+        // The session still names a step-up of half an hour ago. It says nothing about this write.
+        await admin.StepUp(TimeSpan.FromMinutes(30));
+        Assert.Equal(HttpStatusCode.OK, (await admin.Client.PatchAsJsonAsync($"/api/v1/tenant/members/{member.Id}", new { title = "Analyst" }, Ct)).StatusCode);
+        Assert.Null(await Stamp("member.updated"));
+        // Nor does a fresh one, on a write no gate asked it for.
+        var fresh = await admin.StepUp();
+        Assert.Equal(HttpStatusCode.OK, (await admin.Client.PatchAsJsonAsync($"/api/v1/tenant/members/{member.Id}", new { title = "Lead" }, Ct)).StatusCode);
+        Assert.Null(await Stamp("member.updated"));
+        var created = await admin.Client.PostAsJsonAsync("/api/v1/tenant/roles",
+            new { key = $"r{Guid.NewGuid():N}"[..20], labels = new Dictionary<string, string> { ["en"] = "Desk" }, permissions = new[] { "library.read" } }, Ct);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        Assert.Equal(fresh, await Stamp("role.created"));
+    }
+
     [Theory]
     [InlineData("https://accounts.google.com")]
     [InlineData("https://login.microsoftonline.com/7c9e6679-7425-40de-944b-e07fc1f90ae7/v2.0")]
