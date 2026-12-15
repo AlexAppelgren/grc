@@ -1216,6 +1216,10 @@
     {
      "type": "arrow",
      "id": "973f798626b1cffc"
+    },
+    {
+     "type": "arrow",
+     "id": "cca2a92b03a56cc1"
     }
    ],
    "updated": 1765800000000,
@@ -1426,10 +1430,6 @@
     {
      "type": "text",
      "id": "7c26847f0316909e"
-    },
-    {
-     "type": "arrow",
-     "id": "cca2a92b03a56cc1"
     }
    ],
    "updated": 1765800000000,
@@ -3161,9 +3161,9 @@
    "id": "cca2a92b03a56cc1",
    "type": "arrow",
    "x": 1550,
-   "y": 490,
+   "y": 420,
    "width": 260,
-   "height": 175,
+   "height": 105,
    "angle": 0,
    "strokeColor": "#6741d9",
    "backgroundColor": "transparent",
@@ -3190,16 +3190,16 @@
     ],
     [
      0,
-     -175
+     -105
     ],
     [
      -260,
-     -175
+     -105
     ]
    ],
    "lastCommittedPoint": null,
    "startBinding": {
-    "elementId": "26bb7dbd2d1c9af0",
+    "elementId": "3f63af83bd0561e6",
     "focus": 0,
     "gap": 4
    },
@@ -3215,9 +3215,9 @@
   {
    "id": "fc8e80b36f0e2289",
    "type": "text",
-   "x": 1398.16,
+   "x": 1314.44,
    "y": 294.875,
-   "width": 43.68000000000001,
+   "width": 211.12000000000003,
    "height": 16.25,
    "angle": 0,
    "strokeColor": "#6741d9",
@@ -3238,8 +3238,8 @@
    "updated": 1765800000000,
    "link": null,
    "locked": false,
-   "text": "Gemini",
-   "originalText": "Gemini",
+   "text": "all three agents' model calls",
+   "originalText": "all three agents' model calls",
    "fontSize": 13,
    "fontFamily": 5,
    "textAlign": "center",
