@@ -385,6 +385,80 @@ The specs notes also held parts without numbers. Their state is as follows.
 - The requirements whose fate the reviewer called unclear (among them INV-07, PRO-03,
   OWN-03, OWN-04, AUD-03, AGT-03, AGT-04, REP-04, HOM-04, VOC-09 and ID-08) are questions
   for the owner in `docs/TODO_FOR_alex.md`.
-- The source gateway has no scenarios in `backend/apps/agents/app.md` yet. The other
-  edition's coverage gate needs a skipped stub for each one in
-  `backend/apps/agents/tests_scenarios.py`, and this review changed no test file.
+- The source gateway has its scenarios since `e303cd13`: AGT-S20 to AGT-S28 in
+  `backend/apps/agents/app.md`, each with a .NET test that carries the ID and a skipped
+  stub for the other edition's gate in `backend/apps/agents/tests_scenarios.py`.
+
+## 7. Second passes (28 findings and eight frontend items)
+
+After the fixes of sections 1 to 6 were merged, three more passes ran on the merged code.
+Two reviewers read it again and changed nothing, one for security and one for the
+platform (Terraform, the workflows and the agents), and a frontend pass took the eight
+items that the first frontend fixes had left. A fix branch or a direct commit then took
+each finding. The totals above do not count this section.
+
+### 7.1 Security, second pass (6 findings)
+
+| No. | Finding | Severity | Status | Evidence |
+|---|---|---|---|---|
+| 1 | A holder of `agents.manage` alone could give an identity of the organisation's own agent the library team's scopes | high | fixed | `9772f3de`: `sources:write`, `changes:write` and `proposals:review` answer `scope_not_for_kind` for an agent of scope `tenant`; `AgentsTests.AGT_S15_...` |
+| 2 | An evidence upload was read into memory before the gate answered 401 | low | fixed | `9772f3de`: a form from a caller nobody knows is refused before it is read; `PlatformTests.A_form_from_a_caller_nobody_knows_is_refused_before_it_is_read`, which fails without the fix |
+| 3 | `fetch-source` printed the page text of a fetched page | low | fixed | `9772f3de`: in production the command prints the summary only; `SourceGatewayTests` |
+| 4 | The calendar feed's token is in the load balancer's request log | low | fixed | `36a20d8d`: log exclusion `cw-calendar-feed-requests` with a plan assertion |
+| 5 | Parsing a page is not cancelled after the parse limit | low | fixed in part | The limit is checked for each PDF page and for each 4,096 HTML nodes, so a long parse stops between steps. One call into the PDF or HTML library still cannot be cut short |
+| 6 | A backtracking expression read register pages with no time limit | low | fixed | `9772f3de`: a two second limit, and a page that exceeds it reads as "register unavailable"; `OrgUnitsTests.A_register_page_reads_as_its_lines_...` |
+
+The reviewer also noted that the boot guards key on `CW_ENVIRONMENT=production`, whose
+default is `local`. Terraform sets the value, and `settings_overrides` can no longer
+change it (`36a20d8d`).
+
+### 7.2 Platform, second pass (14 findings)
+
+| No. | Finding | Severity | Status | Evidence |
+|---|---|---|---|---|
+| 1 | A failed deploy left the three services on different versions, and production could plan without a mail server | medium | fixed | `57f5a12c`, `36a20d8d`: new revisions take no traffic until all three started; plan tests `production_names_its_mail_server` and `a_test_environment_may_go_without_mail`. No canary and no automatic move back |
+| 2 | The web server shared the API's subnet | medium | fixed | `36a20d8d`: subnet `cw-web`, denied every private address; plan test `the_web_subnet_is_large_enough_for_cloud_run` |
+| 3 | The proxy is not the only way out, and a note said it was | medium | fixed in part | `36a20d8d`: `.run.app` left `NO_PROXY`, every workload is asserted on `ALL_TRAFFIC`, and the notes state the limit. Private Google Access still reaches a Google API of another project; only VPC Service Controls close that (O-21) |
+| 4 | Nothing scanned the images that run, and nothing started the API image | medium | fixed | `57f5a12c`: the workflow starts the API image and scans the three images at MEDIUM and above; `e3b852c9` moved the base image to the digest its tag names |
+| 5 | The agents' packages had no hashes, and a deploy took the working tree | medium | fixed in part | `5cc68d5b`: two hashed locks, `pip install --require-hashes`, a deploy refuses a tree that differs from its commit and labels the commit; `agents-adk/tests/test_deploy.py`. Agent Runtime's own install does not check hashes |
+| 6 | The identity federation's condition used a claim that only reusable workflows carry | medium | fixed | `36a20d8d`: `workflow_ref`, held by a plan assertion |
+| 7 | The plan tests proved less than they said, and `settings_overrides` could change a derived setting | medium | fixed | `36a20d8d`: the setting names are read from `Platform/Settings.cs` in the test; five plan tests refuse a derived setting, a secret and a proxy variable |
+| 8 | A fetched page could rebuild the mark that fences untrusted text | low | fixed | `5cc68d5b`: runs of three or more angle brackets are cut to one and the page is flagged; `agents-adk/tests/test_fetch.py`, where the old code fails nine tests |
+| 9 | No alert saw a dead API | low | fixed | `36a20d8d`: an alert on the API's share of 5xx answers and alerts on refused egress. The uptime check still asks the web server only |
+| 10 | Dependabot targets `main` and has no entry for the edition's folders | low | open | `docs/TODO_FOR_alex.md`. The edition's branch gets no update pull requests |
+| 11 | The deploy accepted a pull request's run as proof, and the gcloud version floated | low | fixed | `57f5a12c`: only a push or a by-hand run counts; gcloud is pinned |
+| 12 | Notes in Terraform and the README were stale | low | fixed | `36a20d8d`, `5cc68d5b` |
+| 13 | The agents' role may be too narrow, and `gemini_location` took any value | low | fixed in part | `36a20d8d`: `gemini_location` must be `eu`. Whether an agent runs with `aiplatform.endpoints.predict` alone is a check on the first deploy (`infra/gcp/README.md`) |
+| 14 | The calendar feed's token in the request log | low | fixed | As finding 4 of 7.1 |
+
+None of the Terraform has been applied. The plan tests run on mocked providers, so whether
+Cloud Monitoring accepts the new alert filters is not proven.
+
+### 7.3 Frontend, second pass (8 items)
+
+| No. | Item | Status | Evidence |
+|---|---|---|---|
+| 1 | The audit log's filter offered kinds this edition never writes | fixed | `0f9d0e8f`: the list is held to the API's code by a unit test; `e3b852c9` files a tag under the record's own kind |
+| 2 | No screen showed the state of the background work | fixed | `418a27f8`: `/console/system-health` for holders of `system.health` |
+| 3 | Five lists stopped at 100 rows | fixed | `3d9b5a5a`, `da7d24ce` |
+| 4 | Three refusals read in English only | fixed in part | `c50eb224`: a sentence in the reader's language, followed by the API's own line. The API's line stays English, because the limit or value exists only in that sentence |
+| 5 | Two refusals named a permission key and no reason | fixed | `9419f284` |
+| 6 | A refusal the API never gives was handled | fixed | `12db68ce` |
+| 7 | A session that ended during a write lost what the person typed | fixed | `2f48126b`: the person signs in again in a window and sends the write again; a different person makes the page reload. `e3b852c9` sends a refused sign-in to that window |
+| 8 | The content security policy allowed inline scripts | fixed | `e93d9314`: a nonce for each page and `'strict-dynamic'`. Every page is rendered for its request; the first byte of `/watch` moved from 1.6 ms to 4.8 ms at the median on the production build |
+
+### 7.4 What else changed after the first record
+
+- The API now decides the risk flags of what an agent files, from the pages the agent's
+  own run fetched, and refuses an agent's approval that cites a flagged page (`fa16c83f`;
+  AGT-S17 to AGT-S19, PRO-S22, PRO-S23 and WAT-S13).
+- A first row is no longer read without an order or a key, and the tests fail on such a
+  read (`d0896556`).
+- The deployed API image carries no journey seed and no test people (`e3b852c9`).
+- Three rows above are older than the code. Quality finding 35: the calendar feed's
+  security log names the method `feed_address` since `54e48acd`. Specs finding 8:
+  `backend-dotnet/PORTING.md` is corrected (`e303cd13`). Specs finding 21: the comment in
+  `Permissions.cs`, the default of `GEMINI_MODEL` and the example in `PORTING.md` are
+  corrected (`e303cd13`); the seeded agent versions stay as they are, because the release
+  procedure publishes the new ones (O-03).
+

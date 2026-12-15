@@ -499,20 +499,36 @@ Operations:
 
 - **Deploy.** GitHub Actions builds the two images and pushes them to Artifact
   Registry with Workload Identity Federation (no service account keys), runs the
-  `migrate` job, then deploys `api`, `worker` and `web`. Deploys start by hand
-  (O-08), in the GitHub environment `gcp-production`. The workflow refuses a commit
-  that has no successful run of the workflow "SEB edition", and it names each image
-  by its digest, never by its tag. Railway stays for the multi-bank product and is
-  not used by this edition.
+  `migrate` job, gives `api`, `worker` and `web` each a new revision that takes no
+  traffic, and moves the traffic of all three only after every revision has passed
+  its startup probe. A revision that does not start stops the run while the old
+  revisions still serve; until that deploy is finished the traffic stays where it
+  is, also for a Terraform change to the service. There is no canary and no
+  automatic move back. Deploys start by hand (O-08), in the GitHub environment
+  `gcp-production`. The workflow refuses a commit that has no successful run of the
+  workflow "SEB edition" started by a push or by hand (a run for a pull request
+  does not count, because it tests a merge commit), and it names each image by its
+  digest, never by its tag. The identity federation accepts the deploy workflow's
+  own file and branch (`workflow_ref`). Railway stays for the multi-bank product
+  and is not used by this edition.
+- **Images.** The API image is published without the journeys' seed, so neither
+  its code nor its test people are inside the image that runs. The workflow "SEB
+  edition" starts the API image and asks `/live/` and `/health/`, and Trivy scans
+  the packages of the three images that run (API, web and the ClamAV sidecar by
+  the digest Terraform deploys) at MEDIUM and above, unfixed findings included,
+  against the dated acceptances in `.trivyignore.yaml`.
 - **Logs and errors.** JSON logs to Cloud Logging with the request id, and for the
   worker the job or the outbox event. An error line holds the exception's type and
   its stack frames, never its message. Error Reporting is not used. A log holds a
   person's name and id at most, and of a fetched page the host and the outcome at
   most.
 - **Alerts.** Alert policies match log lines of severity ERROR or above from the API
-  and the worker, the database's processor, disk and connections, and a private
-  uptime check of the app's own address. SEB names the notification channels
-  (`alert_notification_channels`). There are no
+  and the worker, the share of 5xx answers of the API at the load balancer
+  (`alert_api_error_ratio`, 0.1), a connection the egress proxy refused, a
+  connection the agents' firewall rule denied, the database's processor, disk and
+  connections, and a private uptime check of the app's own address, which asks the
+  web server for a static file and so does not prove the API. SEB names the
+  notification channels (`alert_notification_channels`). There are no
   service level objectives, no budget alert and no runbooks for GCP yet (section 15).
 - **Audit logs of the project.** Data Access audit logs are on. They go to the log
   bucket `cw-audit` in the region, under its own key, for `audit_log_retention_days`
@@ -526,8 +542,21 @@ Operations:
   twice as long each time, up to `OUTBOX_MAX_ATTEMPTS` (10); `OUTBOX_CONCURRENCY` (4)
   deliveries run at once. A person holding `system.health` reads the state of the
   jobs and the dead events and sends a dead event again
-  (`/console/system-health`). `DB_POOL_MAX_SIZE` (30 for each process) limits the
-  database connections; Terraform does not set it.
+  (`/console/system-health`, a console screen of the same name). `DB_POOL_MAX_SIZE`
+  (30 for each process, set by Terraform) limits the database connections: twelve
+  instances at most make 360 against the database's 400, and nothing checks that
+  sum when `api_max_instances` changes.
+- **Settings.** Terraform derives the settings that name the environment, the
+  database, Entra ID, the proxy, the hosts and the keys, and it sets the tunable
+  ones to their defaults. `settings_overrides` changes a tunable setting only; a
+  derived setting, a secret or a proxy variable in it stops the plan.
+- **Network.** The API and the jobs, the worker, and the web server each have a
+  subnet of their own. The web server reaches no private address (it calls the API
+  on its own address and nothing else), the worker alone reaches the regulator
+  sites through the proxy, and every workload sends all its traffic through the
+  network. The proxy is not the only way to a Google API: Private Google Access
+  reaches Google's services from the subnets, another project's bucket included,
+  and only VPC Service Controls close that. That perimeter is SEB's to draw (O-21).
 - **Client address.** The security log and a person's list of sessions record the
   address the forwarded headers give. Google's load balancer adds two addresses, the client's and
   then its own, so with one hop believed the API most probably records the load
@@ -546,7 +575,8 @@ Operations:
   `FETCH_CONCURRENCY`.
 - **Mail.** An SMTP relay inside SEB (`SMTP_HOST`) sends notifications and the
   digest. The worker refuses to start in production without `SMTP_HOST` and
-  `MAIL_FROM`, and in production it sends only over STARTTLS. The firewall lets the
+  `MAIL_FROM`, and a production plan without `smtp_host` and `mail_from` fails
+  before it applies. In production the worker sends only over STARTTLS. The firewall lets the
   worker reach only the ranges in `smtp_relay_cidrs`, which is empty by default, so
   no mail leaves until SEB sets it (O-14).
 - **Calendar feed.** The API keeps the roadmap calendar as a subscription by a
@@ -555,7 +585,13 @@ Operations:
   internal-only address, so the subscription works only for a calendar client inside
   SEB's network unless SEB publishes the feed through its own gateway. Whether the
   edition keeps the token address or offers a download of the `.ics` file is open
-  (O-06).
+  (O-06). The token is part of the address, so the load balancer's request log is
+  told to leave out the requests for the feed.
+- **Web server.** Every page is rendered for its request and carries a content
+  security policy with a nonce of its own: `script-src 'self' 'nonce-…'
+  'strict-dynamic'`, with no `'unsafe-inline'` for scripts. Styles keep
+  `'unsafe-inline'`, because a style attribute cannot carry a nonce. No page is
+  cached by a shared cache.
 - **Backups.** Cloud SQL automated backups and point-in-time recovery; the bucket has
   object versioning.
 
@@ -629,7 +665,7 @@ Everything not listed here is kept as the PRD states it, read with "the bank" as
 | O-18 | Customer-managed keys for the agents, which Agent Runtime supports only with a key in the agent's region | Not set; sessions in memory, telemetry off |
 | O-19 | Whether the edition needs a second region for the database, the files and the services | Not built; `infra/gcp/README.md`, "Known gaps", says what it needs |
 | O-20 | Whether images must be signed and Cloud Run must refuse an unsigned one (Binary Authorization) | Not built; deploy by digest of a commit that passed the checks |
-| O-21 | Whether the project sits inside a VPC Service Controls perimeter | Not built; the firewall and the proxy are the limits |
+| O-21 | Whether the project sits inside a VPC Service Controls perimeter | Not built; the firewall and the proxy are the limits for a host outside Google, and nothing stops a call to a Google API of another project (section 10) |
 | O-22 | Which peer address and which forwarded addresses the API sees behind SEB's load balancer | `FORWARDED_TRUSTED_NETWORKS` unset: one hop believed from any peer (section 10) |
 | O-23 | How the agents read EU law. On 2026-12-15 `eur-lex.europa.eu` answered the fetcher with a browser challenge from the build network, and the Publications Office (`publications.europa.eu`) served the same acts without one (`docs/runbooks/SEB_SOURCE_CHECK.md`). Reading through the Publications Office needs three changes to ADR 0077's rule: a language on the fetch request, an `Accept` header that prefers a document, and a redirect to `http://` on an allowed host followed as https. The first step is to run the check from SEB's network | Nothing is changed: a fetch of EUR-Lex that meets the challenge ends as `failed` with `bot_challenge`, and `publications.europa.eu` is not on `regulator_hosts` |
 
