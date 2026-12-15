@@ -65,5 +65,7 @@
   "common.showMore": "Show more",
   "stepUp.blocked": "Your browser blocked the sign-in window. Allow pop-ups for this site, then try again.",
   "stepUp.done.title": "Confirmation received",
-  "stepUp.done.body": "You can close this window and go back to what you were doing."
+  "stepUp.done.body": "You can close this window and go back to what you were doing.",
+  "stepUp.failed.title": "The confirmation did not go through",
+  "stepUp.failed.body": "Nothing was confirmed. Close this window and try again from the page you were on."
 }

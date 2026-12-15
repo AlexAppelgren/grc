@@ -65,5 +65,7 @@
   "common.showMore": "Visa fler",
   "stepUp.blocked": "Webbläsaren blockerade inloggningsfönstret. Tillåt popup-fönster för den här webbplatsen och försök igen.",
   "stepUp.done.title": "Bekräftelsen är mottagen",
-  "stepUp.done.body": "Du kan stänga det här fönstret och gå tillbaka till det du höll på med."
+  "stepUp.done.body": "Du kan stänga det här fönstret och gå tillbaka till det du höll på med.",
+  "stepUp.failed.title": "Bekräftelsen gick inte igenom",
+  "stepUp.failed.body": "Ingenting bekräftades. Stäng det här fönstret och försök igen från sidan du var på."
 }

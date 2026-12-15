@@ -111,4 +111,36 @@ test.describe('SEB sign-in through Entra ID @seb', () => {
       expect(revoked.ok()).toBe(true);
     }
   });
+
+  test('SEB-S9 a step-up that Entra ID does not confirm says it failed, and nothing is changed', async ({ page, apiGuard }) => {
+    allowNoSession(apiGuard);
+    await signInWithEntra(page, SEB_PEOPLE.officer, '/me/calendar-feeds');
+    apiGuard.allow(/\/api\/v1\/calendar-feeds$/, 403, 'the sign-in is not recent, so the API asks for a step-up');
+    let created = 0;
+    page.on('response', (r) => {
+      if (r.url().endsWith('/api/v1/calendar-feeds') && r.request().method() === 'POST' && r.status() === 201) created += 1;
+    });
+    await page.getByRole('button', { name: 'New feed' }).click();
+    const prompt = page.getByRole('dialog', { name: 'Confirm it is you' });
+    await expect(prompt).toBeVisible();
+    const opened = page.waitForEvent('popup');
+    await prompt.getByRole('button', { name: 'Sign in with Entra ID' }).click();
+    const popup = await opened;
+    apiGuard.watch(popup);
+    const closed = popup.waitForEvent('close');
+    // Entra ID signs the person in, but not under the authentication context a step-up needs.
+    await answerEntra(popup, SEB_PEOPLE.officer);
+    // The window lands on /step-up-done?error=step_up_failed, tells this page and closes.
+    await closed;
+    await expect(prompt.getByRole('alert')).toHaveText('The confirmation did not go through. Try again or cancel.');
+    await prompt.getByRole('button', { name: 'Cancel' }).click();
+    await expect(prompt).toBeHidden();
+    await expect(page.getByRole('dialog', { name: 'Copy this address into your calendar' })).toHaveCount(0);
+    expect(created).toBe(0);
+
+    // The same landing page in a window nothing opened stays open, and reads as a failure.
+    await page.goto('/step-up-done?error=step_up_failed');
+    await expect(page.getByRole('heading', { level: 1, name: 'The confirmation did not go through' })).toBeVisible();
+    await expect(page.getByText('Confirmation received')).toHaveCount(0);
+  });
 });
