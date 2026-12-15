@@ -88,7 +88,7 @@ jobs:
         run: dotnet test --solution ComplianceWatch.slnx -c Release --no-build
 
       - name: API image builds
-        run: docker build --build-arg APP_VERSION=ci -t cw-api:ci .
+        run: docker build --build-context agents=../backend/agents --build-arg APP_VERSION=ci -t cw-api:ci .
 
       - name: Web image builds
         working-directory: frontend

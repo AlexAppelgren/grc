@@ -68,7 +68,7 @@ jobs:
           if gcloud artifacts docker images describe "$image" > /dev/null 2>&1; then
             echo "$image exists; reusing it"
           else
-            docker build --build-arg APP_VERSION="$TAG" -t "$image" backend-dotnet
+            docker build --build-context agents=backend/agents --build-arg APP_VERSION="$TAG" -t "$image" backend-dotnet
             docker push "$image"
           fi
           echo "API_IMAGE=$image" >> "$GITHUB_ENV"

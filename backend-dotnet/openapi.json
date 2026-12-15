@@ -172,6 +172,389 @@
         ],
         "type": "object"
       },
+      "AgentAccessInput": {
+        "description": "`POST /agent-access`: register an agent the organisation runs itself.",
+        "properties": {
+          "departmentIds": {
+            "description": "Department (org unit) ids, at most 50; an unknown id is 422 `unknown_key`.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "name": {
+            "description": "What the organisation calls it, at most 200 characters; blank is 422 `name_required`.",
+            "type": "string"
+          },
+          "ownerTeam": {
+            "description": "The key of the answering team, at most 80 characters; an unknown or retired key is 422 `unknown_key`.",
+            "type": "string"
+          },
+          "productIds": {
+            "description": "Product ids, at most 50; an unknown id is 422 `unknown_key`.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "purpose": {
+            "description": "What it does, at most 500 characters; blank is 422 `purpose_required`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "purpose",
+          "ownerTeam"
+        ],
+        "type": "object"
+      },
+      "AgentAccessOut": {
+        "description": "An agent the organisation runs on its own infrastructure, registered so it can read (ACC-01).",
+        "properties": {
+          "active": {
+            "description": "True until revoked.",
+            "type": "boolean"
+          },
+          "createdAt": {
+            "description": "When it was registered.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "$ref": "#/components/schemas/NamedRef",
+            "description": "Who registered it."
+          },
+          "departments": {
+            "description": "The departments it serves.",
+            "items": {
+              "$ref": "#/components/schemas/NamedRef"
+            },
+            "type": "array"
+          },
+          "id": {
+            "description": "The entry's identifier.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "description": "What the organisation calls the agent.",
+            "type": "string"
+          },
+          "ownerTeam": {
+            "$ref": "#/components/schemas/AgentAccessTeamRef",
+            "description": "The team that answers for it."
+          },
+          "principals": {
+            "description": "Every workload identity bound to the entry, newest first, revoked ones included.",
+            "items": {
+              "$ref": "#/components/schemas/AgentPrincipalOut"
+            },
+            "type": "array"
+          },
+          "products": {
+            "description": "The products it serves.",
+            "items": {
+              "$ref": "#/components/schemas/NamedRef"
+            },
+            "type": "array"
+          },
+          "purpose": {
+            "description": "What the agent does, in one sentence.",
+            "type": "string"
+          },
+          "revokedAt": {
+            "description": "When it was revoked, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "revokedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "Who revoked it, or null."
+              }
+            ]
+          },
+          "tenantReach": {
+            "description": "The entry's own half of tenant reach.",
+            "type": "boolean"
+          },
+          "version": {
+            "description": "The entry's version; send it in If-Match.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "purpose",
+          "ownerTeam",
+          "departments",
+          "products",
+          "tenantReach",
+          "active",
+          "revokedAt",
+          "revokedBy",
+          "createdBy",
+          "createdAt",
+          "version",
+          "principals"
+        ],
+        "type": "object"
+      },
+      "AgentAccessPage": {
+        "description": "`{items, total}` with `limit` and `offset`.",
+        "properties": {
+          "items": {
+            "description": "The entries on this page, by name.",
+            "items": {
+              "$ref": "#/components/schemas/AgentAccessOut"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many there are.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
+      "AgentAccessPrincipalInput": {
+        "description": "`POST /agent-access/{entryId}/principals`: register the workload identity an agent access entry reads with.",
+        "properties": {
+          "issuer": {
+            "description": "`google` or `entra`.",
+            "type": "string"
+          },
+          "name": {
+            "description": "A name to tell principals apart, 1 to 200 characters.",
+            "type": "string"
+          },
+          "scopes": {
+            "description": "Read scopes only: `library:read`, `search:read`, `tenant:read`, `upcoming:read`; anything else is 422 `scope_not_for_kind`.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "subject": {
+            "description": "The service account email (google) or the app id (entra), unique per issuer.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "issuer",
+          "subject",
+          "scopes"
+        ],
+        "type": "object"
+      },
+      "AgentAccessReachInput": {
+        "description": "`PUT /agent-access/{entryId}/tenant-reach`: the entry's own half of tenant reach.",
+        "properties": {
+          "enabled": {
+            "description": "True lets the entry's `tenant:read` principals read the register while the organisation's switch is on too.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "AgentAccessScopeStatement": {
+        "description": "The scope an answer to an agent access principal was given in (ACC-07).",
+        "properties": {
+          "asOf": {
+            "description": "The date the answer is true on, today where the organisation is.",
+            "format": "date",
+            "type": "string"
+          },
+          "departments": {
+            "description": "Its departments.",
+            "items": {
+              "$ref": "#/components/schemas/NamedRef"
+            },
+            "type": "array"
+          },
+          "entry": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "The entry, by id and name."
+              }
+            ]
+          },
+          "narrowed": {
+            "description": "True when departments or products narrow what it reads.",
+            "type": "boolean"
+          },
+          "products": {
+            "description": "Its products.",
+            "items": {
+              "$ref": "#/components/schemas/NamedRef"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "entry",
+          "departments",
+          "products",
+          "narrowed",
+          "asOf"
+        ],
+        "type": "object"
+      },
+      "AgentAccessTeamRef": {
+        "description": "The team that answers for an entry, a row of the team list.",
+        "properties": {
+          "key": {
+            "description": "The team's key.",
+            "type": "string"
+          },
+          "kind": {
+            "default": "team",
+            "description": "Always `team`.",
+            "type": "string"
+          },
+          "label": {
+            "description": "The team's name in the reader's language, for display only.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label"
+        ],
+        "type": "object"
+      },
+      "AgentAccessUpdate": {
+        "description": "`PATCH /agent-access/{entryId}`: change what the body sends; a list replaces the whole list.",
+        "properties": {
+          "departmentIds": {
+            "description": "New department ids, at most 50.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "name": {
+            "description": "A new name, at most 200 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ownerTeam": {
+            "description": "A new answering team key.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "productIds": {
+            "description": "New product ids, at most 50.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "purpose": {
+            "description": "A new purpose, at most 500 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "AgentBudget": {
+        "description": "The organisation's monthly cap on its own agents, and what they spent this month (AGT-04).",
+        "properties": {
+          "currency": {
+            "description": "Always `EUR`.",
+            "type": "string"
+          },
+          "monthlyCap": {
+            "description": "The cap in euros, a decimal string, or null when none is set.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "spentThisMonth": {
+            "description": "What the own agents cost in the current calendar month of the organisation's time zone, in euros.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "monthlyCap",
+          "currency",
+          "spentThisMonth"
+        ],
+        "type": "object"
+      },
+      "AgentBudgetInput": {
+        "description": "`PUT /tenant/agent-budget`: set the monthly cap.",
+        "properties": {
+          "monthlyCap": {
+            "description": "The cap in euros, at least 0, at most two decimals and eight digits before the point, as a number or a string.",
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "monthlyCap"
+        ],
+        "type": "object"
+      },
       "AgentDecision": {
         "additionalProperties": false,
         "description": "The model call behind an agent's confirmation, logged as agent_review.",
@@ -218,6 +601,374 @@
         ],
         "type": "object"
       },
+      "AgentDefinitionDetail": {
+        "description": "One definition with every version it has published, newest first (AGT-03).",
+        "properties": {
+          "active": {
+            "description": "Whether it is released for scheduled runs.",
+            "type": "boolean"
+          },
+          "currentVersion": {
+            "description": "The current version.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "description": {
+            "description": "What the agent does.",
+            "type": "string"
+          },
+          "id": {
+            "description": "The definition's identifier.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "key": {
+            "description": "The stable key.",
+            "type": "string"
+          },
+          "publishedAt": {
+            "description": "When the current version was published, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "scope": {
+            "description": "`platform` or `tenant`.",
+            "type": "string"
+          },
+          "tenantConfigurable": {
+            "description": "Whether the organisation may add it as its own.",
+            "type": "boolean"
+          },
+          "versions": {
+            "description": "Every version, newest first, retired ones included.",
+            "items": {
+              "$ref": "#/components/schemas/AgentVersionOut"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "description",
+          "currentVersion",
+          "active",
+          "scope",
+          "tenantConfigurable",
+          "publishedAt",
+          "versions"
+        ],
+        "type": "object"
+      },
+      "AgentDefinitionOut": {
+        "description": "One agent definition as the platform ships it, loaded from its versioned folder.",
+        "properties": {
+          "active": {
+            "description": "Whether the definition is released for scheduled runs.",
+            "type": "boolean"
+          },
+          "currentVersion": {
+            "description": "The version this build loaded, counting from 1.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "description": {
+            "description": "What the agent does, in the words of its definition file.",
+            "type": "string"
+          },
+          "id": {
+            "description": "The definition's identifier, what `POST /agent-principals` takes as `agentId`.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "key": {
+            "description": "The stable key, such as `watch-sweeper`.",
+            "type": "string"
+          },
+          "publishedAt": {
+            "description": "When the current version was published, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "scope": {
+            "description": "Whose agent this is: `platform` (the library team's) or `tenant` (one the organisation may add as its own).",
+            "type": "string"
+          },
+          "tenantConfigurable": {
+            "description": "Whether the organisation may add it as its own agent.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "description",
+          "currentVersion",
+          "active",
+          "scope",
+          "tenantConfigurable",
+          "publishedAt"
+        ],
+        "type": "object"
+      },
+      "AgentModelCallInput": {
+        "description": "`POST /agent-runs/{runId}/model-calls`: one model call an agent made under its open run, logged in the AI log (AUD-02) and added to the run's spend.",
+        "properties": {
+          "costMinor": {
+            "description": "What the call cost, in euro cents, a whole number of at least 0.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "inputTokens": {
+            "description": "Input tokens, a whole number of at least 0.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "model": {
+            "description": "The model called, 1 to 120 characters.",
+            "type": "string"
+          },
+          "modelVersion": {
+            "description": "The model version the provider reported, 1 to 120 characters.",
+            "type": "string"
+          },
+          "output": {
+            "description": "What the model answered, kept in the AI log; at most AI_GENERATION_OUTPUT_MAX_CHARS characters are kept.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "outputTokens": {
+            "description": "Output tokens, a whole number of at least 0.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "promptHash": {
+            "description": "A hash of the prompt, at most 128 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "promptTemplate": {
+            "description": "The prompt template's name, at most 200 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "stopReason": {
+            "description": "Why the model stopped, at most 40 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "model",
+          "modelVersion",
+          "inputTokens",
+          "outputTokens",
+          "costMinor"
+        ],
+        "type": "object"
+      },
+      "AgentModelCallOut": {
+        "description": "The model call as logged, and the run it was logged under.",
+        "properties": {
+          "id": {
+            "description": "The AI log row's identifier.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "run": {
+            "$ref": "#/components/schemas/AgentRunListItem",
+            "description": "The run after the call: still `running`, or `interrupted` when the call took the organisation past its cap or the AI switch is off, in which case the agent stops."
+          }
+        },
+        "required": [
+          "id",
+          "run"
+        ],
+        "type": "object"
+      },
+      "AgentPrincipalInput": {
+        "description": "`POST /agent-principals`: register the workload identity one agent calls with.",
+        "properties": {
+          "agentId": {
+            "description": "The agent definition it runs as, from `GET /agent-definitions`.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "issuer": {
+            "description": "`google` or `entra`.",
+            "type": "string"
+          },
+          "name": {
+            "description": "A name to tell principals apart, 1 to 200 characters.",
+            "type": "string"
+          },
+          "scopes": {
+            "description": "Scope keys. A review agent holds no filing scope (`sources:write`, `changes:write`, `proposals:write`) and every other agent no `proposals:review`, else 422 `scope_not_for_kind`.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "subject": {
+            "description": "The service account email (google) or the app id (entra), 1 to 320 characters, unique per issuer, else 409 `duplicate_key`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "agentId",
+          "name",
+          "issuer",
+          "subject",
+          "scopes"
+        ],
+        "type": "object"
+      },
+      "AgentPrincipalOut": {
+        "description": "A Google or Entra ID workload identity an agent calls with (ID-10). It holds scopes; it never holds a secret here.",
+        "properties": {
+          "agent": {
+            "description": "The definition key it runs as, or null for an agent access reader.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdAt": {
+            "description": "When it was registered.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "Who registered it, or null."
+              }
+            ]
+          },
+          "id": {
+            "description": "The principal's identifier, the handle to revoke it by.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "issuer": {
+            "description": "Who issues its tokens: `google` (a service account) or `entra` (an app registration).",
+            "type": "string"
+          },
+          "kind": {
+            "description": "`agent` (one of the agents the organisation runs on Agent Runtime) or `agent_access` (an agent access entry's reader).",
+            "type": "string"
+          },
+          "lastUsedAt": {
+            "description": "When it last called, stamped at most once a minute, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "description": "The name it was given, a label only.",
+            "type": "string"
+          },
+          "revokedAt": {
+            "description": "When it was revoked, or null while it works. A revoked principal never works again.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "scopes": {
+            "description": "What it may do, as scope keys, sorted.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "subject": {
+            "description": "The service account email or the Entra app id its tokens carry.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "issuer",
+          "subject",
+          "scopes",
+          "agent",
+          "createdAt",
+          "createdBy",
+          "lastUsedAt",
+          "revokedAt"
+        ],
+        "type": "object"
+      },
+      "AgentPrincipalPage": {
+        "description": "`{items, total}` with `limit` and `offset`.",
+        "properties": {
+          "items": {
+            "description": "The principals on this page, newest first, revoked ones included.",
+            "items": {
+              "$ref": "#/components/schemas/AgentPrincipalOut"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many there are.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
       "AgentRef": {
         "description": "One of the research agents, named the way a screen may label it: its definition key, which never changes, and its id.",
         "properties": {
@@ -234,6 +985,451 @@
         "required": [
           "id",
           "key"
+        ],
+        "type": "object"
+      },
+      "AgentRunFinish": {
+        "description": "`PATCH /agent-runs/{runId}`: a run closes once, into a terminal status.",
+        "properties": {
+          "error": {
+            "description": "What went wrong on a failed run, at most 2000 characters, for the people who operate the agents.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "outputRef": {
+            "description": "Where the run's full working output was stored, at most 500 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "stats": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentRunStats",
+                "description": "The run's counters; omit or send null to keep the run's own."
+              }
+            ]
+          },
+          "status": {
+            "description": "How the run ended: `succeeded` (it finished and filed everything) or `failed`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
+      "AgentRunInput": {
+        "description": "`POST /agent-runs`, the first call of every execution (AGT-01). `agent` is the definition's stable key, never its label.",
+        "properties": {
+          "agent": {
+            "description": "The stable key of the definition this run executes, 1 to 80 characters, such as `watch-sweeper`. It must be the agent the calling service account is registered for, else 403 `permission_denied`.",
+            "type": "string"
+          },
+          "model": {
+            "description": "The model this run uses, as the runner names it, 1 to 120 characters.",
+            "type": "string"
+          },
+          "pipelineVersion": {
+            "description": "The version of the agent pipeline that runs, 1 to 40 characters.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "agent",
+          "model",
+          "pipelineVersion"
+        ],
+        "type": "object"
+      },
+      "AgentRunListItem": {
+        "description": "One run in the run log: which agent and version ran, what started it, who asked, what it cost.",
+        "properties": {
+          "agent": {
+            "description": "The stable key of the definition that executed.",
+            "type": "string"
+          },
+          "agentVersion": {
+            "description": "The definition version the run opened with, or null.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "cost": {
+            "description": "What the run cost in euros, a decimal string, or null when not reported.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "error": {
+            "description": "Why it failed, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "finishedAt": {
+            "description": "When it closed, or null while it runs.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "id": {
+            "description": "The run's identifier.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "interruptedAt": {
+            "description": "When someone stopped it, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "model": {
+            "description": "The model the run used.",
+            "type": "string"
+          },
+          "outputRef": {
+            "description": "Where its output was stored, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pipelineVersion": {
+            "description": "The pipeline version that executed.",
+            "type": "string"
+          },
+          "requestedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "The person who asked for the run, or null."
+              }
+            ]
+          },
+          "startedAt": {
+            "description": "When the run opened, a UTC timestamp.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "stats": {
+            "$ref": "#/components/schemas/AgentRunStats",
+            "description": "What the run did."
+          },
+          "status": {
+            "description": "`running`, `succeeded`, `failed` or `interrupted`.",
+            "type": "string"
+          },
+          "tenantAgentId": {
+            "description": "The organisation's own agent that ran, or null for one of the library's runs.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "trigger": {
+            "description": "What started it: `schedule`, `manual` (run now), `request` (a research request) or `api` (the agent opened it).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "agent",
+          "startedAt",
+          "finishedAt",
+          "status",
+          "model",
+          "pipelineVersion",
+          "stats",
+          "outputRef",
+          "error",
+          "tenantAgentId",
+          "agentVersion",
+          "trigger",
+          "requestedBy",
+          "cost",
+          "interruptedAt"
+        ],
+        "type": "object"
+      },
+      "AgentRunListPage": {
+        "description": "`{items, total}` with `limit` and `offset`.",
+        "properties": {
+          "items": {
+            "description": "The runs on this page, newest first.",
+            "items": {
+              "$ref": "#/components/schemas/AgentRunListItem"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many runs there are in total.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
+      "AgentRunOut": {
+        "description": "One run as the agent that opened it reads it.",
+        "properties": {
+          "agent": {
+            "description": "The stable key of the definition that executed.",
+            "type": "string"
+          },
+          "error": {
+            "description": "Why it failed, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "finishedAt": {
+            "description": "When the run closed, or null while it runs.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "id": {
+            "description": "The run's identifier, issued when it opens.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "model": {
+            "description": "The model the run used.",
+            "type": "string"
+          },
+          "outputRef": {
+            "description": "Where its output was stored, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pipelineVersion": {
+            "description": "The pipeline version that executed.",
+            "type": "string"
+          },
+          "startedAt": {
+            "description": "When the run opened, a UTC timestamp set by the server.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "stats": {
+            "$ref": "#/components/schemas/AgentRunStats",
+            "description": "What the run did."
+          },
+          "status": {
+            "description": "Where the run stands: `running`, `succeeded`, `failed` or `interrupted`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "agent",
+          "startedAt",
+          "finishedAt",
+          "status",
+          "model",
+          "pipelineVersion",
+          "stats",
+          "outputRef",
+          "error"
+        ],
+        "type": "object"
+      },
+      "AgentRunStats": {
+        "description": "The counters of one run, counted against the budgets of its definition. The server counts sourcesChecked, recordsRechecked, changesRegistered and proposalsSubmitted from what the run filed; the agent reports the rest.",
+        "properties": {
+          "changesRegistered": {
+            "default": 0,
+            "description": "Regulatory changes the run put on the watch feed, counted by the server.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "correctionsProposed": {
+            "default": 0,
+            "description": "Re-checked records that became a correction proposal, a whole number of at least 0.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "fetches": {
+            "default": 0,
+            "description": "Documents the run fetched from the outside world, as the agent reported.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "modelCalls": {
+            "default": 0,
+            "description": "Times the run called a language model, as the agent reported.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "outOfScope": {
+            "default": 0,
+            "description": "Documents the run set aside as outside the sector scope, a whole number of at least 0.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "proposalsSubmitted": {
+            "default": 0,
+            "description": "Proposals the run put in the library queue, counted by the server.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "recordsRechecked": {
+            "default": 0,
+            "description": "Library records the run re-checked against their sources, counted by the server from its recheck source checks.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "sourcesChecked": {
+            "default": 0,
+            "description": "Registered sources the run visited, one per source per run, counted by the server from its sweep source checks.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "AgentVersionInput": {
+        "description": "`POST /agent-definitions/{agentKey}/versions`: publish a version folder the build ships.",
+        "properties": {
+          "changeNote": {
+            "description": "What changed and why, 1 to 2000 characters.",
+            "type": "string"
+          },
+          "versionNo": {
+            "description": "The number of the version to publish, at least 1: the next one.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "versionNo",
+          "changeNote"
+        ],
+        "type": "object"
+      },
+      "AgentVersionOut": {
+        "description": "One published version of a definition (AGT-03), published once and never rewritten.",
+        "properties": {
+          "changeNote": {
+            "description": "What changed and why.",
+            "type": "string"
+          },
+          "model": {
+            "description": "The model the version's file names.",
+            "type": "string"
+          },
+          "publishedAt": {
+            "description": "When it was published.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "publishedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "Who published it, or null for a first version the build seeded."
+              }
+            ]
+          },
+          "retiredAt": {
+            "description": "When it was retired, or null while it may run.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "versionNo": {
+            "description": "The version's number, the `v<n>` folder the build ships.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "versionNo",
+          "model",
+          "changeNote",
+          "publishedAt",
+          "publishedBy",
+          "retiredAt"
         ],
         "type": "object"
       },
@@ -7096,6 +8292,29 @@
         ],
         "type": "object"
       },
+      "PageOfAgentDefinitionOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AgentDefinitionOut"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
       "PageOfFeedbackOut": {
         "properties": {
           "items": {
@@ -7181,6 +8400,229 @@
           "key",
           "group",
           "description"
+        ],
+        "type": "object"
+      },
+      "PlatformAgentSettings": {
+        "description": "What one of the library team's agents runs with (AGT-03).",
+        "properties": {
+          "agentKey": {
+            "description": "The agent's stable key.",
+            "type": "string"
+          },
+          "cadence": {
+            "description": "How often it starts: `daily`, `weekly`, `monthly` or `manual`.",
+            "type": "string"
+          },
+          "defaultEffort": {
+            "description": "The effort while `effort` is null.",
+            "type": "string"
+          },
+          "defaultModel": {
+            "description": "The model while `model` is null.",
+            "type": "string"
+          },
+          "defaultMonthlyBudget": {
+            "description": "The monthly budget while `monthlyBudget` is null (PLATFORM_AGENT_MONTHLY_BUDGET).",
+            "type": "string"
+          },
+          "effort": {
+            "description": "The effort it runs at: `low`, `medium`, `high`, `xhigh` or `max`, or null for the default.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "jurisdictions": {
+            "description": "The jurisdiction keys it sweeps; empty means every covered jurisdiction.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "model": {
+            "description": "The model it runs on, one of `models`, or null for the default.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "models": {
+            "description": "The models `model` may be set to (AGENT_MODELS).",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "monthlyBudget": {
+            "description": "What it may spend in a UTC calendar month, in euros, or null for the default.",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "agentKey",
+          "cadence",
+          "jurisdictions",
+          "monthlyBudget",
+          "model",
+          "effort",
+          "defaultModel",
+          "defaultEffort",
+          "defaultMonthlyBudget",
+          "models"
+        ],
+        "type": "object"
+      },
+      "PlatformAgentSettingsInput": {
+        "description": "`PUT /agent-definitions/{agentKey}/settings`: the whole setting.",
+        "properties": {
+          "cadence": {
+            "description": "`daily`, `weekly`, `monthly` or `manual`.",
+            "type": "string"
+          },
+          "effort": {
+            "description": "`low`, `medium`, `high`, `xhigh` or `max`, or null for the default.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "jurisdictions": {
+            "description": "Jurisdiction keys, 1 to 100, each an active row, else 422 `unknown_key`.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "model": {
+            "description": "One of the configured models, or null for the default.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "monthlyBudget": {
+            "description": "Monthly budget in euros, at least 0, at most two decimals and eight digits before the point; null for the default.",
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "cadence",
+          "jurisdictions"
+        ],
+        "type": "object"
+      },
+      "PlatformWatchItem": {
+        "description": "What one of the library team's agents watches, as any member reads it.",
+        "properties": {
+          "cadence": {
+            "description": "`daily`, `weekly`, `monthly` or `manual`.",
+            "type": "string"
+          },
+          "jurisdictions": {
+            "description": "The jurisdiction keys it sweeps.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "key": {
+            "description": "The agent's stable key.",
+            "type": "string"
+          },
+          "lastRun": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PlatformWatchLastRun",
+                "description": "How its last run ended, or null."
+              }
+            ]
+          },
+          "name": {
+            "description": "The name a screen shows: the stable key.",
+            "type": "string"
+          },
+          "nextRunAt": {
+            "description": "When its next run starts, or null for manual.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "purpose": {
+            "description": "What it watches for.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "purpose",
+          "jurisdictions",
+          "cadence",
+          "nextRunAt",
+          "lastRun"
+        ],
+        "type": "object"
+      },
+      "PlatformWatchLastRun": {
+        "description": "How the last run of one of the library team's agents ended.",
+        "properties": {
+          "finishedAt": {
+            "description": "When it finished, or null while running.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "description": "`running`, `succeeded` or `failed` (an interrupted run reads as failed).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "finishedAt",
+          "status"
+        ],
+        "type": "object"
+      },
+      "PlatformWatchPage": {
+        "description": "`{items, total}` with `limit` and `offset`.",
+        "properties": {
+          "items": {
+            "description": "The agents on this page, by key.",
+            "items": {
+              "$ref": "#/components/schemas/PlatformWatchItem"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many there are.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total"
         ],
         "type": "object"
       },
@@ -11220,6 +12662,172 @@
         ],
         "type": "object"
       },
+      "ResearchRequestInput": {
+        "description": "`POST /research-requests`: ask one of the organisation's own agents for work (AGT-05).",
+        "properties": {
+          "kind": {
+            "description": "`run_now`, `check_source` (needs `sourceId`), `check_url` (needs `url`) or `research_topic` (needs `topic`).",
+            "type": "string"
+          },
+          "sourceId": {
+            "description": "The registered source for `check_source`.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "tenantAgentId": {
+            "description": "The own agent to ask.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "topic": {
+            "description": "The topic for `research_topic`, 1 to 500 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "url": {
+            "description": "The https address for `check_url`, at most 2000 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "tenantAgentId",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "ResearchRequestOut": {
+        "description": "A request for work by an agent (AGT-05).",
+        "properties": {
+          "batchProposalId": {
+            "description": "The batch proposal a `retag` produced, or null.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "completedAt": {
+            "description": "When its run finished, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdAt": {
+            "description": "When it was asked.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "description": "The request's identifier.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "description": "`run_now`, `check_source`, `check_url`, `research_topic`, `retag` or `scope_item`.",
+            "type": "string"
+          },
+          "requestedBy": {
+            "$ref": "#/components/schemas/NamedRef",
+            "description": "Who asked."
+          },
+          "sourceId": {
+            "description": "The source to check, or null.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "description": "`queued`, `running`, `done`, `failed`, `rejected` or `cancelled`.",
+            "type": "string"
+          },
+          "tenantAgentId": {
+            "description": "The own agent asked, or null for the console's `retag`.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "topic": {
+            "description": "The topic, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "url": {
+            "description": "The address to check, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "tenantAgentId",
+          "topic",
+          "sourceId",
+          "url",
+          "status",
+          "requestedBy",
+          "createdAt",
+          "completedAt"
+        ],
+        "type": "object"
+      },
+      "ResearchRequestPage": {
+        "description": "`{items, total}` with `limit` and `offset`.",
+        "properties": {
+          "items": {
+            "description": "The requests on this page, newest first.",
+            "items": {
+              "$ref": "#/components/schemas/ResearchRequestOut"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many there are.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
+      "RetagRequestInput": {
+        "description": "`POST /console/research-requests`: ask for library records to be re-tagged; the answer is a batch proposal.",
+        "properties": {
+          "topic": {
+            "description": "Which records to re-tag and with what, 1 to 500 characters.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic"
+        ],
+        "type": "object"
+      },
       "ReverificationBody": {
         "description": "A check of an obligation against its source.",
         "properties": {
@@ -12355,6 +13963,357 @@
           "confirmedByAgent",
           "proposedByAgent"
         ],
+        "type": "object"
+      },
+      "TenantAgentInput": {
+        "description": "`POST /agents`: add an agent of the organisation's own from a tenant-scoped definition.",
+        "properties": {
+          "agent": {
+            "description": "The definition's key, 1 to 80 characters.",
+            "type": "string"
+          },
+          "cadence": {
+            "default": "weekly",
+            "description": "`daily`, `weekly`, `monthly` or `manual`; by default `weekly`.",
+            "type": "string"
+          },
+          "runHour": {
+            "description": "The run hour in the organisation's time zone, 0 to 23, or null.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "runWeekday": {
+            "description": "The run day, 1 (Monday) to 7 (Sunday), or null.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "scope": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TenantAgentScope",
+                "description": "What the agent looks at, by keys."
+              }
+            ]
+          }
+        },
+        "required": [
+          "agent"
+        ],
+        "type": "object"
+      },
+      "TenantAgentOut": {
+        "description": "One of the organisation's own agents (AGT-04).",
+        "properties": {
+          "agent": {
+            "description": "The definition's key.",
+            "type": "string"
+          },
+          "cadence": {
+            "description": "`daily`, `weekly`, `monthly` or `manual`.",
+            "type": "string"
+          },
+          "enabled": {
+            "description": "Whether it is switched on.",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "The agent's identifier.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "nextRunAt": {
+            "description": "When the next scheduled run starts, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pausedAt": {
+            "description": "When it was paused, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pausedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "Who paused it; null when not paused or when the cap paused it."
+              }
+            ]
+          },
+          "runHour": {
+            "description": "The run hour, 0 to 23, or null.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "runWeekday": {
+            "description": "The run day, 1 to 7, or null.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "scope": {
+            "$ref": "#/components/schemas/TenantAgentScope",
+            "description": "What it looks at, by keys."
+          },
+          "updatedAt": {
+            "description": "When its settings last changed.",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "agent",
+          "enabled",
+          "cadence",
+          "runWeekday",
+          "runHour",
+          "nextRunAt",
+          "scope",
+          "pausedAt",
+          "pausedBy",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "TenantAgentPage": {
+        "description": "`{items, total}` with `limit` and `offset`.",
+        "properties": {
+          "items": {
+            "description": "The organisation's own agents, by definition key.",
+            "items": {
+              "$ref": "#/components/schemas/TenantAgentRow"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many there are.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
+      "TenantAgentRow": {
+        "description": "One of the organisation's own agents with its latest runs.",
+        "properties": {
+          "agent": {
+            "description": "The definition's key.",
+            "type": "string"
+          },
+          "cadence": {
+            "description": "`daily`, `weekly`, `monthly` or `manual`.",
+            "type": "string"
+          },
+          "enabled": {
+            "description": "Whether it is switched on.",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "The agent's identifier.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "nextRunAt": {
+            "description": "When the next scheduled run starts, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pausedAt": {
+            "description": "When it was paused, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pausedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "Who paused it, or null."
+              }
+            ]
+          },
+          "recentRuns": {
+            "description": "Its latest runs, newest first, at most AGENT_RECENT_RUNS (5 by default).",
+            "items": {
+              "$ref": "#/components/schemas/AgentRunListItem"
+            },
+            "type": "array"
+          },
+          "runHour": {
+            "description": "The run hour, 0 to 23, or null.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "runWeekday": {
+            "description": "The run day, 1 to 7, or null.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "scope": {
+            "$ref": "#/components/schemas/TenantAgentScope",
+            "description": "What it looks at, by keys."
+          },
+          "updatedAt": {
+            "description": "When its settings last changed.",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "agent",
+          "enabled",
+          "cadence",
+          "runWeekday",
+          "runHour",
+          "nextRunAt",
+          "scope",
+          "pausedAt",
+          "pausedBy",
+          "updatedAt",
+          "recentRuns"
+        ],
+        "type": "object"
+      },
+      "TenantAgentScope": {
+        "description": "An own agent's scope: keys only. Empty lists mean the organisation's markets.",
+        "properties": {
+          "jurisdictions": {
+            "description": "Jurisdiction keys, at most 100, each an active row.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "terms": {
+            "description": "Taxonomy term keys, at most 100, each an active row.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "TenantAgentUpdate": {
+        "description": "`PATCH /agents/{tenantAgentId}`: change what the body sends and nothing else.",
+        "properties": {
+          "cadence": {
+            "description": "The new cadence.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "enabled": {
+            "description": "Switch the agent on or off.",
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "paused": {
+            "description": "`true` pauses the agent, `false` resumes it.",
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "runHour": {
+            "description": "The new run hour, 0 to 23.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "runWeekday": {
+            "description": "The new run day, 1 to 7. Sending null keeps it unless `runWeekday` is sent explicitly.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "scope": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TenantAgentScope",
+                "description": "The new scope, whole."
+              }
+            ]
+          }
+        },
         "type": "object"
       },
       "TenantAiBody": {
@@ -16029,6 +17988,217 @@
           }
         },
         "type": "object"
+      },
+      "WhatAppliesAnswer": {
+        "description": "What applies to what the agent described (ACC-06, ACC-07).",
+        "properties": {
+          "items": {
+            "description": "This page of the full list.",
+            "items": {
+              "$ref": "#/components/schemas/WhatAppliesItem"
+            },
+            "type": "array"
+          },
+          "outsideScope": {
+            "$ref": "#/components/schemas/WhatAppliesOutsideScope",
+            "description": "What the description touches outside the scope."
+          },
+          "ownRecordsLeftOut": {
+            "description": "How many of the organisation's private obligations are left out.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "registerRead": {
+            "description": "Whether the register could be read: `not_granted` (the principal holds no `tenant:read`), `tenant_reach_off` (tenant reach is off for the organisation or the entry) or `not_included` (it may read the register, which this answer does not carry: read the decisions from the register itself).",
+            "type": "string"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/AgentAccessScopeStatement",
+            "description": "The scope it was answered in."
+          },
+          "summary": {
+            "$ref": "#/components/schemas/WhatAppliesSummary",
+            "description": "The summary slot."
+          },
+          "total": {
+            "description": "How many obligations the whole list holds.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "scope",
+          "summary",
+          "items",
+          "total",
+          "registerRead",
+          "ownRecordsLeftOut",
+          "outsideScope"
+        ],
+        "type": "object"
+      },
+      "WhatAppliesInput": {
+        "description": "`POST /agent-access/what-applies`: what the agent is building, buying or reviewing.",
+        "properties": {
+          "description": {
+            "description": "A description in any language, at most AGENT_ACCESS_DESCRIPTION_MAX_CHARS characters (2000), else 422 `description_too_long`; blank is 422 `description_required`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "description"
+        ],
+        "type": "object"
+      },
+      "WhatAppliesItem": {
+        "description": "One obligation in scope.",
+        "properties": {
+          "instrument": {
+            "$ref": "#/components/schemas/ObligationInstrumentRef",
+            "description": "Its instrument."
+          },
+          "obligationId": {
+            "description": "The obligation's identifier.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "refLabel": {
+            "description": "Where it sits in its instrument.",
+            "type": "string"
+          },
+          "stableKey": {
+            "description": "Its stable key.",
+            "type": "string"
+          },
+          "title": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LocalizedText",
+                "description": "Its title in the reader's language order, or null."
+              }
+            ]
+          },
+          "version": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ObligationVersionRef",
+                "description": "The version in force on `asOf`, or null."
+              }
+            ]
+          }
+        },
+        "required": [
+          "obligationId",
+          "stableKey",
+          "refLabel",
+          "title",
+          "instrument",
+          "version"
+        ],
+        "type": "object"
+      },
+      "WhatAppliesOutsideScope": {
+        "description": "What the description touches outside the entry's scope (ACC-07).",
+        "properties": {
+          "advice": {
+            "description": "`ask_compliance` whenever `terms` is not empty, else null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "terms": {
+            "description": "The terms, in the footprint's order.",
+            "items": {
+              "$ref": "#/components/schemas/WhatAppliesOutsideTerm"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "terms",
+          "advice"
+        ],
+        "type": "object"
+      },
+      "WhatAppliesOutsideTerm": {
+        "description": "One footprint term the description touches and the entry's scope leaves out.",
+        "properties": {
+          "dimension": {
+            "$ref": "#/components/schemas/VocabRef",
+            "description": "The term's dimension."
+          },
+          "term": {
+            "$ref": "#/components/schemas/VocabRef",
+            "description": "The term."
+          }
+        },
+        "required": [
+          "dimension",
+          "term"
+        ],
+        "type": "object"
+      },
+      "WhatAppliesSummary": {
+        "description": "The short summary a model drafts above the list (ACC-06), or why there is none.",
+        "properties": {
+          "aiGenerated": {
+            "description": "True when `text` was drafted by a model: label it as AI-drafted.",
+            "type": "boolean"
+          },
+          "citations": {
+            "description": "The stable keys the summary cites, in order.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "notice": {
+            "description": "A fixed sentence to show with any summary.",
+            "type": "string"
+          },
+          "reason": {
+            "description": "Why there is none: `model_failed`, `timeout`, `ai_off`, `budget_cap`, `nothing_to_summarise` or `later_page`; null when drafted.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "description": "`drafted` or `not_drafted`.",
+            "type": "string"
+          },
+          "text": {
+            "description": "The drafted summary, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "text",
+          "aiGenerated",
+          "citations",
+          "notice",
+          "reason"
+        ],
+        "type": "object"
       }
     }
   },
@@ -16105,6 +18275,216 @@
         ]
       }
     },
+    "/api/v1/agent-access": {
+      "get": {
+        "description": "By name. Errors: `validation_error` (422) when `limit` is outside 1 to 100 or `offset` above 100000; `unauthenticated` (401) without a signed-in session; `permission_denied` (403) without the permission, named in `requiredPermission`.",
+        "operationId": "listAgentAccess",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentAccessPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See the agents the organisation runs itself and the identities each reads with",
+        "tags": [
+          "Agents"
+        ]
+      },
+      "post": {
+        "description": "An entry holds a name, a purpose, an answering team and the departments and products that narrow what it reads; its identities read and nothing else. Errors: `unknown_key` (422) for a team, department or product the organisation has not got; `name_required` or `purpose_required` (422); `validation_error` (422); `step_up_required` (403) without a fresh step-up, which the screen answers by stepping up and retrying; `unauthenticated` (401) without a signed-in session; `permission_denied` (403) without the permission, named in `requiredPermission`.",
+        "operationId": "registerAgentAccess",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentAccessInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentAccessOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "Register an agent the organisation runs itself so it can read",
+        "tags": [
+          "Agents"
+        ]
+      }
+    },
+    "/api/v1/agent-access/what-applies": {
+      "post": {
+        "description": "A read that takes a body, for a principal of an agent access entry holding `library:read` (checked in the logic, since the scope gate refuses a write method from a read-only principal). Answers every shared obligation in the footprint and the entry's scope, ranked by how many of the description's words its library text holds and then by stable key, with the version in force today; the scope it was answered in; the footprint terms outside the scope the description touches (`outsideScope`, by label, no model); and a short AI-drafted summary on the first page, labelled, logged and counted against the monthly cap, or the reason there is none. The description is never stored, logged or audited. Errors: `description_required` (422); `description_too_long` (422); `permission_denied` (403) for any caller but an agent access principal with `library:read`; `validation_error` (422) when `limit` is outside 1 to 100 or `offset` above 100000; `unauthenticated` (401).",
+        "operationId": "whatApplies",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WhatAppliesInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatAppliesAnswer"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Ask what applies to what your agent is building, buying or reviewing",
+        "tags": [
+          "Agents"
+        ]
+      }
+    },
+    "/api/v1/agent-access/{entryId}": {
+      "get": {
+        "description": "Errors: `not_found` (404); `unauthenticated` (401) without a signed-in session; `permission_denied` (403) without the permission, named in `requiredPermission`.",
+        "operationId": "getAgentAccess",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entryId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentAccessOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See one agent the organisation runs itself and its identities",
+        "tags": [
+          "Agents"
+        ]
+      },
+      "patch": {
+        "description": "Changes what the body sends; a list replaces the whole list. Send the version in If-Match to refuse a stale write. Errors: `invalid_transition` (409) for a revoked entry; `stale_write` (409); `unknown_key` (422); `name_required` or `purpose_required` (422); `validation_error` (422); `not_found` (404); `step_up_required` (403) without a fresh step-up, which the screen answers by stepping up and retrying; `unauthenticated` (401) without a signed-in session; `permission_denied` (403) without the permission, named in `requiredPermission`.",
+        "operationId": "updateAgentAccess",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entryId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentAccessUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentAccessOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Rename, re-purpose or re-scope an agent the organisation runs itself",
+        "tags": [
+          "Agents"
+        ]
+      }
+    },
     "/api/v1/agent-access/{entryId}/calls": {
       "get": {
         "description": "The entry's access log, newest first: the credential, the operation, the filters (a value only when it is a key, never typed text), how many records it answered, the scope it was answered in, the duration and the status. Refused calls are logged too. It changes nothing. Errors: `not_found` (404) for an entry that does not exist; `permission_denied` (403) without `agent_access.manage`.",
@@ -16162,6 +18542,735 @@
         ]
       }
     },
+    "/api/v1/agent-access/{entryId}/principals": {
+      "post": {
+        "description": "Binds a service account email or an Entra app id to the entry, with read scopes only. No secret is created or stored. Errors: `scope_not_for_kind` (422) for a scope that writes; `unknown_key` (422) for an unknown scope; `scopes_required` (422); `name_required` (422); `duplicate_key` (409); `invalid_transition` (409) for a revoked entry; `not_found` (404); `step_up_required` (403) without a fresh step-up, which the screen answers by stepping up and retrying; `unauthenticated` (401) without a signed-in session; `permission_denied` (403) without the permission, named in `requiredPermission`.",
+        "operationId": "registerAgentAccessPrincipal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entryId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentAccessPrincipalInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentPrincipalOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "Let an agent the organisation runs itself read with its Google or Entra ID identity",
+        "tags": [
+          "Agents"
+        ]
+      }
+    },
+    "/api/v1/agent-access/{entryId}/principals/{principalId}/revoke": {
+      "post": {
+        "description": "Revoking twice is a safe retry. Errors: `not_found` (404) for an entry the organisation has not got or an identity not bound to it; `step_up_required` (403) without a fresh step-up, which the screen answers by stepping up and retrying; `unauthenticated` (401) without a signed-in session; `permission_denied` (403) without the permission, named in `requiredPermission`.",
+        "operationId": "revokeAgentAccessPrincipal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entryId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "principalId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentPrincipalOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Stop one identity of an agent the organisation runs itself, for good",
+        "tags": [
+          "Agents"
+        ]
+      }
+    },
+    "/api/v1/agent-access/{entryId}/revoke": {
+      "post": {
+        "description": "Errors: `invalid_transition` (409) for an entry already revoked; `stale_write` (409); `validation_error` (422); `not_found` (404); `step_up_required` (403) without a fresh step-up, which the screen answers by stepping up and retrying; `unauthenticated` (401) without a signed-in session; `permission_denied` (403) without the permission, named in `requiredPermission`.",
+        "operationId": "revokeAgentAccess",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entryId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentAccessOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Stop an agent the organisation runs itself, and every identity it reads with, for good",
+        "tags": [
+          "Agents"
+        ]
+      }
+    },
+    "/api/v1/agent-access/{entryId}/tenant-reach": {
+      "put": {
+        "description": "The entry's own half of tenant reach; it counts only while the organisation's switch is on too. Errors: `invalid_transition` (409); `stale_write` (409); `validation_error` (422); `not_found` (404); `step_up_required` (403) without a fresh step-up, which the screen answers by stepping up and retrying; `unauthenticated` (401) without a signed-in session; `permission_denied` (403) without the permission, named in `requiredPermission`.",
+        "operationId": "setAgentAccessReach",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entryId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentAccessReachInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentAccessOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Let an agent the organisation runs itself read the register, or stop it",
+        "tags": [
+          "Agents"
+        ]
+      }
+    },
+    "/api/v1/agent-definitions": {
+      "get": {
+        "description": "Every agent definition by key with its kind, scope, current version and whether it is on. Errors: `validation_error` (422) when `limit` is outside 1 to 100 or `offset` above 100000; `unauthenticated` (401) without a signed-in session; `permission_denied` (403) without the permission, named in `requiredPermission`.",
+        "operationId": "listAgentDefinitions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfAgentDefinitionOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See which agents the platform ships",
+        "tags": [
+          "Agents"
+        ]
+      }
+    },
+    "/api/v1/agent-definitions/{agentKey}": {
+      "get": {
+        "description": "Errors: `not_found` (404) for a key no definition has; `unauthenticated` (401) without a signed-in session; `permission_denied` (403) without the permission, named in `requiredPermission`.",
+        "operationId": "getAgentDefinition",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agentKey",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDefinitionDetail"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Open one agent definition with every version it has published",
+        "tags": [
+          "Agents"
+        ]
+      }
+    },
+    "/api/v1/agent-definitions/{agentKey}/settings": {
+      "get": {
+        "description": "Errors: `not_found` (404) for a key no library agent has; `unauthenticated` (401) without a signed-in session; `permission_denied` (403) without the permission, named in `requiredPermission`.",
+        "operationId": "getPlatformAgentSettings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agentKey",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformAgentSettings"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See how often one of the library team's agents runs, where it looks and its budget",
+        "tags": [
+          "Agents"
+        ]
+      },
+      "put": {
+        "description": "Sets its cadence, jurisdictions, model, effort, monthly budget and whether it is on. Errors: `not_found` (404); `unknown_key` (422) for a jurisdiction the vocabulary does not hold, with the valid keys; `validation_error` (422); `step_up_required` (403) without a fresh step-up, which the screen answers by stepping up and retrying; `unauthenticated` (401) without a signed-in session; `permission_denied` (403) without the permission, named in `requiredPermission`.",
+        "operationId": "updatePlatformAgentSettings",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agentKey",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlatformAgentSettingsInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformAgentSettings"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Change how one of the library team's agents runs",
+        "tags": [
+          "Agents"
+        ]
+      }
+    },
+    "/api/v1/agent-definitions/{agentKey}/versions": {
+      "post": {
+        "description": "Publishes the next version the build ships (its folder under the definitions directory), with a change note; versions are append-only. Errors: `not_found` (404); `version_exists` (409); `version_not_next` (422); `definition_unreadable` (422) for a version the build does not ship; `validation_error` (422); `step_up_required` (403) without a fresh step-up, which the screen answers by stepping up and retrying; `unauthenticated` (401) without a signed-in session; `permission_denied` (403) without the permission, named in `requiredPermission`.",
+        "operationId": "publishAgentVersion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agentKey",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentVersionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentVersionOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "Publish a new version of one of the platform's agents",
+        "tags": [
+          "Agents"
+        ]
+      }
+    },
+    "/api/v1/agent-definitions/{agentKey}/versions/{versionNo}/retire": {
+      "post": {
+        "description": "Retiring is final and a safe retry. Errors: `not_found` (404) for a definition or version that does not exist; `last_version` (409) for the only published version; `step_up_required` (403) without a fresh step-up, which the screen answers by stepping up and retrying; `unauthenticated` (401) without a signed-in session; `permission_denied` (403) without the permission, named in `requiredPermission`.",
+        "operationId": "retireAgentVersion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agentKey",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "versionNo",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentVersionOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Retire a version so no new run starts on it",
+        "tags": [
+          "Agents"
+        ]
+      }
+    },
+    "/api/v1/agent-principals": {
+      "get": {
+        "description": "Every agent principal, newest first, revoked ones included, with its scopes. Errors: `validation_error` (422) when `limit` is outside 1 to 100 or `offset` above 100000; `unauthenticated` (401) without a signed-in session; `permission_denied` (403) without the permission, named in `requiredPermission`.",
+        "operationId": "listAgentPrincipals",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentPrincipalPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See the Google and Entra ID identities the agents call with",
+        "tags": [
+          "Agents"
+        ]
+      },
+      "post": {
+        "description": "Binds a Google service account email or an Entra app id to one agent definition with scopes; its tokens then call as that agent. No secret is created or stored. A review agent holds `proposals:review` and no filing scope; every other agent the reverse. Errors: `unknown_key` (422) for an unknown agent or scope; `scopes_required` (422); `agent_inactive` (422) for a retired or switched-off definition; `scope_not_for_kind` (422); `name_required` (422); `duplicate_key` (409) for an identity already registered; `validation_error` (422); `step_up_required` (403) without a fresh step-up, which the screen answers by stepping up and retrying; `unauthenticated` (401) without a signed-in session; `permission_denied` (403) without the permission, named in `requiredPermission`.",
+        "operationId": "registerAgentPrincipal",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentPrincipalInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentPrincipalOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "Let an agent call with its service account",
+        "tags": [
+          "Agents"
+        ]
+      }
+    },
+    "/api/v1/agent-principals/{principalId}/revoke": {
+      "post": {
+        "description": "Its tokens are refused from the next call. Revoking twice is a safe retry. Errors: `not_found` (404); `unauthenticated` (401) without a signed-in session; `permission_denied` (403) without the permission, named in `requiredPermission`.",
+        "operationId": "revokeAgentPrincipal",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "principalId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentPrincipalOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Stop an agent's identity, for good",
+        "tags": [
+          "Agents"
+        ]
+      }
+    },
+    "/api/v1/agent-runs": {
+      "get": {
+        "description": "The runs of the organisation's own agents, newest first, with what each filed and spent. `tenantAgentId` narrows to one agent and `mine` to runs the caller asked for. Errors: `validation_error` (422) when `limit` is outside 1 to 100 or `offset` above 100000; `unauthenticated` (401) without a signed-in session; `permission_denied` (403) without the permission, named in `requiredPermission`.",
+        "operationId": "listAgentRuns",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tenantAgentId",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "mine",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentRunListPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Read what the agents have been doing",
+        "tags": [
+          "Agents"
+        ]
+      },
+      "post": {
+        "description": "An agent of the library team, calling with its own principal, opens a run of the definition it is bound to; everything it files names the run. The same `Idempotency-Key` (at most 64 characters) with the same body answers the run it opened. Errors: `permission_denied` (403) when `agent` is not the definition this principal is bound to; `tenant_agents_not_available` (403) for one of the organisation's own agents, which the scheduler opens; `idempotency_conflict` (409) for the same key with another body; `no_published_version` (409); `validation_error` (422); `unauthenticated` (401) without a valid Google or Entra ID token of a registered principal; `scope_missing` (403) without the scope, named in `requiredPermission`.",
+        "operationId": "startAgentRun",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentRunInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentRunOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "Open a run so everything the agent files can be traced to it",
+        "tags": [
+          "Agents"
+        ]
+      }
+    },
+    "/api/v1/agent-runs/{runId}": {
+      "patch": {
+        "description": "Closes the caller's own open run as `succeeded`, `failed` or `interrupted` with its counts; what it filed is counted from the records that name the run. Sending the same values again for a closed run is a safe retry. A succeeded sweep that filed proposals starts the review agents. Errors: `not_found` (404) for no such run or another principal's, deliberately the same; `invalid_transition` (409) for a closed run and different values; `validation_error` (422); `unauthenticated` (401) without a valid Google or Entra ID token of a registered principal; `scope_missing` (403) without the scope, named in `requiredPermission`.",
+        "operationId": "finishAgentRun",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "runId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentRunFinish"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentRunOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Close a run and file what it did",
+        "tags": [
+          "Agents"
+        ]
+      }
+    },
+    "/api/v1/agent-runs/{runId}/interrupt": {
+      "post": {
+        "description": "Asks Agent Runtime to stop the run and closes it as interrupted. Errors: `permission_denied` (403) naming `agent_definitions.manage` for a run of the library team's agents; `not_found` (404); `run_finished` (409) for a run that has already ended; `unauthenticated` (401) without a signed-in session; `permission_denied` (403) without the permission, named in `requiredPermission`.",
+        "operationId": "interruptAgentRun",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "runId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentRunListItem"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Stop a run of the organisation's agent",
+        "tags": [
+          "Agents"
+        ]
+      }
+    },
+    "/api/v1/agent-runs/{runId}/model-calls": {
+      "post": {
+        "description": "Every model call is logged (AUD-02): the agent reports each call of its open run with its model, version, tokens and cost in minor units, and the run's cost and tokens grow by it. A run of the organisation's own agent that passes the monthly cap is stopped and the agent paused; one whose organisation switched AI off is stopped. Errors: `not_found` (404) for no such run or another principal's; `run_not_open` (409) for a closed run; `validation_error` (422); `unauthenticated` (401) without a valid Google or Entra ID token of a registered principal; `scope_missing` (403) without the scope, named in `requiredPermission`.",
+        "operationId": "recordAgentModelCall",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "runId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentModelCallInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentModelCallOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Log one model call an agent on Agent Runtime made",
+        "tags": [
+          "Agents"
+        ]
+      }
+    },
     "/api/v1/agent-runs/{runId}/source-checks": {
       "post": {
         "description": "An agent logs one sweep or re-check of a source inside its own open run, audited. A re-check counts against WATCH_RUN_MAX_RECHECKS. Errors: `run_not_open` (409/422) for a run that is not the caller's open run, `not_found` (404), `unknown_source` and `source_inactive` (422), `run_budget_exhausted` (422), `validation_error` (422).",
@@ -16195,6 +19304,208 @@
         "summary": "Log a source check",
         "tags": [
           "Watch"
+        ]
+      }
+    },
+    "/api/v1/agents": {
+      "get": {
+        "description": "Each with its schedule, scope, pause and recent runs. Errors: `validation_error` (422) when `limit` is outside 1 to 100 or `offset` above 100000; `unauthenticated` (401) without a signed-in session; `permission_denied` (403) without the permission, named in `requiredPermission`.",
+        "operationId": "listTenantAgents",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantAgentPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See the agents the organisation added for itself",
+        "tags": [
+          "Agents"
+        ]
+      },
+      "post": {
+        "description": "Adds one from a definition the organisation may steer, switched off until the monthly cap is set. Errors: `permission_denied` (403) naming `agent_definitions.manage` for one of the library team's agents; `unknown_key` (422) for a definition or scope key that does not exist; `definition_retired` (422); `above_plan_limit` (422) for a cadence more frequent than the plan allows or one agent too many; `duplicate_key` (409); `validation_error` (422); `unauthenticated` (401) without a signed-in session; `permission_denied` (403) without the permission, named in `requiredPermission`.",
+        "operationId": "createTenantAgent",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantAgentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantAgentOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "Add an agent of the organisation's own",
+        "tags": [
+          "Agents"
+        ]
+      }
+    },
+    "/api/v1/agents/platform": {
+      "get": {
+        "description": "Each active watching agent with its cadence, last run and next run. Errors: `validation_error` (422) when `limit` is outside 1 to 100 or `offset` above 100000; `unauthenticated` (401) without a signed-in session; `permission_denied` (403) without the permission, named in `requiredPermission`.",
+        "operationId": "listPlatformWatch",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformWatchPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See what the library team's agents watch",
+        "tags": [
+          "Agents"
+        ]
+      }
+    },
+    "/api/v1/agents/{tenantAgentId}": {
+      "patch": {
+        "description": "Changes what the body sends; `runHour` or `runWeekday` sent as null go back to the default. Errors: `not_found` (404); `unknown_key` (422); `above_plan_limit` (422); `budget_cap_required` (422) when switching on before the cap is set; `validation_error` (422); `unauthenticated` (401) without a signed-in session; `permission_denied` (403) without the permission, named in `requiredPermission`.",
+        "operationId": "updateTenantAgent",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantAgentId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantAgentUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantAgentOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Switch the organisation's agent on or off, pause it, or change its cadence or scope",
+        "tags": [
+          "Agents"
+        ]
+      }
+    },
+    "/api/v1/agents/{tenantAgentId}/runs": {
+      "post": {
+        "description": "Errors: `not_found` (404); `agent_disabled` (409); `agent_paused` (409); `no_published_version` (409); `feature_off` (422) while AI is off; `budget_cap_reached` (422) when the run could take the month's spend past the cap. A refused run writes nothing. `unauthenticated` (401) without a signed-in session; `permission_denied` (403) without the permission, named in `requiredPermission`.",
+        "operationId": "runTenantAgentNow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "tenantAgentId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentRunListItem"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "summary": "Run the organisation's agent now",
+        "tags": [
+          "Agents"
         ]
       }
     },
@@ -18436,6 +21747,54 @@
         ]
       }
     },
+    "/api/v1/console/agent-runs": {
+      "get": {
+        "description": "Their runs, newest first, with what each filed and spent. Errors: `validation_error` (422) when `limit` is outside 1 to 100 or `offset` above 100000; `unauthenticated` (401) without a signed-in session; `permission_denied` (403) without the permission, named in `requiredPermission`.",
+        "operationId": "listPlatformRuns",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentRunListPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Read what the library team's agents have been doing",
+        "tags": [
+          "Agents"
+        ]
+      }
+    },
     "/api/v1/console/changes": {
       "get": {
         "description": "Changes with unconfirmed curation (confirmed=false, the default) or all of them, by authority and text. Errors: `validation_error` (422) for a bad filter.",
@@ -18503,6 +21862,71 @@
         "summary": "Work the library team's change queue",
         "tags": [
           "Watch"
+        ]
+      }
+    },
+    "/api/v1/console/research-requests": {
+      "post": {
+        "description": "Opens a run of the watch sweeper that files its re-tags as one batch of proposals for a reviewer. Errors: `validation_error` (422) for a topic that is empty or too long; `budget_cap_reached` (422) when the agent has spent its monthly budget; `no_published_version` (409); `unauthenticated` (401) without a signed-in session; `permission_denied` (403) without the permission, named in `requiredPermission`.",
+        "operationId": "createRetagRequest",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RetagRequestInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchRequestOut"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "summary": "Ask for library records to be re-tagged, as a batch to review",
+        "tags": [
+          "Agents"
+        ]
+      }
+    },
+    "/api/v1/console/research-requests/{requestId}": {
+      "get": {
+        "description": "Errors: `not_found` (404) for a request that is not a re-tag; `unauthenticated` (401) without a signed-in session; `permission_denied` (403) without the permission, named in `requiredPermission`.",
+        "operationId": "getRetagRequest",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchRequestOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See where a re-tag request stands, and the batch it produced",
+        "tags": [
+          "Agents"
         ]
       }
     },
@@ -21817,6 +25241,84 @@
         ]
       }
     },
+    "/api/v1/research-requests": {
+      "get": {
+        "description": "Newest first. Errors: `validation_error` (422) when `limit` is outside 1 to 100 or `offset` above 100000; `unauthenticated` (401) without a signed-in session; `permission_denied` (403) without the permission, named in `requiredPermission`.",
+        "operationId": "listResearchRequests",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchRequestPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See what the organisation has asked its agents to do",
+        "tags": [
+          "Agents"
+        ]
+      },
+      "post": {
+        "description": "Opens a run of the organisation's own agent for one request; a web address is fetched once, screened and handed to the agent as untrusted text. Errors: `not_found` (404) for an agent or source the organisation does not have; `no_tenant_agent` (409); `no_published_version` (409); `agent_disabled` or `agent_paused` (409); `validation_error` (422); `source_not_checked` (422); `url_not_allowed` (422); `url_unreachable` (422); `feature_off` (422); `budget_cap_reached` (422); `research_in_progress` (429); `plan_limit_reached` (429); `rate_limited` (429); `unauthenticated` (401) without a signed-in session; `permission_denied` (403) without the permission, named in `requiredPermission`.",
+        "operationId": "createResearchRequest",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResearchRequestInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResearchRequestOut"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "summary": "Ask the organisation's agent to check a source or research a topic",
+        "tags": [
+          "Agents"
+        ]
+      }
+    },
     "/api/v1/roadmap": {
       "get": {
         "description": "Every dated change with open in-scope work and the organisation's own deadlines from today (or from) to to, earliest first, with the quarters they fall in. Register deadlines need `register.read`, case deadlines `cases.read`. Errors: `validation_error` (422) for an unknown kind.",
@@ -22315,6 +25817,58 @@
         "summary": "Change your organisation's name, timezone or languages",
         "tags": [
           "Tenants"
+        ]
+      }
+    },
+    "/api/v1/tenant/agent-budget": {
+      "get": {
+        "description": "Amounts are decimal strings in EUR; `monthlyCap` is null until set. Errors: `unauthenticated` (401) without a signed-in session; `permission_denied` (403) without the permission, named in `requiredPermission`.",
+        "operationId": "getAgentBudget",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentBudget"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See the monthly cap on the organisation's own agents and this month's spend",
+        "tags": [
+          "Agents"
+        ]
+      },
+      "put": {
+        "description": "A cap at or below this month's spend pauses every agent that is on. Errors: `validation_error` (422) for a negative or malformed amount; `unauthenticated` (401) without a signed-in session; `permission_denied` (403) without the permission, named in `requiredPermission`.",
+        "operationId": "putAgentBudget",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentBudgetInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentBudget"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Set the monthly cap on the organisation's own agents",
+        "tags": [
+          "Agents"
         ]
       }
     },
@@ -24087,6 +27641,9 @@
     }
   },
   "tags": [
+    {
+      "name": "Agents"
+    },
     {
       "name": "Cases"
     },

@@ -4,7 +4,10 @@
 #   migrate                applies db/migrations Cloud Run job "migrate"
 # Cloud Run passes the command as the container's args, which replace CMD below.
 #
-# Build context: backend-dotnet/. Both stages are pinned by digest, so a rebuild of the same
+# Build context: backend-dotnet/, plus the named context agents=backend/agents (the versioned
+# agent definitions the worker reads, AGT-01):
+#   docker build --build-context agents=backend/agents backend-dotnet
+# Both stages are pinned by digest, so a rebuild of the same
 # commit gets the same base (infra/gcp/VERIFICATION.md names the tags and where they came from).
 
 FROM mcr.microsoft.com/dotnet/sdk:11.0.101-resolute@sha256:6a14ece77c00a311b43289dd63ba7ae5aec70242374648fb9c32e629a1434f7d AS build
@@ -26,6 +29,7 @@ RUN dotnet publish src/ComplianceWatch.Api/ComplianceWatch.Api.csproj -c Release
 FROM mcr.microsoft.com/dotnet/aspnet:11.0.1-resolute-chiseled-extra@sha256:d593c0a912867bbc887bc558ac2dce9bee7d78a37d9be693bec77e45a8a00d33
 WORKDIR /app
 COPY --from=build /app ./
+COPY --from=agents . ./agents/
 # The version /health/ reports. Set by the deploy workflow to the commit it builds.
 ARG APP_VERSION=dev
 ENV APP_VERSION=$APP_VERSION
