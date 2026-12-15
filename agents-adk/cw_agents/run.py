@@ -254,7 +254,9 @@ class RunGuard(BaseAgent):
         if not self.definition.closes_run:
             # The app closes this run from this last event: the counters,
             # how it ended and the proposal events it validates and files (AGT-06).
-            report = {"runId": run_id, **state.report, "counters": {**state.report.get("counters", {}), **state.stats}}
+            # The guard's own counts and the run's id are written last: the model's cannot replace them.
+            counted = {k: v for k, v in state.stats.items() if k in ("modelCalls", "fetches", "proposalsSubmitted")}
+            report = {**state.report, "counters": {**state.report.get("counters", {}), **counted}, "runId": run_id}
             yield Event(
                 author=self.name,
                 invocation_id=ctx.invocation_id,

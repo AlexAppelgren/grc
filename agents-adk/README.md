@@ -162,8 +162,26 @@ Pages are untrusted content:
 - The text reaches the model inside delimiters that mark it as data. Text that imitates
   the delimiters is defused and flagged.
 
-The prompt's own screen still applies. Model input that becomes a URL path (ids, list
-keys) is validated before any call is made.
+The prompt's own screen still applies.
+
+## What a tool takes from the model
+
+A model that a page talked round must not be able to file under another run, name another
+model, or add a field of its own.
+
+- Model input that becomes a URL path (ids, list keys) is validated before any call is
+  made.
+- The run a call is filed under (`agentRunId`) and the model it names (`model`) are the
+  runner's to state. They are written last into every body, so a value the model sends
+  for either is dropped.
+- A body the model fills as an object (`createChange`, `createProposal`,
+  `recordSourceCheck`) holds only the fields the API's contract names for it. Any other
+  field goes back to the model as `unknown_field`, and nothing is sent or counted.
+- Counters the model reports (`finishAgentRun`, `report`) are cut down to the ones the
+  app knows, as whole numbers of at least 0. The guard's own counts replace the model's.
+- The field lists live in `cw_agents/tools.py`. `tests/test_tools.py` holds them to
+  `backend-dotnet/openapi.json` and calls every tool of every agent with a model that
+  tries all of the above.
 
 ## Model
 
