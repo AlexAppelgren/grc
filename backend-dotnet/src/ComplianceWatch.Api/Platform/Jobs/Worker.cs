@@ -31,8 +31,9 @@ public static class WorkerRegistration
 
 /// <summary>
 /// Delivers outbox events (playbook 4.3). Rows are claimed with SKIP LOCKED, so several worker
-/// instances never deliver one row twice at once. A handler that fails leaves the row for a
-/// retry with its attempt count and the error's type, never its message, which may hold content.
+/// instances never deliver one row twice at once. Each event runs under its own savepoint, so a
+/// handler that fails takes back every row it wrote, and only the row's retry count and the
+/// error's type are kept, never its message, which may hold content.
 /// </summary>
 public sealed class OutboxDispatcher(IServiceScopeFactory scopes, TimeProvider clock, ILogger<OutboxDispatcher> log) : BackgroundService
 {
@@ -61,21 +62,37 @@ public sealed class OutboxDispatcher(IServiceScopeFactory scopes, TimeProvider c
             .ToListAsync(ct);
         foreach (var evt in batch)
         {
+            await tx.CreateSavepointAsync("outbox_event", ct);
             try
             {
                 foreach (var handler in handlers[evt.Topic]) await handler.Handle(evt, ct);
                 evt.PublishedAt = clock.GetUtcNow().UtcDateTime;
+                await db.SaveChangesAsync(ct);
+                await tx.ReleaseSavepointAsync("outbox_event", ct);
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
+                await tx.RollbackToSavepointAsync("outbox_event", ct);
+                Forget(db, keep: batch);
+                evt.PublishedAt = null;
                 evt.Attempts += 1;
                 evt.LastError = e.GetType().Name;
+                await db.SaveChangesAsync(ct);
                 log.LogWarning("Outbox event {Id} on {Topic} failed with {Error}, attempt {Attempt}", evt.Id, evt.Topic, e.GetType().Name, evt.Attempts);
             }
         }
-        await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return batch.Count;
+    }
+
+    /// <summary>
+    /// Drops what a failed handler left in the change tracker after its savepoint was rolled
+    /// back, so the next save cannot write it after all. The claimed batch stays tracked.
+    /// </summary>
+    internal static void Forget(AppDb db, IReadOnlyCollection<object> keep)
+    {
+        foreach (var entry in db.ChangeTracker.Entries().Where(e => !keep.Contains(e.Entity)).ToList())
+            entry.State = EntityState.Detached;
     }
 }
 
@@ -90,31 +107,38 @@ public sealed class Scheduler(IServiceScopeFactory scopes, TimeProvider clock, I
     {
         while (!stoppingToken.IsCancellationRequested)
         {
+            List<Type> jobs;
             using (var scope = scopes.CreateScope())
-            {
-                foreach (var job in scope.ServiceProvider.GetServices<IScheduledJob>())
-                    await RunIfDue(job, stoppingToken);
-            }
+                jobs = scope.ServiceProvider.GetServices<IScheduledJob>().Select(j => j.GetType()).ToList();
+            foreach (var job in jobs) await RunIfDue(job, stoppingToken);
             await Task.Delay(TimeSpan.FromSeconds(30), clock, stoppingToken);
         }
     }
 
-    private async Task RunIfDue(IScheduledJob job, CancellationToken ct)
+    /// <summary>Runs one job if it is due. The job is resolved on the same scope, so it writes through this transaction.</summary>
+    public async Task RunIfDue(Type jobType, CancellationToken ct)
     {
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+        var job = scope.ServiceProvider.GetServices<IScheduledJob>().First(j => j.GetType() == jobType);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var locked = await db.Database.SqlQuery<bool>($"SELECT pg_try_advisory_xact_lock(hashtext({job.Name})) AS \"Value\"").SingleAsync(ct);
         if (!locked) return;
         var now = clock.GetUtcNow().UtcDateTime;
         var cursor = await db.OutboxCursors.AsTracking().FirstOrDefaultAsync(c => c.Name == job.Name, ct);
         if (cursor is not null && cursor.Updated + job.Every > now) return;
+        await tx.CreateSavepointAsync("scheduled_job", ct);
         try
         {
             await job.Run(ct);
+            await db.SaveChangesAsync(ct);
+            await tx.ReleaseSavepointAsync("scheduled_job", ct);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
+            // A failed run writes nothing; it runs again at its next interval.
+            await tx.RollbackToSavepointAsync("scheduled_job", ct);
+            OutboxDispatcher.Forget(db, keep: cursor is null ? [] : [cursor]);
             log.LogError("Scheduled job {Job} failed with {Error}", job.Name, e.GetType().Name);
         }
         if (cursor is null) db.OutboxCursors.Add(new OutboxCursor { Id = Guid.CreateVersion7(), Name = job.Name, Updated = now });

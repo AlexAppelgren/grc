@@ -33,21 +33,37 @@ public sealed class TestApp : WebApplicationFactory<Program>, IAsyncLifetime
     public string AppUrl => $"postgres://cw_app:cw-app-dev-only@localhost:5432/{DatabaseName}";
     public string MigratorUrl => $"postgres://cw_migrator:cw-migrator-dev-only@localhost:5432/{DatabaseName}";
 
-    public async ValueTask InitializeAsync()
+    /// <summary>Creates a database of the given name and migrates it, as the shared one is made.</summary>
+    public static async Task CreateDatabase(string name)
     {
         await using (var admin = new NpgsqlConnection(Database.ToConnectionString(Environment.GetEnvironmentVariable("TEST_ADMIN_DATABASE_URL") ?? Admin)))
         {
             await admin.OpenAsync();
-            await using var create = new NpgsqlCommand($"CREATE DATABASE {DatabaseName} OWNER cw_migrator", admin);
+            await using var create = new NpgsqlCommand($"CREATE DATABASE {name} OWNER cw_migrator", admin);
             await create.ExecuteNonQueryAsync();
         }
-        await using (var owner = new NpgsqlConnection(Database.ToConnectionString($"postgres://postgres:postgres-dev-only@localhost:5432/{DatabaseName}")))
+        await using (var owner = new NpgsqlConnection(Database.ToConnectionString($"postgres://postgres:postgres-dev-only@localhost:5432/{name}")))
         {
             await owner.OpenAsync();
             await using var schema = new NpgsqlCommand("ALTER SCHEMA public OWNER TO cw_migrator", owner);
             await schema.ExecuteNonQueryAsync();
         }
-        await Migrator.Migrate(MigratorUrl, iamAuth: false, directory: Path.Combine(AppContext.BaseDirectory, "db", "migrations"));
+        await Migrator.Migrate($"postgres://cw_migrator:cw-migrator-dev-only@localhost:5432/{name}", iamAuth: false, directory: Path.Combine(AppContext.BaseDirectory, "db", "migrations"));
+    }
+
+    /// <summary>Drops a database this assembly created.</summary>
+    public static async Task DropDatabase(string name)
+    {
+        NpgsqlConnection.ClearAllPools();
+        await using var admin = new NpgsqlConnection(Database.ToConnectionString(Admin));
+        await admin.OpenAsync();
+        await using var drop = new NpgsqlCommand($"DROP DATABASE IF EXISTS {name} WITH (FORCE)", admin);
+        await drop.ExecuteNonQueryAsync();
+    }
+
+    public async ValueTask InitializeAsync()
+    {
+        await CreateDatabase(DatabaseName);
         Environment.SetEnvironmentVariable("CW_ENVIRONMENT", "test");
         Environment.SetEnvironmentVariable("DATABASE_URL", AppUrl);
         Environment.SetEnvironmentVariable("MIGRATOR_DATABASE_URL", MigratorUrl);
@@ -59,11 +75,7 @@ public sealed class TestApp : WebApplicationFactory<Program>, IAsyncLifetime
     public new async ValueTask DisposeAsync()
     {
         await base.DisposeAsync();
-        NpgsqlConnection.ClearAllPools();
-        await using var admin = new NpgsqlConnection(Database.ToConnectionString(Admin));
-        await admin.OpenAsync();
-        await using var drop = new NpgsqlCommand($"DROP DATABASE IF EXISTS {DatabaseName} WITH (FORCE)", admin);
-        await drop.ExecuteNonQueryAsync();
+        await DropDatabase(DatabaseName);
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder) =>

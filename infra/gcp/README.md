@@ -157,10 +157,14 @@ and step-up are Entra ID's, with SEB's Conditional Access in front.
   prints.
 - **scope-researcher's report.** The worker has to read the final `{"cwRunReport": …}`
   event and file its proposals as the bank's own (`agents-adk/README.md`).
-- **Error Reporting.** The backend's JSON console logs write `LogLevel`, not `severity`.
-  Cloud Logging then files every line at the default level, and Error Reporting sees no
-  errors. The fix is a JSON formatter in the backend that writes `severity` (and
-  `message`, plus `stack_trace` for exceptions). This module does not change the backend.
-- **Database TLS.** The connection is encrypted (`ssl_mode = ENCRYPTED_ONLY`; Npgsql's
-  default `SslMode=Prefer` negotiates TLS). The server certificate is not verified against
-  Cloud SQL's CA. To verify it, the backend would take `VerifyFull` with that CA.
+- **Log severity.** The backend writes one JSON line per entry with `severity` and
+  `message` (`Platform/Http/CloudLogFormatter.cs`), so Cloud Logging files each line at its
+  level and log-based alerts can match `severity>=ERROR`. An exception is written as its type
+  only, never its message or stack, so Error Reporting does not group them; alert on
+  severity instead.
+- **Database TLS.** The connection is encrypted (`ssl_mode = ENCRYPTED_ONLY`) and verified:
+  `DB_SERVER_CA` carries the instance's server CA certificates from the
+  `google_sql_ca_certs` data source, and the backend connects with `VerifyCA` (the
+  per-instance CA names no address to check on a private IP, so not `VerifyFull`).
+  Production refuses to start without it. To rotate the server CA, add the new CA, apply
+  Terraform so every service trusts both, redeploy, then complete the rotation.

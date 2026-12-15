@@ -14,6 +14,7 @@ locals {
     CW_ENVIRONMENT             = var.cw_environment
     APP_BASE_URL               = local.app_url
     DB_IAM_AUTH                = "true"
+    DB_SERVER_CA               = join("", data.google_sql_ca_certs.db.certs[*].cert)
     ENTRA_TENANT_ID            = var.entra_tenant_id
     ENTRA_CLIENT_ID            = var.entra_client_id
     ENTRA_FEDERATED_CREDENTIAL = var.entra_client_secret_mode ? "false" : "true"

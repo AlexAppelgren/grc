@@ -3,6 +3,12 @@
 # roles are created once by hand (db/roles.sql, README.md step 4); the migrations then
 # find them in place.
 
+# The instance's server CA certificates (the current one, and the next one while a rotation is
+# under way), so the API, the worker and migrate verify the server they connect to.
+data "google_sql_ca_certs" "db" {
+  instance = google_sql_database_instance.db.name
+}
+
 resource "google_sql_database_instance" "db" {
   name                = "cw-${var.environment}"
   region              = var.region

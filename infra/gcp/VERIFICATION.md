@@ -77,3 +77,10 @@ redirect URI rules.
 | PyPI pins: google-cloud-aiplatform 2.12.0, google-adk 2.16.1, google-genai 2.34.0, google-auth 2.63.6, httpx 0.29.0, pypdf 7.4.0 | https://pypi.org/pypi/&lt;name&gt;/json for each package |
 | GitHub Actions commit SHAs: actions/setup-dotnet v6.1.0, hashicorp/setup-terraform v4.0.1, google-github-actions/auth v3.0.0, google-github-actions/setup-gcloud v3.0.1, actions/setup-python v7.1.0. actions/checkout v7.0.1 is as pinned in ci.yml | `git ls-remote https://github.com/<repo>.git refs/tags/<tag>` |
 | Workload identity federation from GitHub: issuer `https://token.actions.githubusercontent.com/`, `google.subject=assertion.sub`, an attribute condition is mandatory. Name-based claims such as `repository` can be re-registered after a deletion, while the numeric `repository_id` cannot, so the condition and the binding use the ID. GitHub's token carries `environment` when the job uses one | https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines, https://docs.github.com/en/actions/reference/security/oidc |
+
+## Cloud SQL server certificate (checked 2026-12-15)
+
+- Per-instance CA: "verifying the CA also verifies the server identity since each instance has a unique CA", and DNS name verification is possible "only for instances that are configured with Private Service Connect". Hence `VerifyCA`. https://docs.cloud.google.com/sql/docs/postgres/configure-ssl-instance
+- The SAN field "contains the hostname (DNS name of the instance) only for instances enabled with Private Service Connect"; rotation is user-initiated, and before it the downloaded `server-ca.pem` holds "both the current and the new server certificates". https://docs.cloud.google.com/sql/docs/postgres/authorize-ssl
+- IAM database authentication "can only be performed over an SSL connection". https://docs.cloud.google.com/sql/docs/postgres/iam-authentication
+- `google_sql_ca_certs` exposes `certs[*].cert` (provider hashicorp/google 8.12.0 schema, read with `terraform providers schema -json`).

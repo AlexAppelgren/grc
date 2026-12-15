@@ -14,9 +14,9 @@ public static class Migrator
     public static string MigrationsDirectory =>
         Path.Combine(AppContext.BaseDirectory, "db", "migrations");
 
-    public static async Task<IReadOnlyList<string>> Migrate(string migratorUrl, bool iamAuth, string? directory = null, CancellationToken ct = default)
+    public static async Task<IReadOnlyList<string>> Migrate(string migratorUrl, bool iamAuth, string? directory = null, string serverCa = "", CancellationToken ct = default)
     {
-        await using var dataSource = Database.DataSource(migratorUrl, iamAuth);
+        await using var dataSource = Database.DataSource(migratorUrl, iamAuth, serverCa);
         await using var conn = await dataSource.OpenConnectionAsync(ct);
         await using (var create = new NpgsqlCommand(
             "CREATE TABLE IF NOT EXISTS schema_migration (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())", conn))
