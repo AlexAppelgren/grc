@@ -1,6 +1,7 @@
 import type { NextConfig } from 'next';
 
 import { API_MAX_BODY_BYTES } from './src/shared/navigation/api-body';
+import { appVersionOf } from './src/shared/navigation/app-version';
 import { responseHeaderRules } from './src/shared/navigation/response-headers';
 
 // Playbook 2.3 and 8.3: E2E and Docker run a production build. The Docker
@@ -28,9 +29,8 @@ const apiInternal = new URL(apiInternalUrl).origin;
 const apiTimeoutMs = Number(process.env.API_INTERNAL_TIMEOUT_MS) || 200_000;
 
 // The build a person runs, sent with their feedback so the team can reproduce what
-// they saw (features/feedback/api.ts): APP_VERSION when the deploy sets it (a release
-// or commit), else the package's version. Read when the build runs; it is not a secret.
-const appVersion = process.env.APP_VERSION ?? process.env.npm_package_version ?? '';
+// they saw (features/feedback/api.ts). Read when the build runs; it is not a secret.
+const appVersion = appVersionOf(process.env);
 
 const nextConfig: NextConfig = {
   env: { NEXT_PUBLIC_APP_VERSION: appVersion },
