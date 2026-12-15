@@ -154,9 +154,7 @@ public sealed class RunsLogic(AppDb db, Caller caller, Auditor auditor, AgentsCo
         if (caller.MachineId is not { } machine) throw Problems.NotFound();
         var run = await db.AgentRuns.FromSql($"SELECT * FROM agent_run WHERE id = {runId} FOR UPDATE").AsTracking().Include(r => r.Agent).SingleOrDefaultAsync(ct);
         // A run the app runs itself (the baseline's command) is no principal's, not even its agent's.
-        var mine = run is not null && (run.MachinePrincipalId == machine
-            || (run.MachinePrincipalId == null && caller.AgentId == run.AgentId && run.ExternalSessionId != AgentsCore.InApp));
-        return mine ? run! : throw Problems.NotFound();
+        return run is not null && AgentsCore.Owns(run, machine, caller.AgentId) ? run : throw Problems.NotFound();
     }
 
     /// <summary>The counters the server counts from what the run filed, over what it reported.</summary>

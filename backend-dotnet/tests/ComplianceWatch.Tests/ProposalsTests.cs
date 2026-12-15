@@ -136,12 +136,14 @@ public sealed class ProposalsTests(TestApp app)
         return new Caller { Kind = CallerKind.Machine, MachineId = id, AgentId = agent, Label = "test-agent", Scopes = scopes.ToHashSet() };
     }
 
-    private async Task<Guid> Run(Caller machine, string status = "running")
+    /// <summary>A run the machine's principal opened, or with <paramref name="byTheApp"/> one the app opened for its agent, which carries no principal.</summary>
+    private async Task<Guid> Run(Caller machine, string status = "running", bool byTheApp = false)
     {
         var (id, empty) = (Guid.CreateVersion7(), "{}");
+        Guid? principal = byTheApp ? null : machine.MachineId;
         await app.Db(db => db.Database.ExecuteSqlAsync($"""
             INSERT INTO agent_run (id, trigger, started_at, status, model, pipeline_version, stats, output_ref, error, idempotency_key, external_session_id, scope, agent_id, machine_principal_id)
-            VALUES ({id}, 'api', now(), {status}, '', '', {empty}::jsonb, '', '', '', '', {empty}::jsonb, {machine.AgentId}, {machine.MachineId})
+            VALUES ({id}, {(byTheApp ? "manual" : "api")}, now(), {status}, '', '', {empty}::jsonb, '', '', '', '', {empty}::jsonb, {machine.AgentId}, {principal})
             """, Ct));
         return id;
     }
@@ -518,6 +520,19 @@ public sealed class ProposalsTests(TestApp app)
         Assert.Equal("not_found", foreign.Code);
         var noScope = await Machine(await Agent(), null, Permissions.Scopes.ProposalsReview);
         Assert.Equal("permission_denied", Assert.Throws<ProblemException>(() => ProposalLogic.RequireProposer(noScope)).Code);
+    }
+
+    [Fact]
+    public async Task An_agent_files_under_the_run_the_schedule_opened_for_it_and_under_no_other_agents_run()
+    {
+        var obligation = await Obligation((await Instrument()).Instrument);
+        var machine = await Machine(await Agent(), null, Permissions.Scopes.ProposalsWrite);
+        var scheduled = await Run(machine, byTheApp: true);
+        var id = await AgentFiles(machine, scheduled, VersionBody(obligation, "Filed under the scheduled run."));
+        Assert.Equal(scheduled, await app.Db(db => db.Proposals.Where(p => p.Id == id).Select(p => p.AgentRunId).SingleAsync(Ct)));
+        var stranger = await Machine(await Agent(), null, Permissions.Scopes.ProposalsWrite);
+        var foreign = await Refused(async sp => await AgentFilesIn(sp, stranger, scheduled, VersionBody(obligation, "Not mine.")));
+        Assert.Equal("not_found", foreign.Code);
     }
 
     private static async Task<Guid> AgentFilesIn(IServiceProvider sp, Caller machine, Guid run, object body)

@@ -117,6 +117,15 @@ public sealed class AgentsCore(AppDb db, Auditor auditor, AgentsSettings setting
     /// launcher hands over only runs with no session, so it never hands this one to Agent Runtime.</summary>
     public const string InApp = "in-app";
 
+    /// <summary>
+    /// Whose run it is, the one rule for every write an agent files under a run: the run its
+    /// principal opened, or a run the app opened for its agent and handed over (the schedule, a
+    /// person's request), which carries no principal. A run the app runs itself is no principal's.
+    /// </summary>
+    public static bool Owns(AgentRun run, Guid machineId, Guid? agentId) =>
+        run.MachinePrincipalId == machineId
+        || (run.MachinePrincipalId == null && agentId != null && run.AgentId == agentId && run.ExternalSessionId != InApp);
+
     /// <summary>`HandOver` false records a run its caller runs itself (Django's `hand_over=False`).</summary>
     public sealed record OpenRequest(
         Pinned Pinned, string Trigger, Actor Actor, TenantAgent? TenantAgent = null, Guid? RequestedById = null,

@@ -109,7 +109,7 @@ internal sealed class ProposalBatches(AppDb db, ProposalChecks checks, ProposalL
     {
         AgentRun? run = null;
         if (proposer.UserId is not null && body.AgentRunId is not null) throw Problems.NotFound();
-        if (proposer.MachineId is not null || body.AgentRunId is not null) run = await logic.RequireOpenRun(proposer.MachineId, body.AgentRunId, ct);
+        if (proposer.MachineId is not null || body.AgentRunId is not null) run = await logic.RequireOpenRun(proposer.MachineId, body.AgentRunId, ct, proposer.AgentId);
         if (body.Kind != BatchKind) throw Problems.Of("unknown_key", $"'{body.Kind}' is not a batch kind. Valid kinds: {BatchKind}.");
         var title = body.Title.Trim();
         if (title.Length == 0) throw Problems.Of("validation_error", "Give the batch a title.");

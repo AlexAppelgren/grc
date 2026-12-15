@@ -77,13 +77,14 @@ public sealed class WatchTests(TestApp app)
         return new Agent(client, machineId, agentId);
     }
 
-    private Task<Guid> OpenRun(Agent agent, string status = "running") => app.Db(async db =>
+    /// <summary>A run the agent's principal opened, or with <paramref name="byTheApp"/> one the app opened for the agent, which carries no principal.</summary>
+    private Task<Guid> OpenRun(Agent agent, string status = "running", bool byTheApp = false, string session = "") => app.Db(async db =>
     {
         var run = new AgentRun
         {
-            Id = Guid.CreateVersion7(), Trigger = "api", StartedAt = DateTime.UtcNow, Status = status, Model = "gemini-test", PipelineVersion = "1",
-            Stats = "{}", OutputRef = "", Error = "", IdempotencyKey = Guid.NewGuid().ToString("N"), ExternalSessionId = "", Scope = "{}",
-            AgentId = agent.AgentId, MachinePrincipalId = agent.MachineId,
+            Id = Guid.CreateVersion7(), Trigger = byTheApp ? "manual" : "api", StartedAt = DateTime.UtcNow, Status = status, Model = "gemini-test", PipelineVersion = "1",
+            Stats = "{}", OutputRef = "", Error = "", IdempotencyKey = byTheApp ? "" : Guid.NewGuid().ToString("N"), ExternalSessionId = session, Scope = "{}",
+            AgentId = agent.AgentId, MachinePrincipalId = byTheApp ? null : agent.MachineId,
         };
         db.AgentRuns.Add(run);
         await db.SaveChangesAsync(Ct);
@@ -265,6 +266,26 @@ public sealed class WatchTests(TestApp app)
         Assert.Equal(id, feed.GetProperty("items").EnumerateArray().Single().GetProperty("id").GetGuid());
         var old = await reader.Client.GetAsync("/api/v1/changes?inFootprint=true", Ct);
         Assert.Equal(HttpStatusCode.UnprocessableEntity, old.StatusCode);
+    }
+
+    [Fact]
+    public async Task An_agent_files_under_the_run_the_schedule_opened_for_it_and_under_no_other_agents_run()
+    {
+        var sweeper = await AgentKey("watch-sweeper", Permissions.Scopes.ChangesWrite);
+        var scheduled = await OpenRun(sweeper, byTheApp: true);
+        var key = Key("scheduled");
+        var filed = await sweeper.Client.PostAsJsonAsync("/api/v1/changes", Change(key, scheduled, title: key), Ct);
+        Assert.Equal(HttpStatusCode.Created, filed.StatusCode);
+        Assert.Equal(scheduled, await app.Db(db => db.RegulatoryChanges.Where(c => c.StableKey == key).Select(c => c.AgentRunId).SingleAsync(Ct)));
+
+        var confirmer = await AgentKey("library-confirmer", Permissions.Scopes.ChangesWrite);
+        var foreign = await confirmer.Client.PostAsJsonAsync("/api/v1/changes", Change(Key("foreign"), scheduled), Ct);
+        Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
+        var inApp = await OpenRun(sweeper, byTheApp: true, session: "in-app");
+        var kept = await sweeper.Client.PostAsJsonAsync("/api/v1/changes", Change(Key("in-app"), inApp), Ct);
+        Assert.Equal(HttpStatusCode.NotFound, kept.StatusCode);
+        // Closed, so that no open run of the sweeper is left for the scheduler's tests to find.
+        await app.Db(db => db.AgentRuns.Where(r => r.Id == scheduled || r.Id == inApp).ExecuteUpdateAsync(u => u.SetProperty(r => r.Status, "succeeded").SetProperty(r => r.FinishedAt, DateTime.UtcNow), Ct));
     }
 
     [Fact]

@@ -78,7 +78,7 @@ internal sealed class ProposalLogic(AppDb db, ProposalChecks checks, ProposalApp
         if (userId is not null && runId is not null) throw Problems.NotFound();
     }
 
-    /// <summary>The open run of this machine principal named as `runId`: none or a closed one is 422 `run_not_open`, another's 404.
+    /// <summary>The open run of this machine principal named as `runId` (AgentsCore.Owns): none or a closed one is 422 `run_not_open`, another's 404.
     /// A proposer with no principal, which only the app itself builds (the library baseline's command), names
     /// `agentId` instead and finds only a run of that agent which the app runs itself (AgentsCore.InApp). Every
     /// caller over HTTP is a person, whose agent is none and who names no run, or a machine principal.</summary>
@@ -86,11 +86,12 @@ internal sealed class ProposalLogic(AppDb db, ProposalChecks checks, ProposalApp
     {
         if (runId is null)
             throw Problems.Of("run_not_open", "Name the open run this is filed under in agentRunId. Open one with POST /agent-runs first.");
-        var run = await db.AgentRuns.FirstOrDefaultAsync(r => r.Id == runId && (machineId != null
-                      ? r.MachinePrincipalId == machineId
-                      : agentId != null && r.MachinePrincipalId == null && r.AgentId == agentId && r.ExternalSessionId == AgentsCore.InApp), ct)
-                  ?? throw Problems.NotFound();
-        if (run.Status != "running") throw Problems.Of("run_not_open", "That run is closed. Open a run before filing anything against it.");
+        var run = await db.AgentRuns.FirstOrDefaultAsync(r => r.Id == runId, ct);
+        var mine = run is not null && (machineId is { } machine
+            ? AgentsCore.Owns(run, machine, agentId)
+            : agentId != null && run.MachinePrincipalId == null && run.AgentId == agentId && run.ExternalSessionId == AgentsCore.InApp);
+        if (!mine) throw Problems.NotFound();
+        if (run!.Status != "running") throw Problems.Of("run_not_open", "That run is closed. Open a run before filing anything against it.");
         return run;
     }
 
@@ -334,7 +335,7 @@ internal sealed class ProposalLogic(AppDb db, ProposalChecks checks, ProposalApp
         if (decision.PromptTemplate?.Length > 200) bad.Add("decision.promptTemplate");
         if (decision.PromptHash?.Length > 128) bad.Add("decision.promptHash");
         if (bad.Count > 0) throw Problems.Of("validation_error", $"Fix these fields: {string.Join(", ", bad)}.");
-        return await RequireOpenRun(reviewer.MachineId, runId, ct);
+        return await RequireOpenRun(reviewer.MachineId, runId, ct, reviewer.AgentId);
     }
 
     /// <summary>The model call behind an agent's decision, one `agent_review` row of the AI output log in the decision's transaction (AUD-02).</summary>

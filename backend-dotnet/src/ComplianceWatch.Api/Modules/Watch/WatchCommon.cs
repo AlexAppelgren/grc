@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using ComplianceWatch.Data;
 using ComplianceWatch.Data.Entities;
+using ComplianceWatch.Modules.Agents;
 using ComplianceWatch.Platform.Auth;
 using ComplianceWatch.Platform.Http;
 using Microsoft.EntityFrameworkCore;
@@ -276,16 +277,15 @@ internal static class Runs
 {
     /// <summary>
     /// The open run this principal named, locked until the write's transaction ends so a close
-    /// counts the filing in flight. No run, or a closed one, is 422 run_not_open; another
-    /// principal's run, or any run named by a person, is 404.
+    /// counts the filing in flight. No run, or a closed one, is 422 run_not_open; a run that is
+    /// not this principal's (AgentsCore.Owns), or any run named by a person, is 404.
     /// </summary>
     public static async Task<AgentRun> RequireOpen(AppDb db, Caller caller, Guid? runId, CancellationToken ct)
     {
         if (runId is null)
             throw Problems.Of("run_not_open", "Name the open run this is filed under in agentRunId. Open one with POST /agent-runs first.");
-        var run = (await db.AgentRuns
-            .FromSql($"SELECT * FROM agent_run WHERE id = {runId} AND machine_principal_id = {caller.MachineId} FOR UPDATE")
-            .ToListAsync(ct)).FirstOrDefault() ?? throw Problems.NotFound();
+        var run = (await db.AgentRuns.FromSql($"SELECT * FROM agent_run WHERE id = {runId} FOR UPDATE").ToListAsync(ct)).FirstOrDefault();
+        if (run is null || caller.MachineId is not { } machine || !AgentsCore.Owns(run, machine, caller.AgentId)) throw Problems.NotFound();
         if (run.Status != "running")
             throw Problems.Of("run_not_open", "That run is closed. Open a run before filing anything against it.");
         return run;
