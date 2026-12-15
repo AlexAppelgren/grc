@@ -430,7 +430,7 @@ public sealed class CasesTests(TestApp app)
         await Problem(await cast.Owner.Client.GetAsync($"/api/v1/evidence/{id}/download", Ct), HttpStatusCode.Conflict, "scan_pending");
 
         // The outbox's last delivery: the file ends as error, never as infected, and its bytes stay.
-        await ScanWithTheScannerDown(id, failedBefore: OutboxDispatcher.MaxAttempts - 1);
+        await ScanWithTheScannerDown(id, failedBefore: app.Services.GetRequiredService<Settings>().OutboxMaxAttempts - 1);
         var row = await app.Db(db => db.Evidences.SingleAsync(e => e.Id == id, Ct));
         Assert.Equal("error", row.ScanState);
         Assert.True(File.Exists(Path.Combine(Path.GetTempPath(), "cw-storage", row.StorageKey)));

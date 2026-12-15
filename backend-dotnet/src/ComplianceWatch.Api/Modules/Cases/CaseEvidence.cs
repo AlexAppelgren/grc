@@ -261,8 +261,8 @@ public sealed class CaseEvidence(AppDb db, Caller caller, Auditor auditor, CaseC
 /// removed file is left alone. An infected file's bytes are deleted by <see cref="InfectedBytes"/>
 /// once the verdict committed; its row and hash stay. Nothing logs a name or a byte.
 /// </summary>
-public sealed class EvidenceScan(AppDb db, Auditor auditor, IObjectStorage storage, IVirusScanner scanner, CasesSettings settings, TimeProvider clock)
-    : IOutboxHandler
+public sealed class EvidenceScan(AppDb db, Auditor auditor, IObjectStorage storage, IVirusScanner scanner, CasesSettings settings, Settings platform,
+    TimeProvider clock) : IOutboxHandler
 {
     public const string Scanned = "case.evidence_scanned";
 
@@ -287,7 +287,7 @@ public sealed class EvidenceScan(AppDb db, Auditor auditor, IObjectStorage stora
             {
                 // Tried again at once.
             }
-            catch (Exception) when (!ct.IsCancellationRequested && evt.Attempts + 1 >= OutboxDispatcher.MaxAttempts)
+            catch (Exception) when (!ct.IsCancellationRequested && evt.Attempts + 1 >= platform.OutboxMaxAttempts)
             {
                 break; // the outbox does not deliver this event again: the file ends as error
             }

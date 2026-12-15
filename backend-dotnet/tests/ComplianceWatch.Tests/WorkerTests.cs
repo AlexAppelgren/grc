@@ -1,14 +1,17 @@
 using System.Text.Json;
 using ComplianceWatch.Data;
 using ComplianceWatch.Data.Entities;
+using ComplianceWatch.Platform;
 using ComplianceWatch.Platform.Db;
 using ComplianceWatch.Platform.Http;
 using ComplianceWatch.Platform.Jobs;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Logging.Console;
+using Npgsql;
 
 namespace ComplianceWatch.Tests;
 
@@ -50,22 +53,79 @@ public sealed class WorkerTests
         }
     }
 
-    private static async Task<(ServiceProvider Services, string Database)> Worker()
+    /// <summary>Holds its event until the test lets it go, as a mass approval holds its own for minutes.</summary>
+    private sealed class Slow : IOutboxHandler
+    {
+        public IReadOnlyCollection<string> Topics => ["test.slow"];
+        public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public Task Handle(OutboxEvent evt, CancellationToken ct)
+        {
+            Entered.TrySetResult();
+            return Release.Task.WaitAsync(ct);
+        }
+    }
+
+    /// <summary>A clock the test moves, so a wait of minutes takes no time.</summary>
+    private sealed class Clock : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = DateTimeOffset.UtcNow;
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
+    /// <summary>The service scopes of a worker whose database connection fails a number of times.</summary>
+    private sealed class Flaky(IServiceScopeFactory inner) : IServiceScopeFactory
+    {
+        public int Failures { get; set; }
+
+        public IServiceScope CreateScope()
+        {
+            if (Failures <= 0) return inner.CreateScope();
+            Failures--;
+            throw new NpgsqlException("the connection was lost, with content that must not be logged");
+        }
+    }
+
+    private sealed record Line(LogLevel Level, string Message, Exception? Error);
+
+    private sealed class Lines : ILoggerProvider, ILogger
+    {
+        public System.Collections.Concurrent.ConcurrentQueue<Line> Written { get; } = new();
+        public ILogger CreateLogger(string categoryName) => this;
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Written.Enqueue(new Line(logLevel, formatter(state, exception), exception));
+        public void Dispose() { }
+    }
+
+    private static async Task<(ServiceProvider Services, string Database)> Worker(params (string Key, string Value)[] settings)
     {
         var name = $"cw_test_{Guid.NewGuid():N}";
         await TestApp.CreateDatabase(name);
+        var url = $"postgres://cw_app:cw-app-dev-only@localhost:5432/{name}";
+        var config = new Dictionary<string, string?> { ["CW_ENVIRONMENT"] = "test", ["DATABASE_URL"] = url, ["WORKER_ERROR_WAIT_SECONDS"] = "1" };
+        foreach (var (key, value) in settings) config[key] = value;
         var services = new ServiceCollection();
-        services.AddLogging();
-        services.AddSingleton(TimeProvider.System);
-        var dataSource = Database.DataSource($"postgres://cw_app:cw-app-dev-only@localhost:5432/{name}", iamAuth: false);
+        services.AddSingleton<Lines>();
+        services.AddLogging(logging => logging.Services.AddSingleton<ILoggerProvider>(sp => sp.GetRequiredService<Lines>()));
+        services.AddSingleton(Settings.Load(new ConfigurationBuilder().AddInMemoryCollection(config).Build()));
+        services.AddSingleton<Clock>();
+        services.AddSingleton<TimeProvider>(sp => sp.GetRequiredService<Clock>());
+        var dataSource = Database.DataSource(url, iamAuth: false);
         services.AddSingleton(dataSource);
         services.AddDbContext<AppDb>(o => o.UseNpgsql(dataSource, n => n.UseVector()).UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
         services.AddScoped(sp => new Fails { Db = sp.GetRequiredService<AppDb>() });
         services.AddScoped<IOutboxHandler>(sp => sp.GetRequiredService<Fails>());
         services.AddScoped<IScheduledJob>(sp => sp.GetRequiredService<Fails>());
         services.AddScoped<IOutboxHandler, Works>();
-        services.AddSingleton<OutboxDispatcher>();
-        services.AddSingleton<Scheduler>();
+        services.AddSingleton<Slow>();
+        services.AddSingleton<IOutboxHandler>(sp => sp.GetRequiredService<Slow>());
+        services.AddSingleton(sp => new Flaky(sp.GetRequiredService<IServiceScopeFactory>()));
+        services.AddSingleton(sp => new OutboxDispatcher(sp.GetRequiredService<Flaky>(), sp.GetRequiredService<Settings>(), sp.GetRequiredService<TimeProvider>(),
+            sp.GetRequiredService<ILogger<OutboxDispatcher>>()));
+        services.AddSingleton(sp => new Scheduler(sp.GetRequiredService<Flaky>(), sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<ILogger<Scheduler>>()));
         return (services.BuildServiceProvider(), name);
     }
 
@@ -83,34 +143,143 @@ public sealed class WorkerTests
         return evt.Id;
     }
 
+    private static async Task<T> On<T>(ServiceProvider services, Func<AppDb, Task<T>> work)
+    {
+        using var scope = services.CreateScope();
+        return await work(scope.ServiceProvider.GetRequiredService<AppDb>());
+    }
+
+    private static Task<OutboxEvent> Read(ServiceProvider services, Guid id) => On(services, db => db.OutboxEvents.SingleAsync(e => e.Id == id, Ct));
+
+    private static Task<DateTime?> NextAttempt(ServiceProvider services, Guid id) => On(services, db =>
+        db.Database.SqlQuery<DateTime?>($"SELECT next_attempt_at AS \"Value\" FROM outbox_event WHERE id = {id}").SingleAsync(Ct));
+
     [Fact]
-    public async Task A_failed_handler_takes_back_what_it_wrote_and_the_rest_of_the_batch_is_delivered()
+    public async Task A_failed_handler_takes_back_what_it_wrote_and_another_event_is_delivered_all_the_same()
     {
         var (services, name) = await Worker();
         try
         {
-            Guid failing, working;
-            using (var scope = services.CreateScope())
-            {
-                var db = scope.ServiceProvider.GetRequiredService<AppDb>();
-                failing = await Event(db, "test.fails");
-                working = await Event(db, "test.works");
-            }
+            var failing = await On(services, db => Event(db, "test.fails"));
+            var working = await On(services, db => Event(db, "test.works"));
+            var dispatcher = services.GetRequiredService<OutboxDispatcher>();
 
-            Assert.Equal(2, await services.GetRequiredService<OutboxDispatcher>().DeliverBatch(Ct));
+            Assert.True(await dispatcher.DeliverNext(Ct));
+            Assert.True(await dispatcher.DeliverNext(Ct));
+            Assert.False(await dispatcher.DeliverNext(Ct));
 
-            using (var scope = services.CreateScope())
-            {
-                var db = scope.ServiceProvider.GetRequiredService<AppDb>();
-                var cursors = await db.OutboxCursors.Select(c => c.Name).ToListAsync(Ct);
-                Assert.DoesNotContain(cursors, c => c.StartsWith("fails-", StringComparison.Ordinal));
-                Assert.Contains($"works-{working}", cursors);
-                var failed = await db.OutboxEvents.SingleAsync(e => e.Id == failing, Ct);
-                Assert.Null(failed.PublishedAt);
-                Assert.Equal(1, failed.Attempts);
-                Assert.Equal(nameof(InvalidOperationException), failed.LastError);
-                Assert.NotNull((await db.OutboxEvents.SingleAsync(e => e.Id == working, Ct)).PublishedAt);
-            }
+            var cursors = await On(services, db => db.OutboxCursors.Select(c => c.Name).ToListAsync(Ct));
+            Assert.DoesNotContain(cursors, c => c.StartsWith("fails-", StringComparison.Ordinal));
+            Assert.Contains($"works-{working}", cursors);
+            var failed = await Read(services, failing);
+            Assert.Null(failed.PublishedAt);
+            Assert.Equal(1, failed.Attempts);
+            Assert.Equal(nameof(InvalidOperationException), failed.LastError);
+            Assert.NotNull((await Read(services, working)).PublishedAt);
+        }
+        finally
+        {
+            await services.DisposeAsync();
+            await TestApp.DropDatabase(name);
+        }
+    }
+
+    [Fact]
+    public async Task A_failed_event_waits_twice_as_long_after_each_failure_and_is_given_up_with_an_error_line_at_the_cap()
+    {
+        var (services, name) = await Worker(("OUTBOX_RETRY_BACKOFF_S", "60"), ("OUTBOX_MAX_ATTEMPTS", "3"));
+        try
+        {
+            var clock = services.GetRequiredService<Clock>();
+            var dispatcher = services.GetRequiredService<OutboxDispatcher>();
+            var failing = await On(services, db => Event(db, "test.fails"));
+            var start = clock.Now;
+
+            // First failure: the event waits 60 seconds, and nothing claims it before.
+            Assert.True(await dispatcher.DeliverNext(Ct));
+            Assert.Equal(start.UtcDateTime.AddSeconds(60), (await NextAttempt(services, failing))!.Value, TimeSpan.FromMilliseconds(1));
+            Assert.False(await dispatcher.DeliverNext(Ct));
+            clock.Now = start.AddSeconds(59);
+            Assert.False(await dispatcher.DeliverNext(Ct));
+
+            // Second failure: 120 seconds from then.
+            clock.Now = start.AddSeconds(60);
+            Assert.True(await dispatcher.DeliverNext(Ct));
+            Assert.Equal(2, (await Read(services, failing)).Attempts);
+            clock.Now = start.AddSeconds(60 + 119);
+            Assert.False(await dispatcher.DeliverNext(Ct));
+            Assert.DoesNotContain(services.GetRequiredService<Lines>().Written, l => l.Level == LogLevel.Error);
+
+            // Third failure is the cap: an Error line names the event, and it is never claimed again.
+            clock.Now = start.AddSeconds(60 + 120);
+            Assert.True(await dispatcher.DeliverNext(Ct));
+            Assert.Equal(3, (await Read(services, failing)).Attempts);
+            var error = Assert.Single(services.GetRequiredService<Lines>().Written, l => l.Level == LogLevel.Error);
+            Assert.Contains(failing.ToString(), error.Message, StringComparison.Ordinal);
+            Assert.Contains("test.fails", error.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain("content that must not be logged", error.Message, StringComparison.Ordinal);
+            clock.Now = start.AddDays(365);
+            Assert.False(await dispatcher.DeliverNext(Ct));
+            Assert.Null((await Read(services, failing)).PublishedAt);
+        }
+        finally
+        {
+            await services.DisposeAsync();
+            await TestApp.DropDatabase(name);
+        }
+    }
+
+    [Fact]
+    public async Task A_handler_that_runs_for_minutes_holds_its_own_event_and_no_other()
+    {
+        var (services, name) = await Worker();
+        try
+        {
+            var dispatcher = services.GetRequiredService<OutboxDispatcher>();
+            var slow = services.GetRequiredService<Slow>();
+            var held = await On(services, db => Event(db, "test.slow"));
+            var holding = dispatcher.DeliverNext(Ct);
+            await slow.Entered.Task.WaitAsync(TimeSpan.FromSeconds(30), Ct);
+
+            // A second loop delivers and commits the next event while the first is still held.
+            var working = await On(services, db => Event(db, "test.works"));
+            Assert.True(await dispatcher.DeliverNext(Ct));
+            Assert.NotNull((await Read(services, working)).PublishedAt);
+            Assert.Contains($"works-{working}", await On(services, db => db.OutboxCursors.Select(c => c.Name).ToListAsync(Ct)));
+            Assert.Null((await Read(services, held)).PublishedAt);
+            Assert.False(await dispatcher.DeliverNext(Ct));
+
+            slow.Release.SetResult();
+            Assert.True(await holding);
+            Assert.NotNull((await Read(services, held)).PublishedAt);
+        }
+        finally
+        {
+            await services.DisposeAsync();
+            await TestApp.DropDatabase(name);
+        }
+    }
+
+    [Fact]
+    public async Task A_lost_connection_does_not_stop_the_outbox_loop()
+    {
+        var (services, name) = await Worker(("OUTBOX_CONCURRENCY", "1"));
+        try
+        {
+            var working = await On(services, db => Event(db, "test.works"));
+            services.GetRequiredService<Flaky>().Failures = 2;
+            var dispatcher = services.GetRequiredService<OutboxDispatcher>();
+
+            await dispatcher.StartAsync(Ct);
+            var until = DateTime.UtcNow.AddSeconds(30);
+            while ((await Read(services, working)).PublishedAt is null && DateTime.UtcNow < until) await Task.Delay(100, Ct);
+            await dispatcher.StopAsync(Ct);
+
+            Assert.NotNull((await Read(services, working)).PublishedAt);
+            Assert.True(dispatcher.ExecuteTask!.IsCompletedSuccessfully);
+            var errors = services.GetRequiredService<Lines>().Written.Where(l => l.Level == LogLevel.Error).ToList();
+            Assert.Equal(2, errors.Count);
+            Assert.All(errors, e => Assert.DoesNotContain("content that must not be logged", e.Message, StringComparison.Ordinal));
         }
         finally
         {

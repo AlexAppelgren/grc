@@ -57,6 +57,15 @@ public sealed record Settings
     public int PageSizeMax { get; init; } = 100;
     public int FeedbackPerHour { get; init; } = 20;
 
+    /// <summary>How many times the worker delivers an outbox event whose handler fails, before it leaves it for a person to retry.</summary>
+    public int OutboxMaxAttempts { get; init; } = 10;
+    /// <summary>The wait after an event's first failed delivery. It doubles with every further failure.</summary>
+    public int OutboxRetryBackoffSeconds { get; init; } = 60;
+    /// <summary>How many outbox events one worker delivers at a time, so a long handler holds only its own event.</summary>
+    public int OutboxConcurrency { get; init; } = 4;
+    /// <summary>How long a worker loop waits after an error outside a handler or a job, such as a lost database connection, before its next turn.</summary>
+    public int WorkerErrorWaitSeconds { get; init; } = 10;
+
     public bool MockAdapters { get; init; }
     public bool E2EMode { get; init; }
 
@@ -117,6 +126,10 @@ public sealed record Settings
             PageSizeDefault = Int("PAGE_SIZE_DEFAULT", 20, 1, 100),
             PageSizeMax = Int("PAGE_SIZE_MAX", 100, 1, 500),
             FeedbackPerHour = Int("FEEDBACK_PER_HOUR", 20, 1, 1000),
+            OutboxMaxAttempts = Int("OUTBOX_MAX_ATTEMPTS", 10, 1, 20),
+            OutboxRetryBackoffSeconds = Int("OUTBOX_RETRY_BACKOFF_S", 60, 1, 3600),
+            OutboxConcurrency = Int("OUTBOX_CONCURRENCY", 4, 1, 32),
+            WorkerErrorWaitSeconds = Int("WORKER_ERROR_WAIT_SECONDS", 10, 1, 600),
             MockAdapters = Bool("MOCK_ADAPTERS"),
             E2EMode = Bool("E2E_MODE"),
             GcpProject = Str("GCP_PROJECT"),
