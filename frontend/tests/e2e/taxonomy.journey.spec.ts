@@ -2,7 +2,6 @@ import type { Browser, Locator, Page, TestInfo } from '@playwright/test';
 
 import { expect, test, type ApiGuard } from './support/api-guard';
 import { allowRegisterEntryPending } from './support/obligation-page';
-import { approveOwnProposal, reportDuties, reportInstrument } from './support/own-records';
 import { adminSection, allowFreshContext, BACKEND_URL, LOGINS, notInThisEdition, type Person, signInAs } from './support/sign-in';
 import { lockTenantAScope, unlockTenantAScope } from './support/tenant-scope';
 import { approveQueueProposal } from './support/watch';
@@ -1051,66 +1050,16 @@ test.describe('taxonomy journeys', () => {
       }
     });
 
-    test("FP-S19 J-12 @smoke: the bank's own regulation, from scope item to Private to us", async ({ page, browser, apiGuard }, testInfo) => {
-      // J-12 (OWN-01 to OWN-04, AC-OWN1, AC-OWN2): the officer adds a regulation the library
-      // does not cover, the approver approves it with a passkey, tenant A's own agent researches
-      // it on the mock runner and files the bank's own instrument, then its duties, in the
-      // bank's own queue; the approver approves them with a passkey, the inventory reads the
-      // duty "Private to us", and tenant B's member finds nothing at its address.
-      test.setTimeout(240_000);
-      allowFreshContext(apiGuard);
-      apiGuard.allow(/\/api\/v1\/tenant\/footprint\/requests\/[^/]+\/approve$/, 403, 'the first attempt answers step_up_required and opens the prompt');
-      apiGuard.allow(/\/api\/v1\/private-proposals\/[^/]+\/approve$/, 403, 'the first approval answers step_up_required and opens the prompt');
-      const attempt = `${Date.now()}`;
-      const name = `Lagen om kreditupplysning ${attempt}`;
-      await signInAs(page, LOGINS.complianceOfficer);
-      await officerStartsClean(page);
-      const approver = await secondPerson(browser, apiGuard, testInfo, LOGINS.approver);
-      let key: string | null = null;
-      try {
-        key = await officerAddsRegulation(page, name, `SFS 1973:1173 (${attempt})`);
-        await approveRegulation(approver, name);
-
-        // The approval opened research by the bank's own agent; the mock runner reports the
-        // bank's own instrument, which waits in the bank's own queue as the agent's.
-        const instrument = await reportInstrument(testInfo, key);
-        await approver.goto('/private-records');
-        const queued = approver.locator(`[data-private-proposal-id="${instrument.id}"]`);
-        await expect(queued).toContainText('Proposed by our agent');
-        await expect(queued).toContainText(instrument.title);
-        await approveOwnProposal(approver, instrument.id);
-
-        // Its duties follow under the instrument the bank now holds; one is approved.
-        const duties = await reportDuties(testInfo, key);
-        await approveOwnProposal(approver, duties[0].id);
-
-        // The inventory lists the approved duty beside the shared library, "Private to us".
-        await page.goto(`/inventory?instrument=${instrument.key}`);
-        const own = page.locator(`[data-obligation="${duties[0].key}"]`);
-        await expect(own.getByText('Private to us', { exact: true })).toBeVisible();
-        await expect(page.locator(`[data-obligation="${duties[1].key}"]`)).toHaveCount(0);
-        // The row is the link to its page, whose header carries the same marker.
-        await own.click();
-        await expect(page).toHaveURL(/\/inventory\/obligations\/[^/]+$/);
-        await expect(page.locator(`[data-obligation="${duties[0].key}"] [data-header-pills]`).getByText('Private to us', { exact: true })).toBeVisible();
-        const address = new URL(page.url()).pathname;
-
-        // Tenant B's member opens the same address and finds nothing.
-        const obligationId = address.split('/').pop() ?? '';
-        apiGuard.allow(new RegExp(`/api/v1/[^?]*${obligationId}`), 404, "tenant A's own record is not found from tenant B");
-        // The card's panels ask beside it, from the id in the address; the comments and
-        // participants lists name their subject in the query, which the guard does not read,
-        // and are refused the same way.
-        apiGuard.allow(/^\/api\/v1\/comments$/, 404, "tenant A's own record's comments are not found from tenant B");
-        apiGuard.allow(/^\/api\/v1\/participants$/, 404, "tenant A's own record's participants are not found from tenant B");
-        const other = await secondPerson(browser, apiGuard, testInfo, notInThisEdition('secondBankAdmin'));
-        await other.goto(address);
-        await expect(other.locator('[data-not-found]')).toBeVisible();
-        await other.context().close();
-      } finally {
-        await removeRegulation(page, approver, key, name);
-        await approver.context().close();
-      }
+    test.fixme("FP-S19 J-12 @smoke: the bank's own regulation, from scope item to Private to us", async () => {
+      // Not built on the .NET stack: nothing plays the runner's report. The approval of the
+      // scope item opens research by the organisation's own agent, but the stand-in runner
+      // of the E2E stack reports nothing (MockAgentRunner, Platform/Adapters/Adapters.cs),
+      // and the command the other edition's journey played the report with
+      // (`manage.py e2e_scope_findings`) has no counterpart here, so no instrument and no
+      // duty of the organisation's own ever reaches its queue from a journey. The links of
+      // the chain run on their own: FP-S18 asks for the scope item and has a second person
+      // approve it, PRO-S15 decides what the agent filed in the organisation's own queue,
+      // and INV-S15 reads the approved duty as "Private to us".
     });
   });
 });
