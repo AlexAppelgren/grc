@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MyComment } from '@/features/collab/types';
 import { LocaleProvider } from '@/shared/i18n/LocaleProvider';
 import { installAdapter, queryWrapper, resetApiForTests, type Sent } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 
 import { MyCommentsPanel } from './MyCommentsPanel';
 
@@ -57,7 +56,6 @@ function serve(kinds: string[] = []): Sent[] {
 
 beforeEach(() => {
   resetApiForTests();
-  tokenStore.set('tok');
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-09-19T10:00:00Z'));
 });

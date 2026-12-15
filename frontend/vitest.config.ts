@@ -22,7 +22,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html', 'json-summary'],
-      include: ['src/features/**', 'src/components/vocabularies/**', 'src/shared/utils/**', 'src/shared/webauthn.ts', 'src/components/ui/**', 'src/shared/i18n/**', 'src/shared/navigation/**'],
+      include: ['src/features/**', 'src/components/vocabularies/**', 'src/shared/utils/**', 'src/components/ui/**', 'src/shared/i18n/**', 'src/shared/navigation/**'],
       exclude: ['**/*.test.{ts,tsx}', '**/*.d.ts', 'src/features/**/types.ts'],
       thresholds: {
         // Measured 2026-09-19 (chunk 1, 12 test files): lines 100.0, branches 98.7, functions 100.0, statements 100.0
@@ -40,8 +40,6 @@ export default defineConfig({
         'src/components/vocabularies/**': { lines: 99, branches: 98, functions: 99, statements: 98 },
         // Measured 2026-09-19 (chunk 1, 6 test files): lines 99.2, branches 96.5, functions 100.0, statements 98.6
         'src/shared/utils/**': { lines: 97, branches: 94, functions: 98, statements: 97 },
-        // Measured 2026-09-19 (chunk 1, 16 tests): lines 100.0, branches 96.0, functions 100.0, statements 100.0
-        'src/shared/webauthn.ts': { lines: 97, branches: 92, functions: 98, statements: 97 },
         // Measured 2026-09-19 (chunk 1, 3 test files): lines 100.0, branches 98.5, functions 100.0, statements 100.0
         'src/components/ui/**': { lines: 98, branches: 98, functions: 98, statements: 98 },
         // Measured 2026-09-19: lines 100.0, branches 85.7, functions 100.0, statements 97.4

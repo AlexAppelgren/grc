@@ -8,17 +8,16 @@ import TenantLayout from '@/app/(tenant)/layout';
 import TodayPage from '@/app/(tenant)/page';
 import { VocabulariesScreen } from '@/components/admin/VocabulariesScreen';
 import { VocabularyScreen } from '@/components/admin/VocabularyScreen';
-import { SignInScreen } from '@/components/auth/SignInScreen';
 import type { Me } from '@/features/identity/types';
 import { PermissionsProvider } from '@/shared/navigation/require-permission';
 import { installAdapter, queryWrapper, resetApiForTests, type Answer, type Sent } from '@/shared/testing/api-adapter';
-import { REFRESH_PATH } from '@/shared/utils/api-client';
 
 // The platform console (ADM-02, design/screens/console-shell.html): its own
 // route group behind the session gate, the same shell with surface
 // "console", and a landing that sends each person to the first console
-// destination their permissions unlock. A person without a tenant is
-// platform staff and works there; a tenant member who opens it is refused.
+// destination their permissions unlock. A library team member who holds no
+// organisation role works there; an organisation member who opens it is
+// refused.
 // The permission list decides, never a role name, and the server's 403
 // stays the enforcer.
 //
@@ -53,13 +52,10 @@ const MEMBER_PERMISSIONS = ['library.read', 'watch.read', 'roadmap.read', 'searc
 
 const editor: Me = {
   user: { id: 'u10', email: 'editor@bleqq.test', name: 'Ida Holm', locale: 'en' },
-  tenant: null,
+  organisation: { id: 't1', name: 'Example Bank AB', timezone: 'Europe/Stockholm' },
   roles: [],
   permissions: EDITOR_PERMISSIONS,
-  platformRoles: [{ key: 'library_editor', kind: null, label: 'Library editor' }],
-  contexts: [],
-  enrolmentPending: false,
-  passkeyCount: 1,
+  platformRoles: ['library_editor'],
   stepUpValidUntil: null,
   counts: null,
   lastVisitAt: null,
@@ -70,11 +66,10 @@ const editor: Me = {
 const member: Me = {
   ...editor,
   user: { id: 'u2', email: 'compliance_officer@example-bank.test', name: 'Sara Lindqvist', locale: 'en' },
-  tenant: { id: 't1', name: 'Example Bank AB', slug: 'example-bank', timezone: 'Europe/Stockholm' },
-  roles: [{ key: 'compliance_officer', kind: null, label: 'Compliance officer' }],
+  organisation: { id: 't1', name: 'Example Bank AB', timezone: 'Europe/Stockholm' },
+  roles: ['compliance_officer'],
   permissions: MEMBER_PERMISSIONS,
   platformRoles: [],
-  contexts: [],
 };
 
 const LISTS = [
@@ -90,8 +85,7 @@ const FLAG_ROWS = [
 /** The server: the signed-in person, the vocabulary reads, and a 403 for anything the test did not expect. */
 function server(me: Me | null, extra: (sent: Sent) => Answer | undefined = () => undefined): Sent[] {
   return installAdapter((sent) => {
-    if (sent.path === REFRESH_PATH) return me === null ? { status: 401 } : { status: 200, data: { accessToken: 'tok' } };
-    if (sent.path === ME_PATH) return { status: 200, data: me };
+    if (sent.path === ME_PATH) return me === null ? { status: 401 } : { status: 200, data: me };
     return extra(sent) ?? { status: 403, data: { code: 'forbidden', detail: 'Not for this test.' } };
   });
 }
@@ -174,10 +168,10 @@ describe('the console landing', () => {
     expect(within(railNav()).getByRole('link', { name: 'Vocabularies' })).toHaveAttribute('href', '/console/vocabularies');
     // The account menu's language choice reads the platform's own list of languages,
     // which every session may read; nothing of a tenant's.
-    expect(new Set(sent.map((s) => `${s.method} ${s.path}`))).toEqual(new Set([`post ${REFRESH_PATH}`, `get ${ME_PATH}`, `get ${LANGUAGES_PATH}`]));
+    expect(new Set(sent.map((s) => `${s.method} ${s.path}`))).toEqual(new Set([`get ${ME_PATH}`, `get ${LANGUAGES_PATH}`]));
   });
 
-  it('carries the console kicker, the person’s platform role, and a logo that leads back to the console', async () => {
+  it('carries the console kicker, the person’s organisation, and a logo that leads back to the console', async () => {
     server(editor);
     renderIn(
       <ConsoleLayout>
@@ -187,7 +181,7 @@ describe('the console landing', () => {
     await waitFor(() => expect(document.querySelector('[data-who-panel]')).not.toBeNull());
     const who = document.querySelector('[data-who-panel]') as HTMLElement;
     expect(who).toHaveTextContent('Ida Holm');
-    expect(who).toHaveTextContent('Library editor');
+    expect(who).toHaveTextContent('Example Bank AB');
     expect(within(rail()).getByText('Platform console')).toHaveClass('microlabel');
     for (const logo of screen.getAllByRole('img', { name: 'bleqq, pronounced bläck' })) {
       expect(logo.closest('a')).toHaveAttribute('href', '/console');
@@ -198,28 +192,28 @@ describe('the console landing', () => {
 });
 
 describe('the surface follows the principal', () => {
-  it('gives a person without a tenant the console rail on the pages both share, such as /me/passkeys', async () => {
-    nav.pathname = '/me/passkeys';
+  it('gives a library team member without an organisation role the console rail on the pages both share, such as /me/sessions', async () => {
+    nav.pathname = '/me/sessions';
     server(editor);
     renderIn(
       <TenantLayout>
-        <h1>{'My passkeys'}</h1>
+        <h1>{'My sessions'}</h1>
       </TenantLayout>,
     );
-    expect(await screen.findByRole('heading', { name: 'My passkeys' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'My sessions' })).toBeInTheDocument();
     expect(within(railNav()).getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual(['/console/queue', '/console/vocabularies', '/console/change-facts', '/console/sources', '/console/evaluation']);
     expect(within(rail()).getByText('Platform console')).toBeInTheDocument();
   });
 
   it('keeps a tenant member in their organisation’s rail, without the console kicker, and the logo on Today', async () => {
-    nav.pathname = '/me/passkeys';
+    nav.pathname = '/me/sessions';
     server(member);
     renderIn(
       <TenantLayout>
-        <h1>{'My passkeys'}</h1>
+        <h1>{'My sessions'}</h1>
       </TenantLayout>,
     );
-    await screen.findByRole('heading', { name: 'My passkeys' });
+    await screen.findByRole('heading', { name: 'My sessions' });
     expect(within(railNav()).getByRole('link', { name: 'Today' })).toHaveAttribute('href', '/');
     expect(within(railNav()).queryByRole('link', { name: 'Vocabularies' })).toBeNull();
     expect(screen.queryByText('Platform console')).toBeNull();
@@ -228,7 +222,7 @@ describe('the surface follows the principal', () => {
     }
   });
 
-  it('sends a person without a tenant from / to the console, and never renders Today for them', async () => {
+  it('sends a library team member without an organisation role from / to the console, and never renders Today for them', async () => {
     nav.pathname = '/';
     server(editor);
     renderIn(
@@ -250,20 +244,6 @@ describe('the surface follows the principal', () => {
     );
     expect(await screen.findByRole('heading', { name: 'What is coming, and where we stand' })).toBeInTheDocument();
     expect(nav.replace).not.toHaveBeenCalled();
-  });
-
-  it('lands a signed-in person on their own home after sign in: the console, or Today', async () => {
-    server(editor);
-    const first = renderIn(<SignInScreen />);
-    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/console'));
-    first.unmount();
-
-    resetApiForTests();
-    nav.replace.mockReset();
-    server(member);
-    renderIn(<SignInScreen />);
-    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/'));
-    expect(nav.replace).not.toHaveBeenCalledWith('/console');
   });
 });
 

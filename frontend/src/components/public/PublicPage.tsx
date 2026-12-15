@@ -5,7 +5,7 @@ import { InkHead } from '@/components/public/InkHead';
 import { RevisedEntry } from '@/components/public/RevisedEntry';
 import { supportContact } from '@/shared/brand';
 import { createT, defaultLocale, localeTags, type MessageKey } from '@/shared/i18n';
-import { SIGN_IN } from '@/shared/navigation/registry';
+import { SIGN_IN } from '@/shared/navigation/sign-in';
 import { cn } from '@/shared/utils/cn';
 
 // The public page (design/public/index.html, the Lexicon direction, Alex

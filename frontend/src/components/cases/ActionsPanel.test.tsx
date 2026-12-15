@@ -6,7 +6,6 @@ import type { CaseAction, CaseWorkflow } from '@/features/cases/types';
 import { LocaleProvider } from '@/shared/i18n/LocaleProvider';
 import { PermissionsProvider } from '@/shared/navigation/require-permission';
 import { installAdapter, queryWrapper, resetApiForTests, type Answer, type Sent } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 import { tenantToday } from '@/shared/utils/format';
 import { session } from '@/shared/testing/fixtures';
 
@@ -84,7 +83,6 @@ const row = (id: string) => document.querySelector(`[data-action="${id}"]`) as H
 beforeEach(() => {
   cleanup();
   resetApiForTests();
-  tokenStore.set('tok');
 });
 
 describe('the list', () => {

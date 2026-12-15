@@ -2,14 +2,12 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { installAdapter, queryWrapper, resetApiForTests } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 
 import { useLibraryUpdates, useMarkVisited } from './hooks';
 
 describe('library-updates hooks', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('reads the feed for one query', async () => {

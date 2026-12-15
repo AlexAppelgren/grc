@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { RegisterEntityStatus, RegisterEntry, RegisterPanels } from '@/features/register/types';
 import { withPanels } from '@/features/register/testing';
 import { installAdapter, resetApiForTests, type Sent } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 import { renderWith } from '@/shared/testing/render';
 
 import { changesOf, ObligationHandlePanel } from './ObligationStatusPanel';
@@ -90,7 +89,6 @@ const patches = (sent: Sent[]) => sent.filter((call) => call.method === 'patch')
 
 beforeEach(() => {
   resetApiForTests();
-  tokenStore.set('session-token');
 });
 
 describe('changesOf', () => {

@@ -2,7 +2,6 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { installAdapter, resetApiForTests, type Answer, type Sent } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 import { renderWith } from '@/shared/testing/render';
 
 import { PasteUnitsDialog, parsePastedUnits } from './PasteUnitsDialog';
@@ -91,7 +90,6 @@ describe('parsePastedUnits', () => {
 describe('PasteUnitsDialog', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('asks for the bank own list and offers no field for the standard text', () => {

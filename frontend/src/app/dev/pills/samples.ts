@@ -14,7 +14,8 @@ import type { WorkItem } from '@/features/my-work/types';
 import type { Participant } from '@/features/participants/types';
 import type { PrivateProposalRow } from '@/features/private-records/types';
 import type { Applicability } from '@/features/register/types';
-import type { SupportAccessGrant } from '@/features/support-access/types';
+import type { FeedbackOut } from '@/features/feedback/types';
+import type { VocabularyRow } from '@/features/vocabularies/types';
 
 // Sample facts for the gallery, taken from design/system/pills-and-labels.html
 // and the prototype's sample data. Labels here stand in for vocabulary rows;
@@ -154,7 +155,7 @@ export const roadmapItems: readonly RoadmapItemFacts[] = [{ urgency: actNow, our
 
 // ---------------------------------------------------------------------------
 // R2 (r2-gallery-coldstart-demo): the register, cases, collaboration, the bank's
-// own agents and access, support grants and the bank's own records. Each sample
+// own agents and access, and the bank's own records. Each sample
 // holds only the facts its presentation function reads.
 // ---------------------------------------------------------------------------
 
@@ -294,8 +295,6 @@ export const credentials: { now: Date; keys: readonly AccessKey[] } = {
   ],
 };
 
-export const supportGrants: readonly Pick<SupportAccessGrant, 'state'>[] = (['pending', 'active', 'ended', 'revoked', 'declined', 'lapsed'] as const).map((state) => ({ state }));
-
 /** The bank's own obligation, its header marked "Private to us". */
 export const privateObligation: ObligationFacts = {
   instrument: { key: 'own-outsourcing-policy', label: 'Outsourcing policy' },
@@ -312,3 +311,13 @@ export const privateProposals: readonly Pick<PrivateProposalRow, 'kind' | 'statu
 ];
 
 export const scopeItemResearch: readonly string[] = ['waiting_for_agent', 'researching', 'researched'];
+
+/** Feedback (SEB edition): the status kind decides the tone, the feedback_status row names it. */
+export const feedbackStatuses: readonly Pick<VocabularyRow, 'key' | 'label'>[] = [
+  { key: 'new', label: 'New' },
+  { key: 'done', label: 'Done' },
+];
+export const feedbackItems: readonly Pick<FeedbackOut, 'statusKey' | 'statusKind'>[] = [
+  { statusKey: 'new', statusKind: 'open' },
+  { statusKey: 'done', statusKind: 'closed' },
+];

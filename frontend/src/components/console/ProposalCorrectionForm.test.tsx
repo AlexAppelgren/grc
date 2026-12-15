@@ -2,7 +2,6 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { installAdapter, resetApiForTests, type Sent } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 
 import type { ProposalRow } from '@/features/proposals/types';
 import { renderWith } from '@/shared/testing/render';
@@ -81,7 +80,6 @@ function approvals(sent: Sent[]): Sent[] {
 describe('correcting a proposal before approving it', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('asks for no source and sends none while nothing differs from the proposal', async () => {

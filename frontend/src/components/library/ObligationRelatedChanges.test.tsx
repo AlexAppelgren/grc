@@ -6,7 +6,6 @@ import type { ChangeRow } from '@/features/watch/api';
 import { createT } from '@/shared/i18n';
 import { LocaleProvider } from '@/shared/i18n/LocaleProvider';
 import { installAdapter, queryWrapper, resetApiForTests, type Answer, type Sent } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 import { session } from '@/shared/testing/fixtures';
 
 import { ObligationRelatedChanges, presentOpenChanges } from './ObligationRelatedChanges';
@@ -82,7 +81,6 @@ describe('the open-change count', () => {
 describe('the related changes panel', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('reads the route, keeps the order it was given, and shows the route’s own count', async () => {

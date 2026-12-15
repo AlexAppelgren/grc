@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AppShell } from '@/components/shell/AppShell';
 import { groupDestinations, AppSidebar } from '@/components/shell/AppSidebar';
-import { secondLine } from '@/components/shell/AccountMenu';
+import { accountLine } from '@/components/shell/AccountMenu';
 import { NavIcon } from '@/components/shell/NavIcon';
 import { COMPACT_QUERY, SIDEBAR_STORAGE_KEY, SidebarProvider } from '@/components/ui/sidebar';
 import type { Me } from '@/features/identity/types';
@@ -31,14 +31,11 @@ const language = vi.hoisted(() => ({
   isPending: false,
   isError: false,
 }));
-const switching = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false }));
 
 vi.mock('next/navigation', () => ({
   usePathname: () => nav.pathname,
   useRouter: () => ({ replace: nav.replace, push: vi.fn() }),
 }));
-
-vi.mock('@/shared/navigation/leave', () => ({ leaveForPublicPage: nav.leave }));
 
 vi.mock('next/link', () => ({
   default: ({ href, children, ...props }: ComponentProps<'a'> & { href: string }) => (
@@ -55,7 +52,13 @@ vi.mock('@/features/identity/hooks', () => ({
     return { mutate: session.mutate, isPending: session.isPending };
   },
   useSetLanguage: () => ({ mutate: language.mutate, isPending: language.isPending, isError: language.isError }),
-  useSwitchContext: () => ({ mutate: switching.mutate, isPending: switching.isPending }),
+}));
+
+// The feedback dialog's reads, so the shell needs no query client to open it (FeedbackDialog.test.tsx runs it against one).
+vi.mock('@/features/feedback/hooks', () => ({
+  FEEDBACK_CATEGORY_LIST: 'feedback_category',
+  useFeedbackVocabulary: () => ({ data: [], isError: false }),
+  useSendFeedback: () => ({ mutate: vi.fn(), isPending: false, isSuccess: false, error: null }),
 }));
 
 vi.mock('@/features/tenant-admin/hooks', () => ({
@@ -70,13 +73,10 @@ const EVERYONE_AND_ADMIN = ['watch.read', 'library.read', 'roadmap.read', 'searc
 function me(overrides: Partial<Me> = {}): Me {
   return {
     user: { id: 'u1', email: 'sara@example.test', name: 'Sara Lindqvist', locale: 'en' },
-    tenant: { id: 't1', name: 'Example Bank AB', slug: 'example', timezone: 'Europe/Stockholm' },
-    roles: [{ key: 'officer', kind: null, label: 'Compliance officer' }],
+    organisation: { id: 't1', name: 'Example Bank AB', timezone: 'Europe/Stockholm' },
+    roles: ['officer'],
     permissions: PERMISSIONS,
     platformRoles: [],
-    contexts: [],
-    enrolmentPending: false,
-    passkeyCount: 2,
     stepUpValidUntil: null,
     counts: { triage: 0, proposals: 0, assignedToMe: 0, unreadNotifications: 0, signoffs: 0, riskAcceptances: 0, supportAccessRequests: 0, tenantReachRequests: 0 },
     lastVisitAt: null,
@@ -110,9 +110,9 @@ beforeEach(() => {
   language.mutate.mockReset();
   language.isPending = false;
   language.isError = false;
-  switching.mutate.mockReset();
-  switching.isPending = false;
   window.localStorage.clear();
+  // Sign-out ends in a page load of the sign-in screen.
+  vi.stubGlobal('location', { pathname: '/', replace: nav.leave, assign: vi.fn() });
   vi.stubGlobal('matchMedia', (query: string) => ({
     get matches() {
       return query === COMPACT_QUERY && compact;
@@ -252,11 +252,11 @@ describe('the rail on desktop', () => {
 });
 
 describe('the signed-in person', () => {
-  it('is one quiet row with name, organisation and role, still found by data-who-panel', () => {
+  it('is one quiet row with name and organisation, still found by data-who-panel', () => {
     renderShell();
     const who = document.querySelector('[data-who-panel]') as HTMLElement;
     expect(who).toHaveTextContent('Sara Lindqvist');
-    expect(who).toHaveTextContent('Example Bank AB · Compliance officer');
+    expect(who).toHaveTextContent('Example Bank AB');
     expect(within(who).getByRole('button', { name: 'Sara Lindqvist, account menu' })).toBeInTheDocument();
   });
 
@@ -285,10 +285,10 @@ describe('the signed-in person', () => {
     fireEvent.click(within(menu).getByRole('menuitem', { name: 'Sign out' }));
     expect(session.mutate).toHaveBeenCalledOnce();
     // The move is the mutation's own, so it survives the gate unmounting the shell (SessionGate.test.tsx),
-    // and a page load, never the router's (shared/navigation/leave.ts).
+    // and a page load of the sign-in screen, never the router's.
     expect(nav.leave).not.toHaveBeenCalled();
     session.then();
-    expect(nav.leave).toHaveBeenCalledOnce();
+    expect(nav.leave).toHaveBeenCalledExactlyOnceWith('/sign-in');
     expect(nav.replace).not.toHaveBeenCalled();
 
     // Rotated to portrait with the menu open: the rail is hidden under it, so
@@ -340,47 +340,24 @@ describe('the signed-in person', () => {
     expect(within(who).queryByRole('alert')).toBeNull();
   });
 
-  it('switches between the bank and the console from the menu, for a person who holds both', () => {
-    session.me = me({
-      contexts: [
-        { tenantId: 't1', tenantName: 'Example Bank AB', current: true },
-        { tenantId: null, tenantName: null, current: false },
-      ],
-    });
-    const view = renderShell();
+  it('offers Send feedback in the menu to a person who may send it, and opens the dialog', () => {
+    renderShell({ permissions: [...PERMISSIONS, 'feedback.create'] });
     const who = document.querySelector('[data-who-panel]') as HTMLElement;
     const trigger = within(who).getByRole('button', { name: 'Sara Lindqvist, account menu' });
     act(() => trigger.focus());
     fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: 'mouse' });
-    const group = within(who).getByRole('group', { name: 'Work in' });
-    const bank = within(group).getByRole('menuitemradio', { name: 'Example Bank AB' });
-    const console = within(group).getByRole('menuitemradio', { name: 'Platform console' });
-    expect(bank).toHaveAttribute('aria-checked', 'true');
-    expect(console).toHaveAttribute('aria-checked', 'false');
-
-    // The console is a null bank; choosing it closes the menu for the passkey prompt.
-    fireEvent.click(console);
-    expect(switching.mutate).toHaveBeenCalledExactlyOnceWith(null);
-    expect(within(who).queryByRole('menu')).toBeNull();
-
-    view.unmount();
-    switching.isPending = true;
-    renderShell();
-    const again = document.querySelector('[data-who-panel]') as HTMLElement;
-    const reopen = within(again).getByRole('button', { name: 'Sara Lindqvist, account menu' });
-    act(() => reopen.focus());
-    fireEvent.pointerDown(reopen, { button: 0, ctrlKey: false, pointerType: 'mouse' });
-    expect(within(again).getByRole('menuitemradio', { name: 'Example Bank AB' })).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(within(who).getByRole('menuitem', { name: 'Send feedback' }));
+    expect(screen.getByRole('dialog', { name: 'Send feedback' })).toBeInTheDocument();
   });
 
-  it('offers no switch to a person who works in one place', () => {
-    session.me = me({ contexts: [{ tenantId: 't1', tenantName: 'Example Bank AB', current: true }] });
+  it('offers no Send feedback to a person who may not send it', () => {
     renderShell();
     const who = document.querySelector('[data-who-panel]') as HTMLElement;
     const trigger = within(who).getByRole('button', { name: 'Sara Lindqvist, account menu' });
     act(() => trigger.focus());
     fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: 'mouse' });
-    expect(within(who).queryByRole('group', { name: 'Work in' })).toBeNull();
+    expect(within(who).getByRole('menu')).toBeInTheDocument();
+    expect(within(who).queryByRole('menuitem', { name: 'Send feedback' })).toBeNull();
   });
 
   it('offers no language choice before the languages are known', () => {
@@ -394,8 +371,8 @@ describe('the signed-in person', () => {
     expect(within(who).queryByRole('group', { name: 'Language' })).toBeNull();
   });
 
-  it('drops the second line when there is neither organisation nor role', () => {
-    session.me = me({ tenant: null, roles: [] });
+  it('drops the second line when the organisation has no name', () => {
+    session.me = me({ organisation: { id: 't1', name: '', timezone: 'Europe/Stockholm' } });
     renderShell();
     const who = document.querySelector('[data-who-panel]') as HTMLElement;
     expect(who.querySelectorAll('.truncate')).toHaveLength(1);
@@ -409,11 +386,9 @@ describe('the signed-in person', () => {
     expect(within(sheet()).queryByRole('group', { name: 'Account' })).toBeNull();
   });
 
-  it('builds the second line from what is there', () => {
-    expect(secondLine('Example Bank AB', 'Admin, Approver', t)).toBe('Example Bank AB · Admin, Approver');
-    expect(secondLine('Example Bank AB', '', t)).toBe('Example Bank AB');
-    expect(secondLine(null, 'Admin', t)).toBe('Admin');
-    expect(secondLine(null, '', t)).toBe('');
+  it('reads the second line from the organisation, never from the role keys', () => {
+    expect(accountLine(me())).toBe('Example Bank AB');
+    expect(accountLine(me({ roles: ['admin', 'approver'] }))).toBe('Example Bank AB');
   });
 });
 
@@ -520,7 +495,7 @@ describe('at compact width: the tab bar', () => {
 
     const account = within(dialog).getByRole('group', { name: 'Account' });
     expect(within(account).getByText('Sara Lindqvist')).toHaveClass('font-medium');
-    expect(within(account).getByText('Example Bank AB · Compliance officer')).toHaveClass('text-meta', 'text-muted');
+    expect(within(account).getByText('Example Bank AB')).toHaveClass('text-meta', 'text-muted');
     expect(within(account).getAllByRole('link').map((l) => [l.textContent, l.getAttribute('href')])).toEqual(
       childDestinations(ACCOUNT_PARENT, EVERYONE_AND_ADMIN).map((d) => [t(d.labelKey), d.href]),
     );
@@ -530,10 +505,9 @@ describe('at compact width: the tab bar', () => {
   });
 
   it('never truncates the account lines, however long', () => {
-    const long = 'Förenade Sparbanker och Hypoteksinstitut i Norden AB';
-    const roles = 'Compliance officer, approver, auditor, obligation owner, contributor';
-    session.me = me({ tenant: { id: 't1', name: long, slug: 'long', timezone: 'Europe/Stockholm' }, roles: [{ key: 'a', kind: null, label: roles }] });
-    expect(secondLine(long, roles, t).length).toBeGreaterThanOrEqual(120);
+    const long = 'Förenade Sparbanker och Hypoteksinstitut i Norden AB, Gemensam Regelefterlevnad och Riskkontroll';
+    session.me = me({ organisation: { id: 't1', name: long, timezone: 'Europe/Stockholm' } });
+    expect(accountLine(session.me).length).toBeGreaterThanOrEqual(90);
     renderShell({ permissions: EVERYONE_AND_ADMIN });
     openMore();
     expect(sheet().querySelectorAll('[class*="truncate"]')).toHaveLength(0);
@@ -551,10 +525,10 @@ describe('at compact width: the tab bar', () => {
     fireEvent.click(within(sheet()).getByRole('button', { name: 'Sign out' }));
     expect(session.mutate).toHaveBeenCalledOnce();
     // The move is the mutation's own, so it survives the gate unmounting the shell (SessionGate.test.tsx),
-    // and a page load, never the router's (shared/navigation/leave.ts).
+    // and a page load of the sign-in screen, never the router's.
     expect(nav.leave).not.toHaveBeenCalled();
     session.then();
-    expect(nav.leave).toHaveBeenCalledOnce();
+    expect(nav.leave).toHaveBeenCalledExactlyOnceWith('/sign-in');
     expect(nav.replace).not.toHaveBeenCalled();
   });
 
@@ -565,7 +539,7 @@ describe('at compact width: the tab bar', () => {
     fireEvent.click(within(sheet()).getByRole('link', { name: 'Roadmap' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     openMore();
-    fireEvent.click(within(sheet()).getByRole('link', { name: 'My passkeys' }));
+    fireEvent.click(within(sheet()).getByRole('link', { name: 'My sessions' }));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
@@ -635,7 +609,7 @@ describe('at compact width: the tab bar', () => {
     expect(swedish.closest('label')).toHaveAttribute('lang', 'sv');
     expect(within(group).queryByRole('radio', { name: 'Dansk' })).toBeNull();
     // Between the account's pages and sign out.
-    expect(within(account).getByRole('link', { name: 'My passkeys' }).compareDocumentPosition(group)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(within(account).getByRole('link', { name: 'My sessions' }).compareDocumentPosition(group)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(group.compareDocumentPosition(within(account).getByRole('button', { name: 'Sign out' }))).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 
     fireEvent.click(english);
@@ -653,21 +627,13 @@ describe('at compact width: the tab bar', () => {
     expect(within(sheet()).getByRole('alert')).toHaveTextContent('The language could not be changed. Try again.');
   });
 
-  it('switches to the console from the sheet, closing it so the passkey prompt can open', () => {
-    session.me = me({
-      contexts: [
-        { tenantId: 't1', tenantName: 'Example Bank AB', current: true },
-        { tenantId: null, tenantName: null, current: false },
-      ],
-    });
-    renderShell({ permissions: EVERYONE_AND_ADMIN });
+  it('opens the feedback dialog from the sheet, closing the sheet first', () => {
+    renderShell({ permissions: [...EVERYONE_AND_ADMIN, 'feedback.create'] });
     openMore();
     const account = within(sheet()).getByRole('group', { name: 'Account' });
-    const group = within(account).getByRole('group', { name: 'Work in' });
-    expect(within(group).getByRole('radio', { name: 'Example Bank AB' })).toBeChecked();
-    fireEvent.click(within(group).getByRole('radio', { name: 'Platform console' }));
-    expect(switching.mutate).toHaveBeenCalledExactlyOnceWith(null);
+    fireEvent.click(within(account).getByRole('button', { name: 'Send feedback' }));
     expect(screen.queryByRole('dialog', { name: 'More' })).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Send feedback' })).toBeInTheDocument();
   });
 
   it('offers no language choice in the sheet before the languages are known', () => {
@@ -757,7 +723,7 @@ describe('the console surface and the helpers', () => {
     for (const name of ['Today', 'Inventory']) expect(filled(name)).toBe(0);
   });
 
-  it('draws its own icon for the console tenants destination, and none for a problem-report surface', () => {
+  it('draws its own icon for a console destination, and none for a problem-report surface', () => {
     const paths = (id: string) => {
       const { container, unmount } = render(<NavIcon id={id} />);
       const d = [...container.querySelectorAll('path')].map((p) => p.getAttribute('d'));
@@ -765,7 +731,7 @@ describe('the console surface and the helpers', () => {
       return d;
     };
     const dot = paths('no-such-destination');
-    expect(paths('console-tenants')).not.toEqual(dot);
+    expect(paths('console-queue')).not.toEqual(dot);
     // What applies sits in the main menu, so it has a drawing of its own like its neighbours.
     expect(paths('applies')).not.toEqual(dot);
     // A bank's problem report stays inside the bank (D-50): the console has no surface for one.

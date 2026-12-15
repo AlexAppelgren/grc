@@ -5,7 +5,6 @@ import { humaniseKey } from '@/shared/utils/format';
 
 import {
   loginMethodText,
-  presentInvitation,
   presentLoginEvent,
   presentMember,
   presentPermissions,
@@ -38,28 +37,6 @@ describe('presentMember', () => {
       ['Platform staff', 'notice'],
       ['Reader', 'information'],
     ]);
-  });
-});
-
-describe('presentInvitation', () => {
-  const base = { kind: 'invite' as const, roles: [roles[1]!], status: 'pending' as const };
-
-  it('is awaiting enrolment while pending', () => {
-    expect(presentInvitation(base, t).map((p) => [p.label, p.tone])).toEqual([
-      ['Reader', 'information'],
-      ['Awaiting enrolment', 'warning'],
-    ]);
-  });
-
-  it('labels accepted, revoked and expired from the status kind', () => {
-    expect(presentInvitation({ ...base, status: 'accepted' }, t).at(-1)).toMatchObject({ label: 'Accepted', tone: 'positive' });
-    expect(presentInvitation({ ...base, status: 'revoked' }, t).at(-1)).toMatchObject({ label: 'Revoked', tone: 'information' });
-    expect(presentInvitation({ ...base, status: 'expired' }, t).at(-1)).toEqual({ key: 'status:expired', label: 'Expired', tone: 'information', order: 50 });
-    expect(presentInvitation({ ...base, status: 'later' as 'pending' }, t)).toHaveLength(1);
-  });
-
-  it('prefixes a re-enrolment invitation with its kind', () => {
-    expect(presentInvitation({ ...base, kind: 'reenrolment' }, t).map((p) => p.label)).toEqual(['Re-enrolment', 'Reader', 'Awaiting enrolment']);
   });
 });
 

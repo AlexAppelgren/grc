@@ -46,7 +46,13 @@ const contentSecurityPolicy = [
   "frame-ancestors 'self'",
 ].join('; ');
 
+// The build a person runs, sent with their feedback so the team can reproduce what
+// they saw (features/feedback/api.ts): APP_VERSION when the deploy sets it (a release
+// or commit), else the package's version. Read when the build runs; it is not a secret.
+const appVersion = process.env.APP_VERSION ?? process.env.npm_package_version ?? '';
+
 const nextConfig: NextConfig = {
+  env: { NEXT_PUBLIC_APP_VERSION: appVersion },
   output: process.env.NEXT_OUTPUT_STANDALONE === '1' ? 'standalone' : undefined,
   reactStrictMode: true,
   poweredByHeader: false,
@@ -62,17 +68,21 @@ const nextConfig: NextConfig = {
   // demo"), at "/" on its own origin, which frame-src 'self' allows. The API refuses
   // every frame on its own side (backend/config/settings.py). X-Frame-Options is the
   // same rule for browsers that predate frame-ancestors. Cross-Origin-Opener-Policy
-  // keeps a window of another site, opened from here or opening us, out of this
-  // browsing context group: no screen opens a window or reads an opener.
+  // keeps a site that opens us out of this browsing context group. It allows one
+  // popup: the step-up, where the person signs in again with Entra ID
+  // (StepUpProvider.tsx). A popup keeps its opener only while the pages it shows
+  // do not sever it themselves (MDN, Cross-Origin-Opener-Policy, fetched
+  // 2026-12-15), so /step-up-done, where it lands and reports back, is served
+  // with unsafe-none; it posts to this origin only and closes. The later entry
+  // overrides the first for that path (Next.js docs, headers, fetched 2026-12-15).
   //
   // The rest is what a bank's web filter looks for on a site it is asked to
   // trust (docs/runbooks/DNS_DOMAINS.md "Site trust"). HSTS names this host
   // only: includeSubDomains and preload wait until every bleqq.com subdomain is
   // known to serve HTTPS (docs/TODO_FOR_alex.md), since both are hard to take
   // back. Browsers ignore HSTS over plain HTTP, so local runs are unaffected.
-  // Permissions-Policy denies what no screen uses; it leaves WebAuthn
-  // (publickey-credentials-get and -create) at its default of our own origin,
-  // which the passkey ceremonies and the framed demo need.
+  // Permissions-Policy denies what no screen uses, WebAuthn included: sign-in
+  // and step-up are Entra ID's, on its own pages (SEB edition).
   async rewrites() {
     return [{ source: '/api/:path*', destination: `${apiInternal}/api/:path*` }];
   },
@@ -83,13 +93,17 @@ const nextConfig: NextConfig = {
         headers: [
           { key: 'Content-Security-Policy', value: contentSecurityPolicy },
           { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
-          { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
+          { key: 'Cross-Origin-Opener-Policy', value: 'same-origin-allow-popups' },
           { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=()' },
+          {
+            key: 'Permissions-Policy',
+            value: 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), publickey-credentials-get=(), publickey-credentials-create=()',
+          },
         ],
       },
+      { source: '/step-up-done', headers: [{ key: 'Cross-Origin-Opener-Policy', value: 'unsafe-none' }] },
     ];
   },
 };

@@ -63,7 +63,7 @@ export async function reportDuties(testInfo: TestInfo, item: string, part = 1): 
 export async function approveOwnProposal(page: Page, proposalId: string): Promise<void> {
   await page.goto(`/private-records/${proposalId}`);
   await page.locator('[data-private-decision]').getByRole('button', { name: 'Approve', exact: true }).click();
-  await page.getByRole('dialog', { name: /^Approve ".+"\?$/ }).getByRole('button', { name: 'Approve with passkey' }).click();
+  await page.getByRole('dialog', { name: /^Approve ".+"\?$/ }).getByRole('button', { name: 'Approve and confirm' }).click();
   // Step-up: settle on the prompt or the outcome, since a sign-in moments ago may still count.
   const prompt = page.getByRole('dialog', { name: 'Confirm with your passkey' });
   const done = page.locator('[data-private-decided="approved"]');

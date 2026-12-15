@@ -1,23 +1,23 @@
 import type { AxiosAdapter, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
+import { AxiosError } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { resetSignInForTests } from '@/shared/navigation/sign-in';
 
 import {
   api,
-  ensureColdLoadRefresh,
-  isSessionBootstrapPath,
   isStepUpRequired,
   isWrite,
   newRequestId,
   pathOf,
-  REFRESH_PATH,
-  refreshSession,
   resetApiClientForTests,
   segment,
   setStepUpHandler,
   SIGN_OUT_PATH,
   signOut,
+  STEP_UP_PATH,
   STEP_UP_REQUIRED_CODE,
-  tokenStore,
+  stepUpUrlOf,
 } from './api-client';
 
 // The adapter replaces the network: each test scripts what the server
@@ -48,55 +48,40 @@ function install(script: (sent: Sent, index: number) => { status: number; data?:
     sent.push(record);
     const answer = script(record, sent.length - 1);
     const response = respond(config, answer.status, answer.data ?? {});
-    if (answer.status >= 400) {
-      const { AxiosError } = await import('axios');
-      throw new AxiosError(`status ${answer.status}`, String(answer.status), config, undefined, response);
-    }
+    if (answer.status >= 400) throw new AxiosError(`status ${answer.status}`, String(answer.status), config, undefined, response);
     return response;
   };
   api.defaults.adapter = adapter;
   return sent;
 }
 
-/** The server never answered: an axios error with no response, as a dropped connection makes. */
-function installUnreachable(): Sent[] {
-  const sent: Sent[] = [];
-  const adapter: AxiosAdapter = async (config) => {
-    sent.push({ method: (config.method ?? 'get').toLowerCase(), path: pathOf(config), headers: {} });
-    const { AxiosError } = await import('axios');
-    throw new AxiosError('Network Error', AxiosError.ERR_NETWORK, config, {});
-  };
-  api.defaults.adapter = adapter;
-  return sent;
+function stepUpError(data: unknown): AxiosError {
+  const config = { headers: {} } as InternalAxiosRequestConfig;
+  return new AxiosError('x', '403', config, undefined, respond(config, 403, data));
 }
 
 describe('api-client', () => {
+  let assign: ReturnType<typeof vi.fn>;
+
   beforeEach(() => {
     resetApiClientForTests();
+    resetSignInForTests();
+    assign = vi.fn();
+    vi.stubGlobal('location', { pathname: '/watch', assign });
   });
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
-  it('classifies bootstrap paths and write methods', () => {
-    expect(isSessionBootstrapPath(REFRESH_PATH)).toBe(true);
-    expect(isSessionBootstrapPath('/api/v1/auth/invitations/open')).toBe(true);
-    // The token never rides in a path (F29): the old path form is no route at all.
-    expect(isSessionBootstrapPath('/api/v1/auth/invitations/abc/open')).toBe(false);
-    expect(isSessionBootstrapPath('/api/v1/auth/invitations/verify')).toBe(true);
-    expect(isSessionBootstrapPath('/api/v1/auth/passkeys/authenticate/options')).toBe(true);
-    expect(isSessionBootstrapPath('/api/v1/auth/passkeys/authenticate/verify')).toBe(true);
-    expect(isSessionBootstrapPath('/api/v1/auth/code/request')).toBe(true);
-    expect(isSessionBootstrapPath('/api/v1/auth/code/verify')).toBe(true);
-    // Registration runs under the enrolment or full session and carries its token.
-    expect(isSessionBootstrapPath('/api/v1/auth/passkeys/register/options')).toBe(false);
-    expect(isSessionBootstrapPath('/api/v1/auth/step-up/options')).toBe(false);
-    expect(isSessionBootstrapPath('/api/v1/watch/changes')).toBe(false);
+  it('classifies write methods and reads a path from any address', () => {
     expect(isWrite('POST')).toBe(true);
     expect(isWrite('patch')).toBe(true);
     expect(isWrite(undefined)).toBe(false);
     expect(pathOf({ url: 'https://api.example/api/v1/x?y=1' })).toBe('/api/v1/x');
     expect(pathOf({ url: '/api/v1/x', baseURL: 'http://localhost:8000' })).toBe('/api/v1/x');
+    expect(pathOf({})).toBe('/');
+    expect(pathOf({ url: 'http://[bad' })).toBe('http://[bad');
     expect(newRequestId()).not.toBe(newRequestId());
   });
 
@@ -110,64 +95,38 @@ describe('api-client', () => {
     }
   });
 
-  it('refreshes once on cold load, then sends the bearer and a request id', async () => {
-    const sent = install((s) => (s.path === REFRESH_PATH ? { status: 200, data: { accessToken: 'tok-1' } } : { status: 200, data: { ok: true } }));
+  it('sends the cookie, a request id and never a bearer', async () => {
+    const sent = install(() => ({ status: 200, data: { ok: true } }));
     const response = await api.get('/api/v1/watch/changes');
     expect(response.data).toEqual({ ok: true });
-    expect(sent.map((s) => s.path)).toEqual([REFRESH_PATH, '/api/v1/watch/changes']);
+    expect(api.defaults.withCredentials).toBe(true);
+    expect(sent.map((s) => s.path)).toEqual(['/api/v1/watch/changes']);
     expect(sent[0]?.headers.authorization).toBeUndefined();
-    expect(sent[1]?.headers.authorization).toBe('Bearer tok-1');
-    expect(sent[1]?.headers.requestId).toBeTruthy();
-    expect(sent[0]?.headers.requestId).not.toBe(sent[1]?.headers.requestId);
-    // A second request does not refresh again.
-    await api.get('/api/v1/watch/changes');
-    expect(sent.filter((s) => s.path === REFRESH_PATH)).toHaveLength(1);
+    expect(sent[0]?.headers.requestId).toBeTruthy();
   });
 
-  it('never sends a bearer on session-bootstrap paths and does not refresh for them', async () => {
-    tokenStore.set('stale');
-    const sent = install(() => ({ status: 401 }));
-    await expect(api.post('/api/v1/auth/passkeys/authenticate/options', {})).rejects.toBeTruthy();
-    expect(sent).toHaveLength(1);
-    expect(sent[0]?.headers.authorization).toBeUndefined();
-  });
-
-  it('retries once after a 401 through one shared refresh', async () => {
-    tokenStore.set('old');
-    const sent = install((s) => {
-      if (s.path === REFRESH_PATH) return { status: 200, data: { accessToken: 'new' } };
-      return s.headers.authorization === 'Bearer new' ? { status: 200, data: { fresh: true } } : { status: 401 };
-    });
-    const [a, b] = await Promise.all([api.get('/api/v1/a'), api.get('/api/v1/b')]);
-    expect(a.data).toEqual({ fresh: true });
-    expect(b.data).toEqual({ fresh: true });
-    expect(sent.filter((s) => s.path === REFRESH_PATH)).toHaveLength(1);
-    expect(tokenStore.get()).toBe('new');
-  });
-
-  it('gives up when the refresh fails and clears the token', async () => {
-    tokenStore.set('old');
-    const sent = install(() => ({ status: 401 }));
-    await expect(api.get('/api/v1/a')).rejects.toBeTruthy();
-    expect(sent.map((s) => s.path)).toEqual(['/api/v1/a', REFRESH_PATH]);
-    expect(tokenStore.get()).toBeNull();
-  });
-
-  it('does not retry a request that already retried', async () => {
-    tokenStore.set('old');
-    const sent = install((s) => (s.path === REFRESH_PATH ? { status: 200, data: { accessToken: 'new' } } : { status: 401 }));
-    await expect(api.get('/api/v1/a')).rejects.toBeTruthy();
-    expect(sent.map((s) => s.path)).toEqual(['/api/v1/a', REFRESH_PATH, '/api/v1/a']);
+  it('sends the person to sign in with the page they were on on a 401, once, and passes the error on', async () => {
+    install(() => ({ status: 401, data: { code: 'unauthenticated' } }));
+    await expect(api.get('/api/v1/a')).rejects.toMatchObject({ response: { status: 401 } });
+    await expect(api.get('/api/v1/b')).rejects.toMatchObject({ response: { status: 401 } });
+    expect(assign).toHaveBeenCalledExactlyOnceWith('/sign-in?returnTo=%2Fwatch');
   });
 
   it('passes other errors through untouched', async () => {
-    tokenStore.set('tok');
     install(() => ({ status: 500 }));
     await expect(api.get('/api/v1/a')).rejects.toMatchObject({ response: { status: 500 } });
+    expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('passes an error with no request config through', async () => {
+    const adapter: AxiosAdapter = async () => {
+      throw new AxiosError('lost');
+    };
+    api.defaults.adapter = adapter;
+    await expect(api.get('/api/v1/a')).rejects.toMatchObject({ message: 'lost' });
   });
 
   it('sends If-Match on writes when the caller passes a version, never on reads', async () => {
-    tokenStore.set('tok');
     const sent = install(() => ({ status: 200, data: {} }));
     await api.patch('/api/v1/obligations/1', { x: 1 }, { version: 7 });
     await api.get('/api/v1/obligations/1', { version: 7 });
@@ -177,115 +136,37 @@ describe('api-client', () => {
     expect(sent[2]?.headers.ifMatch).toBeUndefined();
   });
 
-  it('refreshSession is one-flight', async () => {
-    const sent = install(() => ({ status: 200, data: { accessToken: 'x' } }));
-    const [a, b] = await Promise.all([refreshSession(), refreshSession()]);
-    expect(a).toEqual({ token: 'x', outcome: 'refreshed', error: null });
-    expect(b.token).toBe('x');
-    expect(sent).toHaveLength(1);
-  });
-
-  it('a refresh hands on the person it answered with, and a held token none', async () => {
-    const person = { user: { id: 'u1' } };
-    install(() => ({ status: 200, data: { accessToken: 'x', expiresIn: 600, me: person } }));
-    expect(await ensureColdLoadRefresh()).toEqual({ token: 'x', outcome: 'refreshed', error: null, me: person });
-    expect((await ensureColdLoadRefresh()).me).toBeUndefined();
-  });
-
-  it('ensureColdLoadRefresh refreshes once and reports the token, or null for a visitor', async () => {
-    const sent = install(() => ({ status: 401 }));
-    expect((await ensureColdLoadRefresh()).token).toBeNull();
-    expect((await ensureColdLoadRefresh()).token).toBeNull();
-    expect(sent.map((s) => s.path)).toEqual([REFRESH_PATH]);
-    tokenStore.set('later');
-    expect(await ensureColdLoadRefresh()).toEqual({ token: 'later', outcome: 'refreshed', error: null });
-  });
-
-  // Chunk 1 review, security item 2: a flaky network used to read as a
-  // sign-out, which threw people back to /sign-in and lost their work.
-  it('treats a 401 from the refresh as signed out and forgets the token', async () => {
-    tokenStore.set('stale');
-    install(() => ({ status: 401, data: { code: 'session_expired' } }));
-    const result = await refreshSession();
-    expect(result).toEqual({ token: null, outcome: 'signed-out', error: null });
-    expect(tokenStore.get()).toBeNull();
-  });
-
-  it('treats a refresh the server never answered as a connection state, keeping the token', async () => {
-    tokenStore.set('held');
-    installUnreachable();
-    const result = await refreshSession();
-    expect(result.outcome).toBe('unavailable');
-    expect(result.token).toBe('held');
-    expect(result.error).toBeTruthy();
-    expect(tokenStore.get()).toBe('held');
-  });
-
-  it('treats a refresh the server failed to serve as a connection state too: only 401 signs out', async () => {
-    tokenStore.set('held');
-    for (const status of [500, 502, 503, 504]) {
-      install(() => ({ status }));
-      expect((await refreshSession()).outcome).toBe('unavailable');
-      expect(tokenStore.get()).toBe('held');
-    }
-  });
-
-  it('does not count an unreachable cold-load refresh, so the next call tries again', async () => {
-    const offline = installUnreachable();
-    expect((await ensureColdLoadRefresh()).outcome).toBe('unavailable');
-    expect(offline).toHaveLength(1);
-    const sent = install(() => ({ status: 200, data: { accessToken: 'back' } }));
-    expect((await ensureColdLoadRefresh()).token).toBe('back');
-    expect(sent.map((s) => s.path)).toEqual([REFRESH_PATH]);
-  });
-
-  it('does not retry a 401 request when the refresh could not reach the server', async () => {
-    tokenStore.set('tok');
-    let calls = 0;
-    const adapterSent: string[] = [];
-    api.defaults.adapter = async (config) => {
-      calls += 1;
-      adapterSent.push(pathOf(config));
-      const { AxiosError } = await import('axios');
-      if (pathOf(config) === REFRESH_PATH) throw new AxiosError('Network Error', AxiosError.ERR_NETWORK, config, {});
-      throw new AxiosError('status 401', '401', config, undefined, respond(config, 401, {}));
-    };
-    await expect(api.get('/api/v1/watch/changes')).rejects.toMatchObject({ response: { status: 401 } });
-    expect(adapterSent).toEqual(['/api/v1/watch/changes', REFRESH_PATH]);
-    expect(calls).toBe(2);
-    expect(tokenStore.get()).toBe('tok');
-  });
-
-  it('opens the step-up ceremony on 403 step_up_required and retries once when it succeeds', async () => {
-    tokenStore.set('tok');
-    let stepped = false;
-    setStepUpHandler(async () => {
-      stepped = true;
+  it('opens the step-up at the problem stepUpUrl on 403 step_up_required and retries once when it succeeds', async () => {
+    const asked: string[] = [];
+    setStepUpHandler(async (url) => {
+      asked.push(url);
       return true;
     });
-    const sent = install(() => (stepped ? { status: 202, data: {} } : { status: 403, data: { code: STEP_UP_REQUIRED_CODE, detail: 'Confirm first' } }));
-    const response = await api.post('/api/v1/tenant/members/u1/reissue-enrolment');
-    expect(response.status).toBe(202);
-    expect(sent.map((s) => s.path)).toEqual(['/api/v1/tenant/members/u1/reissue-enrolment', '/api/v1/tenant/members/u1/reissue-enrolment']);
+    const sent = install((_, index) =>
+      index === 0 ? { status: 403, data: { code: STEP_UP_REQUIRED_CODE, detail: 'Confirm first', stepUpUrl: '/api/v1/auth/step-up' } } : { status: 200, data: { ok: true } },
+    );
+    const response = await api.patch('/api/v1/feedback/f1', { statusKey: 'done' }, { version: 3 });
+    expect(response.data).toEqual({ ok: true });
+    expect(asked).toEqual(['/api/v1/auth/step-up']);
+    expect(sent.map((s) => s.path)).toEqual(['/api/v1/feedback/f1', '/api/v1/feedback/f1']);
+    expect(sent[1]?.headers.ifMatch).toBe('"3"');
   });
 
   it('gives up when the person cancels the step-up, and never retries twice', async () => {
-    tokenStore.set('tok');
     let calls = 0;
     setStepUpHandler(async () => {
       calls += 1;
       return calls > 1;
     });
     const sent = install(() => ({ status: 403, data: { code: STEP_UP_REQUIRED_CODE } }));
-    await expect(api.post('/api/v1/tenant/api-keys', {})).rejects.toMatchObject({ response: { status: 403 } });
+    await expect(api.post('/api/v1/tenant/roles', {})).rejects.toMatchObject({ response: { status: 403 } });
     expect(sent).toHaveLength(1);
-    await expect(api.post('/api/v1/tenant/api-keys', {})).rejects.toMatchObject({ response: { status: 403 } });
+    await expect(api.post('/api/v1/tenant/roles', {})).rejects.toMatchObject({ response: { status: 403 } });
     expect(sent).toHaveLength(3);
     expect(calls).toBe(2);
   });
 
   it('leaves other 403s and a missing handler alone', async () => {
-    tokenStore.set('tok');
     const sent = install(() => ({ status: 403, data: { code: 'permission_denied' } }));
     await expect(api.get('/api/v1/tenant/members')).rejects.toBeTruthy();
     setStepUpHandler(async () => true);
@@ -294,27 +175,20 @@ describe('api-client', () => {
     install(() => ({ status: 403, data: { code: STEP_UP_REQUIRED_CODE } }));
     await expect(api.get('/api/v1/tenant/members')).rejects.toBeTruthy();
     expect(sent).toHaveLength(2);
-    const config = { headers: {} } as InternalAxiosRequestConfig;
-    const { AxiosError } = await import('axios');
-    expect(isStepUpRequired(new AxiosError('x', '403', config, undefined, respond(config, 403, 'text')))).toBe(false);
+    expect(isStepUpRequired(stepUpError('text'))).toBe(false);
   });
 
-  it('signOut posts to the server, forgets the token and skips the next cold-load refresh', async () => {
-    tokenStore.set('tok');
+  it('opens only a path of this origin from the problem body, else the API route', () => {
+    expect(stepUpUrlOf(stepUpError({ code: STEP_UP_REQUIRED_CODE, stepUpUrl: '/api/v1/auth/step-up' }))).toBe('/api/v1/auth/step-up');
+    for (const stepUpUrl of ['https://evil.example/step-up', '//evil.example', '/', '/\\evil', 42, undefined]) {
+      expect(stepUpUrlOf(stepUpError({ code: STEP_UP_REQUIRED_CODE, stepUpUrl })), String(stepUpUrl)).toBe(STEP_UP_PATH);
+    }
+  });
+
+  it('signOut posts to the server', async () => {
     const sent = install(() => ({ status: 204 }));
     await signOut();
     expect(sent.map((s) => [s.method, s.path])).toEqual([['post', SIGN_OUT_PATH]]);
-    expect(sent[0]?.headers.authorization).toBe('Bearer tok');
-    expect(tokenStore.get()).toBeNull();
-    expect((await ensureColdLoadRefresh()).token).toBeNull();
-    expect(sent).toHaveLength(1);
-  });
-
-  it('signOut forgets the token even when the server does not answer', async () => {
-    tokenStore.set('tok');
-    install(() => ({ status: 500 }));
-    await expect(signOut()).rejects.toBeTruthy();
-    expect(tokenStore.get()).toBeNull();
   });
 });
 

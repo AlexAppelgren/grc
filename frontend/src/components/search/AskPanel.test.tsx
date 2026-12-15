@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { framesOf, sseResponse, stubFetch } from '@/features/search/ask-testing';
 import { LocaleProvider } from '@/shared/i18n/LocaleProvider';
 import { installAdapter, queryWrapper, resetApiForTests, type Answer, type Sent } from '@/shared/testing/api-adapter';
-import { api, tokenStore } from '@/shared/utils/api-client';
+import { api } from '@/shared/utils/api-client';
 
 import { AskPanel } from './AskPanel';
 
@@ -83,7 +83,6 @@ beforeEach(() => {
   resetApiForTests();
   // A browser resolves the relative route against the page; Node needs an origin.
   api.defaults.baseURL = 'http://app.test';
-  tokenStore.set('tok');
   onSearchInstead.mockClear();
 });
 

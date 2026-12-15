@@ -21,13 +21,10 @@ const ALL_ON: NotificationPrefs = { mentions: true, assignments: true, reminders
 function me(notificationPrefs: NotificationPrefs | null): Me {
   return {
     user: { id: 'u1', email: 'sara@example.test', name: 'Sara Lindqvist', locale: 'en' },
-    tenant: { id: 't1', name: 'Example Bank AB', slug: 'example-bank', timezone: 'Europe/Stockholm' },
+    organisation: { id: 't1', name: 'Example Bank AB', timezone: 'Europe/Stockholm' },
     roles: [],
     permissions: [],
     platformRoles: [],
-    contexts: [],
-    enrolmentPending: false,
-    passkeyCount: 1,
     stepUpValidUntil: null,
     counts: { triage: 0, proposals: 0, assignedToMe: 0, unreadNotifications: 0, signoffs: 0, riskAcceptances: 0, supportAccessRequests: 0, tenantReachRequests: 0 },
     lastVisitAt: null,

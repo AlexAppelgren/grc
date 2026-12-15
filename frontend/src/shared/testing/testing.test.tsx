@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { useT } from '@/shared/i18n/LocaleProvider';
 import { usePermissions } from '@/shared/navigation/require-permission';
-import { api, REFRESH_PATH } from '@/shared/utils/api-client';
+import { api } from '@/shared/utils/api-client';
 
 import { installAdapter, resetApiForTests } from './api-adapter';
 import { session } from './fixtures';
@@ -21,21 +21,20 @@ function Probe() {
 describe('installAdapter', () => {
   beforeEach(() => resetApiForTests());
 
-  it('answers the refresh with a token and GET /me with the given session before asking the script', async () => {
+  it('answers GET /me with the given session before asking the script', async () => {
     const asked: string[] = [];
     installAdapter((s) => {
       asked.push(s.path);
       return { status: 404 };
     }, { me: session(['watch.read']) });
-    expect((await api.post(REFRESH_PATH)).data).toEqual({ accessToken: 'tok' });
     expect((await api.get('/api/v1/me')).data).toEqual(session(['watch.read']));
     await expect(api.get('/api/v1/changes')).rejects.toThrow();
     expect(asked).toEqual(['/api/v1/changes']);
   });
 
-  it('leaves the refresh to the script when the test scripts the session itself', async () => {
-    installAdapter((s) => (s.path === REFRESH_PATH ? { status: 401 } : { status: 200 }), { refresh: false });
-    await expect(api.post(REFRESH_PATH)).rejects.toThrow();
+  it('leaves GET /me to the script when the test scripts the session itself', async () => {
+    installAdapter((s) => (s.path === '/api/v1/me' ? { status: 200, data: { user: null } } : { status: 404 }));
+    expect((await api.get('/api/v1/me')).data).toEqual({ user: null });
   });
 });
 

@@ -12,7 +12,7 @@ import type { Translate } from '@/shared/i18n';
 // /me's `counts.unreadNotifications`, which the shell already holds, so there
 // is no second request per page; marking read refreshes /me (hooks.ts).
 
-/** How many of the caller's notifications are unread; 0 without a session or counts (a platform session). */
+/** How many of the caller's notifications are unread; 0 without a session or counts. */
 export function useUnreadCount(): number {
   const { me } = useSession();
   return me?.counts?.unreadNotifications ?? 0;
@@ -20,11 +20,11 @@ export function useUnreadCount(): number {
 
 /**
  * Whether an account link belongs in this session's account group: the inbox
- * is a bank member's own, so platform staff, who belong to no bank, get no
- * Notifications row (their GET /notifications answers 404).
+ * is an organisation member's own, so a library team member who holds no role
+ * in the organisation gets no Notifications row.
  */
-export function showsAccountLink(id: string, me: { tenant: object | null } | null): boolean {
-  return id !== 'notifications' || me?.tenant != null;
+export function showsAccountLink(id: string, me: { roles: readonly unknown[] } | null): boolean {
+  return id !== 'notifications' || (me?.roles.length ?? 0) > 0;
 }
 
 /** A label that also says the unread count, "More, 3 unread notifications"; the label alone at 0. */

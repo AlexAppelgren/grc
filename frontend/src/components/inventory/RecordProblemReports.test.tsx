@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { ProblemReport } from '@/features/library/problem-reports/types';
 import { installAdapter, resetApiForTests, type Answer, type Sent } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 import { renderWith } from '@/shared/testing/render';
 
 import { RecordProblemReports } from './RecordProblemReports';
@@ -48,7 +47,7 @@ const closedReport: ProblemReport = {
 };
 
 function meWith(id: string, permissions: string[]) {
-  return { user: { id, name: 'Me', locale: 'en' }, tenant: { timezone: 'Europe/Stockholm' }, permissions, enrolmentPending: false };
+  return { user: { id, name: 'Me', locale: 'en' }, organisation: { timezone: 'Europe/Stockholm' }, permissions };
 }
 
 /** The server: /me, the record's reports, and the close. */
@@ -74,7 +73,6 @@ function row(id: string): HTMLElement {
 describe('RecordProblemReports', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it("lists the record's reports with reporter, time, words, what was on screen and a status pill", async () => {

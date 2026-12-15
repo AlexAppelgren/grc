@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { installAdapter, resetApiForTests } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 
 import * as library from './api';
 
@@ -12,7 +11,6 @@ import * as library from './api';
 describe('library api', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('lists obligations with its keys-only query and returns the page as sent', async () => {
@@ -21,8 +19,8 @@ describe('library api', () => {
     expect(await library.listObligations({ term: ['regime:securities', 'service_type:advice'], dutyType: 'conduct', asOf: '2026-09-16', limit: 20, offset: 0 })).toEqual(page);
     await library.listObligations();
     expect(sent.map((s) => [s.method, s.path, s.params, s.authorization])).toEqual([
-      ['get', '/api/v1/obligations', { term: ['regime:securities', 'service_type:advice'], dutyType: 'conduct', asOf: '2026-09-16', limit: 20, offset: 0 }, 'Bearer tok'],
-      ['get', '/api/v1/obligations', {}, 'Bearer tok'],
+      ['get', '/api/v1/obligations', { term: ['regime:securities', 'service_type:advice'], dutyType: 'conduct', asOf: '2026-09-16', limit: 20, offset: 0 }, undefined],
+      ['get', '/api/v1/obligations', {}, undefined],
     ]);
   });
 

@@ -12,7 +12,7 @@
   "admin.security.sessions.absoluteAbove": "At most {max} hours. Choose {max} or fewer.",
   "admin.security.sessions.invalid": "Enter a whole number of at least 1, or leave it empty.",
   "admin.security.sessions.applies": "New limits apply to sessions from their next refresh.",
-  "admin.security.saveHint": "Saving asks for your passkey.",
+  "admin.security.saveHint": "Saving asks you to sign in again.",
   "admin.security.saved": "Saved. New limits apply to sessions from their next refresh.",
-  "admin.security.stepUpCancelled": "Nothing was saved. Saving needs your passkey."
+  "admin.security.stepUpCancelled": "Nothing was saved. Saving needs you to sign in again."
 }

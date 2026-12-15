@@ -7,7 +7,7 @@ import NotificationsPage from '@/app/(tenant)/notifications/page';
 import type { Me } from '@/features/identity/types';
 import { createT } from '@/shared/i18n';
 import { installAdapter, queryWrapper, resetApiForTests, type Answer, type Sent } from '@/shared/testing/api-adapter';
-import { api, pathOf, REFRESH_PATH } from '@/shared/utils/api-client';
+import { api, pathOf } from '@/shared/utils/api-client';
 
 import { NOTIFICATION_KIND_LABEL } from './collab-presentation';
 import { notificationHref, NotificationsScreen } from './NotificationsScreen';
@@ -36,14 +36,11 @@ const readPath = (id: string) => `/api/v1/notifications/${id}/read`;
 function me(unreadNotifications: number): Me {
   return {
     user: { id: 'u1', email: 'sara@example.test', name: 'Sara Lindqvist', locale: 'en' },
-    tenant: { id: 't1', name: 'Example Bank AB', slug: 'example-bank', timezone: 'Europe/Stockholm' },
-    roles: [{ key: 'compliance_officer', kind: null, label: 'Compliance officer' }],
+    organisation: { id: 't1', name: 'Example Bank AB', timezone: 'Europe/Stockholm' },
+    roles: ['compliance_officer'],
     permissions: ['library.read'],
     platformRoles: [],
-    contexts: [],
     headOf: [],
-    enrolmentPending: false,
-    passkeyCount: 1,
     stepUpValidUntil: null,
     counts: { triage: 0, proposals: 0, assignedToMe: 0, unreadNotifications, signoffs: 0, riskAcceptances: 0, supportAccessRequests: 0, tenantReachRequests: 0 },
     lastVisitAt: null,
@@ -109,7 +106,7 @@ function renderIn(node: ReactNode) {
 }
 
 const rowOf = (id: string) => document.querySelector(`[data-notification-id="${id}"]`) as HTMLElement;
-const posts = (sent: Sent[]) => sent.filter((s) => s.method === 'post' && s.path !== REFRESH_PATH).map((s) => s.path);
+const posts = (sent: Sent[]) => sent.filter((s) => s.method === 'post').map((s) => s.path);
 const markAllButton = () => screen.getByRole('button', { name: 'Mark all as read' });
 
 describe('notificationHref', () => {

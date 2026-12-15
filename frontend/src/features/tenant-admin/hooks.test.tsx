@@ -2,7 +2,6 @@ import { renderHook, waitFor, type RenderHookResult } from '@testing-library/rea
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { installAdapter, queryWrapper, resetApiForTests } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 
 import {
   ADMIN_LIST_PAGE,
@@ -10,17 +9,12 @@ import {
   useApiKeys,
   useCreateApiKey,
   useCreateRole,
-  useInvitations,
-  useInviteMember,
   useLanguages,
   useMembers,
   useMemberSessions,
   usePermissionsReference,
-  useReissueEnrolment,
-  useResendInvitation,
   useRetireRole,
   useRevokeApiKey,
-  useRevokeInvitation,
   useRevokeMemberSessions,
   useRoles,
   useSecurityLog,
@@ -43,7 +37,6 @@ async function settled<T>(rendered: RenderHookResult<{ data: T | undefined }, un
 describe('tenant-admin hooks', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('tenant: switching AI writes the answer into the cache', async () => {
@@ -71,29 +64,20 @@ describe('tenant-admin hooks', () => {
     expect(renderHook(() => useLanguages(false), { wrapper: queryWrapper().wrapper }).result.current.fetchStatus).toBe('idle');
   });
 
-  it('members and invitations: lists at the page maximum, mutations invalidate both lists', async () => {
+  it('members: lists at the page maximum, mutations invalidate the list', async () => {
     const sent = installAdapter((s) => ({ status: s.method === 'delete' ? 204 : 200, data: s.method === 'get' ? page : { userId: 'u1', id: 'i1' } }));
     const { wrapper } = queryWrapper();
     await settled(renderHook(() => useMembers(), { wrapper }));
-    await settled(renderHook(() => useInvitations(), { wrapper }));
     expect(sent[0]?.params).toEqual({ limit: ADMIN_LIST_PAGE, offset: 0 });
 
-    await renderHook(() => useInviteMember(), { wrapper }).result.current.mutateAsync({ email: 'x@y.z', roleKeys: ['reader'], title: '' });
     await renderHook(() => useUpdateMember(), { wrapper }).result.current.mutateAsync({ userId: 'u1', body: { title: 'x' } });
-    await renderHook(() => useReissueEnrolment(), { wrapper }).result.current.mutateAsync('u1');
     await renderHook(() => useRevokeMemberSessions(), { wrapper }).result.current.mutateAsync('u1');
-    await renderHook(() => useResendInvitation(), { wrapper }).result.current.mutateAsync('i1');
-    await renderHook(() => useRevokeInvitation(), { wrapper }).result.current.mutateAsync('i1');
 
     await waitFor(() => expect(sent.filter((s) => s.method === 'get' && s.path === '/api/v1/tenant/members').length).toBeGreaterThanOrEqual(2));
     const writes = sent.filter((s) => s.method !== 'get').map((s) => [s.method, s.path]);
     expect(writes).toEqual([
-      ['post', '/api/v1/tenant/members'],
       ['patch', '/api/v1/tenant/members/u1'],
-      ['post', '/api/v1/tenant/members/u1/reissue-enrolment'],
       ['delete', '/api/v1/tenant/members/u1/sessions'],
-      ['post', '/api/v1/tenant/invitations/i1/resend'],
-      ['delete', '/api/v1/tenant/invitations/i1'],
     ]);
   });
 

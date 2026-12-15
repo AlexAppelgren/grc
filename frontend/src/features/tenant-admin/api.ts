@@ -2,8 +2,6 @@ import type {
   ApiKey,
   ApiKeyCreate,
   ApiKeyCreated,
-  Invitation,
-  InviteBody,
   LanguageRef,
   LoginEvent,
   Member,
@@ -43,16 +41,8 @@ export async function listMembers(query: PageQuery): Promise<Page<Member>> {
   return (await api.get<Page<Member>>(`${TENANT}/members`, { params: query })).data;
 }
 
-export async function inviteMember(body: InviteBody): Promise<Invitation> {
-  return (await api.post<Invitation>(`${TENANT}/members`, body)).data;
-}
-
 export async function updateMember(userId: string, body: MemberUpdate): Promise<Member> {
   return (await api.patch<Member>(`${TENANT}/members/${segment(userId)}`, body)).data;
-}
-
-export async function reissueEnrolment(userId: string): Promise<void> {
-  await api.post(`${TENANT}/members/${segment(userId)}/reissue-enrolment`, {});
 }
 
 export async function listMemberSessions(userId: string): Promise<MemberSession[]> {
@@ -61,18 +51,6 @@ export async function listMemberSessions(userId: string): Promise<MemberSession[
 
 export async function revokeMemberSessions(userId: string): Promise<void> {
   await api.delete(`${TENANT}/members/${segment(userId)}/sessions`);
-}
-
-export async function listInvitations(query: PageQuery): Promise<Page<Invitation>> {
-  return (await api.get<Page<Invitation>>(`${TENANT}/invitations`, { params: query })).data;
-}
-
-export async function resendInvitation(invitationId: string): Promise<Invitation> {
-  return (await api.post<Invitation>(`${TENANT}/invitations/${segment(invitationId)}/resend`, {})).data;
-}
-
-export async function revokeInvitation(invitationId: string): Promise<void> {
-  await api.delete(`${TENANT}/invitations/${segment(invitationId)}`);
 }
 
 export async function listRoles(): Promise<TenantRole[]> {

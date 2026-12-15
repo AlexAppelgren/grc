@@ -41,7 +41,7 @@ describe("Admin's tab bar (D-137)", () => {
 
   it('offers the groups the permissions unlock, each opening its first page, and the pages of the current group', () => {
     open(['members.manage', 'roles.manage', 'audit.read', 'ai_log.read']);
-    expect(groups().getAllByRole('link').map((a) => a.textContent)).toEqual(['People', 'Organisation', 'Security', 'Logs']);
+    expect(groups().getAllByRole('link').map((a) => a.textContent)).toEqual(['People', 'Organisation', 'Logs']);
     expect(groups().getByRole('link', { name: 'People' })).toHaveAttribute('aria-current', 'page');
     expect(groups().getByRole('link', { name: 'Logs' })).toHaveAttribute('href', '/admin/audit-log');
     expect(pages().getAllByRole('link').map((a) => a.textContent)).toEqual(['Members', 'Roles']);
@@ -73,7 +73,7 @@ describe("Admin's tab bar (D-137)", () => {
   it('shows the groups without a current one on a page the person may not open', () => {
     nav.pathname = '/admin/members';
     open(['audit.read']);
-    expect(groups().getAllByRole('link').map((a) => a.textContent)).toEqual(['Organisation', 'Security', 'Logs']);
+    expect(groups().getAllByRole('link').map((a) => a.textContent)).toEqual(['Organisation', 'Logs']);
     expect(groups().queryByRole('link', { current: 'page' })).toBeNull();
     expect(screen.queryByRole('navigation', { name: 'Pages in this section' })).toBeNull();
   });

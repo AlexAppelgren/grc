@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { CaseWorkflow } from '@/features/cases/types';
 import type { ChangeDetail } from '@/features/watch/api';
 import { installAdapter, resetApiForTests, type Answer, type Sent } from '@/shared/testing/api-adapter';
-import { setStepUpHandler, tokenStore } from '@/shared/utils/api-client';
+import { setStepUpHandler } from '@/shared/utils/api-client';
 import { renderWith } from '@/shared/testing/render';
 
 import { SignoffPanel } from './SignoffPanel';
@@ -79,7 +79,6 @@ const problem = (status: number, code: string, extra: Record<string, unknown> = 
 
 beforeEach(() => {
   resetApiForTests();
-  tokenStore.set('tok');
 });
 
 describe('Request sign-off, while implementing', () => {
@@ -187,7 +186,7 @@ describe('Waiting for sign-off', () => {
     setStepUpHandler(() => Promise.resolve(false));
     renderPanel(waiting, ['cases.signoff']);
     fireEvent.click(await screen.findByRole('button', { name: 'Sign off and close' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('The case was not signed off. Sign off and close needs your passkey.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('The case was not signed off. Sign off and close needs you to sign in again.');
   });
 
   it('the requester is told in words, from the code, that a second person has to sign off', async () => {

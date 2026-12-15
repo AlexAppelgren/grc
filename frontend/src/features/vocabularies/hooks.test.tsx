@@ -2,7 +2,6 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { installAdapter, queryWrapper, resetApiForTests } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 
 import { useCreateValue, useDeclineSuggestion, useMergeValue, usePreviewMerge, useReorderValues, useRetireValue, useSuggestValue, useUpdateValue, useVocabularies, useVocabularyValues, vocabularyKeys } from './hooks';
 
@@ -14,7 +13,6 @@ const SUGGESTION = { id: 's1', list: 'tenant_tag', key: 'c', labels: { en: 'C' }
 describe('vocabularies hooks', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('reads the lists and one list, active or with retired values, and can be disabled', async () => {

@@ -2,7 +2,6 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { installAdapter, queryWrapper, resetApiForTests } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 
 import { previewFootprintRequest } from './api';
 import { footprintKeys, usePreviewFootprintRequest } from './hooks';
@@ -22,7 +21,6 @@ const body = { adds: [], removes: [{ dimension: 'service_type', key: 'advice' }]
 describe('footprint dry run', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('posts the change with dryRun and reads the preview it would store', async () => {

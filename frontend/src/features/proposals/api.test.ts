@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { installAdapter, resetApiForTests } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 import { listTermRows } from '@/features/shared/reference';
 
 import * as proposals from './api';
@@ -13,7 +12,6 @@ import * as proposals from './api';
 describe('proposals api', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('reads the queue with only the filters that are set', async () => {

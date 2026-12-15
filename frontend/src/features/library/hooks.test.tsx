@@ -2,7 +2,6 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { installAdapter, queryWrapper, resetApiForTests } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 
 import {
   INSTRUMENT_PAGE,
@@ -90,7 +89,6 @@ const instrumentDetail = {
 describe('library hooks', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('reads the obligations page with the filters and the page size', async () => {
@@ -201,7 +199,6 @@ describe('library hooks', () => {
 describe('tagging one obligation', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it("writes the answer's tags into every cached read of the obligation, leaves its diff and a failed read alone, and re-reads the lists", async () => {

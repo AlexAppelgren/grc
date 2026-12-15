@@ -1,5 +1,4 @@
-import type { PillTone } from '@/components/ui/pill-tones';
-import type { Passkey, PasskeyDeviceType, UserSession } from '@/features/identity/types';
+import type { UserSession } from '@/features/identity/types';
 import type { PresentedPill } from '@/features/shared/presentation-types';
 import type { Translate } from '@/shared/i18n';
 
@@ -7,21 +6,7 @@ import type { Translate } from '@/shared/i18n';
 // design/system/pills-and-labels.md). Tone comes from the kind or the slot,
 // labels from the catalog; the screen renders what comes back.
 
-export type PasskeyFacts = Pick<Passkey, 'deviceType'>;
 export type SessionFacts = Pick<UserSession, 'current'>;
-
-// A passkey's device type is a fixed kind: both are neutral facts.
-export const passkeyDeviceTone: Record<PasskeyDeviceType, PillTone> = {
-  multi_device: 'information',
-  single_device: 'information',
-};
-
-export function presentPasskey(passkey: PasskeyFacts, t: Translate): PresentedPill[] {
-  const tone = passkeyDeviceTone[passkey.deviceType];
-  if (tone === undefined) return [];
-  const label = passkey.deviceType === 'multi_device' ? t('me.passkeys.synced') : t('me.passkeys.deviceBound');
-  return [{ key: `device:${passkey.deviceType}`, label, tone, order: 10 }];
-}
 
 export function presentSession(session: SessionFacts, t: Translate): PresentedPill[] {
   if (!session.current) return [];

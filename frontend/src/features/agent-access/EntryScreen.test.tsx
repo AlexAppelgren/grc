@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { accessEntry } from '@/features/agent-access/AccessScreen.test';
 import { EntryScreen } from '@/features/agent-access/EntryScreen';
 import { installAdapter, resetApiForTests, type Answer, type Sent } from '@/shared/testing/api-adapter';
-import { REFRESH_PATH } from '@/shared/utils/api-client';
 import { renderWith } from '@/shared/testing/render';
 
 // One entry (ACC-01, ACC-02, ACC-03, ACC-08, J-11): what it reads, its own
@@ -65,7 +64,7 @@ const found = (selector: string): Promise<HTMLElement> =>
     expect(element).not.toBeNull();
     return element as HTMLElement;
   });
-const writes = (sent: Sent[]) => sent.filter((s) => s.method !== 'get' && s.path !== REFRESH_PATH).map((s) => ({ method: s.method, path: s.path, body: s.body }));
+const writes = (sent: Sent[]) => sent.filter((s) => s.method !== 'get').map((s) => ({ method: s.method, path: s.path, body: s.body }));
 const problem = (code: string, status = 422): Answer => ({ status, data: { code, detail: 'Server words the screen never shows.' } });
 
 describe('agent access entry page', () => {
@@ -240,7 +239,7 @@ describe('agent access entry page', () => {
     expect(note.textContent).not.toContain(' by ');
     expect(note).toHaveTextContent('Its credentials stopped working. The entry and its access log stay, read-only.');
     expect(screen.queryByRole('button', { name: 'Revoke' })).toBeNull();
-    expect(screen.queryByText('Changing it asks for your passkey.')).toBeNull();
+    expect(screen.queryByText('Changing it asks you to sign in again.')).toBeNull();
   });
 
   it('names who revoked an entry that carries no revocation date', async () => {

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CaseWorkflow } from '@/features/cases/types';
 import type { ChangeDetail } from '@/features/watch/api';
 import { installAdapter, resetApiForTests, type Answer, type Sent } from '@/shared/testing/api-adapter';
-import { setStepUpHandler, tokenStore } from '@/shared/utils/api-client';
+import { setStepUpHandler } from '@/shared/utils/api-client';
 import { renderWith } from '@/shared/testing/render';
 
 import { CaseFilePanel, caseFileSections } from './CaseFilePanel';
@@ -82,7 +82,6 @@ async function openFile(): Promise<HTMLElement> {
 
 beforeEach(() => {
   resetApiForTests();
-  tokenStore.set('tok');
 });
 
 afterEach(() => {
@@ -223,7 +222,7 @@ describe('Export', () => {
     renderPanel(['cases.read', 'exports.create']);
     const dialog = await openFile();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Export' }));
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Nothing was exported. Export needs your passkey.');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Nothing was exported. Export needs you to sign in again.');
     expect(sent.some((request) => request.path.startsWith('/api/v1/exports/'))).toBe(false);
   });
 

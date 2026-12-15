@@ -7,7 +7,7 @@ import PrivateRecordsPage from '@/app/(tenant)/private-records/page';
 import { LocaleProvider } from '@/shared/i18n/LocaleProvider';
 import { PermissionsProvider } from '@/shared/navigation/require-permission';
 import { installAdapter, queryWrapper, resetApiForTests, type Answer, type Sent } from '@/shared/testing/api-adapter';
-import { setStepUpHandler, tokenStore } from '@/shared/utils/api-client';
+import { setStepUpHandler } from '@/shared/utils/api-client';
 
 import { PrivateProposalScreen } from './PrivateProposalScreen';
 import { PrivateRecordsScreen } from './PrivateRecordsScreen';
@@ -78,7 +78,6 @@ function renderIn(node: ReactNode, permissions: string[] = ['private_records.app
 
 beforeEach(() => {
   resetApiForTests();
-  tokenStore.set('tok');
 });
 
 describe('the queue', () => {
@@ -162,7 +161,6 @@ describe('the queue', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Needs private records approve');
 
     resetApiForTests();
-    tokenStore.set('tok');
     serve([], (s) => (s.path === QUEUE ? { status: 403, data: { code: 'permission_denied', detail: '', requiredPermission: 'private_records.approve' } } : undefined));
     renderIn(<PrivateRecordsScreen />);
     expect(await screen.findByText('Needs private records approve')).toBeInTheDocument();
@@ -201,7 +199,7 @@ describe('a proposal', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Approve' }));
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('It goes into our inventory as Private to us');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve with passkey' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve and confirm' }));
 
     expect(await screen.findByText('Approved. It is in our inventory as Private to us.')).toBeInTheDocument();
     expect(document.querySelector('[data-private-drafted]')).toBeNull();
@@ -242,7 +240,7 @@ describe('a proposal', () => {
     renderIn(<PrivateProposalScreen proposalId="p-1" />);
     const approve = async () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Approve' }));
-      fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Approve with passkey' }));
+      fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Approve and confirm' }));
     };
     await approve();
     expect(await screen.findByText('You proposed this, so someone else has to approve it.')).toHaveAttribute('data-problem-code', 'four_eyes_violation');
@@ -262,7 +260,7 @@ describe('a proposal', () => {
     });
     renderIn(<PrivateProposalScreen proposalId="p-1" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Approve' }));
-    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Approve with passkey' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Approve and confirm' }));
     const reload = await screen.findByRole('button', { name: 'Reload to see the decision' });
     decided = true;
     const reads = sent.filter((s) => s.path === QUEUE).length;

@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { useScopeTerms } from '@/features/watch/hooks';
 import { installAdapter, queryWrapper, resetApiForTests } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 import { referenceKeys } from '@/features/shared/reference';
 
 import {
@@ -29,7 +28,6 @@ import {
 describe('footprint hooks', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('reads the footprint, the requests, the terms and the dimensions', async () => {

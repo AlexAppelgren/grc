@@ -96,7 +96,7 @@ test.describe('home journeys', () => {
     await expect(decide.getByRole('link', { name: /\d+ risk acceptances? to approve\./ })).toHaveAttribute('href', '/gaps');
     await expect(decide.getByText(/waiting for your sign-off/)).toHaveCount(0);
     await expect(decide.getByText(/support access requests? to decide/)).toHaveCount(0);
-    await expect(decide.getByText(/tenant reach requests? to decide/)).toHaveCount(0);
+    await expect(decide.getByText(/organisation reach requests? to decide/)).toHaveCount(0);
 
     const sources = page.locator('[data-source-health]');
     // The panel counts the sources the seed holds, and chunk 5 added three more, so the
@@ -149,7 +149,7 @@ test.describe('home journeys', () => {
 
     const decide = page.locator('[data-decide-now]');
     await expect(decide.getByRole('link', { name: /\d+ support access requests? to decide\./ })).toHaveAttribute('href', '/admin/support-access');
-    await expect(decide.getByRole('link', { name: /\d+ tenant reach requests? to decide\./ })).toHaveAttribute('href', '/admin/security');
+    await expect(decide.getByRole('link', { name: /\d+ organisation reach requests? to decide\./ })).toHaveAttribute('href', '/admin/security');
     await expect(decide.getByText(/waiting for your sign-off/)).toHaveCount(0);
   });
 

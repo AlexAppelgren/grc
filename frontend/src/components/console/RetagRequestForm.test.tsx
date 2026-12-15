@@ -2,7 +2,6 @@ import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { installAdapter, resetApiForTests, type Sent } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 import { renderWith } from '@/shared/testing/render';
 
 import { RetagRequestForm } from './RetagRequestForm';
@@ -45,7 +44,6 @@ async function typeTerm(text: string): Promise<void> {
 describe('asking for a re-tag', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('offers the term the taxonomy holds for a near miss, and uses it on a click', async () => {

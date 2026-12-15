@@ -63,7 +63,7 @@ describe('the security page', () => {
     expect(screen.getByLabelText(ABSOLUTE)).toHaveValue('8');
     expect(screen.getByText('At most 480 minutes. Leave it empty for the platform default of 30.')).toBeInTheDocument();
     expect(screen.getByText('At most 24 hours. Leave it empty for the platform default of 12.')).toBeInTheDocument();
-    expect(screen.getByText('Saving asks for your passkey.')).toBeInTheDocument();
+    expect(screen.getByText('Saving asks you to sign in again.')).toBeInTheDocument();
     expect(screen.queryByText(/passkeys we accept/i)).toBeNull();
     expect(screen.queryAllByRole('radio')).toHaveLength(0);
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
@@ -93,7 +93,7 @@ describe('the security page', () => {
     setStepUpHandler(() => Promise.resolve(false));
     await renderScreen();
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByText('Nothing was saved. Saving needs your passkey.')).toBeInTheDocument();
+    expect(await screen.findByText('Nothing was saved. Saving needs you to sign in again.')).toBeInTheDocument();
     expect(screen.queryByText(/^Saved\./)).toBeNull();
   });
 

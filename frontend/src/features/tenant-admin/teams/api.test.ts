@@ -2,7 +2,7 @@ import type { AxiosAdapter, InternalAxiosRequestConfig } from 'axios';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { resetApiForTests } from '@/shared/testing/api-adapter';
-import { api, pathOf, tokenStore } from '@/shared/utils/api-client';
+import { api, pathOf } from '@/shared/utils/api-client';
 
 import * as teams from './api';
 import { offeredTeams, ownerOf, ownerValue } from './TeamPicker';
@@ -38,7 +38,6 @@ const team = { key: 'cards', label: 'Cards', email: '', active: true, memberCoun
 describe('teams api', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('reads the teams in one page and adds one to the team list', async () => {

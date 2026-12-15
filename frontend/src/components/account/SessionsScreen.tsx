@@ -38,7 +38,7 @@ export function SessionsScreen() {
                         <PillRow pills={presentSession(session, t)} />
                         <span>{t('me.sessions.signedIn', { date: formatDateTime(session.createdAt, ctx) })}</span>
                         <span>{t('me.sessions.lastSeen', { date: formatDateTime(session.lastSeenAt, ctx) })}</span>
-                        {session.ip !== null ? <code className="font-mono">{session.ip}</code> : null}
+                        {session.ip ? <code className="font-mono">{session.ip}</code> : null}
                       </Meta>
                       {revoke.isError && revoke.variables === session.id ? <ProblemAlert error={revoke.error} /> : null}
                     </div>

@@ -25,7 +25,7 @@ import {
 } from './registry';
 
 /** Every platform permission (PRD section 6), so a test sees every console destination the registry holds. */
-const PLATFORM = ['proposals.review', 'library_vocab.manage', 'sources.manage', 'eval.manage', 'tenants.manage', 'agent_definitions.manage', 'support_access.grant', 'system.health'];
+const PLATFORM = ['proposals.review', 'library_vocab.manage', 'sources.manage', 'eval.manage', 'agent_definitions.manage', 'system.health'];
 
 describe('navigation registry (playbook 6.2)', () => {
   it('seeds the prototype destinations on the tenant surface and the console ones', () => {
@@ -38,24 +38,23 @@ describe('navigation registry (playbook 6.2)', () => {
       'ask',
       'admin',
     ]);
-    // A console destination registers with its page: vocabularies and tenants
-    // from chunk 4, Change facts, Sources and Agent keys from chunk 5,
-    // Evaluation from chunk 7, Support access from chunk 8. The queue joins with its own.
+    // A console destination registers with its page: vocabularies from chunk 4,
+    // Change facts, Sources and Agent keys from chunk 5, Evaluation from chunk 7.
+    // The queue joins with its own. The SEB edition has no tenants page and no
+    // support access: it serves one organisation.
     expect(visibleDestinations('console', PLATFORM).map((d) => d.id)).toEqual([
       'console-queue',
       'console-vocabularies',
       'console-change-facts',
       'console-sources',
-      'console-tenants',
       'console-agent-keys',
       'console-agents',
       'console-evaluation',
-      'console-support-access',
     ]);
     // Each console destination answers to the one platform role that holds
     // its permission, so neither platform role sees the other's (ADM-S4).
     expect(visibleDestinations('console', ['library_vocab.manage']).map((d) => d.id)).toEqual(['console-vocabularies']);
-    expect(visibleDestinations('console', ['tenants.manage']).map((d) => d.id)).toEqual(['console-tenants']);
+    expect(visibleDestinations('console', ['tenants.manage', 'support_access.grant'])).toEqual([]);
     // A library editor reviews the queue, reads the change facts and the
     // sources; the platform admin holds the agent keys. Neither reaches the
     // other's. Queue and Change facts share proposals.review (chunk4-T14).
@@ -71,13 +70,14 @@ describe('navigation registry (playbook 6.2)', () => {
     }
   });
 
-  it('gives platform staff, who sign in without a tenant, the console, and everyone else their organisation', () => {
-    const tenant = { id: 't1', name: 'Example Bank AB', slug: 'example', timezone: 'Europe/Stockholm' };
-    expect(surfaceOf({ tenant: null })).toBe('console');
-    expect(homeOf({ tenant: null })).toBe(CONSOLE_HOME);
+  it('gives someone who holds only library roles the console, and everyone else the organisation', () => {
+    const role = { key: 'library_editor' };
+    expect(surfaceOf({ roles: [], platformRoles: [role] })).toBe('console');
+    expect(homeOf({ roles: [], platformRoles: [role] })).toBe(CONSOLE_HOME);
     expect(CONSOLE_HOME).toBe('/console');
-    expect(surfaceOf({ tenant })).toBe('tenant');
-    expect(homeOf({ tenant })).toBe('/');
+    expect(surfaceOf({ roles: [role], platformRoles: [role] })).toBe('tenant');
+    expect(surfaceOf({ roles: [role], platformRoles: [] })).toBe('tenant');
+    expect(homeOf({ roles: [], platformRoles: [] })).toBe('/');
     // No session yet: the tenant surface, whose gate sends the visitor to sign in.
     expect(surfaceOf(null)).toBe('tenant');
     expect(homeOf(null)).toBe('/');
@@ -94,7 +94,7 @@ describe('navigation registry (playbook 6.2)', () => {
   it('orders the phone dock by rank', () => {
     const all = destinations.flatMap((d) => d.anyOfPermissions);
     expect(dockDestinations('tenant', all).map((d) => d.id)).toEqual(['today', 'watch', 'inventory', 'ask']);
-    expect(dockDestinations('console', all).map((d) => d.id)).toEqual(['console-queue', 'console-vocabularies', 'console-tenants', 'console-sources']);
+    expect(dockDestinations('console', all).map((d) => d.id)).toEqual(['console-queue', 'console-vocabularies', 'console-sources']);
   });
 
   // iOS shows at most four tabs plus More (UIKit UITabBarController), and
@@ -111,7 +111,7 @@ describe('navigation registry (playbook 6.2)', () => {
   it('puts every visible destination that is not a tab in More, and never promotes an unranked one', () => {
     const all = destinations.flatMap((d) => d.anyOfPermissions);
     expect(moreDestinations('tenant', all).map((d) => d.id)).toEqual(['my-work', 'roadmap', 'gaps', 'applies', 'admin']);
-    expect(moreDestinations('console', all).map((d) => d.id)).toEqual(['console-change-facts', 'console-agent-keys', 'console-agents', 'console-evaluation', 'console-support-access']);
+    expect(moreDestinations('console', all).map((d) => d.id)).toEqual(['console-change-facts', 'console-agent-keys', 'console-agents', 'console-evaluation']);
 
     expect(dockDestinations('tenant', []).map((d) => d.id)).toEqual(['today']);
     // My work needs no permission (HOM-05), so even an empty list has it in More.
@@ -156,29 +156,34 @@ describe('navigation registry (playbook 6.2)', () => {
   });
 
   it('keeps admin sections and account links under their parent, gated by their own permission', () => {
-    expect(childDestinations('admin', ['members.manage']).map((d) => d.id)).toEqual(['admin-organisation', 'admin-licences', 'admin-members', 'admin-support-access']);
+    expect(childDestinations('admin', ['members.manage']).map((d) => d.id)).toEqual(['admin-organisation', 'admin-licences', 'admin-members']);
     expect(childDestinations('admin', ['roles.manage', 'integrations.manage', 'security.manage']).map((d) => d.id)).toEqual([
       'admin-organisation',
       'admin-licences',
       'admin-roles',
       'admin-api-keys',
       'admin-security-log',
-      'admin-support-access',
       'admin-security',
     ]);
     // Chunk 2: the vocabulary screen needs vocab.manage; the footprint screen
     // opens for either footprint grant and is read-only without the first.
-    expect(childDestinations('admin', ['vocab.manage']).map((d) => d.id)).toEqual(['admin-organisation', 'admin-licences', 'admin-vocabularies', 'admin-support-access']);
-    expect(childDestinations('admin', ['footprint.request']).map((d) => d.id)).toEqual(['admin-organisation', 'admin-licences', 'admin-footprint', 'admin-support-access']);
-    expect(childDestinations('admin', ['footprint.approve']).map((d) => d.id)).toEqual(['admin-organisation', 'admin-licences', 'admin-footprint', 'admin-support-access']);
+    expect(childDestinations('admin', ['vocab.manage']).map((d) => d.id)).toEqual(['admin-organisation', 'admin-licences', 'admin-vocabularies']);
+    expect(childDestinations('admin', ['footprint.request']).map((d) => d.id)).toEqual(['admin-organisation', 'admin-licences', 'admin-footprint']);
+    expect(childDestinations('admin', ['footprint.approve']).map((d) => d.id)).toEqual(['admin-organisation', 'admin-licences', 'admin-footprint']);
+    // Feedback triage (FBK-03) is the product team's alone, and it alone puts Admin in their rail.
+    expect(childDestinations('admin', ['feedback.manage']).map((d) => d.id)).toEqual(['admin-organisation', 'admin-licences', 'admin-feedback']);
+    expect(visibleDestinations('tenant', ['feedback.manage']).map((d) => d.id)).toEqual(['today', 'my-work', 'admin']);
+    expect(existsSync(join(import.meta.dirname, '..', '..', 'app', '(tenant)', 'admin', 'feedback', 'page.tsx'))).toBe(true);
     // An approver who holds nothing else still reaches /admin to find it.
     expect(visibleDestinations('tenant', ['footprint.approve']).map((d) => d.id)).toEqual(['today', 'my-work', 'admin']);
-    // Notifications (COL-02) is any member's own inbox, first in the account group. A member's
-    // own access tokens (ACC-03) are every member's: a token held stays revocable.
-    expect(childDestinations(ACCOUNT_PARENT, []).map((d) => d.href)).toEqual(['/notifications', '/me/out-of-office', '/me/passkeys', '/me/sessions', '/me/tokens']);
+    // Notifications (COL-02) is any member's own inbox, first in the account group. My
+    // feedback (FBK-02) is there for whoever may send feedback.
+    expect(childDestinations(ACCOUNT_PARENT, []).map((d) => d.href)).toEqual(['/notifications', '/me/out-of-office', '/me/sessions']);
+    expect(childDestinations(ACCOUNT_PARENT, ['feedback.create']).map((d) => d.href)).toEqual(['/notifications', '/me/out-of-office', '/me/feedback', '/me/sessions']);
+    expect(existsSync(join(import.meta.dirname, '..', '..', 'app', '(tenant)', 'me', 'feedback', 'page.tsx'))).toBe(true);
     // Calendar feeds needs the grant the roadmap needs (HOM-04), so it joins the
     // account links only for a reader who holds it, and never unlocks anything else.
-    expect(childDestinations(ACCOUNT_PARENT, ['roadmap.read']).map((d) => d.href)).toEqual(['/notifications', '/me/out-of-office', '/me/passkeys', '/me/sessions', '/me/tokens', '/me/calendar-feeds']);
+    expect(childDestinations(ACCOUNT_PARENT, ['roadmap.read']).map((d) => d.href)).toEqual(['/notifications', '/me/out-of-office', '/me/sessions', '/me/calendar-feeds']);
     expect(visibleDestinations('tenant', ['roadmap.read']).map((d) => d.id)).toEqual(['today', 'my-work', 'roadmap']);
     // Children never reach the rail or the dock.
     const all = destinations.flatMap((d) => d.anyOfPermissions);
@@ -195,7 +200,8 @@ describe('navigation registry (playbook 6.2)', () => {
     const grouped = ADMIN_GROUPS.flatMap((g) => g.pages);
     expect([...grouped].sort()).toEqual([...adminPages].sort());
     expect(new Set(grouped).size).toBe(grouped.length);
-    expect(adminGroups(['audit.read']).map((g) => g.id)).toEqual(['organisation', 'security', 'logs']);
+    expect(adminGroups(['audit.read']).map((g) => g.id)).toEqual(['organisation', 'logs']);
+    expect(adminGroups(['feedback.manage']).find((g) => g.id === 'people')?.pages.map((d) => d.id)).toEqual(['admin-feedback']);
     // Licences sits second in Organisation, for any member, and has its page.
     expect(adminGroups(['audit.read']).find((g) => g.id === 'organisation')?.pages.map((d) => d.id)).toEqual(['admin-organisation', 'admin-licences']);
     expect(ADMIN_GROUPS.find((g) => g.id === 'organisation')?.pages.slice(0, 3)).toEqual(['admin-organisation', 'admin-licences', 'admin-footprint']);
@@ -208,7 +214,7 @@ describe('navigation registry (playbook 6.2)', () => {
   // admin section a reader reaches, and it is what puts Admin in their rail.
   it('lets any member reach Admin for the audit log and the organisation profile', () => {
     expect(visibleDestinations('tenant', ['audit.read']).map((d) => d.id)).toEqual(['today', 'my-work', 'admin']);
-    expect(childDestinations('admin', ['audit.read']).map((d) => d.id)).toEqual(['admin-organisation', 'admin-licences', 'admin-support-access', 'admin-audit-log']);
+    expect(childDestinations('admin', ['audit.read']).map((d) => d.id)).toEqual(['admin-organisation', 'admin-licences', 'admin-audit-log']);
     expect(findDestination('admin-audit-log')?.href).toBe('/admin/audit-log');
     expect(existsSync(join(import.meta.dirname, '..', '..', 'app', '(tenant)', 'admin', 'audit-log', 'page.tsx'))).toBe(true);
   });

@@ -13,7 +13,7 @@ import { PillRow } from '@/components/ui/PillRow';
 import { ErrorState, LoadingState, NotFoundScreen, ProblemAlert, StatusLine } from '@/components/ui/States';
 import { useFormatContext } from '@/features/identity/hooks';
 import { describeDevice } from '@/features/identity/identity-presentation';
-import { useMembers, useMemberSessions, useReissueEnrolment, useRevokeMemberSessions, useRoles, useUpdateMember } from '@/features/tenant-admin/hooks';
+import { useMembers, useMemberSessions, useRevokeMemberSessions, useRoles, useUpdateMember } from '@/features/tenant-admin/hooks';
 import { presentMember } from '@/features/tenant-admin/members-presentation';
 import { kindCount, kindsStillOwned, movedWork, participationCount, useOpenWork, useRemoveMember, type Owners } from '@/features/tenant-admin/members/removal';
 import { useOrgUnits } from '@/features/tenant-admin/organisation/hooks';
@@ -26,10 +26,9 @@ import { problemStatus } from '@/shared/utils/problem';
 import { useTeams } from '@/features/shared/reference';
 
 // One member (design/screens/admin-members.html, detail): roles and title,
-// teams, sessions, re-issue enrolment, deactivate. Role changes, re-issue and
-// deactivation go through the api client's step-up prompt where the server
-// asks for it; 409 last_admin renders in place. Another tenant's member id
-// answers 404 and renders Not found, never Restricted (playbook 4.4).
+// teams, sessions, deactivate. Role changes and deactivation go through the
+// api client's step-up prompt where the server asks for it; 409 last_admin
+// renders in place. An unknown member id answers 404 and renders Not found, never Restricted (playbook 4.4).
 // Deactivating opens the removal (TEN-05): what the member holds by kind, a new
 // owner per kind, and the participations and teams that end with them. Nothing
 // changes until the admin confirms, and then the server moves it all at once.
@@ -253,7 +252,6 @@ export function MemberDetailScreen({ userId }: { userId: string }) {
   const sessions = useMemberSessions(userId);
   const update = useUpdateMember();
   const revokeAll = useRevokeMemberSessions();
-  const reissue = useReissueEnrolment();
   const [removing, setRemoving] = useState(false);
 
   const member = members.data?.items.find((m) => m.userId === userId);
@@ -264,8 +262,6 @@ export function MemberDetailScreen({ userId }: { userId: string }) {
     if (members.isError) return <ErrorState title={t('admin.members.errorTitle')} onRetry={() => void members.refetch()} />;
     return <LoadingState rows={3} />;
   }
-
-  const stepUpCodes = { step_up_required: t('problem.stepUpCancelled') };
 
   return (
     <>
@@ -281,8 +277,6 @@ export function MemberDetailScreen({ userId }: { userId: string }) {
           <dd className="m-0">{member.email}</dd>
           <dt className="text-muted">{t('admin.members.lastSeenLabel')}</dt>
           <dd className="m-0">{member.lastSeenAt === null ? t('common.never') : formatDateTime(member.lastSeenAt, ctx)}</dd>
-          <dt className="text-muted">{t('admin.members.passkeysLabel')}</dt>
-          <dd className="m-0">{member.passkeyCount}</dd>
           <dt className="text-muted">{t('admin.members.sessionsLabel')}</dt>
           <dd className="m-0">{member.activeSessions}</dd>
         </dl>
@@ -321,20 +315,6 @@ export function MemberDetailScreen({ userId }: { userId: string }) {
           error={revokeAll.error}
           done={revokeAll.isSuccess}
           onConfirm={() => revokeAll.mutate(userId)}
-        />
-      </Panel>
-
-      <Panel title={t('admin.members.passkeysPanel')}>
-        <p className="text-muted">{t('admin.members.reissueLede')}</p>
-        <ConfirmedAction
-          label={t('admin.members.reissue')}
-          confirmText={t('admin.members.reissueConfirm')}
-          doneText={t('admin.members.reissued')}
-          codes={stepUpCodes}
-          pending={reissue.isPending}
-          error={reissue.error}
-          done={reissue.isSuccess}
-          onConfirm={() => reissue.mutate(userId)}
         />
       </Panel>
 

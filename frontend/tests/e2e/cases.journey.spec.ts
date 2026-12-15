@@ -455,7 +455,7 @@ test.describe('cases journeys', () => {
     const event = page.locator('[data-audit-row][data-action="case.moved"]').filter({ hasText: CASES.s10.title });
     await expect(event).toHaveCount(1);
     await expect(event).toContainText(`By ${NAMES.approver}`);
-    await expect(event.getByText('Confirmed with a passkey')).toBeVisible();
+    await expect(event.getByText('Confirmed by signing in again')).toBeVisible();
     await expect(event.locator('[data-audit-diff] [data-field="status"] [data-before]')).toHaveText('signoff');
     await expect(event.locator('[data-audit-diff] [data-field="status"] [data-after]')).toHaveText('closed');
 
@@ -643,7 +643,7 @@ test.describe('cases journeys', () => {
     await expect(file).toContainText('Content hash (SHA-256): ');
     await expect(file).toContainText(`Requested by ${NAMES.ownerApprover} on `);
     await expect(file).toContainText(`Signed off by ${NAMES.approver} on `);
-    await expect(file).toContainText('Confirmed with a passkey, reference ');
+    await expect(file).toContainText('Confirmed by signing in again, reference ');
   });
 
   test("CAS-S19: One person closes a case that needs no work, audited, and can restore it", async ({ page, apiGuard }, testInfo) => {

@@ -31,7 +31,7 @@ describe('audit presentation', () => {
     ]);
     expect(presentAuditEvent({ subjectType: 'api_key', steppedUp: true }, translate)).toEqual([
       { key: 'subject:api_key', label: 'api key', tone: 'information', order: 0 },
-      { key: 'stepped-up', label: 'Confirmed with a passkey', tone: 'positive', order: 1 },
+      { key: 'stepped-up', label: 'Confirmed by signing in again', tone: 'positive', order: 1 },
     ]);
   });
 

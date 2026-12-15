@@ -5,7 +5,6 @@ import { AccessScreen } from '@/features/agent-access/AccessScreen';
 import { LocaleProvider } from '@/shared/i18n/LocaleProvider';
 import { PermissionsProvider } from '@/shared/navigation/require-permission';
 import { installAdapter, queryWrapper, resetApiForTests, type Answer, type Sent } from '@/shared/testing/api-adapter';
-import { REFRESH_PATH } from '@/shared/utils/api-client';
 
 // The Access tab (ACC-01, ACC-02, ACC-08, J-11): the bank's own agents with
 // what each reads now, the organisation's switch named with a link and never
@@ -260,7 +259,7 @@ describe('agent access tab', () => {
     dialog = await screen.findByRole('dialog', { name: 'Register an agent' });
     fireEvent.keyDown(dialog, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(sent.some((s) => s.method !== 'get' && s.path !== REFRESH_PATH)).toBe(false);
+    expect(sent.some((s) => s.method !== 'get')).toBe(false);
   });
 
   it('says a picker has nothing to choose when every department is closed and every product retired', async () => {

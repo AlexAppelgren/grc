@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { installAdapter, queryWrapper, resetApiForTests } from '@/shared/testing/api-adapter';
 import { PermissionsProvider } from '@/shared/navigation/require-permission';
-import { tokenStore } from '@/shared/utils/api-client';
 
 import { listApplicabilityCompanies, listApplicabilityRegulations, listApplicabilityRows, readDecideAll, startDecideAll } from './api';
 import { appliesKeys, DECIDE_ALL_POLL_MS, useApplicabilityCompanies, useApplicabilityRegulations, useApplicabilityRows, useDecideAll, useRefreshAnswers, useSuggestionFacts } from './hooks';
@@ -35,7 +34,6 @@ function wrapperFor(permissions: readonly string[], queryClient: QueryClient = q
 describe('applies', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -143,7 +141,6 @@ describe('a suggested reason for one obligation', () => {
 
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it("reads the company's regulations by the short name and its register facts at once, and takes the entry by its key", async () => {

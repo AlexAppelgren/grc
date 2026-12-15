@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { LocaleProvider } from '@/shared/i18n/LocaleProvider';
 import { PermissionsProvider } from '@/shared/navigation/require-permission';
 import { installAdapter, queryWrapper, resetApiForTests, type Sent } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 
 import { InstrumentScreen } from './InstrumentScreen';
 import type { RegisterInstrumentApplicability } from '@/features/register/api';
@@ -187,7 +186,6 @@ async function loaded(): Promise<HTMLElement> {
 describe('InstrumentScreen', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('a standard reads "Standard" in its binding slots and says its text is licensed, with the catalogue link', async () => {

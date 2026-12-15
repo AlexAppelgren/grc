@@ -2,7 +2,7 @@ import { AxiosError, isAxiosError, type AxiosAdapter, type AxiosResponse, type I
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { resetApiForTests } from '@/shared/testing/api-adapter';
-import { api, pathOf, tokenStore } from '@/shared/utils/api-client';
+import { api, pathOf } from '@/shared/utils/api-client';
 
 import * as cases from './api';
 
@@ -40,7 +40,6 @@ const json = (call: Call | undefined) => (typeof call?.data === 'string' ? JSON.
 describe('cases api', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('moves a case with its version as If-Match: triage, dismiss, restore, start, close', async () => {
@@ -143,7 +142,6 @@ describe('cases api', () => {
 describe('a refused download', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   function refuse(data: unknown): void {

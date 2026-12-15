@@ -202,7 +202,7 @@ describe('the Ask and AI drafts switch', () => {
     setStepUpHandler(() => Promise.resolve(false));
     await renderScreen();
     fireEvent.click(screen.getByRole('button', { name: 'Switch off' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Nothing changed. Switching needs your passkey.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Nothing changed. Switching needs you to sign in again.');
     expect(screen.getByRole('button', { name: 'Switch off' })).toBeEnabled();
     expect(screen.getByText('On for Example Bank AB. Members can ask questions and have a model draft text for them.')).toBeInTheDocument();
     expect(aiPuts(sent)).toHaveLength(1);

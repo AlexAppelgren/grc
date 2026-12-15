@@ -4,7 +4,6 @@ import { createElement, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { installAdapter, queryWrapper, resetApiForTests } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 
 import { COLLAB_PAGE, useComments } from '@/features/collab/hooks';
 import { PARTICIPANTS_PAGE } from '@/features/participants/api';
@@ -22,7 +21,6 @@ import { withPanels } from './testing';
 describe('register hooks', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('reads every register list and record, and the entry can wait', async () => {

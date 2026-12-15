@@ -118,7 +118,7 @@ export async function switchTenantReachOn(requester: Page, approver: Page): Prom
   const other = approver.locator('[data-tenant-reach]');
   await expect(other).toHaveAttribute('data-tenant-reach', /^(on|pending)$/);
   if ((await other.getAttribute('data-tenant-reach')) === 'pending') {
-    await withStepUp(approver, writeTo(/\/approve$/, 'POST'), () => other.getByRole('button', { name: 'Approve with passkey' }).click());
+    await withStepUp(approver, writeTo(/\/approve$/, 'POST'), () => other.getByRole('button', { name: 'Approve and confirm' }).click());
   }
   await expect(other).toHaveAttribute('data-tenant-reach', 'on');
 }

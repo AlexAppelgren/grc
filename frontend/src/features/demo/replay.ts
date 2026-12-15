@@ -1,18 +1,17 @@
 import axios, { type AxiosAdapter, AxiosError, AxiosHeaders, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios';
 
 import { createT, defaultLocale } from '@/shared/i18n';
-import { isWrite, REFRESH_PATH, SIGN_OUT_PATH } from '@/shared/utils/api-client';
+import { isWrite, SIGN_OUT_PATH } from '@/shared/utils/api-client';
 
 import { type DemoRecording, type DemoRecordings, requestKey, withoutQuery } from './recordings';
 
 // The demo's only way to answer a request. It never touches the network: an
-// answer is a recording, a session the demo grants itself, or a refusal the
+// answer is a recording, the sign-out the demo ends itself, or a refusal the
 // screen renders like any other problem. Writes are refused unless the
 // recorder captured that exact write (a search is a POST that changes nothing).
 
 const t = createT(defaultLocale);
 
-export const DEMO_ACCESS_TOKEN = 'demo';
 export const DEMO_READ_ONLY_CODE = 'demo_read_only';
 export const DEMO_NOT_RECORDED_CODE = 'demo_not_recorded';
 
@@ -74,7 +73,6 @@ function answerFor(config: InternalAxiosRequestConfig, index: Index): Answer {
   const method = String(config.method).toUpperCase();
   // The URL the browser would have asked for, params serialised the way axios does it.
   const url = new URL(axios.getUri(config), 'http://demo.invalid');
-  if (url.pathname === REFRESH_PATH) return { status: 200, contentType: 'application/json', body: { accessToken: DEMO_ACCESS_TOKEN } };
   if (url.pathname === SIGN_OUT_PATH) return { status: 204, contentType: 'application/json', body: null };
 
   const key = requestKey(method, `${url.pathname}${url.search}`, isWrite(method) ? config.data : undefined);

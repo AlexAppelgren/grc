@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { withPanels } from '@/features/register/testing';
 import { installAdapter, resetApiForTests, type Answer, type Sent } from '@/shared/testing/api-adapter';
-import { api, tokenStore } from '@/shared/utils/api-client';
+import { api } from '@/shared/utils/api-client';
 import { renderWith } from '@/shared/testing/render';
 
 import { HISTORY_PAGE, ObligationHistoryPanel } from './ObligationHistoryPanel';
@@ -67,7 +67,6 @@ function renderPanel(permissions: string[]) {
 describe('ObligationHistoryPanel', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('shows the current reading with its author and date, keeps the earlier one readable, and offers a reader no editor', async () => {

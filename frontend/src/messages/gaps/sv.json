@@ -67,7 +67,7 @@
   "gaps.way.acceptRisk": "Acceptera risken",
   "gaps.way.startRemediation": "Påbörja åtgärd",
   "gaps.way.close": "Stäng bristen",
-  "gaps.way.approve": "Godkänn med passkey",
+  "gaps.way.approve": "Godkänn och bekräfta",
   "gaps.way.reopen": "Öppna igen",
   "gaps.done.saved": "Bristen är sparad.",
   "gaps.done.remediating": "Åtgärden är påbörjad.",
@@ -93,7 +93,7 @@
   "gaps.problem.movedOn": "Bristen har gått vidare: den väntar inte längre på godkännande.",
   "gaps.problem.pending": "Någon har redan bett om att acceptera den här risken.",
   "gaps.problem.notApprover": "Bara den som får acceptera risker kan godkänna detta.",
-  "gaps.problem.stepUp": "Bekräfta med din passkey för att godkänna. Bekräftelsen avbröts eller tog för lång tid.",
+  "gaps.problem.stepUp": "Bekräfta genom att logga in igen för att godkänna. Bekräftelsen avbröts eller tog för lång tid.",
   "gaps.problem.doesNotApply": "Kravet gäller inte här, så ingen brist kan registreras på det.",
   "gaps.reload": "Läs in igen"
 }

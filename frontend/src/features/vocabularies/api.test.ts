@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { installAdapter, resetApiForTests } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 
 import * as vocab from './api';
 
@@ -13,7 +12,6 @@ const row = { key: 'custody', kind: null, label: 'Custody', labels: { en: 'Custo
 describe('vocabularies api', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('itemsOf accepts a page or a bare array', () => {
@@ -32,9 +30,9 @@ describe('vocabularies api', () => {
     expect(await vocab.listValues('tenant_tag')).toEqual([row]);
     expect(await vocab.listValues('tenant_tag', { includeRetired: true })).toEqual([row]);
     expect(sent.map((s) => [s.method, s.path, s.params, s.authorization])).toEqual([
-      ['get', '/api/v1/vocab', null, 'Bearer tok'],
-      ['get', '/api/v1/vocab/tenant_tag', {}, 'Bearer tok'],
-      ['get', '/api/v1/vocab/tenant_tag', { includeRetired: true }, 'Bearer tok'],
+      ['get', '/api/v1/vocab', null, undefined],
+      ['get', '/api/v1/vocab/tenant_tag', {}, undefined],
+      ['get', '/api/v1/vocab/tenant_tag', { includeRetired: true }, undefined],
     ]);
   });
 

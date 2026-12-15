@@ -1,5 +1,5 @@
 import type { PillTone } from '@/components/ui/pill-tones';
-import type { Invitation, InvitationStatus, LoginEvent, Member, MemberStatus, TenantRole } from '@/features/tenant-admin/types';
+import type { LoginEvent, Member, MemberStatus, TenantRole } from '@/features/tenant-admin/types';
 import { byOrder, type PresentedPill } from '@/features/shared/presentation-types';
 import type { MessageKey, Translate } from '@/shared/i18n';
 import { humaniseKey } from '@/shared/utils/format';
@@ -11,7 +11,6 @@ import { humaniseKey } from '@/shared/utils/format';
 const ORDER = { kind: 5, roles: 10, scopes: 10, status: 50 } as const;
 
 export type MemberFacts = Pick<Member, 'status' | 'roles' | 'platformStaff'>;
-export type InvitationFacts = Pick<Invitation, 'kind' | 'roles' | 'status'>;
 // The roles list returns active roles only, so a role row has no retired state.
 export type RoleFacts = Pick<TenantRole, 'isSystem'>;
 export type LoginEventFacts = Pick<LoginEvent, 'event' | 'success'>;
@@ -39,35 +38,6 @@ export function presentMember(member: MemberFacts, t: Translate): PresentedPill[
   if (tone !== null && tone !== undefined) {
     const label = member.status === 'invited' ? t('admin.members.awaitingEnrolment') : t('admin.members.deactivated');
     pills.push({ key: `status:${member.status}`, label, tone, order: ORDER.status });
-  }
-  return pills.sort(byOrder);
-}
-
-// Invitation status is a kind the server computes: pending needs attention,
-// accepted is good, revoked and expired are facts.
-export const invitationStatusTone: Record<InvitationStatus, PillTone> = {
-  pending: 'warning',
-  accepted: 'positive',
-  revoked: 'information',
-  expired: 'information',
-};
-
-const invitationStatusLabel: Record<InvitationStatus, MessageKey> = {
-  pending: 'admin.members.awaitingEnrolment',
-  accepted: 'admin.members.accepted',
-  revoked: 'admin.members.revokedPill',
-  expired: 'admin.members.expiredPill',
-};
-
-export function presentInvitation(invitation: InvitationFacts, t: Translate): PresentedPill[] {
-  const pills = rolePills(invitation.roles);
-  if (invitation.kind === 'reenrolment') {
-    pills.push({ key: 'kind:reenrolment', label: t('admin.members.reenrolment'), tone: 'information', order: ORDER.kind });
-  }
-  const tone = invitationStatusTone[invitation.status];
-  const labelKey = invitationStatusLabel[invitation.status];
-  if (tone !== undefined && labelKey !== undefined) {
-    pills.push({ key: `status:${invitation.status}`, label: t(labelKey), tone, order: ORDER.status });
   }
   return pills.sort(byOrder);
 }

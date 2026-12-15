@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RegisterEntityStatus, RegisterEntry, RegisterGap } from '@/features/register/types';
 import { withPanels } from '@/features/register/testing';
 import { installAdapter, resetApiForTests, type Sent } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 import { renderWith } from '@/shared/testing/render';
 
 import { ObligationPositionPanel, positionBlocks } from './ObligationPositionPanel';
@@ -179,7 +178,6 @@ const writes = (sent: Sent[]) => sent.filter((call) => call.method === 'put' || 
 
 beforeEach(() => {
   resetApiForTests();
-  tokenStore.set('session-token');
 });
 
 describe('positionBlocks', () => {
