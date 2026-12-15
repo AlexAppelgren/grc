@@ -164,9 +164,12 @@ resource "google_cloud_run_v2_service" "api" {
         period_seconds    = 5
         failure_threshold = 24
       }
+      # Liveness asks the process only (/live/ does not touch the database). /health/ does,
+      # so as a liveness check it restarted every instance whenever the database was slow
+      # or full, which made the outage longer.
       liveness_probe {
         http_get {
-          path = "/health/"
+          path = "/live/"
         }
         period_seconds = 30
       }
@@ -232,7 +235,7 @@ resource "google_cloud_run_v2_service" "worker" {
       }
       liveness_probe {
         http_get {
-          path = "/health/"
+          path = "/live/" # the process only, as for the API
         }
         period_seconds = 30
       }
@@ -298,6 +301,21 @@ resource "google_cloud_run_v2_service" "web" {
       }
       resources {
         limits = { cpu = "1", memory = "1Gi" }
+      }
+      # /robots.txt is a file the Next server answers itself, without the API, so the web
+      # server's health does not hang on the API's.
+      startup_probe {
+        http_get {
+          path = "/robots.txt"
+        }
+        period_seconds    = 5
+        failure_threshold = 24
+      }
+      liveness_probe {
+        http_get {
+          path = "/robots.txt"
+        }
+        period_seconds = 30
       }
     }
   }

@@ -423,6 +423,18 @@ run "plan" {
     e.value_source[0].secret_key_ref[0].version if e.name == "MIGRATOR_DATABASE_URL"]) == "1"
     error_message = "The migrate job reads a numbered version of the migrator's secret, never latest."
   }
+
+  assert {
+    condition = alltrue([for c in [google_cloud_run_v2_service.api.template[0].containers[0], google_cloud_run_v2_service.worker.template[0].containers[0]] :
+    c.liveness_probe[0].http_get[0].path == "/live/" && c.startup_probe[0].http_get[0].path == "/health/"])
+    error_message = "The API and the worker start once the database answers (/health/) and are restarted only when the process itself stops answering (/live/), never because the database is slow."
+  }
+
+  assert {
+    condition = (google_cloud_run_v2_service.web.template[0].containers[0].startup_probe[0].http_get[0].path == "/robots.txt"
+    && google_cloud_run_v2_service.web.template[0].containers[0].liveness_probe[0].http_get[0].path == "/robots.txt")
+    error_message = "The web server has a startup and a liveness check that do not depend on the API."
+  }
 }
 
 run "pgaudit_never_records_data_statements" {
