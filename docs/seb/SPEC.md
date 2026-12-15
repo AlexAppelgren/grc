@@ -253,6 +253,7 @@ Table disposition:
 
 The people who use Compliance Watch tell the product team what they want and what
 looks wrong, without leaving the screen they are on.
+The app spec with the scenarios in full is `backend/apps/feedback/app.md`.
 
 ### 9.1 Requirements
 

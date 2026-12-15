@@ -340,6 +340,17 @@ and never write, and what they may read is a credential and a scope, not a seat.
 | NFR-04 | EU-only hosting and the assurance pack of playbook 18 | M | R3 |
 | NFR-05 | Billing: plans, limits, usage | C | R3 |
 
+### FBK: feedback (SEB edition)
+
+The SEB edition adds this group (`docs/seb/SPEC.md` section 9, row 0.13). The multi-bank product does not have it.
+
+| ID | Requirement | P | R |
+|---|---|---|---|
+| FBK-01 | Every signed-in screen offers "Send feedback" in the account menu. It opens a dialog to send an idea, an improvement or something that looks wrong: a category, a title (1 to 200 characters) and a description (1 to 5000). The app adds the page's path (without query or fragment), the app version and the browser. No screenshots | M | SEB 1 |
+| FBK-02 | A person sees what they sent, its status and the team's answer, on "My feedback", and is notified when the team sets its status or answers it | M | SEB 1 |
+| FBK-03 | A person holding `feedback.manage` lists all feedback, filters it by status, category and open or closed, and sets the status and an answer. A closed status needs an answer. Concurrent changes are refused (`If-Match`) | M | SEB 1 |
+| FBK-04 | Categories and statuses are vocabularies (`feedback_category`: idea, improvement, bug; `feedback_status`: new, under review, planned of kind open, done and declined of kind closed) that an admin extends. Feedback text never reaches a log, analytics or a model; the audit row names the feedback, its category and its status, never what the person wrote. A person sends at most `FEEDBACK_PER_HOUR` (default 20) in an hour | M | SEB 1 |
+
 ## 4. Acceptance criteria (condensed)
 
 - **AC-ID1** A user who has a passkey requests a code: the response matches any other request and no email is sent. **AC-ID2** The enrolment session receives 403 on every route except passkey registration and `GET /me`. **AC-ID3** A sensitive action without a fresh assertion answers 403 `step_up_required`, and the audit event of a completed one references the assertion.
