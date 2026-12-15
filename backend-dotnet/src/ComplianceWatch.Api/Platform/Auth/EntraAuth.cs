@@ -31,6 +31,7 @@ public static class EntraAuth
     public const string GoogleBearer = "google";
     public const string EntraBearer = "entra-token";
     public const string Smart = "smart";
+    public const string NoBearer = "no-bearer";
     public const string StepUpItem = "cw.step_up";
 
     public static IServiceCollection AddEntraAuth(this IServiceCollection services, Settings settings)
@@ -48,7 +49,10 @@ public static class EntraAuth
             o.DefaultScheme = Smart;
             o.DefaultChallengeScheme = Smart;
         });
-        auth.AddPolicyScheme(Smart, "Session or token", o => o.ForwardDefaultSelector = SelectScheme);
+        var entraBearer = settings.EntraTenantId.Length > 0 && settings.EntraApiAudience.Length > 0;
+        var googleBearer = settings.MachineAudience.Length > 0;
+        auth.AddPolicyScheme(Smart, "Session or token", o => o.ForwardDefaultSelector = http => SelectScheme(http, googleBearer, entraBearer));
+        auth.AddScheme<AuthenticationSchemeOptions, NoBearerHandler>(NoBearer, _ => { });
         auth.AddCookie(Cookie, o => { });
         services.AddOptions<CookieAuthenticationOptions>(Cookie)
             .Configure<SessionStore>((o, store) => SessionCookie.Configure(o, settings, store));
@@ -102,15 +106,10 @@ public static class EntraAuth
                     ctx.TokenEndpointRequest.ClientAssertion = await oidc.GetAccessTokenAsync();
                 };
                 o.Events.OnTokenValidated = ctx => ctx.HttpContext.RequestServices.GetRequiredService<UserDirectory>().OnEntraSignIn(ctx);
-                o.Events.OnRemoteFailure = ctx =>
-                {
-                    ctx.Response.Redirect($"{settings.AppBaseUrl}/sign-in?error=signin_failed");
-                    ctx.HandleResponse();
-                    return Task.CompletedTask;
-                };
+                o.Events.OnRemoteFailure = ctx => OnRemoteFailure(ctx, settings);
             });
 
-            if (settings.EntraApiAudience.Length > 0)
+            if (entraBearer)
             {
                 auth.AddJwtBearer(EntraBearer, o =>
                 {
@@ -120,13 +119,13 @@ public static class EntraAuth
                     o.TokenValidationParameters = new TokenValidationParameters
                     {
                         ValidIssuer = authority,
-                        ValidAudiences = [settings.EntraApiAudience, settings.EntraClientId],
+                        ValidAudiences = ApiAudiences(settings),
                     };
                 });
             }
         }
 
-        if (settings.MachineAudience.Length > 0)
+        if (googleBearer)
         {
             auth.AddJwtBearer(GoogleBearer, o =>
             {
@@ -143,13 +142,40 @@ public static class EntraAuth
         return services;
     }
 
-    /// <summary>A bearer token goes to the scheme of its issuer; everything else is the session cookie.</summary>
-    private static string SelectScheme(HttpContext http)
+    /// <summary>
+    /// Entra ID or the person gave up or refused. A failed step-up goes back to the pop-up's own
+    /// page, which tells the screen that asked; a failed sign-in goes back to the sign-in screen.
+    /// </summary>
+    internal static Task OnRemoteFailure(RemoteFailureContext ctx, Settings settings)
+    {
+        var stepUp = ctx.Properties?.Items.ContainsKey(StepUpItem) == true;
+        ctx.Response.Redirect(settings.AppBaseUrl + (stepUp ? "/step-up-done?error=step_up_failed" : "/sign-in?error=signin_failed"));
+        ctx.HandleResponse();
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// The audiences an Entra ID token for the API may name: the Application ID URI and, for
+    /// the default `api://client-id` form, the client id inside it, which is what a v2.0 access
+    /// token carries. The sign-in client's own id is not one of them unless it is that same id.
+    /// </summary>
+    internal static string[] ApiAudiences(Settings settings)
+    {
+        const string prefix = "api://";
+        var audience = settings.EntraApiAudience;
+        return audience.StartsWith(prefix, StringComparison.Ordinal) ? [audience, audience[prefix.Length..]] : [audience];
+    }
+
+    /// <summary>
+    /// A bearer token goes to the scheme of its issuer; everything else is the session cookie.
+    /// A token whose issuer is not set up here authenticates nobody, so the call answers 401.
+    /// </summary>
+    private static string SelectScheme(HttpContext http, bool googleBearer, bool entraBearer)
     {
         var header = http.Request.Headers.Authorization.ToString();
         if (!header.StartsWith("Bearer ", StringComparison.Ordinal)) return Cookie;
-        var issuer = UnverifiedIssuer(header["Bearer ".Length..]);
-        return issuer.Contains("accounts.google.com", StringComparison.Ordinal) ? GoogleBearer : EntraBearer;
+        var google = UnverifiedIssuer(header["Bearer ".Length..]).Contains("accounts.google.com", StringComparison.Ordinal);
+        return google ? (googleBearer ? GoogleBearer : NoBearer) : (entraBearer ? EntraBearer : NoBearer);
     }
 
     /// <summary>Reads `iss` to route the token. The chosen scheme then validates it in full.</summary>
@@ -218,4 +244,11 @@ public static class EntraAuth
             : "/";
         return settings.AppBaseUrl + path;
     }
+}
+
+/// <summary>Where a bearer token goes when no scheme is set up for its issuer: it names nobody.</summary>
+internal sealed class NoBearerHandler(Microsoft.Extensions.Options.IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, System.Text.Encodings.Web.UrlEncoder encoder)
+    : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+{
+    protected override Task<AuthenticateResult> HandleAuthenticateAsync() => Task.FromResult(AuthenticateResult.NoResult());
 }

@@ -81,6 +81,33 @@ public sealed class OrganisationTests(TestApp app)
     }
 
     [Fact]
+    public async Task Nobody_changes_their_own_roles_or_the_permissions_of_a_role_they_hold()
+    {
+        var admin = await app.Person("admin");
+        await admin.StepUp();
+        var other = await app.Person("admin");
+        await other.StepUp();
+        var key = $"desk{Guid.NewGuid():N}"[..16];
+        Assert.Equal(HttpStatusCode.Created, (await admin.Client.PostAsJsonAsync("/api/v1/tenant/roles",
+            new { key, labels = new Dictionary<string, string> { ["en"] = "Desk" }, permissions = new[] { "library.read" } }, Ct)).StatusCode);
+
+        var own = await admin.Client.PatchAsJsonAsync($"/api/v1/tenant/members/{admin.Id}", new { roleKeys = new[] { key } }, Ct);
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, own.StatusCode);
+        Assert.Equal("own_roles", await Code(own));
+        Assert.Equal("own_roles", await Code(await admin.Client.PatchAsJsonAsync($"/api/v1/tenant/members/{admin.Id}", new { roleKeys = Array.Empty<string>() }, Ct)));
+        Assert.False(await app.Db(db => db.MembershipRoles.AnyAsync(mr => mr.Role.Key == key, Ct)));
+        // Their own title is theirs to change, and another administrator gives the role.
+        Assert.Equal(HttpStatusCode.OK, (await admin.Client.PatchAsJsonAsync($"/api/v1/tenant/members/{admin.Id}", new { title = "Head of desk" }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await other.Client.PatchAsJsonAsync($"/api/v1/tenant/members/{admin.Id}", new { roleKeys = new[] { key } }, Ct)).StatusCode);
+
+        // Holding the role now, the first administrator cannot widen it either.
+        Assert.Equal("own_roles", await Code(await admin.Client.PatchAsJsonAsync($"/api/v1/tenant/roles/{key}", new { permissions = new[] { "library.read", "cases.read" } }, Ct)));
+        Assert.Equal(["library.read"], await app.Db(db => db.TenantRoles.Where(r => r.Key == key).Select(r => r.Permissions).SingleAsync(Ct)));
+        Assert.Equal(HttpStatusCode.OK, (await admin.Client.PatchAsJsonAsync($"/api/v1/tenant/roles/{key}", new { usageNote = "For the desk." }, Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await other.Client.PatchAsJsonAsync($"/api/v1/tenant/roles/{key}", new { permissions = new[] { "library.read", "cases.read" } }, Ct)).StatusCode);
+    }
+
+    [Fact]
     public async Task ADM_S1_and_ADM_S3_admin_surfaces_answer_a_structured_403_naming_the_permission()
     {
         var officer = await app.Person("compliance_officer");

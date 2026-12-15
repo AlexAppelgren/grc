@@ -1,18 +1,30 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Net.Sockets;
+using System.Text;
 using System.Text.Json;
+using ComplianceWatch.Modules.Agents;
 using ComplianceWatch.Platform;
+using ComplianceWatch.Platform.Adapters;
 using ComplianceWatch.Platform.Auth;
 using ComplianceWatch.Platform.Db;
 using ComplianceWatch.Platform.Http;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
-using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Hosting.Internal;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
 using Npgsql;
 
 namespace ComplianceWatch.Tests;
@@ -313,6 +325,242 @@ public sealed class PlatformTests(TestApp app)
         await using var update = new NpgsqlCommand("UPDATE jurisdiction SET sort_order = sort_order", conn);
         var error = await Assert.ThrowsAsync<PostgresException>(() => update.ExecuteNonQueryAsync(Ct));
         Assert.Contains("library", error.MessageText, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task The_seed_door_shuts_again_after_an_agent_definition_is_saved()
+    {
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ComplianceWatch.Data.AppDb>();
+        await using var tx = await db.Database.BeginTransactionAsync(Ct);
+        await scope.ServiceProvider.GetRequiredService<DefinitionsLogic>().UpdateSettings("watch-sweeper", new PlatformAgentSettingsInput("weekly", ["se"], null), Ct);
+        // The same transaction, after the definition went through the door: the library is shut again.
+        var error = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlRawAsync("UPDATE jurisdiction SET sort_order = sort_order", Ct));
+        Assert.Contains("library", error.MessageText, StringComparison.OrdinalIgnoreCase);
+        await tx.RollbackAsync(Ct);
+    }
+
+    [Fact]
+    public async Task An_audit_row_names_a_step_up_only_when_a_gate_proved_it_fresh_for_that_request()
+    {
+        var admin = await app.Person("admin");
+        var member = await app.Person("reader");
+        Task<Guid?> Stamp(string action) => app.Db(db => db.AuditEvents.Where(a => a.Action == action && a.ActorId == admin.Id).OrderByDescending(a => a.Id).Select(a => a.StepUpEventId).FirstAsync(Ct));
+
+        // The session still names a step-up of half an hour ago. It says nothing about this write.
+        await admin.StepUp(TimeSpan.FromMinutes(30));
+        Assert.Equal(HttpStatusCode.OK, (await admin.Client.PatchAsJsonAsync($"/api/v1/tenant/members/{member.Id}", new { title = "Analyst" }, Ct)).StatusCode);
+        Assert.Null(await Stamp("member.updated"));
+        // Nor does a fresh one, on a write no gate asked it for.
+        var fresh = await admin.StepUp();
+        Assert.Equal(HttpStatusCode.OK, (await admin.Client.PatchAsJsonAsync($"/api/v1/tenant/members/{member.Id}", new { title = "Lead" }, Ct)).StatusCode);
+        Assert.Null(await Stamp("member.updated"));
+        var created = await admin.Client.PostAsJsonAsync("/api/v1/tenant/roles",
+            new { key = $"r{Guid.NewGuid():N}"[..20], labels = new Dictionary<string, string> { ["en"] = "Desk" }, permissions = new[] { "library.read" } }, Ct);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        Assert.Equal(fresh, await Stamp("role.created"));
+    }
+
+    [Theory]
+    [InlineData("https://accounts.google.com")]
+    [InlineData("https://login.microsoftonline.com/7c9e6679-7425-40de-944b-e07fc1f90ae7/v2.0")]
+    [InlineData(null)]
+    public async Task A_bearer_token_whose_issuer_is_not_set_up_here_names_nobody(string? issuer)
+    {
+        static string Part(string json) => Base64UrlEncoder.Encode(json);
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/me");
+        request.Headers.Authorization = new("Bearer", issuer is null ? "not-a-token" : $"{Part("{\"alg\":\"none\"}")}.{Part($"{{\"iss\":\"{issuer}\"}}")}.x");
+        var response = await app.CreateClient().SendAsync(request, Ct);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("unauthenticated", (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task An_Entra_ID_token_is_for_the_API_and_one_issued_to_the_sign_in_client_alone_is_refused()
+    {
+        const string Tenant = "7c9e6679-7425-40de-944b-e07fc1f90ae7", Api = "0b9a3f0e-0f7c-4c58-9f0d-6c6f6a0f2a11", Web = "5d2f1c7a-1111-4b6e-8a55-2f0f3f8f9c02";
+        var settings = new Settings
+        {
+            Environment = "test", DatabaseUrl = "", MigratorDatabaseUrl = "", AppBaseUrl = "https://cw.example",
+            EntraTenantId = Tenant, EntraClientId = Web, EntraApiAudience = $"api://{Api}",
+        };
+        Assert.Equal([$"api://{Api}", Api], EntraAuth.ApiAudiences(settings));
+        Assert.Equal(["https://cw.example/api"], EntraAuth.ApiAudiences(settings with { EntraApiAudience = "https://cw.example/api" }));
+
+        // The bearer scheme as the app sets it up, checked with a key of our own in place of Entra ID's.
+        await using var services = new ServiceCollection().AddLogging().AddSingleton(settings).AddSingleton(TimeProvider.System)
+            .AddHttpContextAccessor().AddEntraAuth(settings).BuildServiceProvider();
+        var parameters = services.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>().Get(EntraAuth.EntraBearer).TokenValidationParameters.Clone();
+        var key = new SymmetricSecurityKey(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+        parameters.IssuerSigningKey = key;
+        var handler = new JsonWebTokenHandler();
+        async Task<bool> Accepted(string audience) => (await handler.ValidateTokenAsync(handler.CreateToken(new SecurityTokenDescriptor
+        {
+            Issuer = settings.EntraAuthority, Audience = audience, Expires = DateTime.UtcNow.AddMinutes(5),
+            SigningCredentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256),
+        }), parameters)).IsValid;
+        Assert.True(await Accepted($"api://{Api}")); // a v1.0 token names the Application ID URI
+        Assert.True(await Accepted(Api));            // a v2.0 token names the API's client id
+        Assert.False(await Accepted(Web));           // a token for the sign-in client is not a token for the API
+        Assert.False(await Accepted("api://another-api"));
+    }
+
+    [Fact]
+    public async Task A_JSON_body_over_the_limit_is_refused_before_anybody_is_asked_who_they_are()
+    {
+        static StringContent Json(int bytes) => new("{\"description\":\"" + new string('x', bytes) + "\"}", Encoding.UTF8, "application/json");
+        var anonymous = app.CreateClient();
+        var refused = await anonymous.PostAsync("/api/v1/feedback", Json(2 * 1024 * 1024), Ct);
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, refused.StatusCode);
+        Assert.Equal("application/problem+json", refused.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("payload_too_large", (await refused.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("code").GetString());
+        // Under the limit the request goes on to the next question: who is asking.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.PostAsync("/api/v1/feedback", Json(1024 * 1024), Ct)).StatusCode);
+        var reader = await app.Person("reader");
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, (await reader.Client.PostAsync("/api/v1/feedback", Json(2 * 1024 * 1024), Ct)).StatusCode);
+        // A form carries a file and keeps the limit of its own route.
+        using var form = new MultipartFormDataContent { { new ByteArrayContent(new byte[3 * 1024 * 1024]), "file", "evidence.pdf" } };
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.PostAsync($"/api/v1/changes/{Guid.NewGuid()}/evidence", form, Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_body_sent_without_a_length_is_cut_off_at_the_limit_by_the_server()
+    {
+        using var host = app.WithWebHostBuilder(_ => { });
+        host.UseKestrel(0);
+        host.StartServer();
+        using var client = host.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/feedback") { Content = new StreamContent(new MemoryStream(Encoding.ASCII.GetBytes("{\"description\":\"" + new string('x', 3 * 1024 * 1024) + "\"}"))) };
+        request.Content.Headers.ContentType = new("application/json");
+        request.Headers.TransferEncodingChunked = true;
+        var reader = await app.Person("reader");
+        request.Headers.Add(TestSignIn.UserHeader, reader.Id.ToString());
+        var refused = await client.SendAsync(request, Ct);
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, refused.StatusCode);
+        Assert.Equal("payload_too_large", (await refused.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public void The_body_limit_is_a_setting()
+    {
+        Assert.Equal(2 * 1024 * 1024, Load().RequestBodyMaxBytes);
+        Assert.Equal(65536, Load(("REQUEST_BODY_MAX_BYTES", "65536")).RequestBodyMaxBytes);
+        Assert.Throws<InvalidOperationException>(() => Load(("REQUEST_BODY_MAX_BYTES", "1")));
+    }
+
+    private static Settings Load(params (string Key, string Value)[] values) => Settings.Load(new ConfigurationBuilder()
+        .AddInMemoryCollection(values.Append((Key: "CW_ENVIRONMENT", Value: "test")).ToDictionary(v => v.Key, v => (string?)v.Value)).Build());
+
+    [Fact]
+    public void The_proxy_ranges_are_a_setting()
+    {
+        Assert.Empty(Load().ForwardedTrustedNetworks);
+        var networks = Load(("FORWARDED_TRUSTED_NETWORKS", "10.20.4.0/23, 35.191.0.0/16")).ForwardedTrustedNetworks;
+        Assert.Equal([System.Net.IPNetwork.Parse("10.20.4.0/23"), System.Net.IPNetwork.Parse("35.191.0.0/16")], networks);
+        Assert.Throws<FormatException>(() => Load(("FORWARDED_TRUSTED_NETWORKS", "everything")));
+    }
+
+    [Fact]
+    public async Task Forwarded_headers_count_only_from_a_proxy_in_the_trusted_ranges_once_they_are_set()
+    {
+        using var behindProxy = BehindProxy("10.20.4.0/23");
+        // The load balancer's own hops are walked past; what a caller wrote before them is not believed.
+        Assert.Equal("203.0.113.9", await SeenFrom(behindProxy, peer: "10.20.4.7", forwardedFor: "1.2.3.4, 203.0.113.9, 10.20.4.9"));
+        // A peer outside the ranges names itself and nobody else.
+        Assert.Equal("198.51.100.4", await SeenFrom(behindProxy, peer: "198.51.100.4", forwardedFor: "203.0.113.9"));
+
+        // Without the setting the nearest hop is believed from any peer, as Cloud Run needs out of the box.
+        using var open = BehindProxy();
+        Assert.Equal("203.0.113.9", await SeenFrom(open, peer: "198.51.100.4", forwardedFor: "1.2.3.4, 203.0.113.9"));
+    }
+
+    private WebApplicationFactory<Program> BehindProxy(params string[] trusted) => app.WithWebHostBuilder(b => b.ConfigureTestServices(services =>
+    {
+        var settings = (Settings)services.Last(d => d.ServiceType == typeof(Settings)).ImplementationInstance!;
+        services.AddSingleton(settings with { ForwardedTrustedNetworks = [.. trusted.Select(System.Net.IPNetwork.Parse)] });
+        services.AddSingleton<IStartupFilter, PeerAddress>();
+    }));
+
+    /// <summary>The address the security log kept for a request that came from <paramref name="peer"/> carrying X-Forwarded-For.</summary>
+    private async Task<string?> SeenFrom(WebApplicationFactory<Program> host, string peer, string forwardedFor)
+    {
+        var person = await app.Person("reader");
+        await person.StepUp();
+        var session = await app.Db(db => db.UserSessions.Where(s => s.UserId == person.Id).Select(s => s.Id).SingleAsync(Ct));
+        using var request = new HttpRequestMessage(HttpMethod.Delete, $"/api/v1/auth/sessions/{session}");
+        request.Headers.Add(TestSignIn.UserHeader, person.Id.ToString());
+        request.Headers.Add(PeerAddress.Header, peer);
+        request.Headers.Add("X-Forwarded-For", forwardedFor);
+        Assert.Equal(HttpStatusCode.NoContent, (await host.CreateClient().SendAsync(request, Ct)).StatusCode);
+        return (await app.Db(db => db.LoginEvents.Where(e => e.UserId == person.Id && e.Event == "session_revoked").Select(e => e.Ip).SingleAsync(Ct)))?.ToString();
+    }
+
+    /// <summary>The test server has no network peer, so a test names one.</summary>
+    private sealed class PeerAddress : IStartupFilter
+    {
+        public const string Header = "X-Test-Peer";
+
+        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next) => builder =>
+        {
+            builder.Use((http, following) =>
+            {
+                if (IPAddress.TryParse(http.Request.Headers[Header].ToString(), out var peer)) http.Connection.RemoteIpAddress = peer;
+                return following(http);
+            });
+            next(builder);
+        };
+    }
+
+    [Theory]
+    [InlineData("Production", false)]
+    [InlineData("Development", true)]
+    public async Task Mail_goes_to_a_relay_without_STARTTLS_only_outside_production(string environment, bool sent)
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var relay = Relay(listener);
+        var settings = new Settings
+        {
+            Environment = "test", DatabaseUrl = "", MigratorDatabaseUrl = "", AppBaseUrl = "https://cw.example",
+            SmtpHost = "127.0.0.1", SmtpPort = ((IPEndPoint)listener.LocalEndpoint).Port, MailFrom = "compliance-watch@seb.test",
+        };
+        var mailer = new SmtpMailer(settings, new HostingEnvironment { EnvironmentName = environment });
+        var message = new MailMessage("asta.berg@seb.test", "A case waits for you", "Open Compliance Watch.");
+        if (sent) await mailer.Send(message, Ct);
+        else await Assert.ThrowsAsync<NotSupportedException>(() => mailer.Send(message, Ct));
+        var commands = await relay;
+        Assert.Equal(sent, commands.Contains("DATA"));
+        Assert.Equal(sent, commands.Contains("MAIL"));
+        Assert.DoesNotContain("STARTTLS", commands);
+    }
+
+    /// <summary>A relay that speaks plain SMTP and offers no STARTTLS. Answers the commands it was sent.</summary>
+    private static async Task<List<string>> Relay(TcpListener listener)
+    {
+        var commands = new List<string>();
+        using var client = await listener.AcceptTcpClientAsync(Ct);
+        await using var stream = client.GetStream();
+        using var reader = new StreamReader(stream, Encoding.ASCII);
+        await using var writer = new StreamWriter(stream, Encoding.ASCII) { NewLine = "\r\n", AutoFlush = true };
+        await writer.WriteLineAsync("220 relay.test ESMTP");
+        var inData = false;
+        while (await reader.ReadLineAsync(Ct) is { } line)
+        {
+            if (inData)
+            {
+                if (line != ".") continue;
+                inData = false;
+                await writer.WriteLineAsync("250 queued");
+                continue;
+            }
+            var command = line.Split(' ', ':')[0].ToUpperInvariant();
+            commands.Add(command);
+            if (command == "EHLO") await writer.WriteAsync("250-relay.test\r\n250 SIZE 1000000\r\n");
+            else if (command == "DATA") { inData = true; await writer.WriteLineAsync("354 go on"); }
+            else if (command == "QUIT") { await writer.WriteLineAsync("221 bye"); break; }
+            else await writer.WriteLineAsync("250 ok");
+        }
+        return commands;
     }
 
     [Fact]

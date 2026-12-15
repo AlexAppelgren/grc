@@ -16,8 +16,9 @@ namespace ComplianceWatch.Modules.Agents;
 // Who may call as a machine (ID-10, ACC-01, ACC-03 as amended): no API key exists any more. An
 // agent the library team or the organisation runs on Agent Runtime calls with its Google
 // service account's ID token, an agent access entry's workload with a Google or Entra ID token;
-// each is a machine_principal row binding issuer and subject to scopes. Registering one is a
-// step-up write with an audit row and a security log row; revoking is final. The scope rules
+// each is a machine_principal row binding issuer and subject to scopes. Registering or revoking
+// one is a step-up write with an audit row and a security log row; revoking is final. A library
+// team agent's principal also needs agent_definitions.manage, as its key did. The scope rules
 // of the keys they replace hold: a review agent holds proposals:review and no filing scope,
 // every other agent the reverse, and an entry's principals read and nothing else (the database
 // holds that last rule too).
@@ -49,6 +50,7 @@ public sealed class PrincipalsLogic(AppDb db, Caller caller, Auditor auditor, Ag
         var (name, issuer, subject) = Checked(body.Name, body.Issuer, body.Subject);
         var scopes = Scopes(body.Scopes, AllScopes, "unknown_key");
         var agent = await db.Agents.FirstOrDefaultAsync(a => a.Id == body.AgentId, ct) ?? throw Problems.Of("unknown_key", "No agent definition has that id.");
+        RequireDefinitionsFor(agent.Scope);
         if (!agent.Active && definitions.CurrentFile(agent)?.Status != "draft")
             throw Problems.Of("agent_inactive", $"{agent.Key} is retired or switched off, so no principal can be bound to it.");
         var barred = scopes.Where(s => agent.Kind == "review" ? FilingScopes.Contains(s) : s == Permissions.Scopes.ProposalsReview).ToList();
@@ -68,9 +70,24 @@ public sealed class PrincipalsLogic(AppDb db, Caller caller, Auditor auditor, Ag
         return await Insert(new MachinePrincipal { Kind = "agent_access", AgentAccessId = entry.Id, Name = name, Issuer = issuer, Subject = subject, Scopes = scopes }, entry.Name, ct);
     }
 
-    /// <summary>Revoke an agent's principal. Revoking twice is a safe retry, still audited.</summary>
-    public Task<AgentPrincipalOut> RevokeForAgent(Guid id, CancellationToken ct) =>
-        Revoke(db.MachinePrincipals.Where(m => m.Id == id && m.Kind == "agent"), "That principal is not here.", ct);
+    /// <summary>Revoke an agent's principal, under the rule that registered it. Revoking twice is a safe retry, still audited.</summary>
+    public async Task<AgentPrincipalOut> RevokeForAgent(Guid id, CancellationToken ct)
+    {
+        var query = db.MachinePrincipals.Where(m => m.Id == id && m.Kind == "agent");
+        RequireDefinitionsFor(await query.Select(m => m.Agent!.Scope).FirstOrDefaultAsync(ct) ?? throw Problems.NotFound("That principal is not here."));
+        return await Revoke(query, "That principal is not here.", ct);
+    }
+
+    /// <summary>
+    /// The identity of a library team agent is the library team's to give and to take: it files
+    /// into the shared library or approves there, so it needs `agent_definitions.manage`.
+    /// `agents.manage` alone reaches only an agent the organisation runs itself.
+    /// </summary>
+    private void RequireDefinitionsFor(string agentScope)
+    {
+        if (agentScope != "tenant" && !caller.Has(Permissions.AgentDefinitionsManage))
+            throw new ProblemException(403, "permission_denied", "Only the library team manages the identities of its agents.") { RequiredPermission = Permissions.AgentDefinitionsManage };
+    }
 
     /// <summary>One principal of the entry; a revoked entry's principals are already revoked, so this stays a safe retry.</summary>
     public async Task<AgentPrincipalOut> RevokeForEntry(Guid entryId, Guid id, CancellationToken ct)

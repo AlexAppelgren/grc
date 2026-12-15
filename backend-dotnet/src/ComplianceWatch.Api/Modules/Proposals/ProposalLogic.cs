@@ -287,7 +287,8 @@ internal sealed class ProposalLogic(AppDb db, ProposalChecks checks, ProposalApp
 
     /// <summary>Lock the row, then check it under the lock: a second decision is 409 `invalid_transition`. Four
     /// eyes: the same person, machine principal or agent definition is 409 `four_eyes_violation`, and so is a
-    /// reviewing principal created by the proposing person or by the creator of the proposing principal.</summary>
+    /// reviewing principal created by the proposing person or by the creator of the proposing principal, and a
+    /// person reviewing what a principal they registered themselves proposed.</summary>
     private async Task<Proposal> Decidable(Guid id, Reviewer reviewer, CancellationToken ct)
     {
         await db.Database.ExecuteSqlRawAsync("SELECT 1 FROM proposal WHERE id = {0} FOR UPDATE", [id], ct);
@@ -305,13 +306,18 @@ internal sealed class ProposalLogic(AppDb db, ProposalChecks checks, ProposalApp
 
     private async Task<bool> MadeByProposer(Proposal proposal, Reviewer reviewer, CancellationToken ct)
     {
-        if (reviewer.MachineId is null) return false;
         var ids = new[] { reviewer.MachineId, proposal.ProposedByApiKeyId };
         var creators = await db.MachinePrincipals.Where(m => ids.Contains(m.Id)).ToDictionaryAsync(m => m.Id, m => m.CreatedById, ct);
-        var madeBy = creators.GetValueOrDefault(reviewer.MachineId.Value);
         var proposingCreator = proposal.ProposedByApiKeyId is { } key ? creators.GetValueOrDefault(key) : null;
+        // A person who registered the proposing principal stands behind what it files.
+        if (reviewer.MachineId is null) return proposingCreator is not null && proposingCreator == reviewer.UserId;
+        var madeBy = creators.GetValueOrDefault(reviewer.MachineId.Value);
         return madeBy is not null && (madeBy == proposal.ProposedByUserId || madeBy == proposingCreator);
     }
+
+    /// <summary>The person who registered the machine principal that filed the proposal, or null.</summary>
+    internal static async Task<Guid?> RegisteredBy(AppDb db, Guid? machineId, CancellationToken ct) =>
+        machineId is null ? null : await db.MachinePrincipals.Where(m => m.Id == machineId).Select(m => m.CreatedById).FirstOrDefaultAsync(ct);
 
     /// <summary>The open run an agent's decision is made in (AUD-02, D-80); null for a person, who sends no model call and no run.</summary>
     private async Task<AgentRun?> DecisionRun(Reviewer reviewer, AgentDecision? decision, Guid? runId, CancellationToken ct)

@@ -85,6 +85,37 @@ public sealed class FeedbackTests(TestApp app)
     }
 
     [Fact]
+    public async Task Of_two_answers_sent_with_the_same_version_only_one_is_stored()
+    {
+        var sender = await app.Person("owner");
+        var first = await app.Person("admin");
+        var second = await app.Person("admin");
+        var id = (await (await Send(sender, "idea", "Sort by owner")).Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetGuid();
+
+        async Task<HttpStatusCode> Answer(Person admin, string response)
+        {
+            using var patch = new HttpRequestMessage(HttpMethod.Patch, $"/api/v1/feedback/{id}") { Content = JsonContent.Create(new { statusKey = "planned", response }) };
+            return (await admin.Client.SendAsync(patch.WithIfMatch(1), Ct)).StatusCode;
+        }
+        var answers = await Task.WhenAll(Enumerable.Range(0, 8).Select(i => Answer(i % 2 == 0 ? first : second, $"Answer {i}.")));
+        Assert.Single(answers, a => a == HttpStatusCode.OK);
+        Assert.Equal(7, answers.Count(a => a == HttpStatusCode.Conflict));
+        Assert.Equal(2, await app.Db(db => db.Feedbacks.Where(f => f.Id == id).Select(f => f.Version).SingleAsync(Ct)));
+        Assert.Equal(1, await app.Db(db => db.AuditEvents.CountAsync(a => a.Action == "feedback.triaged" && a.SubjectId == id, Ct)));
+    }
+
+    [Fact]
+    public async Task FBK_S1_a_person_who_holds_only_a_library_team_role_sends_feedback_too()
+    {
+        foreach (var role in new[] { "library_editor", "platform_admin" })
+        {
+            var person = await app.Person(role);
+            Assert.Equal(HttpStatusCode.Created, (await Send(person, "idea", $"From a {role}")).StatusCode);
+        }
+        Assert.All(await app.Db(db => db.PlatformRoles.Where(r => r.IsSystem).ToListAsync(Ct)), r => Assert.Contains("feedback.create", r.Permissions));
+    }
+
+    [Fact]
     public async Task FBK_S4_an_unknown_category_and_an_empty_title_are_refused_and_store_nothing()
     {
         var reader = await app.Person("reader");

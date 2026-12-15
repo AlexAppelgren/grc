@@ -61,7 +61,9 @@ public sealed class Auditor(AppDb db, Caller caller, IHttpContextAccessor http, 
             Summary = Limit(entry.Summary, 1000),
             Before = Json(entry.Before),
             After = Json(entry.After),
-            StepUpEventId = entry.StepUpEventId ?? caller.StepUpEventId,
+            // Only a step-up a gate proved fresh for this request. The session keeps the id of
+            // an old one, which says nothing about this write.
+            StepUpEventId = entry.StepUpEventId ?? http.HttpContext?.Items[Gates.VerifiedStepUpItem] as Guid?,
             RequestId = http.HttpContext?.TraceIdentifier ?? "",
             Created = now,
         };

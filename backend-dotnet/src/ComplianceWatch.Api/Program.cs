@@ -71,12 +71,16 @@ builder.Services.AddOpenApi(o => o.AddSchemaTransformer<ContractSchemaTransforme
     doc.Info.Version = "1";
     return Task.CompletedTask;
 }));
-builder.Services.Configure<ForwardedHeadersOptions>(o =>
+builder.Services.AddOptions<ForwardedHeadersOptions>().Configure<Settings>((o, s) =>
 {
-    // Cloud Run sits behind Google's front end, which sets X-Forwarded-For and -Proto.
+    // Cloud Run sits behind Google's front end, which sets X-Forwarded-For and -Proto. With
+    // FORWARDED_TRUSTED_NETWORKS they count only from a peer in those ranges, and every hop in
+    // them is walked past to the client. Without it they count from any peer, one hop deep.
     o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
     o.KnownIPNetworks.Clear();
     o.KnownProxies.Clear();
+    foreach (var network in s.ForwardedTrustedNetworks) o.KnownIPNetworks.Add(network);
+    if (s.ForwardedTrustedNetworks.Count > 0) o.ForwardLimit = null;
 });
 if (command == "worker")
 {
@@ -100,6 +104,7 @@ if (command == Baseline)
 app.UseForwardedHeaders();
 app.UseRequestIdAndTiming(settings);
 app.UseProblems();
+app.UseRequestBodyLimit();
 app.UseSameOriginWrites(settings);
 app.UseAuthentication();
 app.UseCallers();

@@ -76,6 +76,8 @@ public static class Problems
     /// <summary>The one 404: a record that does not exist and one the caller may not see read alike.</summary>
     public static ProblemException NotFound(string detail = "Not found.") => Of("not_found", detail);
 
+    public static ProblemException TooLarge() => new(413, "payload_too_large", "The request body is larger than this API reads.");
+
     public static ProblemException Invalid(string field, string code, string detail) =>
         new(422, "validation_error", detail) { Errors = [new FieldError(field, code, detail)] };
 
@@ -105,7 +107,8 @@ public static class Problems
     public static ProblemException From(Exception? error) => error switch
     {
         ProblemException p => p,
-        BadHttpRequestException bad => new ProblemException(bad.StatusCode == 413 ? 413 : 400, "bad_request", "The request could not be read."),
+        BadHttpRequestException { StatusCode: 413 } => TooLarge(),
+        BadHttpRequestException => new ProblemException(400, "bad_request", "The request could not be read."),
         JsonException when error.StackTrace?.Contains(nameof(HttpRequestJsonExtensions), StringComparison.Ordinal) == true => BadBody(),
         _ => new ProblemException(500, "internal_error", "Something went wrong on our side. The request id identifies it."),
     };
@@ -145,13 +148,15 @@ public static class Problems
             if (http.Response.HasStarted || http.Response.ContentLength > 0) return;
             var code = http.Response.StatusCode switch
             {
+                // The framework answers a body cut off at the limit with the bare status.
+                413 => "payload_too_large",
                 401 => "unauthenticated",
                 403 => "forbidden",
                 404 => "not_found",
                 405 => "method_not_allowed",
                 _ => "bad_request",
             };
-            await Write(http, new ProblemException(http.Response.StatusCode, code,
+            await Write(http, code == "payload_too_large" ? TooLarge() : new ProblemException(http.Response.StatusCode, code,
                 code == "unauthenticated" ? "Sign in to continue." : "The request was refused."));
         });
     }

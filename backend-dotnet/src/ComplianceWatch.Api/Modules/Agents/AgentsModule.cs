@@ -295,14 +295,17 @@ public sealed class AgentsModule : IModule
             .WithSummary("Let an agent call with its service account")
             .WithDescription("Binds a Google service account email or an Entra app id to one agent definition with scopes; its tokens then call as that agent. No secret is created or stored. " +
                              "A review agent holds `proposals:review` and no filing scope; every other agent the reverse. " +
-                             $"Errors: `unknown_key` (422) for an unknown agent or scope; `scopes_required` (422); `agent_inactive` (422) for a retired or switched-off definition; `scope_not_for_kind` (422); " +
+                             "`agents.manage` is enough only for an agent the organisation runs itself; an agent of the library team also needs `agent_definitions.manage`. " +
+                             $"Errors: `permission_denied` (403) naming `agent_definitions.manage` for a library team agent; `unknown_key` (422) for an unknown agent or scope; `scopes_required` (422); `agent_inactive` (422) for a retired or switched-off definition; `scope_not_for_kind` (422); " +
                              $"`name_required` (422); `duplicate_key` (409) for an identity already registered; `validation_error` (422); {StepUpErrors}; {PersonErrors}.");
 
         g.MapPost("/agent-principals/{principalId:guid}/revoke", (Guid principalId, PrincipalsLogic logic, CancellationToken ct) => logic.RevokeForAgent(principalId, ct))
             .RequirePermission(Permissions.AgentsManage)
+            .RequireStepUp()
             .WithName("revokeAgentPrincipal")
             .WithSummary("Stop an agent's identity, for good")
-            .WithDescription($"Its tokens are refused from the next call. Revoking twice is a safe retry. Errors: `not_found` (404); {PersonErrors}.");
+            .WithDescription("Its tokens are refused from the next call. Revoking twice is a safe retry. An agent of the library team also needs `agent_definitions.manage`. " +
+                             $"Errors: `not_found` (404); `permission_denied` (403) naming `agent_definitions.manage` for a library team agent; {StepUpErrors}; {PersonErrors}.");
     }
 
     // ------------------------------------------------------------------ agent access

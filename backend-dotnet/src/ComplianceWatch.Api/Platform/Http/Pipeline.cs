@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using ComplianceWatch.Data;
+using Microsoft.AspNetCore.Http.Features;
 
 namespace ComplianceWatch.Platform.Http;
 
@@ -35,6 +36,26 @@ public static partial class Pipeline
             // Every log line written while the request runs names it.
             using (log.BeginScope(new Dictionary<string, object?> { ["requestId"] = http.TraceIdentifier }))
                 await next(http);
+        });
+    }
+
+    /// <summary>
+    /// No route that takes JSON reads more than REQUEST_BODY_MAX_BYTES, checked before the
+    /// caller is known: a body is bound before its route's gate runs. A larger one answers 413
+    /// `payload_too_large`. A form carries a file and keeps the limit of its own route.
+    /// </summary>
+    public static void UseRequestBodyLimit(this WebApplication app)
+    {
+        app.Use(async (http, next) =>
+        {
+            if (!http.Request.HasFormContentType)
+            {
+                var max = http.RequestServices.GetRequiredService<Settings>().RequestBodyMaxBytes;
+                if (http.Request.ContentLength > max) throw Problems.TooLarge();
+                // A body sent without a length is cut off by the server at the same size.
+                if (http.Features.Get<IHttpMaxRequestBodySizeFeature>() is { IsReadOnly: false } limit) limit.MaxRequestBodySize = max;
+            }
+            await next(http);
         });
     }
 

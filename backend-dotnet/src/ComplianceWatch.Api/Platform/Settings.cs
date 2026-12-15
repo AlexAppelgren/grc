@@ -56,8 +56,22 @@ public sealed record Settings
 
     /// <summary>The audience a Google ID token from an agent must carry (machine sign-in, ADR 0074).</summary>
     public string MachineAudience { get; init; } = "";
-    /// <summary>The Entra application ID URI that integration tokens name as audience.</summary>
+    /// <summary>
+    /// The Entra Application ID URI of the API, `api://client-id` by default. A v2.0 access token
+    /// names the API's client id as audience, so for any other form of URI give the client id here.
+    /// </summary>
     public string EntraApiAudience { get; init; } = "";
+
+    /// <summary>
+    /// The address ranges of the proxies in front of the API, as CIDRs. Set, X-Forwarded-For
+    /// and X-Forwarded-Proto count only when the direct peer is inside them, and the client
+    /// address is the first one from the right that is not. Empty, they count from any peer:
+    /// on Cloud Run the only peer a container has is Google's front end, whose address Google
+    /// does not document.
+    /// </summary>
+    public IReadOnlyList<System.Net.IPNetwork> ForwardedTrustedNetworks { get; init; } = [];
+    /// <summary>The largest request body a route that takes JSON reads. A file upload has its own limit.</summary>
+    public int RequestBodyMaxBytes { get; init; } = 2 * 1024 * 1024;
 
     public int ApiBudgetMs { get; init; } = 250;
     public int PageSizeDefault { get; init; } = 20;
@@ -130,6 +144,9 @@ public sealed record Settings
             SessionAbsoluteHours = Int("SESSION_ABSOLUTE_HOURS", 10, 1, 24),
             MachineAudience = Str("MACHINE_AUDIENCE"),
             EntraApiAudience = Str("ENTRA_API_AUDIENCE"),
+            ForwardedTrustedNetworks = Str("FORWARDED_TRUSTED_NETWORKS")
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(System.Net.IPNetwork.Parse).ToList(),
+            RequestBodyMaxBytes = Int("REQUEST_BODY_MAX_BYTES", 2 * 1024 * 1024, 64 * 1024, 30_000_000),
             ApiBudgetMs = Int("API_BUDGET_MS", 250, 50, 5000),
             PageSizeDefault = Int("PAGE_SIZE_DEFAULT", 20, 1, 100),
             PageSizeMax = Int("PAGE_SIZE_MAX", 100, 1, 500),

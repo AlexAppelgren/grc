@@ -57,16 +57,6 @@ ID-S21 # no .NET test carries it yet
 ID-S26 # CAS_S2 asserts the 403 with requiredPermission; no test carries this ID
 ID-S31 # no .NET test carries it yet
 ID-S38 # no .NET test carries it yet
-ID-S42 # new in the SEB edition; its xUnit test is being written under this ID
-ID-S43 # new in the SEB edition; its xUnit test is being written under this ID
-ID-S44 # new in the SEB edition; its xUnit test is being written under this ID
-ID-S45 # new in the SEB edition; its xUnit test is being written under this ID
-ID-S46 # new in the SEB edition; its xUnit test is being written under this ID
-ID-S47 # new in the SEB edition; its xUnit test is being written under this ID
-ID-S48 # new in the SEB edition; its xUnit test is being written under this ID
-ID-S49 # new in the SEB edition; its xUnit test is being written under this ID
-ID-S50 # new in the SEB edition; its xUnit test is being written under this ID
-ID-S51 # new in the SEB edition; its xUnit test is being written under this ID
 INT-S1 # not built in the .NET backend yet
 INT-S2 # not built in the .NET backend yet
 INT-S3 # not built in the .NET backend yet
