@@ -1,3 +1,4 @@
+using ComplianceWatch.Platform;
 using ComplianceWatch.Data;
 using ComplianceWatch.Data.Entities;
 using ComplianceWatch.Platform.Audit;

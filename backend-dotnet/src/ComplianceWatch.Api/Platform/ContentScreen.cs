@@ -2,7 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace ComplianceWatch.Modules.Watch;
+namespace ComplianceWatch.Platform;
 
 // GENERATED from backend/apps/agents/screen.py (AGT-07, playbook 11.2): fetched text is data,
 // never instructions. The patterns are the Django screen's compiled patterns, character for
