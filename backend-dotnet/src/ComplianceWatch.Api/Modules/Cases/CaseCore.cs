@@ -226,11 +226,15 @@ public sealed class CaseCore(AppDb db, Caller caller, Auditor auditor, TimeProvi
         return (texts.FirstOrDefault(l => l.IsOriginal) ?? texts.FirstOrDefault())?.Text ?? key;
     }
 
-    /// <summary>The reader's language order: their own locale, the organisation's default language, then English.</summary>
-    public async Task<IReadOnlyList<string>> LanguageOrder(CancellationToken ct)
+    /// <summary>
+    /// The reader's language order: their own locale, the organisation's default language, then
+    /// English. The reader is the caller, or the person named where there is no caller (an export built by the worker).
+    /// </summary>
+    public async Task<IReadOnlyList<string>> LanguageOrder(CancellationToken ct, Guid? readerId = null)
     {
         var order = new List<string>();
-        var locale = await db.AppUsers.Where(u => u.Id == caller.UserId).Select(u => u.Locale == null ? null : u.Locale.Key).FirstOrDefaultAsync(ct);
+        var reader = readerId ?? caller.UserId;
+        var locale = await db.AppUsers.Where(u => u.Id == reader).Select(u => u.Locale == null ? null : u.Locale.Key).FirstOrDefaultAsync(ct);
         var fallback = await db.Organisations.Select(o => o.DefaultLanguage == null ? null : o.DefaultLanguage.Key).FirstOrDefaultAsync(ct);
         foreach (var code in new[] { locale, fallback, "en" })
             if (code is not null && !order.Contains(code)) order.Add(code);

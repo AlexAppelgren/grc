@@ -82,6 +82,66 @@ public sealed class ReportsTests(TestApp app)
         Assert.Equal("export_expired", (await expired.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("code").GetString());
     }
 
+    /// <summary>Asks for an export on the extended host and delivers its event to the runner, as the worker does.</summary>
+    private async Task<(HttpClient Client, Guid Id)> Built(string kind, string format)
+    {
+        var officer = await app.Person("compliance_officer");
+        await officer.StepUp();
+        var host = ExtendedHost.For(app);
+        var client = host.CreateClient();
+        foreach (var header in officer.Client.DefaultRequestHeaders) client.DefaultRequestHeaders.Add(header.Key, header.Value);
+        var accepted = await client.PostAsJsonAsync("/api/v1/exports", new { kind, format }, Ct);
+        Assert.Equal(HttpStatusCode.Accepted, accepted.StatusCode);
+        var id = (await accepted.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("id").GetGuid();
+        using var scope = host.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+        var evt = await db.OutboxEvents.SingleAsync(o => o.Topic == "export.requested" && o.AuditEvent.SubjectId == id, Ct);
+        await scope.ServiceProvider.GetServices<IOutboxHandler>().OfType<ExportRunner>().Single().Handle(evt, Ct);
+        return (client, id);
+    }
+
+    [Fact]
+    public async Task REP_S2_a_build_that_breaks_fails_the_job_with_a_reason_and_never_leaves_it_queued()
+    {
+        // The builder's query fails, which aborts the transaction it ran in; the failure is written all the same.
+        var (client, id) = await Built("configuration", "json");
+        var job = await client.GetFromJsonAsync<JsonElement>($"/api/v1/exports/{id}", Ct);
+        Assert.Equal("failed", job.GetProperty("status").GetString());
+        Assert.Equal(ExportRunner.Unbuilt, job.GetProperty("error").GetString());
+        Assert.NotEqual(JsonValueKind.Null, job.GetProperty("completedAt").ValueKind);
+        Assert.True(await app.Db(db => db.AuditEvents.AnyAsync(a => a.SubjectId == id && a.Action == "export.failed" && a.ActorType == "system", Ct)));
+        var download = await client.GetAsync($"/api/v1/exports/{id}/download", Ct);
+        Assert.Equal("export_not_ready", (await download.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task REP_S2_an_expired_export_loses_its_file_once_and_keeps_its_row()
+    {
+        var (client, id) = await Built("inventory", "json");
+        var storage = app.Services.GetRequiredService<Platform.Adapters.IObjectStorage>();
+        var key = await app.Db(db => db.ExportJobs.Where(j => j.Id == id).Select(j => j.StorageKey).SingleAsync(Ct));
+        async Task Sweep()
+        {
+            using var scope = app.Services.CreateScope();
+            await scope.ServiceProvider.GetServices<IScheduledJob>().OfType<ExpiredExports>().Single().Run(Ct);
+        }
+
+        await Sweep();
+        await (await storage.Get(key!, Ct)).DisposeAsync(); // not expired: the file stays
+
+        await app.Db(db => db.ExportJobs.Where(j => j.Id == id).ExecuteUpdateAsync(u => u.SetProperty(j => j.ExpiresAt, DateTime.UtcNow.AddMinutes(-1)), Ct));
+        await Sweep();
+        await Sweep();
+        await Assert.ThrowsAsync<FileNotFoundException>(() => storage.Get(key!, Ct));
+        var deleted = await app.Db(db => db.AuditEvents.SingleAsync(a => a.SubjectId == id && a.Action == ExpiredExports.Deleted, Ct));
+        Assert.Equal("system", deleted.ActorType);
+        var job = await client.GetFromJsonAsync<JsonElement>($"/api/v1/exports/{id}", Ct);
+        Assert.Equal("succeeded", job.GetProperty("status").GetString());
+        Assert.NotEqual(JsonValueKind.Null, job.GetProperty("contentHash").ValueKind);
+        var expired = await client.GetAsync($"/api/v1/exports/{id}/download", Ct);
+        Assert.Equal("export_expired", (await expired.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("code").GetString());
+    }
+
     [Fact]
     public async Task The_mail_outbox_is_not_found_outside_end_to_end_test_mode()
     {

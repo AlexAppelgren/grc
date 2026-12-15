@@ -25,6 +25,7 @@ public sealed class CasesModule : IModule
         services.AddScoped<CaseEvidence>();
         services.AddScoped<CaseJudgement>();
         services.AddScoped<CaseFile>();
+        services.AddScoped<Reports.IExporter, CaseFileExporter>();
         services.AddScoped<IOutboxHandler, CaseCreation>();
         services.AddScoped<IOutboxHandler, FootprintMatching>();
         services.AddScoped<IOutboxHandler, SoWhatDraftApplied>();

@@ -195,12 +195,15 @@ public sealed class CaseFile(AppDb db, CaseCore core)
         ["signoff"] = "signoff_stage", ["closed"] = "closed_stage", ["dismissed"] = "dismissed_stage",
     };
 
-    /// <summary>The case for this change as its file. A change with no case answers 404 before anything else is read.</summary>
-    public async Task<string> Write(Guid changeId, CancellationToken ct)
+    /// <summary>
+    /// The case for this change as its file, in the caller's language or the named reader's. A
+    /// change with no case answers 404 before anything else is read.
+    /// </summary>
+    public async Task<string> Write(Guid changeId, CancellationToken ct, Guid? readerId = null)
     {
         var c = await db.ChangeCases.Include(x => x.Change).FirstOrDefaultAsync(x => x.ChangeId == changeId, ct)
                 ?? throw Problems.NotFound();
-        var order = await core.LanguageOrder(ct);
+        var order = await core.LanguageOrder(ct, readerId);
         var texts = order.Where(Texts.ContainsKey).Select(code => Texts[code]).FirstOrDefault() ?? Texts["en"];
         var (zone, _) = await core.OrgClock(ct);
         var names = await core.Names([c.OwnerId, c.TriagedById, c.SoWhatConfirmedById, c.DismissedById, c.SignoffRequestedById, c.SignedOffById], ct);

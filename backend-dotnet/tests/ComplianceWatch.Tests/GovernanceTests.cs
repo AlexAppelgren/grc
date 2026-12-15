@@ -240,6 +240,7 @@ internal static class ExtendedHost
                     o.ForwardDefaultSelector = http => http.Request.Headers.ContainsKey(MachineSignIn.Header) ? MachineSignIn.Name : real(http);
                 });
                 services.AddScoped<IExporter, InventoryExporter>();
+                services.AddScoped<IExporter, BrokenExporter>();
             }));
     }
 
@@ -293,4 +294,18 @@ public sealed class InventoryExporter(AppDb db) : IExporter
 
     public async Task<byte[]> Build(ExportJob job, CancellationToken ct) =>
         System.Text.Encoding.UTF8.GetBytes($"{{\"roles\": {await db.TenantRoles.CountAsync(ct)}}}");
+}
+
+/// <summary>A builder whose query fails in the database, as a bug or an outage would: the job must end failed.</summary>
+public sealed class BrokenExporter(AppDb db) : IExporter
+{
+    public string Kind => "configuration";
+    public IReadOnlySet<string> Formats { get; } = new HashSet<string> { "json" };
+    public Task Check(Caller caller, Guid? subjectId, CancellationToken ct) => Task.CompletedTask;
+
+    public async Task<byte[]> Build(ExportJob job, CancellationToken ct)
+    {
+        await db.Database.ExecuteSqlRawAsync("SELECT 1 / 0", ct);
+        return [];
+    }
 }
