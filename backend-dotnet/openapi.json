@@ -4040,44 +4040,12 @@
         ],
         "type": "object"
       },
-      "MeOrganisation": {
-        "description": "The organisation: SEB.",
-        "properties": {
-          "id": {
-            "description": "The organisation's id.",
-            "format": "uuid",
-            "type": "string"
-          },
-          "name": {
-            "description": "Its name.",
-            "type": "string"
-          },
-          "timezone": {
-            "description": "Its IANA timezone, for example Europe/Stockholm, which decides what today is.",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "timezone"
-        ],
-        "type": "object"
-      },
-      "MeOut": {
+      "Me": {
         "description": "The signed-in person, the organisation, their roles and the permissions those roles grant.",
         "properties": {
           "counts": {
-            "additionalProperties": {
-              "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
-            },
-            "description": "Counts for Today's decide-now panel, keyed by what they count, for example tenantReachRequests.",
-            "type": "object"
+            "$ref": "#/components/schemas/MeCounts",
+            "description": "Counts for Today's decide-now panel."
           },
           "headOf": {
             "description": "The active departments (business areas, business units and functions) the person heads, by name.",
@@ -4152,6 +4120,118 @@
           "lastVisitAt",
           "notificationPrefs",
           "headOf"
+        ],
+        "type": "object"
+      },
+      "MeCounts": {
+        "description": "What waits for the person on Today's decide-now panel, each count 0 or more and 0 for what their permissions do not reach.",
+        "properties": {
+          "assignedToMe": {
+            "description": "Open cases the person owns.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "proposals": {
+            "description": "Open library proposals the organisation made, for holders of proposals.create.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "riskAcceptances": {
+            "description": "Risk acceptances waiting for an approval the person may give, for holders of risk.accept.approve.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "signoffs": {
+            "description": "Cases waiting for a sign-off the person may give (never their own request), for holders of cases.signoff.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "supportAccessRequests": {
+            "description": "Always 0: the SEB edition has no support access.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "tenantReachRequests": {
+            "description": "Requests for tenant reach the person may decide (never their own), for holders of security.manage.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "triage": {
+            "description": "New changes waiting for triage, for holders of cases.triage.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "unreadNotifications": {
+            "description": "The person's unread notifications.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "triage",
+          "proposals",
+          "assignedToMe",
+          "unreadNotifications",
+          "signoffs",
+          "riskAcceptances",
+          "supportAccessRequests",
+          "tenantReachRequests"
+        ],
+        "type": "object"
+      },
+      "MeOrganisation": {
+        "description": "The organisation: SEB.",
+        "properties": {
+          "id": {
+            "description": "The organisation's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its name.",
+            "type": "string"
+          },
+          "timezone": {
+            "description": "Its IANA timezone, for example Europe/Stockholm, which decides what today is.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "timezone"
         ],
         "type": "object"
       },
@@ -6117,6 +6197,339 @@
         ],
         "type": "object"
       },
+      "RegisterApplyBody": {
+        "description": "The companies of a lookup to add to the organisation.",
+        "properties": {
+          "leis": {
+            "description": "Their LEIs, 1 to 100, each at most 20 characters.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "leis"
+        ],
+        "type": "object"
+      },
+      "RegisterApplyOut": {
+        "description": "What applying a lookup did.",
+        "properties": {
+          "created": {
+            "description": "How many legal entities were added.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "linked": {
+            "description": "How many companies the organisation already had and were linked.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "orgUnits": {
+            "description": "The chosen companies' units, in the lookup's order.",
+            "items": {
+              "$ref": "#/components/schemas/TenantOrgUnit"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "created",
+          "linked",
+          "orgUnits"
+        ],
+        "type": "object"
+      },
+      "RegisterFacts": {
+        "description": "What a supervisor's public register holds on one company, as the organisation keeps it.",
+        "properties": {
+          "branches": {
+            "description": "Its branches abroad.",
+            "items": {
+              "$ref": "#/components/schemas/RegisterFactsBranch"
+            },
+            "type": "array"
+          },
+          "branchesRead": {
+            "default": true,
+            "description": "False when the branch pages could not be read, so the branches are what was read before.",
+            "type": "boolean"
+          },
+          "lei": {
+            "description": "Its LEI as the register writes it, or empty.",
+            "type": "string"
+          },
+          "licences": {
+            "description": "Its licences, each line as the register words it.",
+            "items": {
+              "$ref": "#/components/schemas/RegisterFactsLicence"
+            },
+            "type": "array"
+          },
+          "listed": {
+            "description": "False once the register no longer lists the company: it then holds no licence.",
+            "type": "boolean"
+          },
+          "mainBusiness": {
+            "description": "Its main business, in the register's own wording.",
+            "type": "string"
+          },
+          "name": {
+            "description": "The company's name in the register.",
+            "type": "string"
+          },
+          "otherBusinesses": {
+            "description": "Its other businesses, one name each, in the register's order.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "registrationNumber": {
+            "description": "Its registration number as the register writes it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "registrationNumber",
+          "lei",
+          "mainBusiness",
+          "otherBusinesses",
+          "licences",
+          "branches",
+          "listed"
+        ],
+        "type": "object"
+      },
+      "RegisterFactsBranch": {
+        "description": "A branch abroad in a public register.",
+        "properties": {
+          "countryName": {
+            "description": "Its country as the register writes it, such as Danmark.",
+            "type": "string"
+          },
+          "jurisdiction": {
+            "description": "The key of the country jurisdiction it names, or null when none matches.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "description": "The branch's name.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "countryName",
+          "jurisdiction"
+        ],
+        "type": "object"
+      },
+      "RegisterFactsLicence": {
+        "description": "One licence line of a public register.",
+        "properties": {
+          "grantedOn": {
+            "description": "When it was granted, or null.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "text": {
+            "description": "The line as the register words it, legal basis included.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "grantedOn"
+        ],
+        "type": "object"
+      },
+      "RegisterLookupBody": {
+        "description": "A lookup to start in the public registers.",
+        "properties": {
+          "query": {
+            "description": "An organisation number, such as 556000-0001, or a 20-character LEI; at most 40 characters.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "RegisterLookupEntity": {
+        "description": "A company a lookup found, with what the organisation already says about it, computed when read.",
+        "properties": {
+          "authority": {
+            "description": "The key of the authority whose register was read for it, or null when no register read covers its country.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "country": {
+            "description": "Its two-letter country, or empty.",
+            "type": "string"
+          },
+          "entityType": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VocabRef",
+                "description": "The legal_entity term its main business gives it, or null."
+              }
+            ]
+          },
+          "existingOrgUnitId": {
+            "description": "The organisation's legal entity that is this company, or null.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "facts": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RegisterFacts",
+                "description": "The register's facts, or null."
+              }
+            ]
+          },
+          "lei": {
+            "description": "Its LEI.",
+            "type": "string"
+          },
+          "leiStatus": {
+            "description": "GLEIF's status of the LEI, such as ISSUED or LAPSED.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its name in GLEIF.",
+            "type": "string"
+          },
+          "parentLei": {
+            "description": "The LEI of the company it was found under, or null for the one the lookup started from.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "preselected": {
+            "description": "Whether the screen should tick it: true when the register has facts on it.",
+            "type": "boolean"
+          },
+          "registrationNumber": {
+            "description": "Its registration number in GLEIF.",
+            "type": "string"
+          },
+          "sourceUrl": {
+            "description": "Where the facts were read, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unmapped": {
+            "description": "The register lines that map to no scope term.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "lei",
+          "name",
+          "registrationNumber",
+          "country",
+          "parentLei",
+          "leiStatus",
+          "authority",
+          "facts",
+          "sourceUrl",
+          "existingOrgUnitId",
+          "preselected",
+          "unmapped",
+          "entityType"
+        ],
+        "type": "object"
+      },
+      "RegisterLookupOut": {
+        "description": "A lookup in the public registers and, once it succeeded, the companies it found, parents first.",
+        "properties": {
+          "completedAt": {
+            "description": "When it finished, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdAt": {
+            "description": "When it was started.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "entities": {
+            "description": "The companies found, parents first; empty until it succeeded.",
+            "items": {
+              "$ref": "#/components/schemas/RegisterLookupEntity"
+            },
+            "type": "array"
+          },
+          "error": {
+            "description": "Why it failed: lookup_not_found, lookup_ambiguous or register_unavailable; null otherwise.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "id": {
+            "description": "The lookup's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "query": {
+            "description": "The number or LEI looked up.",
+            "type": "string"
+          },
+          "status": {
+            "description": "queued, running, succeeded or failed.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "query",
+          "status",
+          "error",
+          "createdAt",
+          "completedAt",
+          "entities"
+        ],
+        "type": "object"
+      },
       "RelatedObligation": {
         "description": "A duty filed beside this one.",
         "properties": {
@@ -7056,6 +7469,333 @@
         ],
         "type": "object"
       },
+      "TenantLicence": {
+        "description": "A licence an authority granted, or a certificate, held by one legal entity.",
+        "properties": {
+          "grantedOn": {
+            "description": "When it was granted, or null.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "id": {
+            "description": "The row's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "issuedOn": {
+            "description": "When a certificate was issued, or null.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "issuer": {
+            "description": "A certificate's issuer, or empty.",
+            "type": "string"
+          },
+          "licenceType": {
+            "$ref": "#/components/schemas/VocabRef",
+            "description": "Its type, a term obligations are scoped with."
+          },
+          "nextAuditOn": {
+            "description": "The next audit, or null.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "number": {
+            "description": "A certificate's number, or empty.",
+            "type": "string"
+          },
+          "orgUnitId": {
+            "description": "The legal entity holding it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "owner": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "Who owns it, or null."
+              }
+            ]
+          },
+          "reference": {
+            "description": "The authority's reference, or empty.",
+            "type": "string"
+          },
+          "scopeNote": {
+            "description": "A note on its scope.",
+            "type": "string"
+          },
+          "scopeStatement": {
+            "description": "A certificate's scope statement, or empty.",
+            "type": "string"
+          },
+          "serviceTerms": {
+            "description": "The services it covers, terms obligations are scoped with.",
+            "items": {
+              "$ref": "#/components/schemas/VocabRef"
+            },
+            "type": "array"
+          },
+          "validUntil": {
+            "description": "When it stops being valid, or null.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "version": {
+            "description": "The version; send it in If-Match to change the row.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "withdrawnOn": {
+            "description": "When it was withdrawn, or null while it stands.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "orgUnitId",
+          "licenceType",
+          "reference",
+          "grantedOn",
+          "withdrawnOn",
+          "scopeNote",
+          "issuer",
+          "number",
+          "scopeStatement",
+          "issuedOn",
+          "validUntil",
+          "nextAuditOn",
+          "owner",
+          "serviceTerms",
+          "version"
+        ],
+        "type": "object"
+      },
+      "TenantLicenceBody": {
+        "description": "A licence or certificate to record on a legal entity.",
+        "properties": {
+          "grantedOn": {
+            "description": "When it was granted.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "issuedOn": {
+            "description": "When a certificate was issued.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "issuer": {
+            "default": "",
+            "description": "A certificate's issuer, at most 200 characters.",
+            "type": "string"
+          },
+          "licenceType": {
+            "description": "Its type: the key of a term obligations are scoped with, at most 80 characters.",
+            "type": "string"
+          },
+          "nextAuditOn": {
+            "description": "The next audit.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "number": {
+            "default": "",
+            "description": "A certificate's number, at most 100 characters.",
+            "type": "string"
+          },
+          "ownerUserId": {
+            "description": "The owner, an active member.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reference": {
+            "default": "",
+            "description": "The authority's reference, at most 200 characters.",
+            "type": "string"
+          },
+          "scopeNote": {
+            "default": "",
+            "description": "A note on its scope, at most 4000 characters; named in the audit row, never copied.",
+            "type": "string"
+          },
+          "scopeStatement": {
+            "default": "",
+            "description": "A certificate's scope statement, at most 4000 characters; named in the audit row, never copied.",
+            "type": "string"
+          },
+          "serviceTerms": {
+            "description": "The services it covers: at most 50 keys of terms obligations are scoped with.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "validUntil": {
+            "description": "When it stops being valid; not before it was issued.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "withdrawnOn": {
+            "description": "When it was withdrawn; not before it was granted.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "licenceType"
+        ],
+        "type": "object"
+      },
+      "TenantLicencePatch": {
+        "description": "A change to a licence or certificate. A field left out or null keeps its value; withdrawnOn withdraws it.",
+        "properties": {
+          "grantedOn": {
+            "description": "A new grant date.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "issuedOn": {
+            "description": "A new issue date.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "issuer": {
+            "description": "A new issuer, at most 200 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "licenceType": {
+            "description": "A new type key.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nextAuditOn": {
+            "description": "A new next audit.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "number": {
+            "description": "A new number, at most 100 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ownerUserId": {
+            "description": "A new owner, an active member.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reference": {
+            "description": "A new reference, at most 200 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "scopeNote": {
+            "description": "A new scope note, at most 4000 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "scopeStatement": {
+            "description": "A new scope statement, at most 4000 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "serviceTerms": {
+            "description": "The whole set of services, at most 50 term keys.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "validUntil": {
+            "description": "A new end of validity.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "withdrawnOn": {
+            "description": "The withdrawal date.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "TenantMemberOpenWork": {
         "description": "What a member still holds, before they are removed.",
         "properties": {
@@ -7121,6 +7861,354 @@
         "required": [
           "kind",
           "count"
+        ],
+        "type": "object"
+      },
+      "TenantOrgUnit": {
+        "description": "A unit of the organisation: the group, a legal entity, or a business area, business unit or function.",
+        "properties": {
+          "active": {
+            "description": "False once deactivated; a unit is never deleted.",
+            "type": "boolean"
+          },
+          "countryCode": {
+            "description": "A legal entity's two-letter ISO 3166 country, else empty.",
+            "type": "string"
+          },
+          "entityTerm": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VocabRef",
+                "description": "The legal_entity term a legal entity is scoped with, or null."
+              }
+            ]
+          },
+          "head": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "Who heads the unit, or null."
+              }
+            ]
+          },
+          "id": {
+            "description": "The unit's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "description": "What the unit is, fixed once it exists: group, legal_entity, business_area, business_unit or function.",
+            "type": "string"
+          },
+          "lei": {
+            "description": "A legal entity's legal entity identifier, else empty.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its name.",
+            "type": "string"
+          },
+          "orgNumber": {
+            "description": "A legal entity's registration number, else empty.",
+            "type": "string"
+          },
+          "parentId": {
+            "description": "The unit it sits under, or null at the top of the tree.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "version": {
+            "description": "The version; send it in If-Match to change the unit.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "parentId",
+          "orgNumber",
+          "lei",
+          "countryCode",
+          "entityTerm",
+          "head",
+          "active",
+          "version"
+        ],
+        "type": "object"
+      },
+      "TenantOrgUnitBody": {
+        "description": "A new unit of the organisation.",
+        "properties": {
+          "countryCode": {
+            "default": "",
+            "description": "A legal entity's two-letter ISO 3166 country, such as SE.",
+            "type": "string"
+          },
+          "entityTerm": {
+            "description": "The key of a legal_entity term, at most 80 characters; only a legal entity carries one.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "headUserId": {
+            "description": "The active member who heads the unit.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "kind": {
+            "description": "What the unit is, fixed once it exists: group, legal_entity, business_area, business_unit or function.",
+            "type": "string"
+          },
+          "lei": {
+            "default": "",
+            "description": "A legal entity's LEI: 20 letters and digits ending in two digits.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its name, one line of at most 200 visible characters.",
+            "type": "string"
+          },
+          "orgNumber": {
+            "default": "",
+            "description": "A legal entity's registration number, at most 40 characters.",
+            "type": "string"
+          },
+          "parentId": {
+            "description": "The unit it sits under; null puts it at the top of the tree.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "name"
+        ],
+        "type": "object"
+      },
+      "TenantOrgUnitPage": {
+        "description": "One page of the organisation's units, by name.",
+        "properties": {
+          "items": {
+            "description": "The rows, at most limit of them.",
+            "items": {
+              "$ref": "#/components/schemas/TenantOrgUnitRow"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many units there are in all.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
+      "TenantOrgUnitPatch": {
+        "description": "A change to a unit. A field left out or null keeps its value; the kind never changes.",
+        "properties": {
+          "active": {
+            "description": "False deactivates the unit; nothing is deleted.",
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "countryCode": {
+            "description": "A new two-letter country.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "entityTerm": {
+            "description": "A new legal_entity term key.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "headUserId": {
+            "description": "A new head, an active member.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lei": {
+            "description": "A new LEI.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "description": "A new name, one line of at most 200 visible characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "orgNumber": {
+            "description": "A new registration number, at most 40 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "parentId": {
+            "description": "A new parent unit; not the unit itself or one under it.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "TenantOrgUnitRow": {
+        "description": "A unit of the organisation with a legal entity's licences, register facts and scope exclusions.",
+        "properties": {
+          "active": {
+            "description": "False once deactivated.",
+            "type": "boolean"
+          },
+          "countryCode": {
+            "description": "A legal entity's two-letter ISO 3166 country, else empty.",
+            "type": "string"
+          },
+          "entityTerm": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VocabRef",
+                "description": "The legal_entity term a legal entity is scoped with, or null."
+              }
+            ]
+          },
+          "head": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "Who heads the unit, or null."
+              }
+            ]
+          },
+          "id": {
+            "description": "The unit's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "description": "What the unit is: group, legal_entity, business_area, business_unit or function.",
+            "type": "string"
+          },
+          "lei": {
+            "description": "A legal entity's legal entity identifier, else empty.",
+            "type": "string"
+          },
+          "licences": {
+            "description": "A legal entity's licences and certificates, withdrawn ones included, by grant date; empty for other units.",
+            "items": {
+              "$ref": "#/components/schemas/TenantLicence"
+            },
+            "type": "array"
+          },
+          "name": {
+            "description": "Its name.",
+            "type": "string"
+          },
+          "orgNumber": {
+            "description": "A legal entity's registration number, else empty.",
+            "type": "string"
+          },
+          "parentId": {
+            "description": "The unit it sits under, or null at the top of the tree.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "registerEntry": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TenantRegisterEntry",
+                "description": "A legal entity's facts from a public register with what each line brings into scope, or null."
+              }
+            ]
+          },
+          "scopeExclusions": {
+            "description": "The scope terms an approved request took out of this legal entity's own scope.",
+            "items": {
+              "$ref": "#/components/schemas/VocabRef"
+            },
+            "type": "array"
+          },
+          "version": {
+            "description": "The version; send it in If-Match to change the unit.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "parentId",
+          "orgNumber",
+          "lei",
+          "countryCode",
+          "entityTerm",
+          "head",
+          "active",
+          "version",
+          "licences",
+          "registerEntry",
+          "scopeExclusions"
         ],
         "type": "object"
       },
@@ -7235,6 +8323,227 @@
         },
         "type": "object"
       },
+      "TenantProductBody": {
+        "description": "A new product.",
+        "properties": {
+          "description": {
+            "default": "",
+            "description": "What it is, at most 4000 characters; named in the audit row, never copied.",
+            "type": "string"
+          },
+          "launchDate": {
+            "description": "When it launched or will.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "description": "Its name, one line of at most 200 visible characters, unique in the organisation.",
+            "type": "string"
+          },
+          "orgUnitId": {
+            "description": "The unit that offers it.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ownerUserId": {
+            "description": "The owner, an active member.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "default": "live",
+            "description": "planned, live or retired; live by default.",
+            "type": "string"
+          },
+          "terms": {
+            "description": "Its scope: at most 50 keys of terms obligations are scoped with.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "TenantProductOut": {
+        "description": "A product the organisation offers, with its scope.",
+        "properties": {
+          "description": {
+            "description": "What it is.",
+            "type": "string"
+          },
+          "id": {
+            "description": "The product's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "launchDate": {
+            "description": "When it launched or will, or null.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "description": "Its name, unique in the organisation.",
+            "type": "string"
+          },
+          "orgUnitId": {
+            "description": "The unit that offers it, or null.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "owner": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "Who owns it, or null."
+              }
+            ]
+          },
+          "status": {
+            "description": "planned, live or retired; a retired product scopes nothing.",
+            "type": "string"
+          },
+          "terms": {
+            "description": "Its scope, terms obligations are scoped with.",
+            "items": {
+              "$ref": "#/components/schemas/VocabRef"
+            },
+            "type": "array"
+          },
+          "version": {
+            "description": "The version; send it in If-Match to change the product.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "status",
+          "launchDate",
+          "orgUnitId",
+          "owner",
+          "terms",
+          "version"
+        ],
+        "type": "object"
+      },
+      "TenantProductPage": {
+        "description": "One page of the organisation's products, by name.",
+        "properties": {
+          "items": {
+            "description": "The rows, at most limit of them.",
+            "items": {
+              "$ref": "#/components/schemas/TenantProductOut"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many products there are in all.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
+      "TenantProductPatch": {
+        "description": "A change to a product. A field left out or null keeps its value; status retired retires it.",
+        "properties": {
+          "description": {
+            "description": "A new description, at most 4000 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "launchDate": {
+            "description": "A new launch date.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "description": "A new name, unique in the organisation.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "orgUnitId": {
+            "description": "A new unit.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ownerUserId": {
+            "description": "A new owner, an active member.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "description": "planned, live or retired.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "terms": {
+            "description": "The whole scope, at most 50 term keys.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "TenantReachRequestRow": {
         "description": "A request to switch tenant reach on, and its decision.",
         "properties": {
@@ -7336,6 +8645,96 @@
         },
         "required": [
           "enabled"
+        ],
+        "type": "object"
+      },
+      "TenantRegisterAuthority": {
+        "description": "The authority whose register a company's facts were read from.",
+        "properties": {
+          "key": {
+            "description": "The authority's key.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its name.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name"
+        ],
+        "type": "object"
+      },
+      "TenantRegisterEntry": {
+        "description": "A legal entity's facts from a public register, with what each line brings into scope. Worked out on every read, stored nowhere.",
+        "properties": {
+          "authority": {
+            "$ref": "#/components/schemas/TenantRegisterAuthority",
+            "description": "The authority whose register was read."
+          },
+          "changedAt": {
+            "description": "When the facts last changed.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "facts": {
+            "$ref": "#/components/schemas/RegisterFacts",
+            "description": "The facts."
+          },
+          "mapped": {
+            "description": "The lines that bring live scope terms, in the register's order.",
+            "items": {
+              "$ref": "#/components/schemas/TenantRegisterMappedLine"
+            },
+            "type": "array"
+          },
+          "readAt": {
+            "description": "When the register was last read.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "sourceUrl": {
+            "description": "Where they were read.",
+            "type": "string"
+          },
+          "unmapped": {
+            "description": "The lines not used for the scope: wording the mapping does not know, or whose terms are not live.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "authority",
+          "facts",
+          "sourceUrl",
+          "readAt",
+          "changedAt",
+          "mapped",
+          "unmapped"
+        ],
+        "type": "object"
+      },
+      "TenantRegisterMappedLine": {
+        "description": "A register line and the live scope terms it brings.",
+        "properties": {
+          "line": {
+            "description": "The business name or licence line, worded exactly as the facts hold it.",
+            "type": "string"
+          },
+          "terms": {
+            "description": "The terms it brings, in the order the scope page draws them.",
+            "items": {
+              "$ref": "#/components/schemas/FootprintTermRef"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "line",
+          "terms"
         ],
         "type": "object"
       },
@@ -11057,7 +12456,7 @@
     },
     "/api/v1/auth/sessions/{id}": {
       "delete": {
-        "description": "Revokes one of the caller's own sessions. The next request from it answers 401.",
+        "description": "Revokes one of the caller's own sessions, with a security log row and an audit row. The next request from it answers 401. Errors: 404 `not_found` when the session is not the caller's or has already ended.",
         "parameters": [
           {
             "in": "path",
@@ -13322,7 +14721,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MeOut"
+                  "$ref": "#/components/schemas/Me"
                 }
               }
             },
@@ -13352,7 +14751,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MeOut"
+                  "$ref": "#/components/schemas/Me"
                 }
               }
             },
@@ -14991,6 +16390,49 @@
         ]
       }
     },
+    "/api/v1/tenant/licences/{licenceId}": {
+      "patch": {
+        "description": "Changes the fields the body sends and answers with the row as it now stands. A licence is withdrawn by setting `withdrawnOn`, never deleted. Send `If-Match` with the version last read. Needs `vocab.manage`; no step-up. Audited as `licence.updated` with every changed field before and after, the scope note and statement named in `rewritten`. Errors: `not_found` (404); `stale_write` (409); `validation_error` (422) for an `If-Match` that is not a version or an end date before its start; `unknown_key` (422); `unknown_member` (422).",
+        "operationId": "updateLicence",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "licenceId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantLicencePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantLicence"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Change or withdraw a licence or certificate",
+        "tags": [
+          "Tenants"
+        ]
+      }
+    },
     "/api/v1/tenant/members": {
       "get": {
         "description": "Every member, current and removed, in the order they first signed in, with roles, teams, title and live sessions. It changes nothing.",
@@ -15254,6 +16696,291 @@
         ]
       }
     },
+    "/api/v1/tenant/org-units": {
+      "get": {
+        "description": "Every unit of the organisation, one page at a time by name, deactivated ones included and marked: the group, the legal entities with their registration number, LEI, country, legal-entity term, licences, register facts with what each line brings into scope, and scope exclusions, and the business areas, units and functions with their head. Any signed-in member may read it. It changes nothing and writes no audit event. Errors: `validation_error` (422) for a limit or offset out of range.",
+        "operationId": "listOrgUnits",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantOrgUnitPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See your bank's groups, legal entities and departments",
+        "tags": [
+          "Tenants"
+        ]
+      },
+      "post": {
+        "description": "Adds one unit under the parent the body names and answers 201 with it. Needs `vocab.manage`; no step-up. Audited as `org_unit.created`. Errors: `validation_error` (422) for a blank or multi-line name, an unknown kind, an LEI that is not 20 letters and digits, a country that is not two letters, or a registration number, LEI, country or term on a unit that is not a legal entity; `unknown_key` (422) for a term that is not a legal-entity term; `unknown_member` (422) for a head who is not an active member; `not_found` (404) for an unknown parent.",
+        "operationId": "createOrgUnit",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantOrgUnitBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantOrgUnit"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "Add a legal entity or department to your bank's organisation",
+        "tags": [
+          "Tenants"
+        ]
+      }
+    },
+    "/api/v1/tenant/org-units/{orgUnitId}": {
+      "patch": {
+        "description": "Changes the fields the body sends and answers with the unit as it now stands. The kind never changes; `active: false` deactivates and nothing is deleted. Send `If-Match` with the version last read. Needs `vocab.manage`; no step-up. Audited as `org_unit.updated` with every changed field before and after. Errors: `not_found` (404) for an unknown unit or parent; `stale_write` (409) for an old `If-Match`; `validation_error` (422) for an `If-Match` that is not a version, a parent that is the unit itself or sits under it, or a legal entity's field on another kind of unit; `unknown_key` (422); `unknown_member` (422).",
+        "operationId": "updateOrgUnit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "orgUnitId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantOrgUnitPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantOrgUnit"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Rename, move, re-head or deactivate a unit of your bank",
+        "tags": [
+          "Tenants"
+        ]
+      }
+    },
+    "/api/v1/tenant/org-units/{orgUnitId}/licences": {
+      "post": {
+        "description": "Records a licence an authority granted, or a certificate with its issuer, number, scope statement, validity, next audit and owner, on one legal entity, and answers 201 with it. Nothing about the scope, the obligations or their applicability changes. Needs `vocab.manage`; no step-up. Audited as `licence.created`; the scope note and statement are named in `rewritten`, never copied. Errors: `not_found` (404) for an unknown unit; `validation_error` (422) for a unit that is not a legal entity, a missing type, or an end date before its start; `unknown_key` (422) for a type or service that is not a term obligations are scoped with; `unknown_member` (422) for an owner who is not an active member.",
+        "operationId": "createLicence",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "orgUnitId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantLicenceBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantLicence"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "Record a licence or certificate a legal entity holds",
+        "tags": [
+          "Tenants"
+        ]
+      }
+    },
+    "/api/v1/tenant/products": {
+      "get": {
+        "description": "The products, one page at a time by name, planned, live and retired, each with its scope terms, unit and owner. Any signed-in member may read it. It changes nothing. Errors: `validation_error` (422) for a limit or offset out of range.",
+        "operationId": "listProducts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantProductPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See the products your bank offers and how each is scoped",
+        "tags": [
+          "Tenants"
+        ]
+      },
+      "post": {
+        "description": "Adds a product with its scope in the library's terms and answers 201 with it. Needs `vocab.manage`; no step-up. Audited as `product.created`; the description is named in `rewritten`, never copied. Errors: `validation_error` (422) for a blank or multi-line name, a name already used or an unknown status; `unknown_key` (422) for a term that is not a term obligations are scoped with; `unknown_member` (422); `not_found` (404) for an unknown unit.",
+        "operationId": "createProduct",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantProductBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantProductOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "Add a product and describe its scope",
+        "tags": [
+          "Tenants"
+        ]
+      }
+    },
+    "/api/v1/tenant/products/{productId}": {
+      "patch": {
+        "description": "Changes the fields the body sends and answers with the product as it now stands; `status: retired` retires it and nothing is deleted. Send `If-Match` with the version last read. Needs `vocab.manage`; no step-up. Audited as `product.updated` with every changed field before and after, the description named in `rewritten`. Errors: `not_found` (404) for an unknown product or unit; `stale_write` (409); `validation_error` (422) for an `If-Match` that is not a version or a name already used; `unknown_key` (422); `unknown_member` (422).",
+        "operationId": "updateProduct",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "productId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantProductPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantProductOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Change, rescope or retire a product",
+        "tags": [
+          "Tenants"
+        ]
+      }
+    },
     "/api/v1/tenant/reach": {
       "get": {
         "description": "Tenant reach decides whether the organisation's own register decisions may reach the agents it runs itself. It is off until two different people holding `security.manage` switch it on: one requests it, the other approves it, each with a fresh step-up. Answers whether reach is on, who last switched it and when, and the request waiting for a second person. It changes nothing. Errors: `permission_denied` (403) without `security.manage`.",
@@ -15384,6 +17111,114 @@
         ]
       }
     },
+    "/api/v1/tenant/register-lookups": {
+      "post": {
+        "description": "Starts a lookup of an organisation number or an LEI and answers 202 at once with the queued job; the worker reads the registers. Poll `GET /tenant/register-lookups/{lookupId}` until it has `succeeded` or `failed`. Only the number typed leaves the bank, to GLEIF and Finansinspektionen, and nothing reaches a model. Needs `vocab.manage`; no step-up: nothing in the organisation changes until the result is applied. Audited as `register_lookup.started` and, when the worker is done, `register_lookup.finished`. Errors: `invalid_query` (422) for a query that is neither a registration number nor an LEI; `lookup_in_progress` (409) while another lookup is queued or running; `rate_limited` (429) once REGISTERS_LOOKUPS_PER_HOUR lookups started in the last hour. A lookup that finds nothing still answers 202; the job then fails with `lookup_not_found`, `lookup_ambiguous` or `register_unavailable` in `error`.",
+        "operationId": "startRegisterLookup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterLookupBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterLookupOut"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "summary": "Look your companies up in the public registers",
+        "tags": [
+          "Tenants"
+        ]
+      }
+    },
+    "/api/v1/tenant/register-lookups/{lookupId}": {
+      "get": {
+        "description": "Where a lookup stands and, once it succeeded, every company it found, parents first, with GLEIF's record, the register's facts where a register read covers the company's country, whether the organisation already has it, whether to tick it, its legal-entity type and the lines that map to no scope term. Needs `vocab.manage`. It changes nothing. Errors: `not_found` (404) for an unknown lookup.",
+        "operationId": "getRegisterLookup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lookupId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterLookupOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See what a lookup in the public registers found",
+        "tags": [
+          "Tenants"
+        ]
+      }
+    },
+    "/api/v1/tenant/register-lookups/{lookupId}/apply": {
+      "post": {
+        "description": "Adds the companies the body names, by LEI, from a lookup that succeeded, parents first. A company the organisation already has (the same LEI, or the same registration number in the same country) is linked and left as it is; any other is added as a legal entity under the nearest chosen company above it, else under the group. Each company with register facts gets them stored. No licence row and no scope term is written. Needs `vocab.manage`; no step-up. Audited as `org_unit.created` per company added, `register_entry.created` or `register_entry.changed` per company's facts, and `register_lookup.applied` with the counts. Errors: `lookup_not_done` (409) for a lookup that has not succeeded; `unknown_lei` (422) for an LEI the lookup did not find; `validation_error` (422) for an empty list or more than 100; `not_found` (404) for an unknown lookup.",
+        "operationId": "applyRegisterLookup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lookupId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterApplyBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterApplyOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Add the chosen companies from the public registers to your organisation",
+        "tags": [
+          "Tenants"
+        ]
+      }
+    },
     "/api/v1/tenant/roles": {
       "get": {
         "description": "The active roles in the list's order, each with its labels, usage note and permissions. Any signed-in member may read them. It changes nothing.",
@@ -15441,7 +17276,7 @@
     },
     "/api/v1/tenant/roles/{key}": {
       "patch": {
-        "description": "Sending `permissions` needs a fresh step-up; relabelling needs none. Errors: `step_up_required` (403); `system_role` (422) for a change of a system role's permissions; `label_required` (422); `unknown_key` (422); `not_found` (404).",
+        "description": "Sending `permissions` needs a fresh step-up; relabelling needs none. Errors: `step_up_required` (403); `system_role` (422) for a change of the permissions of a system role or a role an Entra ID app role grants; `label_required` (422); `unknown_key` (422); `not_found` (404).",
         "operationId": "updateRole",
         "parameters": [
           {
@@ -15483,7 +17318,7 @@
     },
     "/api/v1/tenant/roles/{key}/retire": {
       "post": {
-        "description": "A retired role can no longer be given. Errors: `role_in_use` (409) while a current member holds it; `system_role` (422) for a system role; `not_found` (404).",
+        "description": "A retired role can no longer be given. Errors: `role_in_use` (409) while a current member holds it; `system_role` (422) for a system role or a role an Entra ID app role grants; `not_found` (404).",
         "operationId": "retireRole",
         "parameters": [
           {

@@ -70,6 +70,12 @@ public sealed class OrganisationTests(TestApp app)
         Assert.Equal("step_up_required", await Code(await noStepUp.Client.PatchAsJsonAsync($"/api/v1/tenant/members/{member.Id}", new { roleKeys = Array.Empty<string>() }, Ct)));
         Assert.Equal(HttpStatusCode.OK, (await noStepUp.Client.PatchAsJsonAsync($"/api/v1/tenant/members/{member.Id}", new { title = "Lead" }, Ct)).StatusCode);
 
+        var cleared = await admin.Client.PatchAsJsonAsync($"/api/v1/tenant/members/{member.Id}", new { roleKeys = Array.Empty<string>() }, Ct);
+        Assert.Equal(["reader"], (await cleared.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("roles").EnumerateArray().Select(r => r.GetProperty("key").GetString()));
+        Assert.Equal(HttpStatusCode.OK, (await admin.Client.PatchAsJsonAsync($"/api/v1/tenant/members/{member.Id}", new { roleKeys = new[] { key } }, Ct)).StatusCode);
+
+        Assert.Equal("system_role", await Code(await admin.Client.PatchAsJsonAsync("/api/v1/tenant/roles/reader", new { permissions = new[] { "library.read" } }, Ct)));
+        Assert.Equal(HttpStatusCode.OK, (await admin.Client.PatchAsJsonAsync($"/api/v1/tenant/roles/{key}", new { permissions = new[] { "library.read" } }, Ct)).StatusCode);
         Assert.Equal("system_role", await Code(await admin.Client.PostAsync("/api/v1/tenant/roles/admin/retire", null, Ct)));
         Assert.Equal("role_in_use", await Code(await admin.Client.PostAsync($"/api/v1/tenant/roles/{key}/retire", null, Ct)));
     }

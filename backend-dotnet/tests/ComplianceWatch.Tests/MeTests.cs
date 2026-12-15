@@ -28,6 +28,22 @@ public sealed class MeTests(TestApp app)
     }
 
     [Fact]
+    public async Task ID_S11_ending_a_session_from_the_sign_in_routes_writes_the_security_log_and_audit_rows()
+    {
+        var me = await app.Person("reader");
+        await me.StepUp();
+        var sessions = await me.Client.GetFromJsonAsync<JsonElement>("/api/v1/auth/sessions", Ct);
+        var id = Assert.Single(sessions.EnumerateArray()).GetProperty("id").GetGuid();
+
+        var other = await app.Person("reader");
+        Assert.Equal(HttpStatusCode.NotFound, (await other.Client.DeleteAsync($"/api/v1/auth/sessions/{id}", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await me.Client.DeleteAsync($"/api/v1/auth/sessions/{id}", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await me.Client.DeleteAsync($"/api/v1/auth/sessions/{id}", Ct)).StatusCode);
+        Assert.Equal(1, await app.Db(db => db.AuditEvents.CountAsync(a => a.Action == "session.revoked" && a.SubjectId == id && a.ActorId == me.Id, Ct)));
+        Assert.Equal(1, await app.Db(db => db.LoginEvents.CountAsync(e => e.UserId == me.Id && e.Event == "session_revoked", Ct)));
+    }
+
+    [Fact]
     public async Task ID_S32_a_member_marks_the_library_as_seen_and_only_their_own_bookmark_moves()
     {
         var me = await app.Person("reader");

@@ -219,8 +219,8 @@ public sealed class MembersLogic(AppDb db, Caller caller, Auditor auditor, Sessi
         var role = await db.TenantRoles.AsTracking().Include(r => r.TenantRoleLabels).FirstOrDefaultAsync(r => r.Key == wanted, ct)
                    ?? throw Problems.NotFound();
         var before = RoleSnapshot(role);
-        if (body.Permissions is not null && role.IsSystem)
-            throw new ProblemException(422, "system_role", "A system role's permissions follow the product; relabel it instead.");
+        if (body.Permissions is not null && (role.IsSystem || role.EntraAppRole is not null))
+            throw new ProblemException(422, "system_role", "A role granted through an Entra ID app role keeps its permissions; relabel it instead.");
         if (body.UsageNote is { Length: > 1000 }) throw Problems.Invalid("usageNote", "length", "Write at most 1000 characters.");
         if (body.Permissions is not null) role.Permissions = ValidPermissions(body.Permissions);
         if (body.UsageNote is not null) role.UsageNote = body.UsageNote.Trim();
@@ -237,7 +237,8 @@ public sealed class MembersLogic(AppDb db, Caller caller, Auditor auditor, Sessi
     {
         var wanted = key.Trim().ToLowerInvariant();
         var role = await db.TenantRoles.AsTracking().FirstOrDefaultAsync(r => r.Key == wanted, ct) ?? throw Problems.NotFound();
-        if (role.IsSystem) throw new ProblemException(422, "system_role", "System roles can be relabelled, not retired.");
+        if (role.IsSystem || role.EntraAppRole is not null)
+            throw new ProblemException(422, "system_role", "Roles granted through Entra ID app roles can be relabelled, not retired.");
         var inUse = await db.MembershipRoles.CountAsync(mr => mr.RoleId == role.Id && mr.Membership.DeactivatedAt == null, ct);
         if (inUse > 0) throw Problems.Of("role_in_use", $"{inUse} member(s) hold this role. Reassign them first.");
         role.Active = false;
