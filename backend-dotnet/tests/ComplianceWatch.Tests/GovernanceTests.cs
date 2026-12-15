@@ -46,6 +46,63 @@ public sealed class GovernanceTests(TestApp app)
         Assert.Equal(0, later.GetProperty("total").GetInt32());
     }
 
+    /// <summary>Quality findings 2 and 16: the operator sees what waits, what was given up and each job's last runs, and hands a dead event back.</summary>
+    [Fact]
+    public async Task The_operator_sees_the_waiting_and_the_given_up_events_and_each_jobs_last_runs_and_hands_a_dead_event_back()
+    {
+        var admin = await app.Person("admin");
+        await admin.StepUp();
+        var key = $"r{Guid.NewGuid():N}"[..20];
+        await admin.Client.PostAsJsonAsync("/api/v1/tenant/roles",
+            new { key, labels = new Dictionary<string, string> { ["en"] = "Desk lead" }, permissions = new[] { "library.read" } }, Ct);
+        var roleId = await app.Db(db => db.TenantRoles.Where(r => r.Key == key).Select(r => r.Id).SingleAsync(Ct));
+        var eventId = await app.Db(db => db.OutboxEvents.Where(e => e.Topic == "role.created" && e.AuditEvent.SubjectId == roleId).Select(e => e.Id).SingleAsync(Ct));
+        var job = $"test.health.{Guid.NewGuid():N}"[..40];
+        var failedAt = DateTime.UtcNow.AddMinutes(-5);
+        await app.Db(db => db.Database.ExecuteSqlAsync($"""
+            INSERT INTO outbox_cursor (id, name, updated, last_ok_at, last_error, last_error_at)
+            VALUES ({Guid.CreateVersion7()}, {job}, {failedAt}, NULL, 'TimeoutException', {failedAt})
+            """, Ct));
+
+        // The bank's own admin does not hold system.health; the platform admin does.
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.Client.GetAsync("/api/v1/console/system-health", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.Client.GetAsync("/api/v1/console/system-health/dead-events", Ct)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.Client.PostAsync($"/api/v1/console/system-health/dead-events/{eventId}/retry", null, Ct)).StatusCode);
+
+        var operatorOf = await app.Person("platform_admin");
+        var health = await operatorOf.Client.GetFromJsonAsync<JsonElement>("/api/v1/console/system-health", Ct);
+        Assert.True(health.GetProperty("outboxPending").GetInt32() >= 1);
+        Assert.True(health.GetProperty("outboxOldestPendingAt").GetDateTime() <= DateTime.UtcNow);
+        var deadBefore = health.GetProperty("outboxDead").GetInt32();
+        var run = Assert.Single(health.GetProperty("jobs").EnumerateArray(), j => j.GetProperty("name").GetString() == job);
+        Assert.Equal("TimeoutException", run.GetProperty("lastError").GetString());
+        Assert.Equal(JsonValueKind.Null, run.GetProperty("lastOkAt").ValueKind);
+        Assert.Equal(failedAt, run.GetProperty("lastErrorAt").GetDateTime().ToUniversalTime(), TimeSpan.FromSeconds(1));
+
+        // An event the worker is still trying is not dead, so there is nothing to hand back.
+        Assert.Equal(HttpStatusCode.NotFound, (await operatorOf.Client.PostAsync($"/api/v1/console/system-health/dead-events/{eventId}/retry", null, Ct)).StatusCode);
+
+        var cap = app.Services.GetRequiredService<ComplianceWatch.Platform.Settings>().OutboxMaxAttempts;
+        await app.Db(db => db.Database.ExecuteSqlAsync(
+            $"UPDATE outbox_event SET attempts = {cap}, last_error = 'NpgsqlException', next_attempt_at = now() + interval '1 day' WHERE id = {eventId}", Ct));
+        health = await operatorOf.Client.GetFromJsonAsync<JsonElement>("/api/v1/console/system-health", Ct);
+        Assert.True(health.GetProperty("outboxDead").GetInt32() > deadBefore);
+        var dead = await operatorOf.Client.GetFromJsonAsync<JsonElement>("/api/v1/console/system-health/dead-events?limit=100", Ct);
+        var row = Assert.Single(dead.GetProperty("items").EnumerateArray(), e => e.GetProperty("id").GetGuid() == eventId);
+        Assert.Equal("role.created", row.GetProperty("topic").GetString());
+        Assert.Equal(cap, row.GetProperty("attempts").GetInt32());
+        Assert.Equal("NpgsqlException", row.GetProperty("lastError").GetString());
+        Assert.False(row.TryGetProperty("payload", out _));
+
+        Assert.Equal(HttpStatusCode.NoContent, (await operatorOf.Client.PostAsync($"/api/v1/console/system-health/dead-events/{eventId}/retry", null, Ct)).StatusCode);
+        Assert.Equal(0, await app.Db(db => db.OutboxEvents.Where(e => e.Id == eventId).Select(e => e.Attempts).SingleAsync(Ct)));
+        Assert.True(await app.Db(db => db.Database.SqlQuery<bool>($"SELECT next_attempt_at IS NULL AS \"Value\" FROM outbox_event WHERE id = {eventId}").SingleAsync(Ct)));
+        var audit = await app.Db(db => db.AuditEvents.SingleAsync(a => a.Action == "outbox_event.retried" && a.SubjectId == eventId, Ct));
+        Assert.Equal(operatorOf.Id, audit.ActorId);
+        dead = await operatorOf.Client.GetFromJsonAsync<JsonElement>("/api/v1/console/system-health/dead-events?limit=100", Ct);
+        Assert.DoesNotContain(dead.GetProperty("items").EnumerateArray(), e => e.GetProperty("id").GetGuid() == eventId);
+    }
+
     [Fact]
     public async Task AUD_S4_every_model_output_is_logged_with_its_review_state_for_ai_log_readers_only()
     {

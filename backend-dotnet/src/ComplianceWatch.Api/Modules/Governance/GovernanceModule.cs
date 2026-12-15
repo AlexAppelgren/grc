@@ -16,6 +16,7 @@ public sealed class GovernanceModule : IModule
         services.AddSingleton(sp => GovernanceSettings.Load(sp.GetRequiredService<IConfiguration>()));
         services.AddScoped<GovernanceLogic>();
         services.AddScoped<ReachLogic>();
+        services.AddScoped<SystemHealthLogic>();
         services.AddScoped<IMeCounter, TenantReachCounter>();
     }
 
@@ -44,6 +45,7 @@ public sealed class GovernanceModule : IModule
 
         MapProblemReports(api);
         MapReach(api);
+        SystemHealthLogic.Map(api);
 
         api.MapGet("/agent-access/{entryId:guid}/calls", (Guid entryId, int? limit, int? offset, GovernanceLogic logic, Settings settings, CancellationToken ct) =>
                 logic.Calls(entryId, Paging.Validate(settings, limit, offset), ct))

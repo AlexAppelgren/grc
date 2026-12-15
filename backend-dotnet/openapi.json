@@ -3505,6 +3505,66 @@
         ],
         "type": "object"
       },
+      "DeadEventPage": {
+        "additionalProperties": false,
+        "description": "One page of the events the worker gave up.",
+        "properties": {
+          "items": {
+            "description": "The events on this page, oldest first.",
+            "items": {
+              "$ref": "#/components/schemas/DeadEventRow"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many there are in all, 0 or more.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
+      "DeadEventRow": {
+        "additionalProperties": false,
+        "description": "One event the worker gave up. Its payload is never shown.",
+        "properties": {
+          "attempts": {
+            "description": "How many deliveries failed, 1 or more.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "createdAt": {
+            "description": "When it was written.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "description": "The event's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "lastError": {
+            "description": "The kind of the last error, a type name and never a message.",
+            "type": "string"
+          },
+          "topic": {
+            "description": "What the event was about, a fixed dotted key of at most 100 characters.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "topic",
+          "createdAt",
+          "attempts",
+          "lastError"
+        ],
+        "type": "object"
+      },
       "DiffSegment": {
         "additionalProperties": false,
         "description": "One stretch of a sentence-level diff.",
@@ -15997,6 +16057,87 @@
         "format": "binary",
         "type": "string"
       },
+      "SystemHealthJob": {
+        "additionalProperties": false,
+        "description": "What one scheduled job's runs did.",
+        "properties": {
+          "lastError": {
+            "description": "The kind of its last error, a type name of at most 200 characters and never a message, or empty when it never failed. Compare lastErrorAt with lastOkAt to see whether it has recovered.",
+            "type": "string"
+          },
+          "lastErrorAt": {
+            "description": "When it last failed, or null when it never has.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastOkAt": {
+            "description": "When it last ran without an error, or null when it never has.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastRunAt": {
+            "description": "When its last run ended, whether it worked or failed.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "name": {
+            "description": "The job's name, at most 50 characters.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "lastRunAt",
+          "lastOkAt",
+          "lastError",
+          "lastErrorAt"
+        ],
+        "type": "object"
+      },
+      "SystemHealthOut": {
+        "additionalProperties": false,
+        "description": "The state of the background work: the events waiting for the worker and what each scheduled job's last runs did.",
+        "properties": {
+          "jobs": {
+            "description": "Every scheduled job that has run at least once, by name.",
+            "items": {
+              "$ref": "#/components/schemas/SystemHealthJob"
+            },
+            "type": "array"
+          },
+          "outboxDead": {
+            "description": "Events the worker gave up after OUTBOX_MAX_ATTEMPTS failed deliveries, 0 or more. Nothing tries them again until someone retries them.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "outboxOldestPendingAt": {
+            "description": "When the oldest of those was written, or null when none waits.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "outboxPending": {
+            "description": "Events the worker has not delivered yet and will still try, 0 or more.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "outboxPending",
+          "outboxOldestPendingAt",
+          "outboxDead",
+          "jobs"
+        ],
+        "type": "object"
+      },
       "TaggingBatchBody": {
         "additionalProperties": false,
         "description": "One tag on many records of one kind.",
@@ -25403,6 +25544,94 @@
         "summary": "See where a re-tag request stands, and the batch it produced",
         "tags": [
           "Agents"
+        ]
+      }
+    },
+    "/api/v1/console/system-health": {
+      "get": {
+        "description": "How many events wait for the worker and since when, how many it gave up after OUTBOX_MAX_ATTEMPTS failed deliveries, and for each scheduled job when it last ran, when it last worked and the kind of its last error. An error is named by its type, never by its message. It changes nothing. Errors: `permission_denied` (403) without `system.health`; `unauthenticated` (401) without a session.",
+        "operationId": "getSystemHealth",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemHealthOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See whether the background work is keeping up",
+        "tags": [
+          "Governance"
+        ]
+      }
+    },
+    "/api/v1/console/system-health/dead-events": {
+      "get": {
+        "description": "Events that failed OUTBOX_MAX_ATTEMPTS deliveries, oldest first: the topic, when it was written, the attempts and the kind of the last error. The payload is never shown. It changes nothing. Errors: `permission_denied` (403) without `system.health`; `validation_error` (422) for a page out of range.",
+        "operationId": "listDeadEvents",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeadEventPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See the events the worker gave up",
+        "tags": [
+          "Governance"
+        ]
+      }
+    },
+    "/api/v1/console/system-health/dead-events/{eventId}/retry": {
+      "post": {
+        "description": "Gives the event its attempts back, so the worker delivers it again within seconds and, if it still fails, waits and retries as for a new event. Use it once the cause is fixed. Takes no body and answers 204. Audited as `outbox_event.retried`. Errors: `not_found` (404) for an event that does not exist, is delivered or is still being tried; `permission_denied` (403) without `system.health`.",
+        "operationId": "retryDeadEvent",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "eventId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "summary": "Hand an event the worker gave up back to it",
+        "tags": [
+          "Governance"
         ]
       }
     },
