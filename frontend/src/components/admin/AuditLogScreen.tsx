@@ -11,17 +11,18 @@ import { Meta, Panel } from '@/components/ui/Panel';
 import { PillRow } from '@/components/ui/PillRow';
 import { QueryState } from '@/components/ui/States';
 import { Pager } from '@/components/ui/Pager';
-import { actionLabel, AUDIT_SUBJECT_TYPES, dayRange, diffRows, presentAuditEvent, subjectTypeLabel } from '@/features/governance/audit-presentation';
+import { actionLabel, dayRange, diffRows, presentAuditEvent, subjectTypeOptions } from '@/features/governance/audit-presentation';
 import { AUDIT_LOG_PAGE, useAuditEvents } from '@/features/governance/hooks';
 import type { AuditEvent } from '@/features/governance/types';
 import { useFormatContext } from '@/features/identity/hooks';
-import { useT } from '@/shared/i18n/LocaleProvider';
+import { useLocale, useT } from '@/shared/i18n/LocaleProvider';
 import { formatDateTime } from '@/shared/utils/format';
 
 // The tenant audit log (AUD-01; prototype `vAudit()` and the shared states are
 // the cut, no card is drawn yet). Written in ink: rows are added, never
 // changed, so nothing here can be edited. The four filters are the route's:
-// the record kind, one record, one actor and a range of days. A record and an
+// the record kind (every kind the API writes, by name), one record, one actor
+// and a range of days. A record and an
 // actor are picked from a row, because that is where a person meets them; the
 // chip above the list says which one is holding.
 
@@ -32,6 +33,7 @@ interface Picked {
 
 export function AuditLogScreen() {
   const t = useT();
+  const locale = useLocale();
   const ctx = useFormatContext();
   const [subjectType, setSubjectType] = useState('');
   const [record, setRecord] = useState<Picked | null>(null);
@@ -77,9 +79,9 @@ export function AuditLogScreen() {
         <Field id="audit-subject-type" label={t('admin.auditLog.filter.subjectType')}>
           <Select id="audit-subject-type" value={subjectType} onChange={(e) => on(setSubjectType)(e.target.value)}>
             <option value="">{t('admin.auditLog.filter.anyKind')}</option>
-            {AUDIT_SUBJECT_TYPES.map((kind) => (
-              <option key={kind} value={kind}>
-                {subjectTypeLabel(kind)}
+            {subjectTypeOptions(t, locale).map((kind) => (
+              <option key={kind.value} value={kind.value}>
+                {kind.label}
               </option>
             ))}
           </Select>
