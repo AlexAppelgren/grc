@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.ComponentModel.DataAnnotations;
 using ComplianceWatch.Data;
 using ComplianceWatch.Modules.Collab;
 using ComplianceWatch.Platform;
@@ -38,7 +40,7 @@ public sealed class HomeModule : IModule
             .WithSummary("Read the timeline home")
             .WithDescription("Everything Today shows in one call: the date, the next roadmap items and their total, the week's lead change, the source panel and the standing panel. A panel the caller's role cannot read is null: `lead`, `briefingCount` and `sources` need `watch.read`, `standing` and the register's deadlines need `register.read`, the case workflow's deadlines need `cases.read`. Errors: `unauthenticated` (401), `permission_denied` (403) without `roadmap.read`.");
 
-        home.MapGet("/me/work", (string? scope, Guid? unit, string? bucket, int? limit, int? offset, Caller caller, MyWorkLogic logic, Settings settings, CancellationToken ct) =>
+        home.MapGet("/me/work", ([AllowedValues("mine", "unit"), DefaultValue("mine")] string? scope, Guid? unit, [AllowedValues("overdue", "due_soon", "aware", "open")] string? bucket, int? limit, int? offset, Caller caller, MyWorkLogic logic, Settings settings, CancellationToken ct) =>
             {
                 scope ??= "mine";
                 if (!Scopes.Contains(scope)) throw Problems.Invalid("scope", "validation_error", "Choose mine or unit.");

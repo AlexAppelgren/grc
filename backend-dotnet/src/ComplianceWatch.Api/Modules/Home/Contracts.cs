@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+using ComplianceWatch.Platform.Http;
 using System.ComponentModel;
 using ComplianceWatch.Modules.Collab;
 using ComplianceWatch.Modules.Watch;
@@ -34,8 +36,8 @@ public sealed record Home(
 [Description("The date that put a row in its section.")]
 public sealed record HomeWorkDate(
     [property: Description("The date.")] DateOnly Value,
-    [property: Description("review, gap_target, duty_due, internal_deadline, action_due, key_date, linked, version_applied or commented.")] string Kind,
-    [property: Description("day, month, quarter or year.")] string Precision);
+    [property: Description("review, gap_target, duty_due, internal_deadline, action_due, key_date, linked, version_applied or commented."), AllowedValues("review", "gap_target", "duty_due", "internal_deadline", "action_due", "key_date", "linked", "version_applied", "commented")] string Kind,
+    [property: Description("day, month, quarter or year."), AllowedValues("day", "month", "quarter", "year")] string Precision);
 
 [Description("The obligation a change's row is listed through.")]
 public sealed record HomeWorkVia(
@@ -44,7 +46,7 @@ public sealed record HomeWorkVia(
 
 [Description("Why a row is on the list.")]
 public sealed record HomeWorkReason(
-    [property: Description("owner or participant.")] string Reason,
+    [property: Description("owner or participant."), AllowedValues("owner", "participant")] string Reason,
     [property: Description("Who.")] HomeWorkWho Who,
     [property: Description("The obligation a change is listed through, or null.")] HomeWorkVia? Via);
 
@@ -57,8 +59,8 @@ public sealed record HomeWorkSubject(
 
 [Description("One row of My work.")]
 public sealed record HomeWorkItem(
-    [property: Description("overdue, due_soon, aware or open.")] string Bucket,
-    [property: Description("tenant_obligation, internal_item or change_case.")] string ItemKind,
+    [property: Description("overdue, due_soon, aware or open."), AllowedValues("overdue", "due_soon", "aware", "open")] string Bucket,
+    [property: Description("tenant_obligation, internal_item or change_case."), AllowedValues("tenant_obligation", "internal_item", "change_case")] string ItemKind,
     [property: Description("The record.")] HomeWorkSubject Subject,
     [property: Description("The legal entity the date belongs to, or null.")] NamedRef? Entity,
     [property: Description("The date shown, or null.")] HomeWorkDate? Date,
@@ -76,9 +78,9 @@ public sealed record HomeWorkCounts(
 
 [Description("One page of My work.")]
 public sealed record HomeWorkPage(
-    [property: Description("mine or unit.")] string Scope,
+    [property: Description("mine or unit."), AllowedValues("mine", "unit")] string Scope,
     [property: Description("The department listed, or null.")] Guid? Unit,
     [property: Description("Rows per section.")] HomeWorkCounts Counts,
-    [property: Description("Kinds left out because the reader's role cannot read them.")] IReadOnlyList<string> PermissionLimited,
+    [property: Description("Kinds left out because the reader's role cannot read them."), AllowedValues("change_case", "internal_item", "tenant_obligation")] IReadOnlyList<string> PermissionLimited,
     [property: Description("The rows on this page.")] IReadOnlyList<HomeWorkItem> Items,
     [property: Description("How many rows match, 0 or more.")] int Total);

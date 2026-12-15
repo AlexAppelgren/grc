@@ -133,13 +133,12 @@ public sealed class AgentsTests(TestApp app)
     }
 
     [Fact]
-    public async Task AGT_S4_an_organisation_admin_reaches_no_definition_route()
+    public async Task AGT_S4_an_organisation_admin_reaches_no_definition_route_but_the_list()
     {
         var admin = await Person("admin");
         await admin.StepUp();
         foreach (var response in new[]
                  {
-                     await admin.Client.GetAsync("/api/v1/agent-definitions", Ct),
                      await admin.Client.GetAsync($"/api/v1/agent-definitions/{Sweeper}", Ct),
                      await admin.Client.PostAsJsonAsync($"/api/v1/agent-definitions/{Sweeper}/versions", new { versionNo = 9, changeNote = "x" }, Ct),
                      await admin.Client.PostAsync($"/api/v1/agent-definitions/{Sweeper}/versions/1/retire", null, Ct),
@@ -152,6 +151,24 @@ public sealed class AgentsTests(TestApp app)
             Assert.Equal("permission_denied", problem.GetProperty("code").GetString());
             Assert.Equal(Permissions.AgentDefinitionsManage, problem.GetProperty("requiredPermission").GetString());
         }
+    }
+
+    [Fact]
+    public async Task An_admin_who_registers_agent_identities_lists_the_definitions_and_a_reader_does_not()
+    {
+        // The identities screen picks the agent a principal runs as from this list: agents.manage
+        // reads it as agent_definitions.manage does, and neither permission is refused.
+        var admin = await Person("admin");
+        var listed = await Json(await admin.Client.GetAsync("/api/v1/agent-definitions?limit=100", Ct));
+        Assert.Contains(listed.GetProperty("items").EnumerateArray(), d => d.GetProperty("key").GetString() == Sweeper);
+
+        var reader = await Person("reader");
+        var refused = await reader.Client.GetAsync("/api/v1/agent-definitions", Ct);
+        Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+        Assert.Equal(Permissions.AgentDefinitionsManage, (await Json(refused)).GetProperty("requiredPermission").GetString());
+
+        using var anonymous = app.CreateClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/v1/agent-definitions", Ct)).StatusCode);
     }
 
     [Fact]

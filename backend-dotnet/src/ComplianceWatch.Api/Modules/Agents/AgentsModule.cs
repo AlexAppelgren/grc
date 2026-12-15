@@ -98,12 +98,13 @@ public sealed class AgentsModule : IModule
 
     private static void MapDefinitions(RouteGroupBuilder g)
     {
-        g.MapGet("/agent-definitions", (int? limit, int? offset, DefinitionsLogic logic, Settings settings, CancellationToken ct) =>
-                logic.List(Paging.Validate(settings, limit, offset), ct))
-            .RequirePermission(Permissions.AgentDefinitionsManage)
+        g.MapGet("/agent-definitions", (int? limit, int? offset, Caller caller, DefinitionsLogic logic, Settings settings, CancellationToken ct) =>
+                logic.List(caller, Paging.Validate(settings, limit, offset), ct))
+            .Ungated(UngatedReason.InLogic)
             .WithName("listAgentDefinitions")
             .WithSummary("See which agents the platform ships")
-            .WithDescription($"Every agent definition by key with its kind, scope, current version and whether it is on. Errors: {PageErrors}; {PersonErrors}.");
+            .WithDescription("Every agent definition by key with its kind, scope, current version and whether it is on. A person needs `agent_definitions.manage`, or `agents.manage` to pick the agent an identity is registered for; one gate cannot say either, so the logic checks. " +
+                             $"Errors: `unauthenticated` (401) without a signed-in session; `permission_denied` (403, requiredPermission agent_definitions.manage) holding neither; {PageErrors}.");
 
         g.MapGet("/agent-definitions/{agentKey}", (string agentKey, DefinitionsLogic logic, CancellationToken ct) => logic.Get(agentKey, ct))
             .RequirePermission(Permissions.AgentDefinitionsManage)

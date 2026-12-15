@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using ComplianceWatch.Modules.Me;
 using ComplianceWatch.Platform;
 using ComplianceWatch.Platform.Auth;
@@ -193,7 +194,7 @@ public sealed class CasesModule : IModule
             .WithSummary("See the evidence attached to a case, and whether each file passed the scan")
             .WithDescription("One page of the case's live evidence, newest first, each with its scan state. Errors: 404 when the change has no case; `validation_error` (422) for a limit outside 1 to the page maximum.");
 
-        change.MapPost("/evidence", async ([FromRoute(Name = "change_id")] Guid changeId, [FromForm] string? kind, [FromForm] string? name, [FromForm] string? url,
+        change.MapPost("/evidence", async ([FromRoute(Name = "change_id")] Guid changeId, [FromForm, Required, AllowedValues("file", "link", "reference")] string? kind, [FromForm, Required] string? name, [FromForm] string? url,
                     IFormFile? file, CaseEvidence logic, CancellationToken ct) =>
                 TypedResults.Created((string?)null, await logic.Add(changeId, kind, name, url, file, ct)))
             .DisableAntiforgery()

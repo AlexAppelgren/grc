@@ -1,3 +1,6 @@
+using System.Diagnostics.CodeAnalysis;
+using System.ComponentModel;
+using System.ComponentModel.DataAnnotations;
 using ComplianceWatch.Platform;
 using ComplianceWatch.Platform.Auth;
 using ComplianceWatch.Platform.Http;
@@ -36,7 +39,7 @@ public sealed class LibraryModule : IModule
             .WithDescription("Every active content language as key, a null kind and its own name, in key order: what fills a language picker. Any signed-in person may read it, because a person has to choose a language before reading anything else. Errors: `unauthenticated` (401) without a session.");
 
         group.MapGet("/obligations", (string? instrument, string? dutyType, string[]? term, string[]? tag, string[]? tenantTag, string[]? jurisdiction, string? q, string? asOf,
-                    string? footprint, string? applicability, string? complianceStatus, string? owner, string? ownerTeam, string? outsideFootprint,
+                    [AllowedValues("in", "all", "watched"), DefaultValue("in")] string? footprint, [AllowedValues("applies", "not_applicable", "under_assessment")] string? applicability, string? complianceStatus, string? owner, string? ownerTeam, string? outsideFootprint,
                     int? limit, int? offset, ObligationLogic logic, Settings settings, CancellationToken ct) =>
                 logic.List(new ObligationFilters(instrument, dutyType, term, tag, tenantTag, jurisdiction, q, asOf, footprint, applicability, complianceStatus, owner, ownerTeam, outsideFootprint),
                     Paging.Validate(settings, limit, offset), ct))
@@ -55,8 +58,8 @@ public sealed class LibraryModule : IModule
             .WithDescription("One obligation by its UUID or its stable key (letters, digits, hyphens and underscores, at most 120 characters), with the version in force on asOf (today by default), its versions, scope, footprint verdict, cited provisions, related duties, provenance and, where the caller may read it, the register overlay. "
                 + ReadGate + Hidden + " Errors: `validation_error` (422) for a malformed address or date.");
 
-        group.MapGet("/obligations/{obligation_id}/diff", ([FromRoute(Name = "obligation_id")] string obligationId, [FromQuery(Name = "from")] int? fromVersion,
-                    [FromQuery(Name = "to")] int? toVersion, string? lang, ObligationLogic logic, CancellationToken ct) =>
+        group.MapGet("/obligations/{obligation_id}/diff", ([FromRoute(Name = "obligation_id")] string obligationId, [FromQuery(Name = "from"), AllowNull] int? fromVersion,
+                    [FromQuery(Name = "to"), AllowNull] int? toVersion, string? lang, ObligationLogic logic, CancellationToken ct) =>
                 logic.Diff(obligationId, fromVersion, toVersion, lang, ct))
             .Ungated(UngatedReason.InLogic)
             .WithName("getObligationDiff")
@@ -81,7 +84,7 @@ public sealed class LibraryModule : IModule
             .WithDescription("Files a verification of a shared obligation against its source: no_change also moves the record's last-verified stamp to now and to you, change_found and source_unavailable only file the row. It changes no text, date, scope or version, and writes an audit row. "
                 + "Takes `proposals.review` and a fresh step-up. Errors: `permission_denied` (403), `step_up_required` (403), `not_found` (404) for an id that names no shared obligation, `unknown_key` (422) for an unknown outcome, `validation_error` (422) for a note that is too long.");
 
-        group.MapGet("/instruments", (string? regime, string? q, string? footprint, string? outsideFootprint, int? limit, int? offset, InstrumentLogic logic, Settings settings, CancellationToken ct) =>
+        group.MapGet("/instruments", (string? regime, string? q, [AllowedValues("in", "all", "watched"), DefaultValue("in")] string? footprint, string? outsideFootprint, int? limit, int? offset, InstrumentLogic logic, Settings settings, CancellationToken ct) =>
                 logic.List(regime, q, footprint, outsideFootprint, Paging.Validate(settings, limit, offset), ct))
             .Ungated(UngatedReason.InLogic)
             .WithName("listInstruments")
@@ -105,8 +108,8 @@ public sealed class LibraryModule : IModule
             .WithDescription("The verbatim provision tree of one instrument, each node with every version, the one in force on asOf (today by default), its text in the reader's language and every language it holds, and the duties citing it. "
                 + ReadGate + Hidden + " Errors: `validation_error` (422) for a malformed id or date.");
 
-        group.MapGet("/provisions/{provision_id}/diff", ([FromRoute(Name = "provision_id")] string provisionId, [FromQuery(Name = "from")] int? fromVersion,
-                    [FromQuery(Name = "to")] int? toVersion, string? lang, InstrumentLogic logic, CancellationToken ct) =>
+        group.MapGet("/provisions/{provision_id}/diff", ([FromRoute(Name = "provision_id")] string provisionId, [FromQuery(Name = "from"), AllowNull] int? fromVersion,
+                    [FromQuery(Name = "to"), AllowNull] int? toVersion, string? lang, InstrumentLogic logic, CancellationToken ct) =>
                 logic.Diff(provisionId, fromVersion, toVersion, lang, ct))
             .Ungated(UngatedReason.InLogic)
             .WithName("getProvisionDiff")

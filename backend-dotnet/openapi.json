@@ -1,6 +1,16 @@
 {
   "components": {
     "schemas": {
+      "AgentAccessCallFilters": {
+        "additionalProperties": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "description": "The query and path parameters by name; a value is kept only when it is a key, never typed text.",
+        "type": "object"
+      },
       "AgentAccessCallPage": {
         "additionalProperties": false,
         "description": "One page of an agent access entry's calls, newest first.",
@@ -43,14 +53,8 @@
             "type": "integer"
           },
           "filters": {
-            "additionalProperties": {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            "description": "The query and path parameters by name; a value is kept only when it is a key, never typed text.",
-            "type": "object"
+            "$ref": "#/components/schemas/AgentAccessCallFilters",
+            "description": "The query and path parameters by name; a value is kept only when it is a key, never typed text."
           },
           "id": {
             "description": "The call's id.",
@@ -101,10 +105,8 @@
           "id",
           "at",
           "credential",
-          "person",
           "tool",
           "filters",
-          "recordCount",
           "scopes",
           "scope",
           "durationMs",
@@ -121,14 +123,8 @@
             "type": "boolean"
           },
           "terms": {
-            "additionalProperties": {
-              "items": {
-                "type": "string"
-              },
-              "type": "array"
-            },
-            "description": "The terms it was narrowed to, by dimension key, as term keys.",
-            "type": "object"
+            "$ref": "#/components/schemas/AgentAccessCallFilters",
+            "description": "The terms it was narrowed to, by dimension key, as term keys."
           }
         },
         "required": [
@@ -152,6 +148,10 @@
           },
           "kind": {
             "description": "service for a workload identity acting as the entry; personal for a person's token.",
+            "enum": [
+              "service",
+              "personal"
+            ],
             "type": "string"
           }
         },
@@ -172,10 +172,7 @@
               "format": "uuid",
               "type": "string"
             },
-            "type": [
-              "null",
-              "array"
-            ]
+            "type": "array"
           },
           "name": {
             "description": "What the organisation calls it, at most 200 characters; blank is 422 `name_required`.",
@@ -191,10 +188,7 @@
               "format": "uuid",
               "type": "string"
             },
-            "type": [
-              "null",
-              "array"
-            ]
+            "type": "array"
           },
           "purpose": {
             "description": "What it does, at most 500 characters; blank is 422 `purpose_required`.",
@@ -301,8 +295,6 @@
           "products",
           "tenantReach",
           "active",
-          "revokedAt",
-          "revokedBy",
           "createdBy",
           "createdAt",
           "version",
@@ -438,6 +430,9 @@
           "kind": {
             "default": "team",
             "description": "Always `team`.",
+            "enum": [
+              "team"
+            ],
             "type": "string"
           },
           "label": {
@@ -507,6 +502,9 @@
         "properties": {
           "currency": {
             "description": "Always `EUR`.",
+            "enum": [
+              "EUR"
+            ],
             "type": "string"
           },
           "monthlyCap": {
@@ -629,6 +627,10 @@
           },
           "scope": {
             "description": "`platform` or `tenant`.",
+            "enum": [
+              "platform",
+              "tenant"
+            ],
             "type": "string"
           },
           "tenantConfigurable": {
@@ -692,6 +694,10 @@
           },
           "scope": {
             "description": "Whose agent this is: `platform` (the library team's) or `tenant` (one the organisation may add as its own).",
+            "enum": [
+              "platform",
+              "tenant"
+            ],
             "type": "string"
           },
           "tenantConfigurable": {
@@ -708,6 +714,29 @@
           "scope",
           "tenantConfigurable",
           "publishedAt"
+        ],
+        "type": "object"
+      },
+      "AgentDefinitionPage": {
+        "additionalProperties": false,
+        "description": "`{items, total}` with `limit` and `offset`.",
+        "properties": {
+          "items": {
+            "description": "The definitions on this page, by key.",
+            "items": {
+              "$ref": "#/components/schemas/AgentDefinitionOut"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many definitions exist.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
         ],
         "type": "object"
       },
@@ -995,6 +1024,10 @@
           },
           "status": {
             "description": "How the run ended: `succeeded` (it finished and filed everything) or `failed`.",
+            "enum": [
+              "succeeded",
+              "failed"
+            ],
             "type": "string"
           }
         },
@@ -1115,6 +1148,12 @@
           },
           "status": {
             "description": "`running`, `succeeded`, `failed` or `interrupted`.",
+            "enum": [
+              "running",
+              "succeeded",
+              "failed",
+              "interrupted"
+            ],
             "type": "string"
           },
           "tenantAgentId": {
@@ -1127,6 +1166,12 @@
           },
           "trigger": {
             "description": "What started it: `schedule`, `manual` (run now), `request` (a research request) or `api` (the agent opened it).",
+            "enum": [
+              "schedule",
+              "manual",
+              "request",
+              "api"
+            ],
             "type": "string"
           }
         },
@@ -1227,6 +1272,12 @@
           },
           "status": {
             "description": "Where the run stands: `running`, `succeeded`, `failed` or `interrupted`.",
+            "enum": [
+              "running",
+              "succeeded",
+              "failed",
+              "interrupted"
+            ],
             "type": "string"
           }
         },
@@ -1662,8 +1713,8 @@
         "description": "A reader's verdict on their own answer.",
         "properties": {
           "feedback": {
-            "description": "helpful or wrong.",
-            "type": "string"
+            "$ref": "#/components/schemas/AnswerFeedbackKind",
+            "description": "helpful or wrong."
           },
           "note": {
             "default": "",
@@ -1675,6 +1726,13 @@
           "feedback"
         ],
         "type": "object"
+      },
+      "AnswerFeedbackKind": {
+        "enum": [
+          "helpful",
+          "wrong"
+        ],
+        "type": "string"
       },
       "AnswerStatement": {
         "additionalProperties": false,
@@ -1706,6 +1764,13 @@
           },
           "pendingChangeInForceOnPrecision": {
             "description": "day, month, quarter or year, or null.",
+            "enum": [
+              "day",
+              "month",
+              "quarter",
+              "year",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -1737,7 +1802,11 @@
             "$ref": "#/components/schemas/Answer"
           },
           "event": {
+            "default": "answer",
             "description": "Always answer.",
+            "enum": [
+              "answer"
+            ],
             "type": "string"
           },
           "stopReason": {
@@ -1766,7 +1835,11 @@
             "type": "string"
           },
           "event": {
+            "default": "problem",
             "description": "Always problem.",
+            "enum": [
+              "problem"
+            ],
             "type": "string"
           }
         },
@@ -1810,7 +1883,11 @@
         "description": "First event: the answer's id, before the model is asked.",
         "properties": {
           "event": {
+            "default": "start",
             "description": "Always start.",
+            "enum": [
+              "start"
+            ],
             "type": "string"
           },
           "id": {
@@ -1829,7 +1906,11 @@
         "description": "One cited sentence as the model writes it.",
         "properties": {
           "event": {
+            "default": "statement",
             "description": "Always statement.",
+            "enum": [
+              "statement"
+            ],
             "type": "string"
           },
           "statement": {
@@ -1859,6 +1940,11 @@
           },
           "type": {
             "description": "user, agent or system.",
+            "enum": [
+              "user",
+              "agent",
+              "system"
+            ],
             "type": "string"
           }
         },
@@ -1905,12 +1991,10 @@
             "description": "Who did it."
           },
           "after": {
-            "$ref": "#/components/schemas/JsonElement",
-            "description": "The values after, as an object."
+            "$ref": "#/components/schemas/AuditSnapshot"
           },
           "before": {
-            "$ref": "#/components/schemas/JsonElement",
-            "description": "The values before, as an object."
+            "$ref": "#/components/schemas/AuditSnapshot"
           },
           "createdAt": {
             "description": "When it happened.",
@@ -1960,6 +2044,10 @@
           "after",
           "steppedUp"
         ],
+        "type": "object"
+      },
+      "AuditSnapshot": {
+        "additionalProperties": {},
         "type": "object"
       },
       "CasesAction": {
@@ -2131,6 +2219,11 @@
         "properties": {
           "applies": {
             "description": "Whether the change applies: yes, partly or no. It never says the organisation complies.",
+            "enum": [
+              "yes",
+              "partly",
+              "no"
+            ],
             "type": "string"
           },
           "effort": {
@@ -2214,6 +2307,11 @@
         "properties": {
           "applies": {
             "description": "Whether the change applies: yes, partly or no. No closes a case being assessed and needs cases.work.",
+            "enum": [
+              "yes",
+              "partly",
+              "no"
+            ],
             "type": "string"
           },
           "effort": {
@@ -2239,11 +2337,9 @@
             ]
           },
           "whatMustChange": {
+            "default": "",
             "description": "What must change, at most 4000 characters, empty by default.",
-            "type": [
-              "null",
-              "string"
-            ]
+            "type": "string"
           },
           "why": {
             "description": "Why the change matters, 1 to 4000 characters.",
@@ -2263,6 +2359,15 @@
           "allowedTransitions": {
             "description": "The categories this case may move to next for the reader, from the state machine and its guards.",
             "items": {
+              "enum": [
+                "new",
+                "assigned",
+                "assessing",
+                "implementing",
+                "signoff",
+                "closed",
+                "dismissed"
+              ],
               "type": "string"
             },
             "type": "array"
@@ -2411,6 +2516,15 @@
           },
           "status": {
             "description": "The fixed category: new (needs triage), assigned, assessing, implementing, signoff (waiting for sign-off), closed or dismissed.",
+            "enum": [
+              "new",
+              "assigned",
+              "assessing",
+              "implementing",
+              "signoff",
+              "closed",
+              "dismissed"
+            ],
             "type": "string"
           },
           "subStatus": {
@@ -2491,11 +2605,9 @@
         "description": "POST /changes/{changeId}/close: one person closes a case that needs no work, with a reason.",
         "properties": {
           "note": {
+            "default": "",
             "description": "An optional note for the case file, at most 2000 characters. Never in the audit values.",
-            "type": [
-              "null",
-              "string"
-            ]
+            "type": "string"
           },
           "reasonKey": {
             "description": "A key of the close_reason vocabulary, 1 to 64 characters. Only a row of kind no_action or not_applicable closes on one person's word; signed_off answers 409 four_eyes_violation.",
@@ -2525,6 +2637,11 @@
           },
           "kind": {
             "description": "What it is: file (scanned and hashed bytes), link (an address never fetched) or reference (a name only).",
+            "enum": [
+              "file",
+              "link",
+              "reference"
+            ],
             "type": "string"
           },
           "mimeType": {
@@ -2540,6 +2657,12 @@
           },
           "scanState": {
             "description": "Where the malware scan stands: pending, clean, infected or error. Only clean files download and count for sign-off.",
+            "enum": [
+              "pending",
+              "clean",
+              "infected",
+              "error"
+            ],
             "type": "string"
           },
           "sizeBytes": {
@@ -2623,11 +2746,9 @@
         "description": "The second person's optional word on a sign-off or a send-back.",
         "properties": {
           "note": {
+            "default": "",
             "description": "An optional note stored with the move, at most 2000 characters. Never in the audit values.",
-            "type": [
-              "null",
-              "string"
-            ]
+            "type": "string"
           }
         },
         "type": "object"
@@ -2650,6 +2771,10 @@
           },
           "decision": {
             "description": "What the organisation said: accepted (the case works it) or removed (not related; stored, not deleted).",
+            "enum": [
+              "accepted",
+              "removed"
+            ],
             "type": "string"
           },
           "instrumentShortName": {
@@ -2998,10 +3123,7 @@
               "format": "uuid",
               "type": "string"
             },
-            "type": [
-              "null",
-              "array"
-            ]
+            "type": "array"
           },
           "subjectId": {
             "description": "The record's id.",
@@ -3199,6 +3321,20 @@
           },
           "kind": {
             "description": "What happened: assigned, mention, signoff_requested, approval_requested, due_soon, overdue, escalation, proposal_waiting, saved_search_hit, participant_added, involved_item_changed, review_due or feedback_triaged.",
+            "enum": [
+              "assigned",
+              "mention",
+              "signoff_requested",
+              "approval_requested",
+              "due_soon",
+              "overdue",
+              "escalation",
+              "proposal_waiting",
+              "saved_search_hit",
+              "participant_added",
+              "involved_item_changed",
+              "review_due"
+            ],
             "type": "string"
           },
           "readAt": {
@@ -3318,6 +3454,10 @@
           },
           "subjectType": {
             "description": "What they take part in: obligation (the register entry) or change (its case).",
+            "enum": [
+              "obligation",
+              "change"
+            ],
             "type": "string"
           },
           "teamKey": {
@@ -3442,10 +3582,7 @@
             "items": {
               "type": "string"
             },
-            "type": [
-              "null",
-              "array"
-            ]
+            "type": "array"
           },
           "key": {
             "description": "Its key, 1 to 40 characters of a-z, 0-9 and hyphens, starting with a letter or digit.",
@@ -3456,8 +3593,8 @@
             "type": "string"
           },
           "matchKind": {
-            "description": "keyword, concept or both.",
-            "type": "string"
+            "$ref": "#/components/schemas/SearchMatchKind",
+            "description": "keyword, concept or both."
           },
           "notes": {
             "default": "",
@@ -3469,9 +3606,9 @@
             "type": "string"
           },
           "via": {
+            "$ref": "#/components/schemas/EvalVia",
             "default": "search",
-            "description": "search (default) or ask.",
-            "type": "string"
+            "description": "search (default) or ask."
           }
         },
         "required": [
@@ -3523,8 +3660,8 @@
             "type": "string"
           },
           "matchKind": {
-            "description": "keyword, concept or both.",
-            "type": "string"
+            "$ref": "#/components/schemas/SearchMatchKind",
+            "description": "keyword, concept or both."
           },
           "notes": {
             "description": "Notes.",
@@ -3535,8 +3672,8 @@
             "type": "string"
           },
           "via": {
-            "description": "search or ask.",
-            "type": "string"
+            "$ref": "#/components/schemas/EvalVia",
+            "description": "search or ask."
           }
         },
         "required": [
@@ -3749,6 +3886,13 @@
         ],
         "type": "object"
       },
+      "EvalVia": {
+        "enum": [
+          "search",
+          "ask"
+        ],
+        "type": "string"
+      },
       "ExportFilters": {
         "additionalProperties": false,
         "description": "What an export covers, by key. Every field is optional.",
@@ -3821,10 +3965,27 @@
           },
           "format": {
             "description": "pdf, txt, json, xlsx or csv; each kind offers some of them.",
+            "enum": [
+              "pdf",
+              "txt",
+              "json",
+              "xlsx",
+              "csv"
+            ],
             "type": "string"
           },
           "kind": {
             "description": "case_file, cases, committee_pack, inventory, changes, audit_log, configuration or tenant_export.",
+            "enum": [
+              "case_file",
+              "cases",
+              "committee_pack",
+              "inventory",
+              "changes",
+              "audit_log",
+              "configuration",
+              "tenant_export"
+            ],
             "type": "string"
           },
           "subjectId": {
@@ -3891,6 +4052,13 @@
           },
           "format": {
             "description": "The file's format.",
+            "enum": [
+              "pdf",
+              "txt",
+              "json",
+              "xlsx",
+              "csv"
+            ],
             "type": "string"
           },
           "id": {
@@ -3900,10 +4068,26 @@
           },
           "kind": {
             "description": "The kind of export.",
+            "enum": [
+              "case_file",
+              "cases",
+              "committee_pack",
+              "inventory",
+              "changes",
+              "audit_log",
+              "configuration",
+              "tenant_export"
+            ],
             "type": "string"
           },
           "status": {
             "description": "queued, running, succeeded or failed.",
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed"
+            ],
             "type": "string"
           },
           "subjectId": {
@@ -4116,11 +4300,9 @@
         "description": "A decision on a regulatory scope change.",
         "properties": {
           "note": {
+            "default": "",
             "description": "A note for the record, at most 2000 characters.",
-            "type": [
-              "null",
-              "string"
-            ]
+            "type": "string"
           }
         },
         "type": "object"
@@ -4152,7 +4334,6 @@
         "required": [
           "dimension",
           "restrictsFootprint",
-          "terms",
           "allSelected"
         ],
         "type": "object"
@@ -4213,12 +4394,6 @@
           }
         },
         "required": [
-          "adds",
-          "removes",
-          "scopeItemAdds",
-          "scopeItemRemoves",
-          "entityExclusions",
-          "entityInclusions",
           "preview",
           "dryRun"
         ],
@@ -4308,10 +4483,6 @@
             "description": "Library obligations."
           }
         },
-        "required": [
-          "obligations",
-          "cases"
-        ],
         "type": "object"
       },
       "FootprintPreviewCount": {
@@ -4349,60 +4520,42 @@
             "items": {
               "$ref": "#/components/schemas/FootprintTermSelector"
             },
-            "type": [
-              "null",
-              "array"
-            ]
+            "type": "array"
           },
           "entityExclusions": {
             "description": "Terms to take out of a legal entity's own scope, at most FOOTPRINT_ENTITY_CHANGE_MAX.",
             "items": {
               "$ref": "#/components/schemas/FootprintEntityTermSelector"
             },
-            "type": [
-              "null",
-              "array"
-            ]
+            "type": "array"
           },
           "entityInclusions": {
             "description": "Terms to put back into a legal entity's own scope, at most FOOTPRINT_ENTITY_CHANGE_MAX.",
             "items": {
               "$ref": "#/components/schemas/FootprintEntityTermSelector"
             },
-            "type": [
-              "null",
-              "array"
-            ]
+            "type": "array"
           },
           "removes": {
             "description": "Terms to remove, at most FOOTPRINT_CHANGE_MAX_TERMS.",
             "items": {
               "$ref": "#/components/schemas/FootprintTermSelector"
             },
-            "type": [
-              "null",
-              "array"
-            ]
+            "type": "array"
           },
           "scopeItemAdds": {
             "description": "Scope items to add, at most FOOTPRINT_CHANGE_MAX_TERMS.",
             "items": {
               "$ref": "#/components/schemas/ScopeItemInput"
             },
-            "type": [
-              "null",
-              "array"
-            ]
+            "type": "array"
           },
           "scopeItemRemoves": {
             "description": "Keys of scope items in scope to remove, at most FOOTPRINT_CHANGE_MAX_TERMS.",
             "items": {
               "type": "string"
             },
-            "type": [
-              "null",
-              "array"
-            ]
+            "type": "array"
           }
         },
         "type": "object"
@@ -4542,17 +4695,8 @@
         "required": [
           "id",
           "status",
-          "requestedBy",
           "requestedAt",
-          "adds",
-          "removes",
-          "scopeItemAdds",
-          "scopeItemRemoves",
-          "entityExclusions",
-          "entityInclusions",
           "preview",
-          "decidedBy",
-          "decidedAt",
           "decisionNote",
           "version"
         ],
@@ -4575,8 +4719,7 @@
           }
         },
         "required": [
-          "term",
-          "reasons"
+          "term"
         ],
         "type": "object"
       },
@@ -4597,8 +4740,7 @@
           }
         },
         "required": [
-          "orgUnit",
-          "registerLine"
+          "orgUnit"
         ],
         "type": "object"
       },
@@ -4643,13 +4785,6 @@
             "type": "array"
           }
         },
-        "required": [
-          "adds",
-          "removes",
-          "entityExclusions",
-          "entityInclusions",
-          "readAt"
-        ],
         "type": "object"
       },
       "FootprintTermRef": {
@@ -4741,10 +4876,7 @@
           }
         },
         "required": [
-          "dimensions",
-          "pendingRequest",
-          "markets",
-          "scopeItems"
+          "dimensions"
         ],
         "type": "object"
       },
@@ -4987,6 +5119,12 @@
           },
           "datePrecision": {
             "description": "day, month, quarter or year.",
+            "enum": [
+              "day",
+              "month",
+              "quarter",
+              "year"
+            ],
             "type": "string"
           },
           "id": {
@@ -4995,10 +5133,24 @@
           },
           "itemType": {
             "description": "change_date, internal_deadline, action_due, review_due, gap_target, certificate_expiry, certificate_audit or duty_due.",
+            "enum": [
+              "change_date",
+              "internal_deadline",
+              "action_due",
+              "review_due",
+              "gap_target",
+              "certificate_expiry",
+              "certificate_audit",
+              "duty_due"
+            ],
             "type": "string"
           },
           "kind": {
             "description": "regulatory or internal.",
+            "enum": [
+              "regulatory",
+              "internal"
+            ],
             "type": "string"
           },
           "label": {
@@ -5039,6 +5191,16 @@
           },
           "status": {
             "description": "The case's category, or null.",
+            "enum": [
+              "new",
+              "assigned",
+              "assessing",
+              "implementing",
+              "signoff",
+              "closed",
+              "dismissed",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -5243,6 +5405,13 @@
           },
           "keyDatePrecision": {
             "description": "day, month, quarter or year.",
+            "enum": [
+              "day",
+              "month",
+              "quarter",
+              "year",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -5320,10 +5489,27 @@
         "properties": {
           "kind": {
             "description": "review, gap_target, duty_due, internal_deadline, action_due, key_date, linked, version_applied or commented.",
+            "enum": [
+              "review",
+              "gap_target",
+              "duty_due",
+              "internal_deadline",
+              "action_due",
+              "key_date",
+              "linked",
+              "version_applied",
+              "commented"
+            ],
             "type": "string"
           },
           "precision": {
             "description": "day, month, quarter or year.",
+            "enum": [
+              "day",
+              "month",
+              "quarter",
+              "year"
+            ],
             "type": "string"
           },
           "value": {
@@ -5345,6 +5531,12 @@
         "properties": {
           "bucket": {
             "description": "overdue, due_soon, aware or open.",
+            "enum": [
+              "overdue",
+              "due_soon",
+              "aware",
+              "open"
+            ],
             "type": "string"
           },
           "date": {
@@ -5371,6 +5563,11 @@
           },
           "itemKind": {
             "description": "tenant_obligation, internal_item or change_case.",
+            "enum": [
+              "tenant_obligation",
+              "internal_item",
+              "change_case"
+            ],
             "type": "string"
           },
           "openChangeCount": {
@@ -5443,12 +5640,21 @@
           "permissionLimited": {
             "description": "Kinds left out because the reader's role cannot read them.",
             "items": {
+              "enum": [
+                "change_case",
+                "internal_item",
+                "tenant_obligation"
+              ],
               "type": "string"
             },
             "type": "array"
           },
           "scope": {
             "description": "mine or unit.",
+            "enum": [
+              "mine",
+              "unit"
+            ],
             "type": "string"
           },
           "total": {
@@ -5481,6 +5687,10 @@
         "properties": {
           "reason": {
             "description": "owner or participant.",
+            "enum": [
+              "owner",
+              "participant"
+            ],
             "type": "string"
           },
           "via": {
@@ -6107,10 +6317,10 @@
         ],
         "type": "object"
       },
-      "JsonElement": {},
       "JsonObject": {
         "type": "object"
       },
+      "JsonValue": {},
       "JurisdictionRow": {
         "additionalProperties": false,
         "description": "A jurisdiction the library covers.",
@@ -6151,10 +6361,7 @@
         },
         "required": [
           "key",
-          "kind",
-          "label",
-          "parentKey",
-          "defaultLanguage"
+          "label"
         ],
         "type": "object"
       },
@@ -6444,14 +6651,7 @@
           "id",
           "kind",
           "appliedAt",
-          "effectiveFrom",
-          "versionNumber",
-          "target",
-          "instrument",
-          "vocabularyList",
-          "vocabulary",
           "inFootprint",
-          "outsideReason",
           "verifiedOrigin",
           "confirmedByAgent",
           "proposedByAgent"
@@ -6550,6 +6750,11 @@
           },
           "level": {
             "description": "`operating` when the regulatory scope names it, `watching` when it is watched, else `not_followed`.",
+            "enum": [
+              "operating",
+              "watching",
+              "not_followed"
+            ],
             "type": "string"
           }
         },
@@ -6663,9 +6868,29 @@
               }
             ]
           },
-          "id": {},
+          "id": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "format": "int64",
+                    "type": "integer"
+                  },
+                  {
+                    "type": "string"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "jsonrpc": {
             "description": "Always 2.0.",
+            "enum": [
+              "2.0"
+            ],
             "type": "string"
           },
           "result": {
@@ -6702,6 +6927,10 @@
           },
           "cacheScope": {
             "description": "Always private.",
+            "enum": [
+              "private",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -6751,6 +6980,10 @@
           },
           "resultType": {
             "description": "complete, in revision 2026-07-28.",
+            "enum": [
+              "complete",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -6767,7 +7000,16 @@
               }
             ]
           },
-          "structuredContent": {},
+          "structuredContent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JsonValue"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "supportedVersions": {
             "description": "The revisions this server speaks, from server/discover.",
             "items": {
@@ -6837,6 +7079,9 @@
           },
           "type": {
             "description": "Always text.",
+            "enum": [
+              "text"
+            ],
             "type": "string"
           }
         },
@@ -6923,6 +7168,9 @@
           },
           "type": {
             "description": "Always object.",
+            "enum": [
+              "object"
+            ],
             "type": "string"
           }
         },
@@ -6952,6 +7200,10 @@
           },
           "format": {
             "description": "date for a date, or absent.",
+            "enum": [
+              "date",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -6975,6 +7227,10 @@
           },
           "type": {
             "description": "string or integer.",
+            "enum": [
+              "string",
+              "integer"
+            ],
             "type": "string"
           }
         },
@@ -7465,7 +7721,7 @@
         "type": "object"
       },
       "MembershipNotificationPrefsPatch": {
-        "additionalProperties": false,
+        "additionalProperties": {},
         "description": "The switches to change; a switch left out or null keeps its value. Any other key is refused with unknown_key.",
         "properties": {
           "assignments": {
@@ -7532,6 +7788,11 @@
         "properties": {
           "applicability": {
             "description": "The organisation's answer: applies, not_applicable or under_assessment.",
+            "enum": [
+              "applies",
+              "not_applicable",
+              "under_assessment"
+            ],
             "type": "string"
           },
           "binding": {
@@ -7977,6 +8238,11 @@
         "properties": {
           "applicability": {
             "description": "The organisation's answer: applies, not_applicable or under_assessment.",
+            "enum": [
+              "applies",
+              "not_applicable",
+              "under_assessment"
+            ],
             "type": "string"
           },
           "binding": {
@@ -8176,10 +8442,7 @@
             "items": {
               "type": "string"
             },
-            "type": [
-              "null",
-              "array"
-            ]
+            "type": "array"
           },
           "obligationId": {
             "description": "The shared obligation in force whose scope changes.",
@@ -8191,10 +8454,7 @@
             "items": {
               "type": "string"
             },
-            "type": [
-              "null",
-              "array"
-            ]
+            "type": "array"
           },
           "source": {
             "description": "Why: an https link or a provision's stable key, at most PROPOSAL_SOURCE_MAX_CHARS (2000) characters.",
@@ -8430,52 +8690,12 @@
         ],
         "type": "object"
       },
-      "PageOfAgentDefinitionOut": {
-        "additionalProperties": false,
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/AgentDefinitionOut"
-            },
-            "type": "array"
-          },
-          "total": {
-            "format": "int32",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "items",
-          "total"
-        ],
-        "type": "object"
-      },
       "PageOfFeedbackOut": {
         "additionalProperties": false,
         "properties": {
           "items": {
             "items": {
               "$ref": "#/components/schemas/FeedbackOut"
-            },
-            "type": "array"
-          },
-          "total": {
-            "format": "int32",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "items",
-          "total"
-        ],
-        "type": "object"
-      },
-      "PageOfVocabularySuggestionRow": {
-        "additionalProperties": false,
-        "properties": {
-          "items": {
-            "items": {
-              "$ref": "#/components/schemas/VocabularySuggestionRow"
             },
             "type": "array"
           },
@@ -8544,10 +8764,23 @@
           },
           "cadence": {
             "description": "How often it starts: `daily`, `weekly`, `monthly` or `manual`.",
+            "enum": [
+              "daily",
+              "weekly",
+              "monthly",
+              "manual"
+            ],
             "type": "string"
           },
           "defaultEffort": {
             "description": "The effort while `effort` is null.",
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ],
             "type": "string"
           },
           "defaultModel": {
@@ -8560,6 +8793,14 @@
           },
           "effort": {
             "description": "The effort it runs at: `low`, `medium`, `high`, `xhigh` or `max`, or null for the default.",
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -8614,10 +8855,24 @@
         "properties": {
           "cadence": {
             "description": "`daily`, `weekly`, `monthly` or `manual`.",
+            "enum": [
+              "daily",
+              "weekly",
+              "monthly",
+              "manual"
+            ],
             "type": "string"
           },
           "effort": {
             "description": "`low`, `medium`, `high`, `xhigh` or `max`, or null for the default.",
+            "enum": [
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -8650,7 +8905,8 @@
         },
         "required": [
           "cadence",
-          "jurisdictions"
+          "jurisdictions",
+          "monthlyBudget"
         ],
         "type": "object"
       },
@@ -8660,6 +8916,12 @@
         "properties": {
           "cadence": {
             "description": "`daily`, `weekly`, `monthly` or `manual`.",
+            "enum": [
+              "daily",
+              "weekly",
+              "monthly",
+              "manual"
+            ],
             "type": "string"
           },
           "jurisdictions": {
@@ -8726,6 +8988,12 @@
           },
           "status": {
             "description": "`running`, `succeeded` or `failed` (an interrupted run reads as failed).",
+            "enum": [
+              "running",
+              "succeeded",
+              "failed",
+              "interrupted"
+            ],
             "type": "string"
           }
         },
@@ -8844,8 +9112,8 @@
             "type": "string"
           },
           "payload": {
-            "$ref": "#/components/schemas/JsonElement",
-            "description": "What was proposed, in the shape its kind names."
+            "additionalProperties": {},
+            "type": "object"
           },
           "sourceUrl": {
             "description": "The page the record is read from.",
@@ -8867,8 +9135,6 @@
           "title",
           "origin",
           "isMine",
-          "payload",
-          "fieldSources",
           "sourceUrl",
           "createdAt"
         ],
@@ -8896,6 +9162,10 @@
           },
           "subjectType": {
             "description": "obligation or instrument.",
+            "enum": [
+              "obligation",
+              "instrument"
+            ],
             "type": "string"
           },
           "versionNumber": {
@@ -8924,6 +9194,11 @@
           },
           "status": {
             "description": "answered, fixed or rejected.",
+            "enum": [
+              "answered",
+              "fixed",
+              "rejected"
+            ],
             "type": "string"
           }
         },
@@ -9039,6 +9314,12 @@
           },
           "status": {
             "description": "open, answered, fixed or rejected.",
+            "enum": [
+              "open",
+              "answered",
+              "fixed",
+              "rejected"
+            ],
             "type": "string"
           },
           "subjectId": {
@@ -9056,6 +9337,11 @@
           },
           "subjectType": {
             "description": "instrument, provision or obligation.",
+            "enum": [
+              "instrument",
+              "provision",
+              "obligation"
+            ],
             "type": "string"
           },
           "versionNumber": {
@@ -9144,8 +9430,7 @@
         },
         "required": [
           "id",
-          "versionNumber",
-          "effectiveFrom"
+          "versionNumber"
         ],
         "type": "object"
       },
@@ -9294,6 +9579,7 @@
             "type": "string"
           },
           "payloadOverrides": {
+            "additionalProperties": {},
             "description": "A person's corrections, merged field by field over the payload; an agent sends none.",
             "type": [
               "null",
@@ -9399,8 +9685,8 @@
             "type": "string"
           },
           "payload": {
-            "$ref": "#/components/schemas/JsonElement",
-            "description": "What was proposed, in the shape its kind names, kept as it arrived even when a reviewer corrected it."
+            "additionalProperties": {},
+            "type": "object"
           },
           "proposedBy": {
             "oneOf": [
@@ -9483,6 +9769,10 @@
           },
           "scopeSuggestion": {
             "description": "Scope terms an agent suggests. Always empty today.",
+            "items": {
+              "additionalProperties": {},
+              "type": "object"
+            },
             "type": "array"
           },
           "sourceLabel": {
@@ -9515,7 +9805,21 @@
           }
         },
         "required": [
-          "rows"
+          "id",
+          "kind",
+          "status",
+          "title",
+          "targetType",
+          "sourceLabel",
+          "sourceUrl",
+          "origin",
+          "model",
+          "fromOrganisation",
+          "rejectionCode",
+          "reviewNote",
+          "isBatch",
+          "rowCount",
+          "createdAt"
         ],
         "type": "object"
       },
@@ -9545,10 +9849,7 @@
             "items": {
               "$ref": "#/components/schemas/ProposalBatchRowDecision"
             },
-            "type": [
-              "null",
-              "array"
-            ]
+            "type": "array"
           }
         },
         "type": "object"
@@ -9677,15 +9978,12 @@
           "id",
           "subjectType",
           "subjectId",
-          "target",
           "before",
           "after",
           "source",
           "stale",
           "decision",
-          "rejectionCode",
-          "decidedBy",
-          "decidedAt"
+          "rejectionCode"
         ],
         "type": "object"
       },
@@ -9726,9 +10024,6 @@
             "type": "array"
           }
         },
-        "required": [
-          "terms"
-        ],
         "type": "object"
       },
       "ProposalCitedProvision": {
@@ -9783,10 +10078,7 @@
               "type": "string"
             },
             "description": "Per field the payload sets, where its value came from: an https link or a provision's stable key, each at most PROPOSAL_SOURCE_MAX_CHARS (2000) characters.",
-            "type": [
-              "null",
-              "object"
-            ]
+            "type": "object"
           },
           "kind": {
             "description": "What is asked for, which decides the shape of payload; one of the fixed kinds ProposalRow.kind lists, except obligation_scope (a batch) and new_control (filed by the organisation's own agent).",
@@ -9797,7 +10089,10 @@
             "description": "The model or pipeline that drafted it, at most 200 characters.",
             "type": "string"
           },
-          "payload": {},
+          "payload": {
+            "additionalProperties": {},
+            "type": "object"
+          },
           "sourceLabel": {
             "default": "",
             "description": "The source in words, at most 500 characters.",
@@ -9991,8 +10286,8 @@
             ]
           },
           "payload": {
-            "$ref": "#/components/schemas/JsonElement",
-            "description": "What was proposed, in the shape its kind names, kept as it arrived even when a reviewer corrected it."
+            "additionalProperties": {},
+            "type": "object"
           },
           "proposedBy": {
             "oneOf": [
@@ -10125,6 +10420,10 @@
           },
           "scopeSuggestion": {
             "description": "Scope terms an agent suggests. Always empty today.",
+            "items": {
+              "additionalProperties": {},
+              "type": "object"
+            },
             "type": "array"
           },
           "sourceLabel": {
@@ -10185,6 +10484,29 @@
             "type": "string"
           }
         },
+        "required": [
+          "isMine",
+          "language",
+          "proposedText",
+          "titleBefore",
+          "refLabelBefore",
+          "instrumentShortName",
+          "id",
+          "kind",
+          "status",
+          "title",
+          "targetType",
+          "sourceLabel",
+          "sourceUrl",
+          "origin",
+          "model",
+          "fromOrganisation",
+          "rejectionCode",
+          "reviewNote",
+          "isBatch",
+          "rowCount",
+          "createdAt"
+        ],
         "type": "object"
       },
       "ProposalPage": {
@@ -10310,8 +10632,8 @@
             "type": "string"
           },
           "payload": {
-            "$ref": "#/components/schemas/JsonElement",
-            "description": "What was proposed, in the shape its kind names, kept as it arrived even when a reviewer corrected it."
+            "additionalProperties": {},
+            "type": "object"
           },
           "proposedBy": {
             "oneOf": [
@@ -10387,6 +10709,10 @@
           },
           "scopeSuggestion": {
             "description": "Scope terms an agent suggests. Always empty today.",
+            "items": {
+              "additionalProperties": {},
+              "type": "object"
+            },
             "type": "array"
           },
           "sourceLabel": {
@@ -10430,8 +10756,22 @@
           }
         },
         "required": [
-          "target",
-          "isMine"
+          "isMine",
+          "id",
+          "kind",
+          "status",
+          "title",
+          "targetType",
+          "sourceLabel",
+          "sourceUrl",
+          "origin",
+          "model",
+          "fromOrganisation",
+          "rejectionCode",
+          "reviewNote",
+          "isBatch",
+          "rowCount",
+          "createdAt"
         ],
         "type": "object"
       },
@@ -10567,8 +10907,8 @@
             "type": "string"
           },
           "payload": {
-            "$ref": "#/components/schemas/JsonElement",
-            "description": "What was proposed, in the shape its kind names, kept as it arrived even when a reviewer corrected it."
+            "additionalProperties": {},
+            "type": "object"
           },
           "proposedBy": {
             "oneOf": [
@@ -10644,6 +10984,10 @@
           },
           "scopeSuggestion": {
             "description": "Scope terms an agent suggests. Always empty today.",
+            "items": {
+              "additionalProperties": {},
+              "type": "object"
+            },
             "type": "array"
           },
           "sourceLabel": {
@@ -10681,31 +11025,15 @@
           "status",
           "title",
           "targetType",
-          "targetId",
-          "changeId",
-          "payload",
-          "fieldSources",
           "sourceLabel",
           "sourceUrl",
-          "riskFlags",
-          "effectiveFrom",
           "origin",
-          "agentRunId",
           "model",
-          "proposedBy",
-          "proposedByAgent",
           "fromOrganisation",
-          "reviewedBy",
-          "reviewedByAgent",
-          "correctedBy",
-          "correctedByAgent",
-          "reviewedAt",
           "rejectionCode",
           "reviewNote",
-          "appliedAt",
           "isBatch",
           "rowCount",
-          "scopeSuggestion",
           "createdAt"
         ],
         "type": "object"
@@ -10939,6 +11267,11 @@
         "properties": {
           "applicability": {
             "description": "One of `applies`, `not_applicable` or `under_assessment`.",
+            "enum": [
+              "applies",
+              "not_applicable",
+              "under_assessment"
+            ],
             "type": "string"
           },
           "decidedAt": {
@@ -10999,6 +11332,11 @@
         "properties": {
           "applicability": {
             "description": "One of `applies`, `not_applicable` or `under_assessment`.",
+            "enum": [
+              "applies",
+              "not_applicable",
+              "under_assessment"
+            ],
             "type": "string"
           },
           "decidedAt": {
@@ -11104,6 +11442,11 @@
         "properties": {
           "applicability": {
             "description": "One of `applies`, `not_applicable` or `under_assessment` (back to undecided).",
+            "enum": [
+              "applies",
+              "not_applicable",
+              "under_assessment"
+            ],
             "type": "string"
           },
           "orgUnitId": {
@@ -11327,6 +11670,11 @@
         "properties": {
           "applicability": {
             "description": "One of `applies`, `not_applicable` or `under_assessment`.",
+            "enum": [
+              "applies",
+              "not_applicable",
+              "under_assessment"
+            ],
             "type": "string"
           },
           "obligationId": {
@@ -11470,6 +11818,13 @@
           },
           "method": {
             "description": "One of `self_assessment`, `second_line_review`, `internal_audit`, `external_audit` or `regulator`.",
+            "enum": [
+              "self_assessment",
+              "second_line_review",
+              "internal_audit",
+              "external_audit",
+              "regulator"
+            ],
             "type": "string"
           },
           "nextReviewDate": {
@@ -11558,6 +11913,11 @@
         "properties": {
           "applicability": {
             "description": "`applies` or `not_applicable`, or null when idle.",
+            "enum": [
+              "applies",
+              "not_applicable",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -11610,10 +11970,23 @@
           },
           "status": {
             "description": "`idle`, `running` or `finished`.",
+            "enum": [
+              "idle",
+              "running",
+              "finished"
+            ],
             "type": "string"
           },
           "stopped": {
             "description": "Why it ended early: `permission_revoked`, `membership_ended`, `company_gone`, `reason_expired` or `failed`; else null.",
+            "enum": [
+              "permission_revoked",
+              "membership_ended",
+              "company_gone",
+              "reason_expired",
+              "failed",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -11655,6 +12028,10 @@
         "properties": {
           "applicability": {
             "description": "`applies` or `not_applicable`.",
+            "enum": [
+              "applies",
+              "not_applicable"
+            ],
             "type": "string"
           },
           "instrument": {
@@ -11736,6 +12113,11 @@
         "properties": {
           "applicability": {
             "description": "`applies`, `not_applicable` or `under_assessment`.",
+            "enum": [
+              "applies",
+              "not_applicable",
+              "under_assessment"
+            ],
             "type": "string"
           },
           "applicabilityReason": {
@@ -11855,6 +12237,11 @@
         "properties": {
           "applicability": {
             "description": "`applies`, `not_applicable` or `under_assessment`.",
+            "enum": [
+              "applies",
+              "not_applicable",
+              "under_assessment"
+            ],
             "type": "string"
           },
           "applicabilityReason": {
@@ -12151,6 +12538,13 @@
           },
           "status": {
             "description": "One of `upcoming`, `in_progress`, `done`, `missed` or `not_applicable`.",
+            "enum": [
+              "upcoming",
+              "in_progress",
+              "done",
+              "missed",
+              "not_applicable"
+            ],
             "type": "string"
           }
         },
@@ -12274,6 +12668,11 @@
         "properties": {
           "applicability": {
             "description": "One of `applies`, `not_applicable` or `under_assessment`.",
+            "enum": [
+              "applies",
+              "not_applicable",
+              "under_assessment"
+            ],
             "type": "string"
           },
           "applicabilityDecidedAt": {
@@ -12416,6 +12815,11 @@
         "properties": {
           "applicability": {
             "description": "One of `applies`, `not_applicable` or `under_assessment`.",
+            "enum": [
+              "applies",
+              "not_applicable",
+              "under_assessment"
+            ],
             "type": "string"
           },
           "applicabilityDecidedAt": {
@@ -12587,6 +12991,11 @@
         "properties": {
           "applicability": {
             "description": "One of `applies`, `not_applicable` or `under_assessment`.",
+            "enum": [
+              "applies",
+              "not_applicable",
+              "under_assessment"
+            ],
             "type": "string"
           },
           "applicabilityDecidedAt": {
@@ -13685,6 +14094,12 @@
           },
           "error": {
             "description": "Why it failed: lookup_not_found, lookup_ambiguous or register_unavailable; null otherwise.",
+            "enum": [
+              "lookup_not_found",
+              "lookup_ambiguous",
+              "register_unavailable",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -13701,6 +14116,12 @@
           },
           "status": {
             "description": "queued, running, succeeded or failed.",
+            "enum": [
+              "queued",
+              "running",
+              "succeeded",
+              "failed"
+            ],
             "type": "string"
           }
         },
@@ -13744,7 +14165,15 @@
             "description": "The newest 20 assessments."
           },
           "changes": {
-            "description": "The related-changes panel; read it from `GET /obligations/{obligationId}/changes`. Null in this edition until the watch module serves it here."
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WatchObligationChangePage",
+                "description": "The related-changes panel; read it from `GET /obligations/{obligationId}/changes`. Null in this edition until the watch module serves it here."
+              }
+            ]
           },
           "comments": {
             "oneOf": [
@@ -13930,6 +14359,11 @@
         "properties": {
           "applicability": {
             "description": "`applies`, `not_applicable` or `under_assessment`.",
+            "enum": [
+              "applies",
+              "not_applicable",
+              "under_assessment"
+            ],
             "type": "string"
           },
           "instrument": {
@@ -14097,6 +14531,11 @@
         "properties": {
           "applicability": {
             "description": "One of `applies`, `not_applicable` or `under_assessment`.",
+            "enum": [
+              "applies",
+              "not_applicable",
+              "under_assessment"
+            ],
             "type": "string"
           },
           "applicabilityDecidedAt": {
@@ -14192,6 +14631,11 @@
         "properties": {
           "applicability": {
             "description": "One of `applies`, `not_applicable` or `under_assessment`.",
+            "enum": [
+              "applies",
+              "not_applicable",
+              "under_assessment"
+            ],
             "type": "string"
           },
           "applicabilityDecidedAt": {
@@ -14304,6 +14748,11 @@
         "properties": {
           "applicability": {
             "description": "One of `applies`, `not_applicable` or `under_assessment`.",
+            "enum": [
+              "applies",
+              "not_applicable",
+              "under_assessment"
+            ],
             "type": "string"
           },
           "decidedAt": {
@@ -14413,6 +14862,11 @@
         "properties": {
           "applicability": {
             "description": "`applies` or `not_applicable`, or absent to leave the unit undecided.",
+            "enum": [
+              "applies",
+              "not_applicable",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -14451,10 +14905,24 @@
           },
           "outcome": {
             "description": "One of `will_create`, `created` or `refused`.",
+            "enum": [
+              "will_create",
+              "created",
+              "refused"
+            ],
             "type": "string"
           },
           "problem": {
             "description": "Why a line is refused: `duplicate_reference`, `reference_exists`, `reference_too_long`, `title_too_long`, `empty_line` or `reason_missing`; else null.",
+            "enum": [
+              "duplicate_reference",
+              "reference_exists",
+              "reference_too_long",
+              "title_too_long",
+              "empty_line",
+              "reason_missing",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -14556,6 +15024,12 @@
         "properties": {
           "kind": {
             "description": "`run_now`, `check_source` (needs `sourceId`), `check_url` (needs `url`) or `research_topic` (needs `topic`).",
+            "enum": [
+              "run_now",
+              "check_source",
+              "check_url",
+              "research_topic"
+            ],
             "type": "string"
           },
           "sourceId": {
@@ -14624,6 +15098,14 @@
           },
           "kind": {
             "description": "`run_now`, `check_source`, `check_url`, `research_topic`, `retag` or `scope_item`.",
+            "enum": [
+              "run_now",
+              "check_source",
+              "check_url",
+              "research_topic",
+              "retag",
+              "scope_item"
+            ],
             "type": "string"
           },
           "requestedBy": {
@@ -14640,6 +15122,14 @@
           },
           "status": {
             "description": "`queued`, `running`, `done`, `failed`, `rejected` or `cancelled`.",
+            "enum": [
+              "queued",
+              "running",
+              "done",
+              "failed",
+              "rejected",
+              "cancelled"
+            ],
             "type": "string"
           },
           "tenantAgentId": {
@@ -14721,11 +15211,9 @@
         "description": "A check of an obligation against its source.",
         "properties": {
           "note": {
+            "default": "",
             "description": "What the checker saw, kept with the check and never copied onto the record. At most LIBRARY_REPORT_TEXT_MAX_CHARS (4000) characters.",
-            "type": [
-              "null",
-              "string"
-            ]
+            "type": "string"
           },
           "outcome": {
             "description": "What the checker found: no_change (the only outcome that moves the stamp), change_found or source_unavailable. At most 64 characters.",
@@ -14896,11 +15384,9 @@
         "description": "A regulation the library does not cover, asked into the regulatory scope.",
         "properties": {
           "description": {
+            "default": "",
             "description": "What it covers, at most SCOPE_ITEM_DESCRIPTION_MAX_CHARS characters.",
-            "type": [
-              "null",
-              "string"
-            ]
+            "type": "string"
           },
           "jurisdiction": {
             "description": "The jurisdiction's key.",
@@ -14911,11 +15397,9 @@
             "type": "string"
           },
           "officialReference": {
+            "default": "",
             "description": "Its official reference, at most 200 characters.",
-            "type": [
-              "null",
-              "string"
-            ]
+            "type": "string"
           },
           "regimeTerm": {
             "description": "The key of a `regime` term.",
@@ -14987,7 +15471,6 @@
           }
         },
         "required": [
-          "id",
           "key",
           "name",
           "description",
@@ -14995,8 +15478,7 @@
           "regimeTerm",
           "officialReference",
           "sourceUrl",
-          "status",
-          "research"
+          "status"
         ],
         "type": "object"
       },
@@ -15021,6 +15503,11 @@
           "footprint": {
             "default": "in",
             "description": "in (the regulatory scope, the default), all (lift it) or watched (only what the watched markets add).",
+            "enum": [
+              "in",
+              "all",
+              "watched"
+            ],
             "type": "string"
           },
           "instrument": {
@@ -15030,16 +15517,32 @@
               "string"
             ]
           },
-          "jurisdiction": {},
+          "jurisdiction": {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "term": {
             "description": "Taxonomy terms as dimension:key, at most 20; a record must carry every one.",
             "items": {
               "type": "string"
             },
-            "type": [
-              "null",
-              "array"
-            ]
+            "type": "array"
           }
         },
         "type": "object"
@@ -15068,8 +15571,8 @@
             ]
           },
           "matchKind": {
-            "description": "keyword, concept or both: which leg found it.",
-            "type": "string"
+            "$ref": "#/components/schemas/SearchMatchKind",
+            "description": "keyword, concept or both: which leg found it."
           },
           "score": {
             "description": "The fused reciprocal-rank score, higher is better.",
@@ -15085,8 +15588,8 @@
             "type": "string"
           },
           "type": {
-            "description": "obligation, provision or change.",
-            "type": "string"
+            "$ref": "#/components/schemas/SearchHitType",
+            "description": "obligation, provision or change."
           },
           "urgency": {
             "oneOf": [
@@ -15134,6 +15637,22 @@
         ],
         "type": "object"
       },
+      "SearchHitType": {
+        "enum": [
+          "obligation",
+          "provision",
+          "change"
+        ],
+        "type": "string"
+      },
+      "SearchMatchKind": {
+        "enum": [
+          "keyword",
+          "concept",
+          "both"
+        ],
+        "type": "string"
+      },
       "SearchRequest": {
         "additionalProperties": false,
         "description": "A search of the shared library.",
@@ -15177,12 +15696,10 @@
           "types": {
             "description": "The kinds to search: obligation, provision or change; all when empty.",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/SearchHitType",
+              "description": "The kinds to search: obligation, provision or change; all when empty."
             },
-            "type": [
-              "null",
-              "array"
-            ]
+            "type": "array"
           }
         },
         "required": [
@@ -15465,18 +15982,20 @@
           "types": {
             "description": "The kinds to search: obligation, provision or change; all when empty.",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/SearchHitType",
+              "description": "The kinds to search: obligation, provision or change; all when empty."
             },
-            "type": [
-              "null",
-              "array"
-            ]
+            "type": "array"
           }
         },
         "required": [
           "text"
         ],
         "type": "object"
+      },
+      "Stream": {
+        "format": "binary",
+        "type": "string"
       },
       "TaggingBatchBody": {
         "additionalProperties": false,
@@ -15662,11 +16181,9 @@
             ]
           },
           "usageNote": {
+            "default": "",
             "description": "When to use the term.",
-            "type": [
-              "null",
-              "string"
-            ]
+            "type": "string"
           }
         },
         "required": [
@@ -15796,20 +16313,15 @@
         "required": [
           "id",
           "key",
-          "kind",
           "label",
-          "labels",
           "dimension",
-          "parentKey",
           "usageNote",
           "sortOrder",
           "active",
           "isSystem",
           "version",
           "mirrored",
-          "verifiedOrigin",
-          "confirmedByAgent",
-          "proposedByAgent"
+          "verifiedOrigin"
         ],
         "type": "object"
       },
@@ -15824,6 +16336,12 @@
           "cadence": {
             "default": "weekly",
             "description": "`daily`, `weekly`, `monthly` or `manual`; by default `weekly`.",
+            "enum": [
+              "daily",
+              "weekly",
+              "monthly",
+              "manual"
+            ],
             "type": "string"
           },
           "runHour": {
@@ -15843,15 +16361,8 @@
             ]
           },
           "scope": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/TenantAgentScope",
-                "description": "What the agent looks at, by keys."
-              }
-            ]
+            "$ref": "#/components/schemas/TenantAgentScope",
+            "description": "What the agent looks at, by keys."
           }
         },
         "required": [
@@ -15869,6 +16380,12 @@
           },
           "cadence": {
             "description": "`daily`, `weekly`, `monthly` or `manual`.",
+            "enum": [
+              "daily",
+              "weekly",
+              "monthly",
+              "manual"
+            ],
             "type": "string"
           },
           "enabled": {
@@ -15981,6 +16498,12 @@
           },
           "cadence": {
             "description": "`daily`, `weekly`, `monthly` or `manual`.",
+            "enum": [
+              "daily",
+              "weekly",
+              "monthly",
+              "manual"
+            ],
             "type": "string"
           },
           "enabled": {
@@ -16077,20 +16600,14 @@
             "items": {
               "type": "string"
             },
-            "type": [
-              "null",
-              "array"
-            ]
+            "type": "array"
           },
           "terms": {
             "description": "Taxonomy term keys, at most 100, each an active row.",
             "items": {
               "type": "string"
             },
-            "type": [
-              "null",
-              "array"
-            ]
+            "type": "array"
           }
         },
         "type": "object"
@@ -16101,6 +16618,13 @@
         "properties": {
           "cadence": {
             "description": "The new cadence.",
+            "enum": [
+              "daily",
+              "weekly",
+              "monthly",
+              "manual",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -16356,10 +16880,7 @@
             "items": {
               "type": "string"
             },
-            "type": [
-              "null",
-              "array"
-            ]
+            "type": "array"
           },
           "validUntil": {
             "description": "When it stops being valid; not before it was issued.",
@@ -16529,10 +17050,7 @@
             "items": {
               "$ref": "#/components/schemas/TenantRemovalOwner"
             },
-            "type": [
-              "null",
-              "array"
-            ]
+            "type": "array"
           }
         },
         "type": "object"
@@ -16548,6 +17066,17 @@
           },
           "kind": {
             "description": "register_entry, register_entity, gap, duty_occurrence, internal_item, case, action, participation or team_membership.",
+            "enum": [
+              "register_entry",
+              "register_entity",
+              "gap",
+              "duty_occurrence",
+              "internal_item",
+              "case",
+              "action",
+              "participation",
+              "team_membership"
+            ],
             "type": "string"
           }
         },
@@ -16598,6 +17127,13 @@
           },
           "kind": {
             "description": "What the unit is, fixed once it exists: group, legal_entity, business_area, business_unit or function.",
+            "enum": [
+              "group",
+              "legal_entity",
+              "business_area",
+              "business_unit",
+              "function"
+            ],
             "type": "string"
           },
           "lei": {
@@ -16667,6 +17203,13 @@
           },
           "kind": {
             "description": "What the unit is, fixed once it exists: group, legal_entity, business_area, business_unit or function.",
+            "enum": [
+              "group",
+              "legal_entity",
+              "business_area",
+              "business_unit",
+              "function"
+            ],
             "type": "string"
           },
           "lei": {
@@ -16827,6 +17370,13 @@
           },
           "kind": {
             "description": "What the unit is: group, legal_entity, business_area, business_unit or function.",
+            "enum": [
+              "group",
+              "legal_entity",
+              "business_area",
+              "business_unit",
+              "function"
+            ],
             "type": "string"
           },
           "lei": {
@@ -16893,8 +17443,7 @@
           "active",
           "version",
           "licences",
-          "registerEntry",
-          "scopeExclusions"
+          "registerEntry"
         ],
         "type": "object"
       },
@@ -17051,6 +17600,11 @@
           "status": {
             "default": "live",
             "description": "planned, live or retired; live by default.",
+            "enum": [
+              "planned",
+              "live",
+              "retired"
+            ],
             "type": "string"
           },
           "terms": {
@@ -17058,10 +17612,7 @@
             "items": {
               "type": "string"
             },
-            "type": [
-              "null",
-              "array"
-            ]
+            "type": "array"
           }
         },
         "required": [
@@ -17115,6 +17666,11 @@
           },
           "status": {
             "description": "planned, live or retired; a retired product scopes nothing.",
+            "enum": [
+              "planned",
+              "live",
+              "retired"
+            ],
             "type": "string"
           },
           "terms": {
@@ -17210,6 +17766,12 @@
           },
           "status": {
             "description": "planned, live or retired.",
+            "enum": [
+              "planned",
+              "live",
+              "retired",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -17326,6 +17888,11 @@
           },
           "status": {
             "description": "pending, approved or rejected.",
+            "enum": [
+              "pending",
+              "approved",
+              "rejected"
+            ],
             "type": "string"
           },
           "version": {
@@ -17339,8 +17906,6 @@
           "status",
           "requestedBy",
           "requestedAt",
-          "decidedBy",
-          "decidedAt",
           "version"
         ],
         "type": "object"
@@ -17488,6 +18053,15 @@
         "properties": {
           "kind": {
             "description": "register_entry, register_entity, gap, duty_occurrence, internal_item, case or action.",
+            "enum": [
+              "register_entry",
+              "register_entity",
+              "gap",
+              "duty_occurrence",
+              "internal_item",
+              "case",
+              "action"
+            ],
             "type": "string"
           },
           "teamKey": {
@@ -17890,18 +18464,14 @@
         "description": "A new value for a list.",
         "properties": {
           "extra": {
+            "additionalProperties": {},
             "description": "The list's own columns, by name or camelCase; others are ignored.",
-            "type": [
-              "null",
-              "object"
-            ]
+            "type": "object"
           },
           "force": {
+            "default": false,
             "description": "True to add the value although a near match exists. Defaults to false.",
-            "type": [
-              "null",
-              "boolean"
-            ]
+            "type": "boolean"
           },
           "key": {
             "description": "The stable key, at most 80 characters; made from the English label when left out.",
@@ -17933,11 +18503,9 @@
             ]
           },
           "usageNote": {
+            "default": "",
             "description": "When to use the value.",
-            "type": [
-              "null",
-              "string"
-            ]
+            "type": "string"
           }
         },
         "required": [
@@ -17990,8 +18558,6 @@
         "required": [
           "list",
           "tier",
-          "kind",
-          "kinds",
           "count",
           "retiredCount",
           "proposable"
@@ -18076,6 +18642,7 @@
         "description": "A change to a value: only the fields sent change; the key never does.",
         "properties": {
           "extra": {
+            "additionalProperties": {},
             "description": "The list's own columns to change.",
             "type": [
               "null",
@@ -18157,11 +18724,9 @@
         "description": "Retire a value.",
         "properties": {
           "confirm": {
+            "default": false,
             "description": "True to retire a value records still carry. Defaults to false.",
-            "type": [
-              "null",
-              "boolean"
-            ]
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -18211,6 +18776,7 @@
             ]
           },
           "extra": {
+            "additionalProperties": {},
             "description": "The list's own columns, camelCased, such as `slaDays` or `restrictsFootprint`; a reference is the referenced row's key.",
             "type": "object"
           },
@@ -18281,9 +18847,7 @@
         },
         "required": [
           "key",
-          "kind",
           "label",
-          "labels",
           "usageNote",
           "sortOrder",
           "active",
@@ -18291,10 +18855,7 @@
           "isDefault",
           "usageCount",
           "version",
-          "extra",
-          "verifiedOrigin",
-          "confirmedByAgent",
-          "proposedByAgent"
+          "verifiedOrigin"
         ],
         "type": "object"
       },
@@ -18318,6 +18879,7 @@
             ]
           },
           "extra": {
+            "additionalProperties": {},
             "description": "The list's own columns, camelCased, such as `slaDays` or `restrictsFootprint`; a reference is the referenced row's key.",
             "type": "object"
           },
@@ -18401,12 +18963,8 @@
           }
         },
         "required": [
-          "originalLanguage",
-          "machineLanguages",
           "key",
-          "kind",
           "label",
-          "labels",
           "usageNote",
           "sortOrder",
           "active",
@@ -18414,10 +18972,7 @@
           "isDefault",
           "usageCount",
           "version",
-          "extra",
-          "verifiedOrigin",
-          "confirmedByAgent",
-          "proposedByAgent"
+          "verifiedOrigin"
         ],
         "type": "object"
       },
@@ -18463,15 +19018,36 @@
             "type": "object"
           },
           "usageNote": {
+            "default": "",
             "description": "When to use the value.",
-            "type": [
-              "null",
-              "string"
-            ]
+            "type": "string"
           }
         },
         "required": [
           "labels"
+        ],
+        "type": "object"
+      },
+      "VocabularySuggestionPage": {
+        "additionalProperties": false,
+        "description": "One page of waiting suggestions, oldest first.",
+        "properties": {
+          "items": {
+            "description": "The suggestions.",
+            "items": {
+              "$ref": "#/components/schemas/VocabularySuggestionRow"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many are waiting.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
         ],
         "type": "object"
       },
@@ -18494,8 +19070,10 @@
             "type": "string"
           },
           "labels": {
-            "$ref": "#/components/schemas/JsonElement",
-            "description": "The labels asked for, by content language code."
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
           },
           "list": {
             "description": "The list it is for.",
@@ -18525,9 +19103,7 @@
           "id",
           "list",
           "key",
-          "labels",
           "usageNote",
-          "suggestedBy",
           "status",
           "createdAt"
         ],
@@ -18551,6 +19127,10 @@
           },
           "decision": {
             "description": "accepted or removed.",
+            "enum": [
+              "accepted",
+              "removed"
+            ],
             "type": "string"
           },
           "obligationId": {
@@ -18574,6 +19154,15 @@
           "allowedTransitions": {
             "description": "The categories the reader may move the case to now.",
             "items": {
+              "enum": [
+                "new",
+                "assigned",
+                "assessing",
+                "implementing",
+                "signoff",
+                "closed",
+                "dismissed"
+              ],
               "type": "string"
             },
             "type": "array"
@@ -18595,6 +19184,15 @@
           },
           "category": {
             "description": "new, assigned, assessing, implementing, signoff, closed or dismissed.",
+            "enum": [
+              "new",
+              "assigned",
+              "assessing",
+              "implementing",
+              "signoff",
+              "closed",
+              "dismissed"
+            ],
             "type": "string"
           },
           "closeReason": {
@@ -18926,6 +19524,13 @@
           },
           "keyDatePrecision": {
             "description": "day, month, quarter or year.",
+            "enum": [
+              "day",
+              "month",
+              "quarter",
+              "year",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -18947,6 +19552,10 @@
           },
           "origin": {
             "description": "agent or user.",
+            "enum": [
+              "agent",
+              "user"
+            ],
             "type": "string"
           },
           "publishedOn": {
@@ -18959,6 +19568,13 @@
           },
           "publishedPrecision": {
             "description": "day, month, quarter or year.",
+            "enum": [
+              "day",
+              "month",
+              "quarter",
+              "year",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -18992,6 +19608,11 @@
           },
           "status": {
             "description": "active, superseded or withdrawn.",
+            "enum": [
+              "active",
+              "superseded",
+              "withdrawn"
+            ],
             "type": "string"
           },
           "suggestedUrgency": {
@@ -19059,6 +19680,15 @@
         "properties": {
           "category": {
             "description": "new, assigned, assessing, implementing, signoff, closed or dismissed.",
+            "enum": [
+              "new",
+              "assigned",
+              "assessing",
+              "implementing",
+              "signoff",
+              "closed",
+              "dismissed"
+            ],
             "type": "string"
           },
           "footprintMatch": {
@@ -19261,6 +19891,13 @@
           },
           "keyDatePrecision": {
             "description": "day, month, quarter or year.",
+            "enum": [
+              "day",
+              "month",
+              "quarter",
+              "year",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -19282,6 +19919,10 @@
           },
           "origin": {
             "description": "agent or user.",
+            "enum": [
+              "agent",
+              "user"
+            ],
             "type": "string"
           },
           "publishedOn": {
@@ -19294,6 +19935,13 @@
           },
           "publishedPrecision": {
             "description": "day, month, quarter or year.",
+            "enum": [
+              "day",
+              "month",
+              "quarter",
+              "year",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -19327,6 +19975,11 @@
           },
           "status": {
             "description": "active, superseded or withdrawn.",
+            "enum": [
+              "active",
+              "superseded",
+              "withdrawn"
+            ],
             "type": "string"
           },
           "suggestedUrgency": {
@@ -19361,7 +20014,6 @@
           "stableKey",
           "title",
           "changeType",
-          "changeTypeFact",
           "authorityLabel",
           "authorityId",
           "publishedOn",
@@ -19495,10 +20147,7 @@
             "items": {
               "type": "string"
             },
-            "type": [
-              "null",
-              "array"
-            ]
+            "type": "array"
           },
           "title": {
             "description": "The page's headline, at most 500 characters.",
@@ -19523,6 +20172,13 @@
         "properties": {
           "datePrecision": {
             "description": "day, month, quarter or year.",
+            "enum": [
+              "day",
+              "month",
+              "quarter",
+              "year",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -19579,6 +20235,13 @@
         "properties": {
           "datePrecision": {
             "description": "day (the default), month, quarter or year.",
+            "enum": [
+              "day",
+              "month",
+              "quarter",
+              "year",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -19660,30 +20323,21 @@
             "items": {
               "$ref": "#/components/schemas/WatchChangeDocumentInput"
             },
-            "type": [
-              "null",
-              "array"
-            ]
+            "type": "array"
           },
           "events": {
             "description": "The timeline, at most 50 entries.",
             "items": {
               "$ref": "#/components/schemas/WatchChangeEventInput"
             },
-            "type": [
-              "null",
-              "array"
-            ]
+            "type": "array"
           },
           "flags": {
             "description": "flag keys, at most 50.",
             "items": {
               "type": "string"
             },
-            "type": [
-              "null",
-              "array"
-            ]
+            "type": "array"
           },
           "keyDate": {
             "description": "The key date, or null.",
@@ -19702,6 +20356,13 @@
           },
           "keyDatePrecision": {
             "description": "day (the default), month, quarter or year.",
+            "enum": [
+              "day",
+              "month",
+              "quarter",
+              "year",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -19719,10 +20380,7 @@
             "items": {
               "$ref": "#/components/schemas/WatchObligationLinkInput"
             },
-            "type": [
-              "null",
-              "array"
-            ]
+            "type": "array"
           },
           "publishedOn": {
             "description": "When it was published, or null.",
@@ -19734,6 +20392,13 @@
           },
           "publishedPrecision": {
             "description": "day (the default), month, quarter or year.",
+            "enum": [
+              "day",
+              "month",
+              "quarter",
+              "year",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -19786,10 +20451,7 @@
               "format": "uuid",
               "type": "string"
             },
-            "type": [
-              "null",
-              "array"
-            ]
+            "type": "array"
           },
           "title": {
             "description": "The title, 1 to 300 characters.",
@@ -19868,6 +20530,13 @@
           },
           "keyDatePrecision": {
             "description": "day, month, quarter or year.",
+            "enum": [
+              "day",
+              "month",
+              "quarter",
+              "year",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -19886,6 +20555,12 @@
           },
           "status": {
             "description": "active, superseded or withdrawn. A library editor's only.",
+            "enum": [
+              "active",
+              "superseded",
+              "withdrawn",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -19996,6 +20671,13 @@
           },
           "keyDatePrecision": {
             "description": "day, month, quarter or year.",
+            "enum": [
+              "day",
+              "month",
+              "quarter",
+              "year",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -20022,6 +20704,13 @@
           },
           "publishedPrecision": {
             "description": "day, month, quarter or year.",
+            "enum": [
+              "day",
+              "month",
+              "quarter",
+              "year",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -20033,6 +20722,11 @@
           },
           "status": {
             "description": "active, superseded or withdrawn.",
+            "enum": [
+              "active",
+              "superseded",
+              "withdrawn"
+            ],
             "type": "string"
           },
           "suggestedUrgency": {
@@ -20158,6 +20852,13 @@
           },
           "publishedPrecision": {
             "description": "day, month, quarter or year.",
+            "enum": [
+              "day",
+              "month",
+              "quarter",
+              "year",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -20173,6 +20874,11 @@
           },
           "status": {
             "description": "active, superseded or withdrawn.",
+            "enum": [
+              "active",
+              "superseded",
+              "withdrawn"
+            ],
             "type": "string"
           },
           "terms": {
@@ -20246,10 +20952,7 @@
             "items": {
               "type": "string"
             },
-            "type": [
-              "null",
-              "array"
-            ]
+            "type": "array"
           },
           "obligationIds": {
             "description": "Obligation ids the change is linked to, at most 200.",
@@ -20257,10 +20960,7 @@
               "format": "uuid",
               "type": "string"
             },
-            "type": [
-              "null",
-              "array"
-            ]
+            "type": "array"
           },
           "termIds": {
             "description": "Term ids the change carries, at most 100.",
@@ -20268,10 +20968,7 @@
               "format": "uuid",
               "type": "string"
             },
-            "type": [
-              "null",
-              "array"
-            ]
+            "type": "array"
           }
         },
         "type": "object"
@@ -20301,6 +20998,11 @@
           },
           "confirmedOrigin": {
             "description": "Who confirmed it: agent (machine-confirmed, never read as a person's) or user; null while unconfirmed.",
+            "enum": [
+              "agent",
+              "user",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -20329,10 +21031,7 @@
         "required": [
           "ref",
           "confidence",
-          "suggested",
-          "confirmedOrigin",
-          "suggestedByAgent",
-          "confirmedByAgent"
+          "suggested"
         ],
         "type": "object"
       },
@@ -20394,6 +21093,11 @@
           },
           "confirmedOrigin": {
             "description": "agent or user once confirmed, else null.",
+            "enum": [
+              "agent",
+              "user",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -20410,6 +21114,10 @@
           },
           "origin": {
             "description": "Who filed the link: agent or user.",
+            "enum": [
+              "agent",
+              "user"
+            ],
             "type": "string"
           },
           "refLabel": {
@@ -20439,10 +21147,7 @@
           "refLabel",
           "origin",
           "confidence",
-          "confirmed",
-          "confirmedOrigin",
-          "suggestedByAgent",
-          "confirmedByAgent"
+          "confirmed"
         ],
         "type": "object"
       },
@@ -20545,6 +21250,10 @@
           "kind": {
             "default": "sweep",
             "description": "sweep (the default) or recheck.",
+            "enum": [
+              "sweep",
+              "recheck"
+            ],
             "type": "string"
           },
           "sourceName": {
@@ -20553,6 +21262,10 @@
           },
           "status": {
             "description": "ok or failed.",
+            "enum": [
+              "ok",
+              "failed"
+            ],
             "type": "string"
           },
           "subjectId": {
@@ -20565,6 +21278,12 @@
           },
           "subjectType": {
             "description": "For a recheck: instrument, provision or obligation. A sweep sends none.",
+            "enum": [
+              "instrument",
+              "provision",
+              "obligation",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -20598,6 +21317,11 @@
           },
           "lastStatus": {
             "description": "ok, failed, or never when no sweep has run.",
+            "enum": [
+              "ok",
+              "failed",
+              "never"
+            ],
             "type": "string"
           },
           "overdue": {
@@ -20633,6 +21357,11 @@
           "checkFrequency": {
             "default": "daily",
             "description": "daily (the default), weekly or monthly.",
+            "enum": [
+              "daily",
+              "weekly",
+              "monthly"
+            ],
             "type": "string"
           },
           "kind": {
@@ -20675,6 +21404,11 @@
           },
           "checkFrequency": {
             "description": "How often a sweep reads it: daily, weekly or monthly.",
+            "enum": [
+              "daily",
+              "weekly",
+              "monthly"
+            ],
             "type": "string"
           },
           "id": {
@@ -20722,6 +21456,12 @@
           },
           "checkFrequency": {
             "description": "daily, weekly or monthly.",
+            "enum": [
+              "daily",
+              "weekly",
+              "monthly",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -20759,6 +21499,11 @@
           },
           "registerRead": {
             "description": "Whether the register could be read: `not_granted` (the principal holds no `tenant:read`), `tenant_reach_off` (tenant reach is off for the organisation or the entry) or `not_included` (it may read the register, which this answer does not carry: read the decisions from the register itself).",
+            "enum": [
+              "not_included",
+              "tenant_reach_off",
+              "not_granted"
+            ],
             "type": "string"
           },
           "scope": {
@@ -20860,6 +21605,10 @@
         "properties": {
           "advice": {
             "description": "`ask_compliance` whenever `terms` is not empty, else null.",
+            "enum": [
+              "ask_compliance",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -20919,6 +21668,15 @@
           },
           "reason": {
             "description": "Why there is none: `model_failed`, `timeout`, `ai_off`, `budget_cap`, `nothing_to_summarise` or `later_page`; null when drafted.",
+            "enum": [
+              "model_failed",
+              "timeout",
+              "ai_off",
+              "budget_cap",
+              "nothing_to_summarise",
+              "later_page",
+              null
+            ],
             "type": [
               "null",
               "string"
@@ -20926,6 +21684,10 @@
           },
           "status": {
             "description": "`drafted` or `not_drafted`.",
+            "enum": [
+              "drafted",
+              "not_drafted"
+            ],
             "type": "string"
           },
           "text": {
@@ -21427,7 +22189,7 @@
     },
     "/api/v1/agent-definitions": {
       "get": {
-        "description": "Every agent definition by key with its kind, scope, current version and whether it is on. Errors: `validation_error` (422) when `limit` is outside 1 to 100 or `offset` above 100000; `unauthenticated` (401) without a signed-in session; `permission_denied` (403) without the permission, named in `requiredPermission`.",
+        "description": "Every agent definition by key with its kind, scope, current version and whether it is on. A person needs `agent_definitions.manage`, or `agents.manage` to pick the agent an identity is registered for; one gate cannot say either, so the logic checks. Errors: `unauthenticated` (401) without a signed-in session; `permission_denied` (403, requiredPermission agent_definitions.manage) holding neither; `validation_error` (422) when `limit` is outside 1 to 100 or `offset` above 100000.",
         "operationId": "listAgentDefinitions",
         "parameters": [
           {
@@ -21452,7 +22214,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PageOfAgentDefinitionOut"
+                  "$ref": "#/components/schemas/AgentDefinitionPage"
                 }
               }
             },
@@ -21765,7 +22527,10 @@
             "name": "tenantAgentId",
             "schema": {
               "format": "uuid",
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
@@ -22199,14 +22964,20 @@
             "in": "query",
             "name": "purpose",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
             "in": "query",
             "name": "status",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
@@ -22214,7 +22985,10 @@
             "name": "subjectId",
             "schema": {
               "format": "uuid",
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
@@ -22447,14 +23221,25 @@
             "in": "query",
             "name": "state",
             "schema": {
-              "type": "string"
+              "enum": [
+                "to_decide",
+                "decided",
+                null
+              ],
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
             "in": "query",
             "name": "q",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
@@ -22518,7 +23303,15 @@
             "in": "query",
             "name": "state",
             "schema": {
-              "type": "string"
+              "enum": [
+                "to_decide",
+                "decided",
+                null
+              ],
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
@@ -22610,7 +23403,10 @@
             "in": "query",
             "name": "subjectType",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
@@ -22618,7 +23414,10 @@
             "name": "subjectId",
             "schema": {
               "format": "uuid",
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
@@ -22626,7 +23425,10 @@
             "name": "actorId",
             "schema": {
               "format": "uuid",
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
@@ -22634,7 +23436,10 @@
             "name": "from",
             "schema": {
               "format": "date-time",
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
@@ -22642,7 +23447,10 @@
             "name": "to",
             "schema": {
               "format": "date-time",
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
@@ -22727,7 +23535,10 @@
             "in": "query",
             "name": "returnTo",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           }
         ],
@@ -22764,7 +23575,10 @@
             "in": "query",
             "name": "returnTo",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           }
         ],
@@ -22890,17 +23704,11 @@
           "content": {
             "application/json": {
               "schema": {
-                "oneOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/components/schemas/HomeCalendarFeedInput"
-                  }
-                ]
+                "$ref": "#/components/schemas/HomeCalendarFeedInput"
               }
             }
-          }
+          },
+          "required": true
         },
         "responses": {
           "201": {
@@ -23003,6 +23811,17 @@
             "in": "query",
             "name": "tab",
             "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "new",
+                "assigned",
+                "assessing",
+                "implementing",
+                "signoff",
+                "closed",
+                "dismissed"
+              ],
               "type": "string"
             }
           },
@@ -23010,14 +23829,26 @@
             "in": "query",
             "name": "status",
             "schema": {
-              "type": "string"
+              "enum": [
+                "active",
+                "superseded",
+                "withdrawn",
+                null
+              ],
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
             "in": "query",
             "name": "urgency",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
@@ -23035,7 +23866,10 @@
             "in": "query",
             "name": "changeType",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
@@ -23043,20 +23877,32 @@
             "name": "ownerId",
             "schema": {
               "format": "uuid",
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
             "in": "query",
             "name": "inFootprint",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
             "in": "query",
             "name": "footprint",
             "schema": {
+              "default": "in",
+              "enum": [
+                "in",
+                "all",
+                "watched"
+              ],
               "type": "string"
             }
           },
@@ -23065,21 +23911,30 @@
             "name": "week",
             "schema": {
               "format": "date",
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
             "in": "query",
             "name": "unconfirmedSoWhat",
             "schema": {
-              "type": "boolean"
+              "type": [
+                "null",
+                "boolean"
+              ]
             }
           },
           {
             "in": "query",
             "name": "q",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           }
         ],
@@ -23885,6 +24740,11 @@
                   {
                     "properties": {
                       "kind": {
+                        "enum": [
+                          "file",
+                          "link",
+                          "reference"
+                        ],
                         "type": "string"
                       }
                     },
@@ -23914,6 +24774,10 @@
                     },
                     "type": "object"
                   }
+                ],
+                "required": [
+                  "kind",
+                  "name"
                 ],
                 "type": "object"
               }
@@ -24429,6 +25293,11 @@
             "in": "query",
             "name": "confirmed",
             "schema": {
+              "default": "false",
+              "enum": [
+                "false",
+                "all"
+              ],
               "type": "string"
             }
           },
@@ -24437,14 +25306,20 @@
             "name": "authorityId",
             "schema": {
               "format": "uuid",
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
             "in": "query",
             "name": "q",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           }
         ],
@@ -24911,6 +25786,13 @@
         ],
         "responses": {
           "200": {
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/Stream"
+                }
+              }
+            },
             "description": "OK"
           }
         },
@@ -24929,21 +25811,30 @@
             "in": "query",
             "name": "status",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
             "in": "query",
             "name": "category",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
             "in": "query",
             "name": "statusKind",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
@@ -25134,14 +26025,20 @@
             "in": "query",
             "name": "status",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
             "in": "query",
             "name": "severity",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
@@ -25149,7 +26046,10 @@
             "name": "owner",
             "schema": {
               "format": "uuid",
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
@@ -25157,7 +26057,10 @@
             "name": "entity",
             "schema": {
               "format": "uuid",
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
@@ -25165,7 +26068,10 @@
             "name": "targetFrom",
             "schema": {
               "format": "date",
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
@@ -25173,7 +26079,10 @@
             "name": "targetTo",
             "schema": {
               "format": "date",
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
@@ -25394,20 +26303,32 @@
             "in": "query",
             "name": "regime",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
             "in": "query",
             "name": "q",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
             "in": "query",
             "name": "footprint",
             "schema": {
+              "default": "in",
+              "enum": [
+                "in",
+                "all",
+                "watched"
+              ],
               "type": "string"
             }
           },
@@ -25415,7 +26336,10 @@
             "in": "query",
             "name": "outsideFootprint",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
@@ -25535,7 +26459,10 @@
             "in": "query",
             "name": "asOf",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           }
         ],
@@ -25569,6 +26496,7 @@
             "in": "query",
             "name": "q",
             "schema": {
+              "default": "",
               "type": "string"
             }
           },
@@ -25642,7 +26570,10 @@
             "in": "query",
             "name": "kind",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
@@ -25804,6 +26735,10 @@
             "name": "about",
             "required": true,
             "schema": {
+              "enum": [
+                "written",
+                "mentioned"
+              ],
               "type": "string"
             }
           },
@@ -25969,6 +26904,11 @@
             "in": "query",
             "name": "scope",
             "schema": {
+              "default": "mine",
+              "enum": [
+                "mine",
+                "unit"
+              ],
               "type": "string"
             }
           },
@@ -25977,14 +26917,27 @@
             "name": "unit",
             "schema": {
               "format": "uuid",
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
             "in": "query",
             "name": "bucket",
             "schema": {
-              "type": "string"
+              "enum": [
+                "overdue",
+                "due_soon",
+                "aware",
+                "open",
+                null
+              ],
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
@@ -26119,14 +27072,20 @@
             "in": "query",
             "name": "instrument",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
             "in": "query",
             "name": "dutyType",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
@@ -26173,20 +27132,32 @@
             "in": "query",
             "name": "q",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
             "in": "query",
             "name": "asOf",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
             "in": "query",
             "name": "footprint",
             "schema": {
+              "default": "in",
+              "enum": [
+                "in",
+                "all",
+                "watched"
+              ],
               "type": "string"
             }
           },
@@ -26194,35 +27165,56 @@
             "in": "query",
             "name": "applicability",
             "schema": {
-              "type": "string"
+              "enum": [
+                "applies",
+                "not_applicable",
+                "under_assessment",
+                null
+              ],
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
             "in": "query",
             "name": "complianceStatus",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
             "in": "query",
             "name": "owner",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
             "in": "query",
             "name": "ownerTeam",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
             "in": "query",
             "name": "outsideFootprint",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
@@ -26912,7 +27904,10 @@
             "name": "entity",
             "schema": {
               "format": "uuid",
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
@@ -27051,7 +28046,10 @@
             "in": "query",
             "name": "asOf",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           }
         ],
@@ -27091,7 +28089,10 @@
             "name": "from",
             "schema": {
               "format": "int32",
-              "type": "integer"
+              "type": [
+                "null",
+                "integer"
+              ]
             }
           },
           {
@@ -27099,14 +28100,20 @@
             "name": "to",
             "schema": {
               "format": "int32",
-              "type": "integer"
+              "type": [
+                "null",
+                "integer"
+              ]
             }
           },
           {
             "in": "query",
             "name": "lang",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           }
         ],
@@ -27212,6 +28219,10 @@
             "name": "subjectType",
             "required": true,
             "schema": {
+              "enum": [
+                "obligation",
+                "change"
+              ],
               "type": "string"
             }
           },
@@ -27308,6 +28319,10 @@
             "name": "subjectType",
             "required": true,
             "schema": {
+              "enum": [
+                "obligation",
+                "change"
+              ],
               "type": "string"
             }
           },
@@ -27465,14 +28480,20 @@
             "in": "query",
             "name": "status",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
             "in": "query",
             "name": "subjectType",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
@@ -27480,7 +28501,10 @@
             "name": "subjectId",
             "schema": {
               "format": "uuid",
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
@@ -27716,28 +28740,40 @@
             "in": "query",
             "name": "status",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
             "in": "query",
             "name": "kind",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
             "in": "query",
             "name": "targetList",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
             "in": "query",
             "name": "origin",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
@@ -27751,7 +28787,10 @@
             "in": "query",
             "name": "order",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
@@ -28015,7 +29054,10 @@
             "name": "from",
             "schema": {
               "format": "int32",
-              "type": "integer"
+              "type": [
+                "null",
+                "integer"
+              ]
             }
           },
           {
@@ -28023,14 +29065,20 @@
             "name": "to",
             "schema": {
               "format": "int32",
-              "type": "integer"
+              "type": [
+                "null",
+                "integer"
+              ]
             }
           },
           {
             "in": "query",
             "name": "lang",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           }
         ],
@@ -28111,7 +29159,10 @@
             "in": "query",
             "name": "permission",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           }
         ],
@@ -28313,6 +29364,12 @@
             "in": "query",
             "name": "kind",
             "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "regulatory",
+                "internal"
+              ],
               "type": "string"
             }
           },
@@ -28321,7 +29378,10 @@
             "name": "from",
             "schema": {
               "format": "date",
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
@@ -28329,7 +29389,10 @@
             "name": "to",
             "schema": {
               "format": "date",
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           }
         ],
@@ -28652,7 +29715,10 @@
             "in": "query",
             "name": "dimension",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
@@ -29018,17 +30084,11 @@
           "content": {
             "application/json": {
               "schema": {
-                "oneOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/components/schemas/FootprintDecisionBody"
-                  }
-                ]
+                "$ref": "#/components/schemas/FootprintDecisionBody"
               }
             }
-          }
+          },
+          "required": true
         },
         "responses": {
           "200": {
@@ -29066,17 +30126,11 @@
           "content": {
             "application/json": {
               "schema": {
-                "oneOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/components/schemas/FootprintDecisionBody"
-                  }
-                ]
+                "$ref": "#/components/schemas/FootprintDecisionBody"
               }
             }
-          }
+          },
+          "required": true
         },
         "responses": {
           "200": {
@@ -29790,21 +30844,30 @@
             "in": "query",
             "name": "status",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
             "in": "query",
             "name": "kind",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
             "in": "query",
             "name": "targetList",
             "schema": {
-              "type": "string"
+              "type": [
+                "null",
+                "string"
+              ]
             }
           },
           {
@@ -30723,7 +31786,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PageOfVocabularySuggestionRow"
+                  "$ref": "#/components/schemas/VocabularySuggestionPage"
                 }
               }
             },
@@ -31017,17 +32080,11 @@
           "content": {
             "application/json": {
               "schema": {
-                "oneOf": [
-                  {
-                    "type": "null"
-                  },
-                  {
-                    "$ref": "#/components/schemas/VocabularyRetireBody"
-                  }
-                ]
+                "$ref": "#/components/schemas/VocabularyRetireBody"
               }
             }
-          }
+          },
+          "required": true
         },
         "responses": {
           "200": {

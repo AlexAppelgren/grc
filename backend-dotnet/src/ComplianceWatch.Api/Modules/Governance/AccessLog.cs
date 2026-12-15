@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Collections;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -15,22 +16,22 @@ namespace ComplianceWatch.Modules.Governance;
 public sealed record AgentAccessCredentialRef(
     [property: Description("The credential's id.")] Guid Id,
     [property: Description("Its name, the part of it safe to show.")] string KeyPrefix,
-    [property: Description("service for a workload identity acting as the entry; personal for a person's token.")] string Kind);
+    [property: Description("service for a workload identity acting as the entry; personal for a person's token."), AllowedValues("service", "personal")] string Kind);
 
 [Description("The entry's scope when the call was answered.")]
 public sealed record AgentAccessCallScope(
     [property: Description("Whether the entry named departments or products, so answers were narrowed to their terms.")] bool Narrowed,
-    [property: Description("The terms it was narrowed to, by dimension key, as term keys.")] IReadOnlyDictionary<string, List<string>> Terms);
+    [property: Description("The terms it was narrowed to, by dimension key, as term keys."), Component("AgentAccessCallFilters")] IReadOnlyDictionary<string, List<string>> Terms);
 
 [Description("One call an agent access credential made: never its content, only keys.")]
 public sealed record AgentAccessCallRow(
     [property: Description("The call's id.")] Guid Id,
     [property: Description("When it was answered.")] DateTime At,
     [property: Description("The credential.")] AgentAccessCredentialRef Credential,
-    [property: Description("The member a personal token acts as, or null for a service credential.")] NamedRef? Person,
+    [property: Description("The member a personal token acts as, or null for a service credential."), Optional] NamedRef? Person,
     [property: Description("The operation called, at most 120 characters.")] string Tool,
-    [property: Description("The query and path parameters by name; a value is kept only when it is a key, never typed text.")] IReadOnlyDictionary<string, List<string>> Filters,
-    [property: Description("How many records the answer carried, or null for a refusal or an empty answer.")] int? RecordCount,
+    [property: Description("The query and path parameters by name; a value is kept only when it is a key, never typed text."), Component("AgentAccessCallFilters")] IReadOnlyDictionary<string, List<string>> Filters,
+    [property: Description("How many records the answer carried, or null for a refusal or an empty answer."), Optional] int? RecordCount,
     [property: Description("The credential's scopes.")] IReadOnlyList<string> Scopes,
     [property: Description("The entry's scope.")] AgentAccessCallScope Scope,
     [property: Description("Server time in milliseconds.")] int DurationMs,

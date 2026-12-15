@@ -1,3 +1,6 @@
+using System.Diagnostics.CodeAnalysis;
+using System.ComponentModel;
+using System.ComponentModel.DataAnnotations;
 using ComplianceWatch.Platform;
 using ComplianceWatch.Platform.Auth;
 using ComplianceWatch.Platform.Http;
@@ -74,9 +77,9 @@ public sealed class WatchModule : IModule
 
     private static void MapChanges(RouteGroupBuilder g)
     {
-        g.MapGet("/changes", (HttpContext http, ReadingLogic logic, Settings settings, int? limit, int? offset, string? tab, string? status,
-                string? urgency, [FromQuery] Guid[]? termId, string? changeType, Guid? ownerId, string? inFootprint, string? footprint, DateOnly? week,
-                bool? unconfirmedSoWhat, string? q, CancellationToken ct) =>
+        g.MapGet("/changes", (HttpContext http, ReadingLogic logic, Settings settings, int? limit, int? offset, [AllowedValues("all", "new", "assigned", "assessing", "implementing", "signoff", "closed", "dismissed"), DefaultValue("all")] string? tab, [AllowedValues("active", "superseded", "withdrawn")] string? status,
+                string? urgency, [FromQuery] Guid[]? termId, string? changeType, Guid? ownerId, string? inFootprint, [AllowedValues("in", "all", "watched"), DefaultValue("in")] string? footprint, DateOnly? week,
+                [AllowNull] bool? unconfirmedSoWhat, string? q, CancellationToken ct) =>
             {
                 if (http.Request.Query.ContainsKey("inFootprint"))
                     throw Problems.Invalid("inFootprint", "not_accepted", "inFootprint is not accepted: send footprint=in, all or watched.");
@@ -145,7 +148,7 @@ public sealed class WatchModule : IModule
             .WithSummary("Replace a change's obligation links")
             .WithDescription("Replaces the suggested obligation links; removing a confirmed one needs a person with a fresh step-up. Same writers as `updateChange`. Errors: `not_found` (404), `step_up_required`, `scope_missing`, `permission_denied`, `read_only_credential` (403), `confirmed_fact`, `unknown_key`, `validation_error` (422).");
 
-        g.MapGet("/console/changes", (ReadingLogic logic, Settings settings, int? limit, int? offset, string? confirmed, Guid? authorityId, string? q, CancellationToken ct) =>
+        g.MapGet("/console/changes", (ReadingLogic logic, Settings settings, int? limit, int? offset, [AllowedValues("false", "all"), DefaultValue("false")] string? confirmed, Guid? authorityId, string? q, CancellationToken ct) =>
                 logic.Console(confirmed ?? "false", authorityId, q, Paging.Validate(settings, limit, offset), ct))
             .RequirePermission(Permissions.ProposalsReview)
             .WithName("listConsoleChanges")
@@ -174,7 +177,7 @@ public sealed class WatchModule : IModule
             .WithSummary("Read a past week's briefing")
             .WithDescription("The stored briefing of the week starting on this Monday, the cases in the order the mail named them. Errors: `not_found` (404) for any other weekday and for a week never sent.");
 
-        g.MapGet("/roadmap", (HomeLogic logic, string? kind, DateOnly? from, DateOnly? to, CancellationToken ct) =>
+        g.MapGet("/roadmap", (HomeLogic logic, [AllowedValues("all", "regulatory", "internal"), DefaultValue("all")] string? kind, DateOnly? from, DateOnly? to, CancellationToken ct) =>
                 logic.Roadmap(kind ?? "all", from, to, ct))
             .RequirePermission(Permissions.RoadmapRead)
             .WithName("getRoadmap")
@@ -194,7 +197,7 @@ public sealed class WatchModule : IModule
             .WithSummary("List your calendar subscriptions")
             .WithDescription("The caller's working subscriptions and the newest CALENDAR_FEED_REVOKED_SHOWN stopped ones. An address is never shown again after creation. Idle ones are stopped first.");
 
-        g.MapPost("/calendar-feeds", async (HomeCalendarFeedInput? body, HttpContext http, CalendarLogic logic, CancellationToken ct) =>
+        g.MapPost("/calendar-feeds", async (HomeCalendarFeedInput body, HttpContext http, CalendarLogic logic, CancellationToken ct) =>
                 TypedResults.Created((string?)null, await logic.Create(http, ct)))
             .RequirePermission(Permissions.RoadmapRead)
             .WithName("createCalendarFeed")

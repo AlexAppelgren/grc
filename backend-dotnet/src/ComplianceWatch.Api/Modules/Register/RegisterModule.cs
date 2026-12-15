@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using ComplianceWatch.Platform;
 using ComplianceWatch.Platform.Auth;
@@ -113,14 +115,14 @@ public sealed class RegisterModule : IModule
             .WithSummary("See, company by company, how many obligations still await an answer")
             .WithDescription("Each active legal entity with the obligations of the working inventory it is offered, counted by answer and by how many nobody has decided.");
 
-        g.MapGet("/applicability/regulations", (Guid orgUnitId, string? state, string? q, int? limit, int? offset, Settings settings, CompanyView view, CancellationToken ct) =>
+        g.MapGet("/applicability/regulations", (Guid orgUnitId, [AllowedValues("to_decide", "decided")] string? state, string? q, int? limit, int? offset, Settings settings, CompanyView view, CancellationToken ct) =>
                 view.Regulations(orgUnitId, state, q, Paging.Validate(settings, limit, offset), ct))
             .RequirePermission(Permissions.RegisterRead)
             .WithName("listApplicabilityRegulations")
             .WithSummary("See the regulations that reach one of your companies")
             .WithDescription("The regulations with an obligation offered to the entity, by key, each with its counts and the register lines that brought its regime into scope. `state` is `to_decide` or `decided`; `q` matches a name, short name or reference. Errors: `not_found` (404) for an entity that is not here; `validation_error` (422)." + Paged);
 
-        g.MapGet("/applicability/rows", (Guid orgUnitId, string instrument, string? state, int? limit, int? offset, Settings settings, CompanyView view, CancellationToken ct) =>
+        g.MapGet("/applicability/rows", (Guid orgUnitId, string instrument, [AllowedValues("to_decide", "decided")] string? state, int? limit, int? offset, Settings settings, CompanyView view, CancellationToken ct) =>
                 view.Rows(orgUnitId, instrument, state, Paging.Validate(settings, limit, offset), ct))
             .RequirePermission(Permissions.RegisterRead)
             .WithName("listApplicabilityRows")
@@ -219,7 +221,7 @@ public sealed class RegisterModule : IModule
             .WithSummary("Link one of your policies, procedures or controls to an obligation")
             .WithDescription("Links a picked item, or creates the item from this call. A URL is stored, never fetched. Errors: `already_linked` (409); `duplicate_key` (422) for a new item whose kind and name exist; `unknown_key` (422); `validation_error` (422); `not_found` (404).");
 
-        g.MapGet("/internal-items", (string? q, int? limit, int? offset, Settings settings, LinksLogic logic, CancellationToken ct) =>
+        g.MapGet("/internal-items", ([DefaultValue("")] string? q, int? limit, int? offset, Settings settings, LinksLogic logic, CancellationToken ct) =>
                 logic.Items(q, Paging.Validate(settings, limit, offset), ct))
             .RequirePermission(Permissions.RegisterRead)
             .WithName("listInternalItems")

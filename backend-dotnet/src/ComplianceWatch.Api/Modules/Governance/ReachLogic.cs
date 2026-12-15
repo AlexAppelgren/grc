@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel;
 using ComplianceWatch.Data;
 using ComplianceWatch.Data.Entities;
@@ -12,11 +13,11 @@ namespace ComplianceWatch.Modules.Governance;
 [Description("A request to switch tenant reach on, and its decision.")]
 public sealed record TenantReachRequestRow(
     [property: Description("The request's id.")] Guid Id,
-    [property: Description("pending, approved or rejected.")] string Status,
+    [property: Description("pending, approved or rejected."), AllowedValues("pending", "approved", "rejected")] string Status,
     [property: Description("Who asked.")] NamedRef RequestedBy,
     [property: Description("When.")] DateTime RequestedAt,
-    [property: Description("Who decided, or null while pending.")] NamedRef? DecidedBy,
-    [property: Description("When, or null while pending.")] DateTime? DecidedAt,
+    [property: Description("Who decided, or null while pending."), Optional] NamedRef? DecidedBy,
+    [property: Description("When, or null while pending."), Optional] DateTime? DecidedAt,
     [property: Description("The version; send it in If-Match to approve or reject.")] int Version);
 
 [Description("Whether the organisation's register may reach the agents it runs itself.")]

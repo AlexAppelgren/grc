@@ -2,6 +2,7 @@ using System.Text.Json;
 using ComplianceWatch.Data;
 using ComplianceWatch.Data.Entities;
 using ComplianceWatch.Platform.Audit;
+using ComplianceWatch.Platform.Auth;
 using ComplianceWatch.Platform.Http;
 using Microsoft.EntityFrameworkCore;
 
@@ -20,7 +21,15 @@ public sealed class DefinitionsLogic(AppDb db, Auditor auditor, AgentsCore core,
         a.Id, a.Key, a.Description, a.CurrentVersion, a.Active, a.Scope, a.TenantConfigurable,
         a.AgentVersions.Where(v => v.VersionNumber == a.CurrentVersion).Select(v => (DateTime?)v.PublishedAt).FirstOrDefault()));
 
-    public Task<Page<AgentDefinitionOut>> List((int, int) page, CancellationToken ct) => Definitions().ToPage(page, ct);
+    /// <summary>The definitions, for the library team (agent_definitions.manage) and for whoever registers an agent's identity (agents.manage).</summary>
+    public async Task<AgentDefinitionPage> List(Caller caller, (int, int) page, CancellationToken ct)
+    {
+        if (caller.Kind == CallerKind.Anonymous) throw Problems.Of("unauthenticated", "Sign in to continue.");
+        if (!caller.Has(Permissions.AgentDefinitionsManage) && !caller.Has(Permissions.AgentsManage))
+            throw new ProblemException(403, "permission_denied", "Your role does not allow this.") { RequiredPermission = Permissions.AgentDefinitionsManage };
+        var found = await Definitions().ToPage(page, ct);
+        return new AgentDefinitionPage(found.Items, found.Total);
+    }
 
     public async Task<AgentDefinitionDetail> Get(string key, CancellationToken ct)
     {

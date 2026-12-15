@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+using ComplianceWatch.Platform.Http;
 using System.ComponentModel;
 using System.Text.Json.Serialization;
 using ComplianceWatch.Modules.Library;
@@ -29,7 +31,7 @@ public sealed record AgentRunInput(
 
 [Description("`PATCH /agent-runs/{runId}`: a run closes once, into a terminal status.")]
 public sealed record AgentRunFinish(
-    [property: Description("How the run ended: `succeeded` (it finished and filed everything) or `failed`.")] string Status,
+    [property: Description("How the run ended: `succeeded` (it finished and filed everything) or `failed`."), AllowedValues("succeeded", "failed")] string Status,
     [property: Description("The run's counters; omit or send null to keep the run's own.")] AgentRunStats? Stats = null,
     [property: Description("Where the run's full working output was stored, at most 500 characters.")] string? OutputRef = null,
     [property: Description("What went wrong on a failed run, at most 2000 characters, for the people who operate the agents.")] string? Error = null);
@@ -40,7 +42,7 @@ public sealed record AgentRunOut(
     [property: Description("The stable key of the definition that executed.")] string Agent,
     [property: Description("When the run opened, a UTC timestamp set by the server.")] DateTime StartedAt,
     [property: Description("When the run closed, or null while it runs.")] DateTime? FinishedAt,
-    [property: Description("Where the run stands: `running`, `succeeded`, `failed` or `interrupted`.")] string Status,
+    [property: Description("Where the run stands: `running`, `succeeded`, `failed` or `interrupted`."), AllowedValues("running", "succeeded", "failed", "interrupted")] string Status,
     [property: Description("The model the run used.")] string Model,
     [property: Description("The pipeline version that executed.")] string PipelineVersion,
     [property: Description("What the run did.")] AgentRunStats Stats,
@@ -53,7 +55,7 @@ public sealed record AgentRunListItem(
     [property: Description("The stable key of the definition that executed.")] string Agent,
     [property: Description("When the run opened, a UTC timestamp.")] DateTime StartedAt,
     [property: Description("When it closed, or null while it runs.")] DateTime? FinishedAt,
-    [property: Description("`running`, `succeeded`, `failed` or `interrupted`.")] string Status,
+    [property: Description("`running`, `succeeded`, `failed` or `interrupted`."), AllowedValues("running", "succeeded", "failed", "interrupted")] string Status,
     [property: Description("The model the run used.")] string Model,
     [property: Description("The pipeline version that executed.")] string PipelineVersion,
     [property: Description("What the run did.")] AgentRunStats Stats,
@@ -61,7 +63,7 @@ public sealed record AgentRunListItem(
     [property: Description("Why it failed, or null.")] string? Error,
     [property: Description("The organisation's own agent that ran, or null for one of the library's runs.")] Guid? TenantAgentId,
     [property: Description("The definition version the run opened with, or null.")] int? AgentVersion,
-    [property: Description("What started it: `schedule`, `manual` (run now), `request` (a research request) or `api` (the agent opened it).")] string Trigger,
+    [property: Description("What started it: `schedule`, `manual` (run now), `request` (a research request) or `api` (the agent opened it)."), AllowedValues("schedule", "manual", "request", "api")] string Trigger,
     [property: Description("The person who asked for the run, or null.")] NamedRef? RequestedBy,
     [property: Description("What the run cost in euros, a decimal string, or null when not reported.")] string? Cost,
     [property: Description("When someone stopped it, or null.")] DateTime? InterruptedAt);
@@ -97,7 +99,7 @@ public sealed record AgentDefinitionOut(
     [property: Description("What the agent does, in the words of its definition file.")] string Description,
     [property: Description("The version this build loaded, counting from 1.")] int CurrentVersion,
     [property: Description("Whether the definition is released for scheduled runs.")] bool Active,
-    [property: Description("Whose agent this is: `platform` (the library team's) or `tenant` (one the organisation may add as its own).")] string Scope,
+    [property: Description("Whose agent this is: `platform` (the library team's) or `tenant` (one the organisation may add as its own)."), AllowedValues("platform", "tenant")] string Scope,
     [property: Description("Whether the organisation may add it as its own agent.")] bool TenantConfigurable,
     [property: Description("When the current version was published, or null.")] DateTime? PublishedAt);
 
@@ -122,7 +124,7 @@ public sealed record AgentDefinitionDetail(
     [property: Description("What the agent does.")] string Description,
     [property: Description("The current version.")] int CurrentVersion,
     [property: Description("Whether it is released for scheduled runs.")] bool Active,
-    [property: Description("`platform` or `tenant`.")] string Scope,
+    [property: Description("`platform` or `tenant`."), AllowedValues("platform", "tenant")] string Scope,
     [property: Description("Whether the organisation may add it as its own.")] bool TenantConfigurable,
     [property: Description("When the current version was published, or null.")] DateTime? PublishedAt,
     [property: Description("Every version, newest first, retired ones included.")] IReadOnlyList<AgentVersionOut> Versions);
@@ -135,29 +137,29 @@ public sealed record AgentVersionInput(
 [Description("What one of the library team's agents runs with (AGT-03).")]
 public sealed record PlatformAgentSettings(
     [property: Description("The agent's stable key.")] string AgentKey,
-    [property: Description("How often it starts: `daily`, `weekly`, `monthly` or `manual`.")] string Cadence,
+    [property: Description("How often it starts: `daily`, `weekly`, `monthly` or `manual`."), AllowedValues("daily", "weekly", "monthly", "manual")] string Cadence,
     [property: Description("The jurisdiction keys it sweeps; empty means every covered jurisdiction.")] IReadOnlyList<string> Jurisdictions,
     [property: Description("What it may spend in a UTC calendar month, in euros, or null for the default.")] string? MonthlyBudget,
     [property: Description("The model it runs on, one of `models`, or null for the default.")] string? Model,
-    [property: Description("The effort it runs at: `low`, `medium`, `high`, `xhigh` or `max`, or null for the default.")] string? Effort,
+    [property: Description("The effort it runs at: `low`, `medium`, `high`, `xhigh` or `max`, or null for the default."), AllowedValues("low", "medium", "high", "xhigh", "max")] string? Effort,
     [property: Description("The model while `model` is null.")] string DefaultModel,
-    [property: Description("The effort while `effort` is null.")] string DefaultEffort,
+    [property: Description("The effort while `effort` is null."), AllowedValues("low", "medium", "high", "xhigh", "max")] string DefaultEffort,
     [property: Description("The monthly budget while `monthlyBudget` is null (PLATFORM_AGENT_MONTHLY_BUDGET).")] string DefaultMonthlyBudget,
     [property: Description("The models `model` may be set to (AGENT_MODELS).")] IReadOnlyList<string> Models);
 
 [Description("`PUT /agent-definitions/{agentKey}/settings`: the whole setting.")]
 public sealed record PlatformAgentSettingsInput(
-    [property: Description("`daily`, `weekly`, `monthly` or `manual`.")] string Cadence,
+    [property: Description("`daily`, `weekly`, `monthly` or `manual`."), AllowedValues("daily", "weekly", "monthly", "manual")] string Cadence,
     [property: Description("Jurisdiction keys, 1 to 100, each an active row, else 422 `unknown_key`.")] IReadOnlyList<string> Jurisdictions,
     [property: Description("Monthly budget in euros, at least 0, at most two decimals and eight digits before the point; null for the default.")]
-    [property: JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)] decimal? MonthlyBudget = null,
+    [property: JsonNumberHandling(JsonNumberHandling.AllowReadingFromString)] decimal? MonthlyBudget,
     [property: Description("One of the configured models, or null for the default.")] string? Model = null,
-    [property: Description("`low`, `medium`, `high`, `xhigh` or `max`, or null for the default.")] string? Effort = null);
+    [property: Description("`low`, `medium`, `high`, `xhigh` or `max`, or null for the default."), AllowedValues("low", "medium", "high", "xhigh", "max")] string? Effort = null);
 
 [Description("How the last run of one of the library team's agents ended.")]
 public sealed record PlatformWatchLastRun(
     [property: Description("When it finished, or null while running.")] DateTime? FinishedAt,
-    [property: Description("`running`, `succeeded` or `failed` (an interrupted run reads as failed).")] string Status);
+    [property: Description("`running`, `succeeded` or `failed` (an interrupted run reads as failed)."), AllowedValues("running", "succeeded", "failed", "interrupted")] string Status);
 
 [Description("What one of the library team's agents watches, as any member reads it.")]
 public sealed record PlatformWatchItem(
@@ -165,7 +167,7 @@ public sealed record PlatformWatchItem(
     [property: Description("The name a screen shows: the stable key.")] string Name,
     [property: Description("What it watches for.")] string Purpose,
     [property: Description("The jurisdiction keys it sweeps.")] IReadOnlyList<string> Jurisdictions,
-    [property: Description("`daily`, `weekly`, `monthly` or `manual`.")] string Cadence,
+    [property: Description("`daily`, `weekly`, `monthly` or `manual`."), AllowedValues("daily", "weekly", "monthly", "manual")] string Cadence,
     [property: Description("When its next run starts, or null for manual.")] DateTime? NextRunAt,
     [property: Description("How its last run ended, or null.")] PlatformWatchLastRun? LastRun);
 
@@ -178,21 +180,21 @@ public sealed record PlatformWatchPage(
 
 [Description("An own agent's scope: keys only. Empty lists mean the organisation's markets.")]
 public sealed record TenantAgentScope(
-    [property: Description("Jurisdiction keys, at most 100, each an active row.")] IReadOnlyList<string>? Jurisdictions = null,
-    [property: Description("Taxonomy term keys, at most 100, each an active row.")] IReadOnlyList<string>? Terms = null);
+    [property: Description("Jurisdiction keys, at most 100, each an active row.")] IReadOnlyList<string> Jurisdictions = null!,
+    [property: Description("Taxonomy term keys, at most 100, each an active row.")] IReadOnlyList<string> Terms = null!);
 
 [Description("`POST /agents`: add an agent of the organisation's own from a tenant-scoped definition.")]
 public sealed record TenantAgentInput(
     [property: Description("The definition's key, 1 to 80 characters.")] string Agent,
-    [property: Description("`daily`, `weekly`, `monthly` or `manual`; by default `weekly`.")] string Cadence = "weekly",
+    [property: Description("`daily`, `weekly`, `monthly` or `manual`; by default `weekly`."), AllowedValues("daily", "weekly", "monthly", "manual")] string Cadence = "weekly",
     [property: Description("The run hour in the organisation's time zone, 0 to 23, or null.")] int? RunHour = null,
     [property: Description("The run day, 1 (Monday) to 7 (Sunday), or null.")] int? RunWeekday = null,
-    [property: Description("What the agent looks at, by keys.")] TenantAgentScope? Scope = null);
+    [property: Description("What the agent looks at, by keys.")] TenantAgentScope Scope = null!);
 
 [Description("`PATCH /agents/{tenantAgentId}`: change what the body sends and nothing else.")]
 public sealed record TenantAgentUpdate(
     [property: Description("Switch the agent on or off.")] bool? Enabled = null,
-    [property: Description("The new cadence.")] string? Cadence = null,
+    [property: Description("The new cadence."), AllowedValues("daily", "weekly", "monthly", "manual")] string? Cadence = null,
     [property: Description("The new run day, 1 to 7. Sending null keeps it unless `runWeekday` is sent explicitly.")] int? RunWeekday = null,
     [property: Description("The new run hour, 0 to 23.")] int? RunHour = null,
     [property: Description("The new scope, whole.")] TenantAgentScope? Scope = null,
@@ -203,7 +205,7 @@ public sealed record TenantAgentOut(
     [property: Description("The agent's identifier.")] Guid Id,
     [property: Description("The definition's key.")] string Agent,
     [property: Description("Whether it is switched on.")] bool Enabled,
-    [property: Description("`daily`, `weekly`, `monthly` or `manual`.")] string Cadence,
+    [property: Description("`daily`, `weekly`, `monthly` or `manual`."), AllowedValues("daily", "weekly", "monthly", "manual")] string Cadence,
     [property: Description("The run day, 1 to 7, or null.")] int? RunWeekday,
     [property: Description("The run hour, 0 to 23, or null.")] int? RunHour,
     [property: Description("When the next scheduled run starts, or null.")] DateTime? NextRunAt,
@@ -217,7 +219,7 @@ public sealed record TenantAgentRow(
     [property: Description("The agent's identifier.")] Guid Id,
     [property: Description("The definition's key.")] string Agent,
     [property: Description("Whether it is switched on.")] bool Enabled,
-    [property: Description("`daily`, `weekly`, `monthly` or `manual`.")] string Cadence,
+    [property: Description("`daily`, `weekly`, `monthly` or `manual`."), AllowedValues("daily", "weekly", "monthly", "manual")] string Cadence,
     [property: Description("The run day, 1 to 7, or null.")] int? RunWeekday,
     [property: Description("The run hour, 0 to 23, or null.")] int? RunHour,
     [property: Description("When the next scheduled run starts, or null.")] DateTime? NextRunAt,
@@ -235,7 +237,7 @@ public sealed record TenantAgentPage(
 [Description("The organisation's monthly cap on its own agents, and what they spent this month (AGT-04).")]
 public sealed record AgentBudget(
     [property: Description("The cap in euros, a decimal string, or null when none is set.")] string? MonthlyCap,
-    [property: Description("Always `EUR`.")] string Currency,
+    [property: Description("Always `EUR`."), AllowedValues("EUR")] string Currency,
     [property: Description("What the own agents cost in the current calendar month of the organisation's time zone, in euros.")] string SpentThisMonth);
 
 [Description("`PUT /tenant/agent-budget`: set the monthly cap.")]
@@ -248,7 +250,7 @@ public sealed record AgentBudgetInput(
 [Description("`POST /research-requests`: ask one of the organisation's own agents for work (AGT-05).")]
 public sealed record ResearchRequestInput(
     [property: Description("The own agent to ask.")] Guid TenantAgentId,
-    [property: Description("`run_now`, `check_source` (needs `sourceId`), `check_url` (needs `url`) or `research_topic` (needs `topic`).")] string Kind,
+    [property: Description("`run_now`, `check_source` (needs `sourceId`), `check_url` (needs `url`) or `research_topic` (needs `topic`)."), AllowedValues("run_now", "check_source", "check_url", "research_topic")] string Kind,
     [property: Description("The registered source for `check_source`.")] Guid? SourceId = null,
     [property: Description("The https address for `check_url`, at most 2000 characters.")] string? Url = null,
     [property: Description("The topic for `research_topic`, 1 to 500 characters.")] string? Topic = null);
@@ -256,12 +258,12 @@ public sealed record ResearchRequestInput(
 [Description("A request for work by an agent (AGT-05).")]
 public sealed record ResearchRequestOut(
     [property: Description("The request's identifier.")] Guid Id,
-    [property: Description("`run_now`, `check_source`, `check_url`, `research_topic`, `retag` or `scope_item`.")] string Kind,
+    [property: Description("`run_now`, `check_source`, `check_url`, `research_topic`, `retag` or `scope_item`."), AllowedValues("run_now", "check_source", "check_url", "research_topic", "retag", "scope_item")] string Kind,
     [property: Description("The own agent asked, or null for the console's `retag`.")] Guid? TenantAgentId,
     [property: Description("The topic, or null.")] string? Topic,
     [property: Description("The source to check, or null.")] Guid? SourceId,
     [property: Description("The address to check, or null.")] string? Url,
-    [property: Description("`queued`, `running`, `done`, `failed`, `rejected` or `cancelled`.")] string Status,
+    [property: Description("`queued`, `running`, `done`, `failed`, `rejected` or `cancelled`."), AllowedValues("queued", "running", "done", "failed", "rejected", "cancelled")] string Status,
     [property: Description("Who asked.")] NamedRef RequestedBy,
     [property: Description("When it was asked.")] DateTime CreatedAt,
     [property: Description("When its run finished, or null.")] DateTime? CompletedAt,
@@ -318,7 +320,7 @@ public sealed record AgentAccessPrincipalInput(
 public sealed record AgentAccessTeamRef(
     [property: Description("The team's key.")] string Key,
     [property: Description("The team's name in the reader's language, for display only.")] string Label,
-    [property: Description("Always `team`.")] string Kind = "team");
+    [property: Description("Always `team`."), AllowedValues("team")] string Kind = "team");
 
 [Description("An agent the organisation runs on its own infrastructure, registered so it can read (ACC-01).")]
 public sealed record AgentAccessOut(
@@ -330,8 +332,8 @@ public sealed record AgentAccessOut(
     [property: Description("The products it serves.")] IReadOnlyList<NamedRef> Products,
     [property: Description("The entry's own half of tenant reach.")] bool TenantReach,
     [property: Description("True until revoked.")] bool Active,
-    [property: Description("When it was revoked, or null.")] DateTime? RevokedAt,
-    [property: Description("Who revoked it, or null.")] NamedRef? RevokedBy,
+    [property: Description("When it was revoked, or null."), Optional] DateTime? RevokedAt,
+    [property: Description("Who revoked it, or null."), Optional] NamedRef? RevokedBy,
     [property: Description("Who registered it.")] NamedRef CreatedBy,
     [property: Description("When it was registered.")] DateTime CreatedAt,
     [property: Description("The entry's version; send it in If-Match.")] int Version,
@@ -347,8 +349,8 @@ public sealed record AgentAccessInput(
     [property: Description("What the organisation calls it, at most 200 characters; blank is 422 `name_required`.")] string Name,
     [property: Description("What it does, at most 500 characters; blank is 422 `purpose_required`.")] string Purpose,
     [property: Description("The key of the answering team, at most 80 characters; an unknown or retired key is 422 `unknown_key`.")] string OwnerTeam,
-    [property: Description("Department (org unit) ids, at most 50; an unknown id is 422 `unknown_key`.")] IReadOnlyList<Guid>? DepartmentIds = null,
-    [property: Description("Product ids, at most 50; an unknown id is 422 `unknown_key`.")] IReadOnlyList<Guid>? ProductIds = null);
+    [property: Description("Department (org unit) ids, at most 50; an unknown id is 422 `unknown_key`.")] IReadOnlyList<Guid> DepartmentIds = null!,
+    [property: Description("Product ids, at most 50; an unknown id is 422 `unknown_key`.")] IReadOnlyList<Guid> ProductIds = null!);
 
 [Description("`PATCH /agent-access/{entryId}`: change what the body sends; a list replaces the whole list.")]
 public sealed record AgentAccessUpdate(
@@ -393,16 +395,16 @@ public sealed record WhatAppliesOutsideTerm(
 [Description("What the description touches outside the entry's scope (ACC-07).")]
 public sealed record WhatAppliesOutsideScope(
     [property: Description("The terms, in the footprint's order.")] IReadOnlyList<WhatAppliesOutsideTerm> Terms,
-    [property: Description("`ask_compliance` whenever `terms` is not empty, else null.")] string? Advice);
+    [property: Description("`ask_compliance` whenever `terms` is not empty, else null."), AllowedValues("ask_compliance")] string? Advice);
 
 [Description("The short summary a model drafts above the list (ACC-06), or why there is none.")]
 public sealed record WhatAppliesSummary(
-    [property: Description("`drafted` or `not_drafted`.")] string Status,
+    [property: Description("`drafted` or `not_drafted`."), AllowedValues("drafted", "not_drafted")] string Status,
     [property: Description("The drafted summary, or null.")] string? Text,
     [property: Description("True when `text` was drafted by a model: label it as AI-drafted.")] bool AiGenerated,
     [property: Description("The stable keys the summary cites, in order.")] IReadOnlyList<string> Citations,
     [property: Description("A fixed sentence to show with any summary.")] string Notice,
-    [property: Description("Why there is none: `model_failed`, `timeout`, `ai_off`, `budget_cap`, `nothing_to_summarise` or `later_page`; null when drafted.")] string? Reason);
+    [property: Description("Why there is none: `model_failed`, `timeout`, `ai_off`, `budget_cap`, `nothing_to_summarise` or `later_page`; null when drafted."), AllowedValues("model_failed", "timeout", "ai_off", "budget_cap", "nothing_to_summarise", "later_page")] string? Reason);
 
 [Description("What applies to what the agent described (ACC-06, ACC-07).")]
 public sealed record WhatAppliesAnswer(
@@ -410,6 +412,6 @@ public sealed record WhatAppliesAnswer(
     [property: Description("The summary slot.")] WhatAppliesSummary Summary,
     [property: Description("This page of the full list.")] IReadOnlyList<WhatAppliesItem> Items,
     [property: Description("How many obligations the whole list holds.")] int Total,
-    [property: Description("Whether the register could be read: `not_granted` (the principal holds no `tenant:read`), `tenant_reach_off` (tenant reach is off for the organisation or the entry) or `not_included` (it may read the register, which this answer does not carry: read the decisions from the register itself).")] string RegisterRead,
+    [property: Description("Whether the register could be read: `not_granted` (the principal holds no `tenant:read`), `tenant_reach_off` (tenant reach is off for the organisation or the entry) or `not_included` (it may read the register, which this answer does not carry: read the decisions from the register itself)."), AllowedValues("not_included", "tenant_reach_off", "not_granted")] string RegisterRead,
     [property: Description("How many of the organisation's private obligations are left out.")] int OwnRecordsLeftOut,
     [property: Description("What the description touches outside the scope.")] WhatAppliesOutsideScope OutsideScope);

@@ -159,10 +159,10 @@ public sealed class TaxonomyModule : IModule
             .WithDescription(Writes + "The key never changes. Records `vocabulary.updated`. Errors: `permission_denied` (403); `not_found` (404); `stale_write` (409) when If-Match names an old version; `unknown_key` (422); `validation_error` (422).");
 
         vocab.MapPost("/{list_name}/{key}/retire", async Task<Results<Ok<VocabularyRetired>, Accepted<ProposalAccepted>>> (
-                [FromRoute(Name = "list_name")] string listName, string key, VocabularyRetireBody? body, VocabularyLogic logic, LibraryProposals proposals, CancellationToken ct) =>
+                [FromRoute(Name = "list_name")] string listName, string key, VocabularyRetireBody body, VocabularyLogic logic, LibraryProposals proposals, CancellationToken ct) =>
             {
                 var entry = VocabularyLogic.Entry(listName);
-                var confirm = body?.Confirm ?? false;
+                var confirm = body.Confirm;
                 if (entry.IsLibrary)
                 {
                     logic.RequireWriter(Permissions.ProposalsCreate, Permissions.LibraryVocabManage);
@@ -271,18 +271,18 @@ public sealed class TaxonomyModule : IModule
             .WithSummary("See the regulatory scope our companies' public register facts suggest")
             .WithDescription("Terms to add and remove and each company's own exclusions, with the register lines behind them. Changes nothing.");
 
-        footprint.MapPost("/requests/{request_id}/approve", (([FromRoute(Name = "request_id")] string requestId, FootprintDecisionBody? body, HttpContext http, Caller caller,
+        footprint.MapPost("/requests/{request_id}/approve", (([FromRoute(Name = "request_id")] string requestId, FootprintDecisionBody body, HttpContext http, Caller caller,
                 FootprintLogic logic, CancellationToken ct) =>
-                logic.Approve(IdOr404(requestId), OptionalIfMatch(http), body ?? new FootprintDecisionBody(), caller.StepUpEventId!.Value, ct)))
+                logic.Approve(IdOr404(requestId), OptionalIfMatch(http), body, caller.StepUpEventId!.Value, ct)))
             .RequirePermission(Permissions.FootprintApprove)
             .RequireStepUp()
             .WithName("approveFootprintRequest")
             .WithSummary("Approve a regulatory scope change")
             .WithDescription("Needs `footprint.approve` and a fresh step-up. Switches every term, scope item and company line, each with a history row and an audit event. Errors: `step_up_required` (403); `four_eyes_violation` (409) for the requester unless they are the only approver (D-125); `invalid_transition` (409) when already decided; `stale_write` (409); `not_found` (404).");
 
-        footprint.MapPost("/requests/{request_id}/reject", ([FromRoute(Name = "request_id")] string requestId, FootprintDecisionBody? body, HttpContext http,
+        footprint.MapPost("/requests/{request_id}/reject", ([FromRoute(Name = "request_id")] string requestId, FootprintDecisionBody body, HttpContext http,
                 FootprintLogic logic, CancellationToken ct) =>
-                logic.Reject(IdOr404(requestId), OptionalIfMatch(http), body ?? new FootprintDecisionBody(), ct))
+                logic.Reject(IdOr404(requestId), OptionalIfMatch(http), body, ct))
             .RequirePermission(Permissions.FootprintApprove)
             .WithName("rejectFootprintRequest")
             .WithSummary("Turn down a regulatory scope change")

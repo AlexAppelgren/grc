@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+using ComplianceWatch.Platform.Http;
 using System.ComponentModel;
 
 namespace ComplianceWatch.Modules.Library;
@@ -82,7 +84,7 @@ public sealed record ObligationRow(
     [property: Description("When a person last held the record against its source, or null.")] DateTime? LastVerifiedAt,
     [property: Description("Who did, or null.")] NamedRef? VerifiedBy,
     [property: Description("Open regulatory changes touching the duty; always 0 here.")] int OpenChangeCount,
-    [property: Description("The organisation's answer: applies, not_applicable or under_assessment.")] string Applicability,
+    [property: Description("The organisation's answer: applies, not_applicable or under_assessment."), AllowedValues("applies", "not_applicable", "under_assessment")] string Applicability,
     [property: Description("The compliance status where it applies, the worst applying entity's; null otherwise.")] VocabRef? ComplianceStatus,
     [property: Description("The first-line owner, or null.")] NamedRef? FirstLineOwner,
     [property: Description("The owning team, or null.")] VocabRef? OwnerTeam);
@@ -158,7 +160,7 @@ public sealed record ObligationDetail(
     [property: Description("The provisions it cites that this caller may read, with their words.")] IReadOnlyList<ObligationProvisionRef> Provisions,
     [property: Description("The duties filed beside it that this caller may read.")] IReadOnlyList<RelatedObligation> Related,
     [property: Description("Where it came from and when it was last re-verified.")] ObligationProvenance Provenance,
-    [property: Description("The organisation's answer: applies, not_applicable or under_assessment.")] string Applicability,
+    [property: Description("The organisation's answer: applies, not_applicable or under_assessment."), AllowedValues("applies", "not_applicable", "under_assessment")] string Applicability,
     [property: Description("The compliance status where it applies; null otherwise.")] VocabRef? ComplianceStatus,
     [property: Description("The first-line owner, or null.")] NamedRef? FirstLineOwner,
     [property: Description("The owning team, or null.")] VocabRef? OwnerTeam);
@@ -324,7 +326,7 @@ public sealed record LibraryRecordSources(
 [Description("A check of an obligation against its source.")]
 public sealed record ReverificationBody(
     [property: Description("What the checker found: no_change (the only outcome that moves the stamp), change_found or source_unavailable. At most 64 characters.")] string Outcome,
-    [property: Description("What the checker saw, kept with the check and never copied onto the record. At most LIBRARY_REPORT_TEXT_MAX_CHARS (4000) characters.")] string? Note = null);
+    [property: Description("What the checker saw, kept with the check and never copied onto the record. At most LIBRARY_REPORT_TEXT_MAX_CHARS (4000) characters.")] string Note = "");
 
 [Description("The check that was filed, and the record's stamp after it.")]
 public sealed record VerificationCreated(

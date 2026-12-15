@@ -59,7 +59,7 @@ builder.Services.ConfigureHttpJsonOptions(o =>
     // refused extra fields: a typo never passes silently at the boundary.
     o.SerializerOptions.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
 });
-builder.Services.AddOpenApi(o => o.AddDocumentTransformer((doc, _, _) =>
+builder.Services.AddOpenApi(o => o.AddSchemaTransformer<ContractSchemaTransformer>().AddDocumentTransformer((doc, _, _) =>
 {
     doc.Info.Title = "Compliance Watch API";
     doc.Info.Version = "1";

@@ -44,7 +44,7 @@ internal sealed class LibraryProposals(AppDb db, Caller caller, Auditor auditor,
         var labels = await lists.ValidatedLabels(body.Labels, ct);
         var key = Text.KeyFor(labels, body.Key);
         await lists.CheckDuplicate(entry, key, ct);
-        await lists.CheckNearDuplicate(entry, labels, body.Force ?? false, ct);
+        await lists.CheckNearDuplicate(entry, labels, body.Force, ct);
         var payload = new
         {
             list = entry.Name, key, labels, usageNote = (body.UsageNote ?? "").Trim(), kind = VocabularyLogic.ValidatedKind(entry, body.Kind),

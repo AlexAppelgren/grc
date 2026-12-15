@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+using ComplianceWatch.Platform.Http;
 using System.ComponentModel;
 using System.Text.Json;
 
@@ -11,8 +13,8 @@ namespace ComplianceWatch.Modules.Taxonomy;
 public sealed record VocabularyListEntry(
     [property: Description("The list's name, as `/vocab/{list}` takes it.")] string List,
     [property: Description("2 for a shared library list, changed through proposals; 3 for one of the organisation's own lists, changed by holders of `vocab.manage`.")] int Tier,
-    [property: Description("The name of the fixed kind the list's values carry, or null when they carry none.")] string? Kind,
-    [property: Description("The values that kind may take; empty when the list has none.")] IReadOnlyList<string> Kinds,
+    [property: Description("The name of the fixed kind the list's values carry, or null when they carry none."), Optional] string? Kind,
+    [property: Description("The values that kind may take; empty when the list has none."), Optional] IReadOnlyList<string> Kinds,
     [property: Description("How many active values the list holds.")] int Count,
     [property: Description("How many retired values the list holds.")] int RetiredCount,
     [property: Description("Whether a library list takes proposals; always true for the lists served here.")] bool Proposable);
@@ -25,9 +27,9 @@ public sealed record VocabularyListPage(
 [Description("One value of a vocabulary list with its labels, usage and the list's own columns.")]
 public record VocabularyRow(
     [property: Description("The stable key, which never changes.")] string Key,
-    [property: Description("The fixed kind, or null when the list has none.")] string? Kind,
+    [property: Description("The fixed kind, or null when the list has none."), Optional] string? Kind,
     [property: Description("The label in the caller's language order.")] string Label,
-    [property: Description("Every label, keyed by content language code such as `en` or `sv`.")] IReadOnlyDictionary<string, string> Labels,
+    [property: Description("Every label, keyed by content language code such as `en` or `sv`."), Optional] IReadOnlyDictionary<string, string> Labels,
     [property: Description("When to use the value, as the admin wrote it.")] string UsageNote,
     [property: Description("Its place in pickers, lowest first.")] int SortOrder,
     [property: Description("False once retired: records keep it, pickers stop offering it.")] bool Active,
@@ -35,18 +37,18 @@ public record VocabularyRow(
     [property: Description("Whether a new record takes this value by default.")] bool IsDefault,
     [property: Description("How many records carry the value.")] int UsageCount,
     [property: Description("The value's version: send it in If-Match to change it.")] int Version,
-    [property: Description("The list's own columns, camelCased, such as `slaDays` or `restrictsFootprint`; a reference is the referenced row's key.")] IReadOnlyDictionary<string, object?> Extra,
+    [property: Description("The list's own columns, camelCased, such as `slaDays` or `restrictsFootprint`; a reference is the referenced row's key."), Optional] IReadOnlyDictionary<string, object?> Extra,
     [property: Description("Who confirmed the wording of a library value: `seed`, `person`, `agent` or empty.")] string VerifiedOrigin,
-    [property: Description("The agent that confirmed the approval that wrote it, or null.")] AgentRef? ConfirmedByAgent,
-    [property: Description("The agent that proposed what an approval wrote, or null.")] AgentRef? ProposedByAgent);
+    [property: Description("The agent that confirmed the approval that wrote it, or null."), Optional] AgentRef? ConfirmedByAgent,
+    [property: Description("The agent that proposed what an approval wrote, or null."), Optional] AgentRef? ProposedByAgent);
 
 [Description("One vocabulary value with where its labels came from.")]
 public sealed record VocabularyRowDetail(
     string Key, string? Kind, string Label, IReadOnlyDictionary<string, string> Labels, string UsageNote, int SortOrder, bool Active,
     bool IsSystem, bool IsDefault, int UsageCount, int Version, IReadOnlyDictionary<string, object?> Extra, string VerifiedOrigin,
     AgentRef? ConfirmedByAgent, AgentRef? ProposedByAgent,
-    [property: Description("The language the value was first written in, or null.")] string? OriginalLanguage,
-    [property: Description("The languages whose label a machine translated and no person has confirmed.")] IReadOnlyList<string> MachineLanguages)
+    [property: Description("The language the value was first written in, or null."), Optional] string? OriginalLanguage,
+    [property: Description("The languages whose label a machine translated and no person has confirmed."), Optional] IReadOnlyList<string> MachineLanguages)
     : VocabularyRow(Key, Kind, Label, Labels, UsageNote, SortOrder, Active, IsSystem, IsDefault, UsageCount, Version, Extra, VerifiedOrigin, ConfirmedByAgent, ProposedByAgent);
 
 [Description("A list's values, whole: a list holds at most TENANT_LIST_MAX_ROWS values.")]
@@ -59,10 +61,10 @@ public sealed record VocabularyCreateBody(
     [property: Description("The labels by content language code; at least one, each at most 200 characters.")] Dictionary<string, string> Labels,
     [property: Description("The stable key, at most 80 characters; made from the English label when left out.")] string? Key = null,
     [property: Description("The fixed kind, one of the list's `kinds`; required on lists whose values sit inside categories.")] string? Kind = null,
-    [property: Description("When to use the value.")] string? UsageNote = null,
+    [property: Description("When to use the value.")] string UsageNote = "",
     [property: Description("Its place in pickers; after the last value when left out.")] int? SortOrder = null,
-    [property: Description("The list's own columns, by name or camelCase; others are ignored.")] Dictionary<string, JsonElement>? Extra = null,
-    [property: Description("True to add the value although a near match exists. Defaults to false.")] bool? Force = null);
+    [property: Description("The list's own columns, by name or camelCase; others are ignored.")] Dictionary<string, JsonElement> Extra = null!,
+    [property: Description("True to add the value although a near match exists. Defaults to false.")] bool Force = false);
 
 [Description("A change to a value: only the fields sent change; the key never does.")]
 public sealed record VocabularyPatchBody(
@@ -75,7 +77,7 @@ public sealed record VocabularyPatchBody(
 public sealed record VocabularyReorderBody([property: Description("Keys of the list, in the new order.")] List<string> Keys);
 
 [Description("Retire a value.")]
-public sealed record VocabularyRetireBody([property: Description("True to retire a value records still carry. Defaults to false.")] bool? Confirm = null);
+public sealed record VocabularyRetireBody([property: Description("True to retire a value records still carry. Defaults to false.")] bool Confirm = false);
 
 [Description("A value retired.")]
 public sealed record VocabularyRetired(
@@ -104,16 +106,16 @@ public sealed record VocabularyMerged(
 public sealed record VocabularySuggestBody(
     [property: Description("The labels by content language code; at least one.")] Dictionary<string, string> Labels,
     [property: Description("The stable key; made from the English label when left out.")] string? Key = null,
-    [property: Description("When to use the value.")] string? UsageNote = null);
+    [property: Description("When to use the value.")] string UsageNote = "");
 
 [Description("A suggestion waiting for an admin, or answered.")]
 public sealed record VocabularySuggestionRow(
     [property: Description("The suggestion's id.")] Guid Id,
     [property: Description("The list it is for.")] string List,
     [property: Description("The key asked for.")] string Key,
-    [property: Description("The labels asked for, by content language code.")] JsonElement Labels,
+    [property: Description("The labels asked for, by content language code."), Optional, PublishedAs(typeof(IReadOnlyDictionary<string, string>))] JsonElement Labels,
     [property: Description("The usage note asked for.")] string UsageNote,
-    [property: Description("Who suggested it.")] NamedRef? SuggestedBy,
+    [property: Description("Who suggested it."), Optional] NamedRef? SuggestedBy,
     [property: Description("`pending`, `accepted` once the value was created, or `declined`.")] string Status,
     [property: Description("When it was suggested.")] DateTime CreatedAt);
 
@@ -129,11 +131,11 @@ public sealed record ProposalAccepted([property: Description("The proposal filed
 public sealed record TaxonomyTermRow(
     [property: Description("The term's id.")] Guid Id,
     [property: Description("The term's stable key.")] string Key,
-    [property: Description("Always null: a term carries no kind.")] string? Kind,
+    [property: Description("Always null: a term carries no kind."), Optional] string? Kind,
     [property: Description("The label in the caller's language order.")] string Label,
-    [property: Description("Every label, by content language code.")] IReadOnlyDictionary<string, string> Labels,
+    [property: Description("Every label, by content language code."), Optional] IReadOnlyDictionary<string, string> Labels,
     [property: Description("The dimension the term sits in.")] VocabRef Dimension,
-    [property: Description("The parent term's key, or null.")] string? ParentKey,
+    [property: Description("The parent term's key, or null."), Optional] string? ParentKey,
     [property: Description("When to use the term.")] string UsageNote,
     [property: Description("Its place in its dimension.")] int SortOrder,
     [property: Description("False once retired.")] bool Active,
@@ -141,8 +143,8 @@ public sealed record TaxonomyTermRow(
     [property: Description("The term's version: send it in If-Match to propose a change.")] int Version,
     [property: Description("True when the dimension's terms mirror the jurisdictions and are never proposed.")] bool Mirrored,
     [property: Description("Who confirmed the wording: `seed`, `person`, `agent` or empty.")] string VerifiedOrigin,
-    [property: Description("The agent that confirmed it, or null.")] AgentRef? ConfirmedByAgent,
-    [property: Description("The agent that proposed it, or null.")] AgentRef? ProposedByAgent);
+    [property: Description("The agent that confirmed it, or null."), Optional] AgentRef? ConfirmedByAgent,
+    [property: Description("The agent that proposed it, or null."), Optional] AgentRef? ProposedByAgent);
 
 [Description("Terms, whole, in dimension order.")]
 public sealed record TaxonomyTermPage(
@@ -154,21 +156,21 @@ public sealed record TaxonomyTermCreateBody(
     [property: Description("The dimension's key, such as `service_type`.")] string Dimension,
     [property: Description("The labels by content language code; at least one.")] Dictionary<string, string> Labels,
     [property: Description("The stable key; made from the English label when left out.")] string? Key = null,
-    [property: Description("When to use the term.")] string? UsageNote = null,
+    [property: Description("When to use the term.")] string UsageNote = "",
     [property: Description("The key of a parent term in the same dimension, or null.")] string? Parent = null);
 
 [Description("A jurisdiction the library covers.")]
 public sealed record JurisdictionRow(
     [property: Description("The jurisdiction's key, such as `se`.")] string Key,
-    [property: Description("`supranational`, `country` or `international`.")] string? Kind,
+    [property: Description("`supranational`, `country` or `international`."), Optional] string? Kind,
     [property: Description("The label in the caller's language order.")] string Label,
-    [property: Description("The parent's key, such as `eu` for Sweden, or null.")] string? ParentKey,
-    [property: Description("The language its law is published in, or null.")] VocabRef? DefaultLanguage);
+    [property: Description("The parent's key, such as `eu` for Sweden, or null."), Optional] string? ParentKey,
+    [property: Description("The language its law is published in, or null."), Optional] VocabRef? DefaultLanguage);
 
 [Description("One country and how the organisation follows it.")]
 public sealed record MarketRow(
     [property: Description("The country.")] VocabRef Jurisdiction,
-    [property: Description("`operating` when the regulatory scope names it, `watching` when it is watched, else `not_followed`.")] string Level);
+    [property: Description("`operating` when the regulatory scope names it, `watching` when it is watched, else `not_followed`."), AllowedValues("operating", "watching", "not_followed")] string Level);
 
 [Description("A country to watch or stop watching.")]
 public sealed record MarketWatchBody([property: Description("The country's jurisdiction key, at most 80 characters.")] string Jurisdiction);
@@ -234,12 +236,12 @@ public sealed record ScopeItemInput(
     [property: Description("The jurisdiction's key.")] string Jurisdiction,
     [property: Description("The key of a `regime` term.")] string RegimeTerm,
     [property: Description("A public https page that publishes it, at most 2000 characters.")] string SourceUrl,
-    [property: Description("What it covers, at most SCOPE_ITEM_DESCRIPTION_MAX_CHARS characters.")] string? Description = null,
-    [property: Description("Its official reference, at most 200 characters.")] string? OfficialReference = null);
+    [property: Description("What it covers, at most SCOPE_ITEM_DESCRIPTION_MAX_CHARS characters.")] string Description = "",
+    [property: Description("Its official reference, at most 200 characters.")] string OfficialReference = "");
 
 [Description("A scope item: a regulation the library does not cover, in or asked into the regulatory scope.")]
 public sealed record ScopeItemRow(
-    [property: Description("Its id, or null on a dry run.")] Guid? Id,
+    [property: Description("Its id, or null on a dry run."), Optional] Guid? Id,
     [property: Description("Its key, made from its name.")] string Key,
     [property: Description("Its name.")] string Name,
     [property: Description("What it covers.")] string Description,
@@ -248,19 +250,19 @@ public sealed record ScopeItemRow(
     [property: Description("Its official reference.")] string OfficialReference,
     [property: Description("The public page that publishes it.")] string SourceUrl,
     [property: Description("`requested`, `in_scope`, `declined` or `removed`.")] string Status,
-    [property: Description("`waiting_for_agent` while in scope, else null.")] string? Research);
+    [property: Description("`waiting_for_agent` while in scope, else null."), Optional] string? Research);
 
 [Description("A regulatory scope change to ask for. Each list is optional; at least one line is needed.")]
 public sealed record FootprintRequestBody(
-    [property: Description("Terms to add, at most FOOTPRINT_CHANGE_MAX_TERMS.")] List<FootprintTermSelector>? Adds = null,
-    [property: Description("Terms to remove, at most FOOTPRINT_CHANGE_MAX_TERMS.")] List<FootprintTermSelector>? Removes = null,
-    [property: Description("Scope items to add, at most FOOTPRINT_CHANGE_MAX_TERMS.")] List<ScopeItemInput>? ScopeItemAdds = null,
-    [property: Description("Keys of scope items in scope to remove, at most FOOTPRINT_CHANGE_MAX_TERMS.")] List<string>? ScopeItemRemoves = null,
-    [property: Description("Terms to take out of a legal entity's own scope, at most FOOTPRINT_ENTITY_CHANGE_MAX.")] List<FootprintEntityTermSelector>? EntityExclusions = null,
-    [property: Description("Terms to put back into a legal entity's own scope, at most FOOTPRINT_ENTITY_CHANGE_MAX.")] List<FootprintEntityTermSelector>? EntityInclusions = null);
+    [property: Description("Terms to add, at most FOOTPRINT_CHANGE_MAX_TERMS.")] List<FootprintTermSelector> Adds = null!,
+    [property: Description("Terms to remove, at most FOOTPRINT_CHANGE_MAX_TERMS.")] List<FootprintTermSelector> Removes = null!,
+    [property: Description("Scope items to add, at most FOOTPRINT_CHANGE_MAX_TERMS.")] List<ScopeItemInput> ScopeItemAdds = null!,
+    [property: Description("Keys of scope items in scope to remove, at most FOOTPRINT_CHANGE_MAX_TERMS.")] List<string> ScopeItemRemoves = null!,
+    [property: Description("Terms to take out of a legal entity's own scope, at most FOOTPRINT_ENTITY_CHANGE_MAX.")] List<FootprintEntityTermSelector> EntityExclusions = null!,
+    [property: Description("Terms to put back into a legal entity's own scope, at most FOOTPRINT_ENTITY_CHANGE_MAX.")] List<FootprintEntityTermSelector> EntityInclusions = null!);
 
 [Description("A decision on a regulatory scope change.")]
-public sealed record FootprintDecisionBody([property: Description("A note for the record, at most 2000 characters.")] string? Note = null);
+public sealed record FootprintDecisionBody([property: Description("A note for the record, at most 2000 characters.")] string Note = "");
 
 [Description("How many records one side of a change hides and reveals.")]
 public sealed record FootprintPreviewCount(
@@ -270,24 +272,24 @@ public sealed record FootprintPreviewCount(
 
 [Description("What a regulatory scope change hides and reveals: counted again while it waits, kept as it was at the decision.")]
 public sealed record FootprintPreview(
-    [property: Description("Library obligations.")] FootprintPreviewCount Obligations,
-    [property: Description("Open cases.")] FootprintPreviewCount Cases);
+    [property: Description("Library obligations."), Optional] FootprintPreviewCount Obligations,
+    [property: Description("Open cases."), Optional] FootprintPreviewCount Cases);
 
 [Description("A regulatory scope change request.")]
 public sealed record FootprintRequestRow(
     [property: Description("Its id.")] Guid Id,
     [property: Description("`pending`, `approved`, `rejected` or `withdrawn`.")] string Status,
-    [property: Description("Who asked.")] NamedRef? RequestedBy,
+    [property: Description("Who asked."), Optional] NamedRef? RequestedBy,
     [property: Description("When.")] DateTime RequestedAt,
-    [property: Description("Terms added.")] IReadOnlyList<FootprintTermRef> Adds,
-    [property: Description("Terms removed.")] IReadOnlyList<FootprintTermRef> Removes,
-    [property: Description("Scope items added.")] IReadOnlyList<ScopeItemRow> ScopeItemAdds,
-    [property: Description("Scope items removed.")] IReadOnlyList<ScopeItemRow> ScopeItemRemoves,
-    [property: Description("Terms taken out of a legal entity's own scope.")] IReadOnlyList<FootprintEntityTermRef> EntityExclusions,
-    [property: Description("Terms put back into a legal entity's own scope.")] IReadOnlyList<FootprintEntityTermRef> EntityInclusions,
+    [property: Description("Terms added."), Optional] IReadOnlyList<FootprintTermRef> Adds,
+    [property: Description("Terms removed."), Optional] IReadOnlyList<FootprintTermRef> Removes,
+    [property: Description("Scope items added."), Optional] IReadOnlyList<ScopeItemRow> ScopeItemAdds,
+    [property: Description("Scope items removed."), Optional] IReadOnlyList<ScopeItemRow> ScopeItemRemoves,
+    [property: Description("Terms taken out of a legal entity's own scope."), Optional] IReadOnlyList<FootprintEntityTermRef> EntityExclusions,
+    [property: Description("Terms put back into a legal entity's own scope."), Optional] IReadOnlyList<FootprintEntityTermRef> EntityInclusions,
     [property: Description("What it hides and reveals.")] FootprintPreview Preview,
-    [property: Description("Who decided, or null.")] NamedRef? DecidedBy,
-    [property: Description("When it was decided, or null.")] DateTime? DecidedAt,
+    [property: Description("Who decided, or null."), Optional] NamedRef? DecidedBy,
+    [property: Description("When it was decided, or null."), Optional] DateTime? DecidedAt,
     [property: Description("The decision's note.")] string DecisionNote,
     [property: Description("The version: send it in If-Match to decide.")] int Version);
 
@@ -299,12 +301,12 @@ public sealed record FootprintRequestPage(
 
 [Description("What a regulatory scope change would do, written nowhere.")]
 public sealed record FootprintDryRun(
-    [property: Description("Terms added.")] IReadOnlyList<FootprintTermRef> Adds,
-    [property: Description("Terms removed.")] IReadOnlyList<FootprintTermRef> Removes,
-    [property: Description("Scope items added.")] IReadOnlyList<ScopeItemRow> ScopeItemAdds,
-    [property: Description("Scope items removed.")] IReadOnlyList<ScopeItemRow> ScopeItemRemoves,
-    [property: Description("Legal entity lines taken out.")] IReadOnlyList<FootprintEntityTermRef> EntityExclusions,
-    [property: Description("Legal entity lines put back.")] IReadOnlyList<FootprintEntityTermRef> EntityInclusions,
+    [property: Description("Terms added."), Optional] IReadOnlyList<FootprintTermRef> Adds,
+    [property: Description("Terms removed."), Optional] IReadOnlyList<FootprintTermRef> Removes,
+    [property: Description("Scope items added."), Optional] IReadOnlyList<ScopeItemRow> ScopeItemAdds,
+    [property: Description("Scope items removed."), Optional] IReadOnlyList<ScopeItemRow> ScopeItemRemoves,
+    [property: Description("Legal entity lines taken out."), Optional] IReadOnlyList<FootprintEntityTermRef> EntityExclusions,
+    [property: Description("Legal entity lines put back."), Optional] IReadOnlyList<FootprintEntityTermRef> EntityInclusions,
     [property: Description("What it would hide and reveal.")] FootprintPreview Preview,
     [property: Description("Always true.")] bool DryRun);
 
@@ -312,25 +314,25 @@ public sealed record FootprintDryRun(
 public sealed record FootprintDimension(
     [property: Description("The dimension.")] VocabRef Dimension,
     [property: Description("Whether its terms narrow what the organisation sees.")] bool RestrictsFootprint,
-    [property: Description("The terms in the scope.")] IReadOnlyList<VocabRef> Terms,
+    [property: Description("The terms in the scope."), Optional] IReadOnlyList<VocabRef> Terms,
     [property: Description("Whether every active term of the dimension is in the scope.")] bool AllSelected);
 
 [Description("The organisation's regulatory scope.")]
 public sealed record FootprintView(
     [property: Description("Every active dimension with its chosen terms.")] IReadOnlyList<FootprintDimension> Dimensions,
-    [property: Description("The request waiting for a decision, or null.")] FootprintRequestRow? PendingRequest,
-    [property: Description("Every country and how it is followed.")] IReadOnlyList<MarketRow> Markets,
-    [property: Description("Scope items in scope.")] IReadOnlyList<ScopeItemRow> ScopeItems);
+    [property: Description("The request waiting for a decision, or null."), Optional] FootprintRequestRow? PendingRequest,
+    [property: Description("Every country and how it is followed."), Optional] IReadOnlyList<MarketRow> Markets,
+    [property: Description("Scope items in scope."), Optional] IReadOnlyList<ScopeItemRow> ScopeItems);
 
 [Description("Why a term is suggested: the legal entity and the register line behind it.")]
 public sealed record FootprintSuggestionReason(
     [property: Description("The legal entity.")] NamedRef OrgUnit,
-    [property: Description("The register's own wording, or null.")] string? RegisterLine);
+    [property: Description("The register's own wording, or null."), Optional] string? RegisterLine);
 
 [Description("A term the register facts suggest adding or removing.")]
 public sealed record FootprintSuggestionLine(
     [property: Description("The term.")] FootprintTermRef Term,
-    [property: Description("Why.")] IReadOnlyList<FootprintSuggestionReason> Reasons);
+    [property: Description("Why."), Optional] IReadOnlyList<FootprintSuggestionReason> Reasons);
 
 [Description("Terms the register facts suggest taking out of, or putting back into, one legal entity's own scope.")]
 public sealed record FootprintEntitySuggestion(
@@ -340,8 +342,8 @@ public sealed record FootprintEntitySuggestion(
 
 [Description("The regulatory scope the public register facts suggest; nothing changes until a request is approved.")]
 public sealed record FootprintSuggestions(
-    [property: Description("Terms to add.")] IReadOnlyList<FootprintSuggestionLine> Adds,
-    [property: Description("Terms to remove.")] IReadOnlyList<FootprintSuggestionLine> Removes,
-    [property: Description("Legal entity lines to take out.")] IReadOnlyList<FootprintEntitySuggestion> EntityExclusions,
-    [property: Description("Legal entity lines to put back.")] IReadOnlyList<FootprintEntitySuggestion> EntityInclusions,
-    [property: Description("When the registers were last read, or null.")] DateTime? ReadAt);
+    [property: Description("Terms to add."), Optional] IReadOnlyList<FootprintSuggestionLine> Adds,
+    [property: Description("Terms to remove."), Optional] IReadOnlyList<FootprintSuggestionLine> Removes,
+    [property: Description("Legal entity lines to take out."), Optional] IReadOnlyList<FootprintEntitySuggestion> EntityExclusions,
+    [property: Description("Legal entity lines to put back."), Optional] IReadOnlyList<FootprintEntitySuggestion> EntityInclusions,
+    [property: Description("When the registers were last read, or null."), Optional] DateTime? ReadAt);

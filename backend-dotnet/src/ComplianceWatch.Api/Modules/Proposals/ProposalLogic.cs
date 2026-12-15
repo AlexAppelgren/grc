@@ -113,7 +113,7 @@ internal sealed class ProposalLogic(AppDb db, ProposalChecks checks, ProposalApp
         if (kind == Kinds.NewRecurringDuty && proposer.UserId is null && proposer.AgentId is null)
             throw Problems.Of("validation_error", "A recurring duty is proposed by a person or an agent, never by a key bound to no agent.");
         ProposalChecks.CheckOwner(kind, isPrivate);
-        var payload = await checks.ValidatedPayload(kind, body.Payload?.GetRawText() ?? "{}", isPrivate, ct);
+        var payload = await checks.ValidatedPayload(kind, body.Payload?.ToJsonString() ?? "{}", isPrivate, ct);
         await checks.ValidateRecordTarget(kind, body.TargetType, body.TargetId, ct);
         await checks.ValidateAgainstTarget(payload, body.TargetId, ct);
         var sources = (body.FieldSources ?? []).ToDictionary(s => s.Key, s => (s.Value ?? "").Trim());

@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -79,8 +80,8 @@ public sealed record RegisterLookupEntity(
 public sealed record RegisterLookupOut(
     [property: Description("The lookup's id.")] Guid Id,
     [property: Description("The number or LEI looked up.")] string Query,
-    [property: Description("queued, running, succeeded or failed.")] string Status,
-    [property: Description("Why it failed: lookup_not_found, lookup_ambiguous or register_unavailable; null otherwise.")] string? Error,
+    [property: Description("queued, running, succeeded or failed."), AllowedValues("queued", "running", "succeeded", "failed")] string Status,
+    [property: Description("Why it failed: lookup_not_found, lookup_ambiguous or register_unavailable; null otherwise."), AllowedValues("lookup_not_found", "lookup_ambiguous", "register_unavailable")] string? Error,
     [property: Description("When it was started.")] DateTime CreatedAt,
     [property: Description("When it finished, or null.")] DateTime? CompletedAt,
     [property: Description("The companies found, parents first; empty until it succeeded.")] IReadOnlyList<RegisterLookupEntity> Entities);

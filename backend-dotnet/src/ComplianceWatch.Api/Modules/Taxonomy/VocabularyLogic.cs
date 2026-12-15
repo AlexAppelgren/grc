@@ -335,7 +335,7 @@ internal sealed class VocabularyLogic(AppDb db, Caller caller, Auditor auditor, 
         if (await db.Scalar<int>($"SELECT count(*)::int FROM {entry.Table}", [], ct) >= settings.TenantListMaxRows)
             throw Problems.Of("list_full", $"{entry.Name} already holds {settings.TenantListMaxRows} values, the most a list may hold; merge or reuse one instead.");
         await CheckDuplicate(entry, key, ct);
-        await CheckNearDuplicate(entry, labels, body.Force ?? false, ct);
+        await CheckNearDuplicate(entry, labels, body.Force, ct);
         var kind = ValidatedKind(entry, body.Kind);
         var extra = await ExtraColumns(entry, body.Extra, ct);
         var sortOrder = body.SortOrder ?? await db.Scalar<int>($"SELECT coalesce(max(sort_order) + 1, 0)::int FROM {entry.Table}", [], ct);
@@ -517,10 +517,11 @@ internal sealed class VocabularyLogic(AppDb db, Caller caller, Auditor auditor, 
         return (await Suggestions(db.VocabularySuggestions.Where(s => s.Id == suggestion.Id), (1, 0), ct)).Items[0];
     }
 
-    public Task<Page<VocabularySuggestionRow>> SuggestionsOf(string listName, (int, int) page, CancellationToken ct)
+    public async Task<VocabularySuggestionPage> SuggestionsOf(string listName, (int, int) page, CancellationToken ct)
     {
         Entry(listName);
-        return Suggestions(db.VocabularySuggestions.Where(s => s.ListName == listName && s.Status == "pending"), page, ct);
+        var found = await Suggestions(db.VocabularySuggestions.Where(s => s.ListName == listName && s.Status == "pending"), page, ct);
+        return new VocabularySuggestionPage(found.Items, found.Total);
     }
 
     public async Task<VocabularySuggestionRow> Decline(string listName, Guid suggestionId, CancellationToken ct)

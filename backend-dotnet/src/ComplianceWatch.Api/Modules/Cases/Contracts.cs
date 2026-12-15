@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+using ComplianceWatch.Platform.Http;
 using System.ComponentModel;
 
 namespace ComplianceWatch.Modules.Cases;
@@ -30,13 +32,13 @@ public sealed record CasesObligationLink(
     [property: Description("The obligation's title in the reader's language.")] string Title,
     [property: Description("The short name of the obligation's instrument, at most INSTRUMENT_SHORT_NAME_MAX_WORDS words (3 by default), else its compact official reference.")] string InstrumentShortName,
     [property: Description("Where in the instrument the obligation sits.")] string RefLabel,
-    [property: Description("What the organisation said: accepted (the case works it) or removed (not related; stored, not deleted).")] string Decision,
+    [property: Description("What the organisation said: accepted (the case works it) or removed (not related; stored, not deleted)."), AllowedValues("accepted", "removed")] string Decision,
     [property: Description("When the organisation decided, in UTC.")] DateTime DecidedAt,
     [property: Description("Who decided. Null only for a decision the system made.")] string? DecidedByName);
 
 [Description("The case's impact assessment: whether the change applies, why, what must change, the organisation's own deadline and the effort.")]
 public sealed record CasesAssessment(
-    [property: Description("Whether the change applies: yes, partly or no. It never says the organisation complies.")] string Applies,
+    [property: Description("Whether the change applies: yes, partly or no. It never says the organisation complies."), AllowedValues("yes", "partly", "no")] string Applies,
     [property: Description("Why the change matters, at most 4000 characters. Null until written.")] string? Why,
     [property: Description("What must change, at most 4000 characters. Null when nobody wrote it.")] string? WhatMustChange,
     [property: Description("The organisation's own deadline, a plain date, or null.")] DateOnly? InternalDeadline,
@@ -50,7 +52,7 @@ public sealed record CasesAssessment(
 public sealed record CasesCase(
     [property: Description("The case. One per change.")] Guid Id,
     [property: Description("The library change the case is about, and the address of every workflow route.")] Guid ChangeId,
-    [property: Description("The fixed category: new (needs triage), assigned, assessing, implementing, signoff (waiting for sign-off), closed or dismissed.")] string Status,
+    [property: Description("The fixed category: new (needs triage), assigned, assessing, implementing, signoff (waiting for sign-off), closed or dismissed."), AllowedValues("new", "assigned", "assessing", "implementing", "signoff", "closed", "dismissed")] string Status,
     [property: Description("The organisation's sub-status inside the category, from case_sub_status, whose kind is the category; or null.")] VocabRef? SubStatus,
     [property: Description("How soon to act, from the urgency vocabulary (act_now, within_3_months, six_months_plus, monitor, no_action on day one). Its kind is always null.")] VocabRef Urgency,
     [property: Description("Whether a person confirmed the urgency at triage. False means it is still the agent's suggestion.")] bool UrgencyConfirmed,
@@ -71,7 +73,7 @@ public sealed record CasesCase(
     [property: Description("The impact assessment once it has started, else null.")] CasesAssessment? Assessment,
     [property: Description("How many live actions are not done. Sign-off can be requested only at 0.")] int OpenActionCount,
     [property: Description("True when the case is implementing, no action is open and at least one piece of evidence passed the scan: the rule the sign-off request checks.")] bool CanRequestSignoff,
-    [property: Description("The categories this case may move to next for the reader, from the state machine and its guards.")] IReadOnlyList<string> AllowedTransitions,
+    [property: Description("The categories this case may move to next for the reader, from the state machine and its guards."), AllowedValues("new", "assigned", "assessing", "implementing", "signoff", "closed", "dismissed")] IReadOnlyList<string> AllowedTransitions,
     [property: Description("The case's version, raised by every write to it. Send it in If-Match on every workflow write.")] int Version);
 
 [Description("POST /changes/{changeId}/triage: how urgent the change is and who owns it.")]
@@ -88,17 +90,17 @@ public sealed record CasesReasonBody(
 [Description("POST /changes/{changeId}/close: one person closes a case that needs no work, with a reason.")]
 public sealed record CasesCloseBody(
     [property: Description("A key of the close_reason vocabulary, 1 to 64 characters. Only a row of kind no_action or not_applicable closes on one person's word; signed_off answers 409 four_eyes_violation.")] string ReasonKey,
-    [property: Description("An optional note for the case file, at most 2000 characters. Never in the audit values.")] string? Note = null);
+    [property: Description("An optional note for the case file, at most 2000 characters. Never in the audit values.")] string Note = "");
 
 [Description("The second person's optional word on a sign-off or a send-back.")]
 public sealed record CasesNoteBody(
-    [property: Description("An optional note stored with the move, at most 2000 characters. Never in the audit values.")] string? Note = null);
+    [property: Description("An optional note stored with the move, at most 2000 characters. Never in the audit values.")] string Note = "");
 
 [Description("PUT /changes/{changeId}/assessment: the whole assessment, replacing what was saved.")]
 public sealed record CasesAssessmentBody(
-    [property: Description("Whether the change applies: yes, partly or no. No closes a case being assessed and needs cases.work.")] string Applies,
+    [property: Description("Whether the change applies: yes, partly or no. No closes a case being assessed and needs cases.work."), AllowedValues("yes", "partly", "no")] string Applies,
     [property: Description("Why the change matters, 1 to 4000 characters.")] string Why,
-    [property: Description("What must change, at most 4000 characters, empty by default.")] string? WhatMustChange = null,
+    [property: Description("What must change, at most 4000 characters, empty by default.")] string WhatMustChange = "",
     [property: Description("The organisation's own deadline, a plain date, or null.")] DateOnly? InternalDeadline = null,
     [property: Description("A key of the effort_size vocabulary, at most 64 characters, or null.")] string? Effort = null,
     [property: Description("An optional key of a case_sub_status row inside the category the case is in after the save, at most 64 characters.")] string? SubStatus = null);
@@ -137,13 +139,13 @@ public sealed record CasesActionPatch(
 [Description("One piece of evidence on a case: a file, a link or a reference to an internal document.")]
 public sealed record CasesEvidence(
     [property: Description("The evidence; the address of its download and its removal.")] Guid Id,
-    [property: Description("What it is: file (scanned and hashed bytes), link (an address never fetched) or reference (a name only).")] string Kind,
+    [property: Description("What it is: file (scanned and hashed bytes), link (an address never fetched) or reference (a name only)."), AllowedValues("file", "link", "reference")] string Kind,
     [property: Description("What it is called, at most 500 characters.")] string Name,
     [property: Description("A link's address, else null.")] string? Url,
     [property: Description("A file's size in bytes, else null.")] long? SizeBytes,
     [property: Description("A file's type as the server identified it, else null.")] string? MimeType,
     [property: Description("A file's SHA-256 as sha256: and 64 hex digits, else null.")] string? ContentHash,
-    [property: Description("Where the malware scan stands: pending, clean, infected or error. Only clean files download and count for sign-off.")] string ScanState,
+    [property: Description("Where the malware scan stands: pending, clean, infected or error. Only clean files download and count for sign-off."), AllowedValues("pending", "clean", "infected", "error")] string ScanState,
     [property: Description("Who added it.")] NamedRef UploadedBy,
     [property: Description("When it was added, in UTC.")] DateTime UploadedAt);
 

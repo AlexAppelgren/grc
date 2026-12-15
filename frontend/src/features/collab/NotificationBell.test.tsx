@@ -43,7 +43,7 @@ vi.mock('@/features/tenant-admin/hooks', () => ({
 
 const t = createT('en');
 
-function me(unreadNotifications: number | null): Me {
+function me(unreadNotifications: number): Me {
   return {
     user: { id: 'u1', email: 'sara@example.test', name: 'Sara Lindqvist', locale: 'en' },
     organisation: { id: 't1', name: 'Example Bank AB', timezone: 'Europe/Stockholm' },
@@ -52,7 +52,7 @@ function me(unreadNotifications: number | null): Me {
     platformRoles: [],
     headOf: [],
     stepUpValidUntil: null,
-    counts: unreadNotifications === null ? null : { triage: 0, proposals: 0, assignedToMe: 0, unreadNotifications, signoffs: 0, riskAcceptances: 0, supportAccessRequests: 0, tenantReachRequests: 0 },
+    counts: { triage: 0, proposals: 0, assignedToMe: 0, unreadNotifications, signoffs: 0, riskAcceptances: 0, supportAccessRequests: 0, tenantReachRequests: 0 },
     lastVisitAt: null,
     notificationPrefs: null,
   };
@@ -74,7 +74,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderShell(unread: number | null, platform = false) {
+function renderShell(unread: number, platform = false) {
   const shown = platform ? { ...me(unread), roles: [], platformRoles: ['library_editor'], permissions: ['proposals.review'] } : me(unread);
   session.me = shown;
   return render(
@@ -142,8 +142,8 @@ describe('the bell in the shell', () => {
     expect(account.querySelector('[data-unread-count]')).toBeNull();
   });
 
-  it('treats a session without counts as nothing unread', () => {
-    renderShell(null);
+  it('treats a session with nothing unread as nothing unread', () => {
+    renderShell(0);
     expect(accountRow()).toHaveAccessibleName('Sara Lindqvist, account menu');
     expect(document.querySelector('[data-unread-dot]')).toBeNull();
   });
@@ -159,7 +159,7 @@ describe('the bell in the shell', () => {
   });
 
   it('offers a library team member who holds no organisation role no Notifications row and no dot', () => {
-    renderShell(null, true);
+    renderShell(0, true);
     fireEvent.click(within(tabBar()).getByRole('button', { name: 'More' }));
     const account = within(screen.getByRole('dialog', { name: 'More' })).getByRole('group', { name: 'Account' });
     expect(within(account).queryByRole('link', { name: /Notifications/ })).toBeNull();

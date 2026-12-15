@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -26,18 +27,18 @@ public sealed record ExportFilters(
 
 [Description("An export to build: its kind, its format, and for a case file the case.")]
 public sealed record ExportInput(
-    [property: Description("case_file, cases, committee_pack, inventory, changes, audit_log, configuration or tenant_export.")] string Kind,
-    [property: Description("pdf, txt, json, xlsx or csv; each kind offers some of them.")] string Format,
+    [property: Description("case_file, cases, committee_pack, inventory, changes, audit_log, configuration or tenant_export."), AllowedValues("case_file", "cases", "committee_pack", "inventory", "changes", "audit_log", "configuration", "tenant_export")] string Kind,
+    [property: Description("pdf, txt, json, xlsx or csv; each kind offers some of them."), AllowedValues("pdf", "txt", "json", "xlsx", "csv")] string Format,
     [property: Description("The case a case file is about; null for every other kind.")] Guid? SubjectId = null,
     [property: Description("What the export covers, or null for everything.")] ExportFilters? Filters = null);
 
 [Description("An export job and where it stands.")]
 public sealed record ExportJobOut(
     [property: Description("The job's id.")] Guid Id,
-    [property: Description("The kind of export.")] string Kind,
+    [property: Description("The kind of export."), AllowedValues("case_file", "cases", "committee_pack", "inventory", "changes", "audit_log", "configuration", "tenant_export")] string Kind,
     [property: Description("The case a case file is about, or null.")] Guid? SubjectId,
-    [property: Description("The file's format.")] string Format,
-    [property: Description("queued, running, succeeded or failed.")] string Status,
+    [property: Description("The file's format."), AllowedValues("pdf", "txt", "json", "xlsx", "csv")] string Format,
+    [property: Description("queued, running, succeeded or failed."), AllowedValues("queued", "running", "succeeded", "failed")] string Status,
     [property: Description("When it was asked for.")] DateTime CreatedAt,
     [property: Description("When it finished, or null.")] DateTime? CompletedAt,
     [property: Description("When the file stops being downloadable, EXPORT_RETENTION_DAYS after it was built, or null.")] DateTime? ExpiresAt,
@@ -242,7 +243,7 @@ public sealed class ReportsModule : IModule
                 return TypedResults.File(file, ExportLogic.ContentTypes[job.Format], $"{job.Kind}-{job.CompletedAt:yyyy-MM-dd}.{job.Format}");
             })
             .RequirePermission(P.ExportsCreate)
-            .Produces(StatusCodes.Status200OK, contentType: "application/octet-stream")
+            .Produces<Stream>(StatusCodes.Status200OK, "application/octet-stream")
             .WithTags("Reports")
             .WithName("downloadExport")
             .WithSummary("Download an export's file")

@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel;
 using ComplianceWatch.Modules.Governance;
 using ComplianceWatch.Platform.Http;
@@ -16,7 +17,7 @@ public sealed record RegisterApplicability(
     [property: Description("The library obligation, as a UUID.")] Guid ObligationId,
     [property: Description("The legal entity answered for, or null for the obligation as a whole.")] Guid? OrgUnitId,
     [property: Description("The Statement of Applicability unit answered for, or null.")] Guid? UnitId,
-    [property: Description("One of `applies`, `not_applicable` or `under_assessment`.")] string Applicability,
+    [property: Description("One of `applies`, `not_applicable` or `under_assessment`."), AllowedValues("applies", "not_applicable", "under_assessment")] string Applicability,
     [property: Description("Why, in the bank's own words.")] string Reason,
     [property: Description("When the answer was stored, UTC.")] DateTime DecidedAt,
     [property: Description("The person who set the answer.")] NamedRef DecidedBy,
@@ -24,7 +25,7 @@ public sealed record RegisterApplicability(
 
 [Description("`PUT /obligations/{obligationId}/applicability`: one confirmed answer.")]
 public sealed record RegisterApplicabilityBody(
-    [property: Description("One of `applies`, `not_applicable` or `under_assessment` (back to undecided).")] string Applicability,
+    [property: Description("One of `applies`, `not_applicable` or `under_assessment` (back to undecided)."), AllowedValues("applies", "not_applicable", "under_assessment")] string Applicability,
     [property: Description("Why, 1 to 2000 characters. Stays in the bank.")] string Reason,
     [property: Description("The legal entity to answer for; absent with `unitId` answers for the obligation as a whole.")] Guid? OrgUnitId = null,
     [property: Description("The Statement of Applicability unit to answer for; never together with `orgUnitId`.")] Guid? UnitId = null,
@@ -33,7 +34,7 @@ public sealed record RegisterApplicabilityBody(
 [Description("One row of a confirmed batch: the obligation, then the same target and answer as one answer.")]
 public sealed record RegisterApplicabilityRow(
     [property: Description("The library obligation, as a UUID.")] Guid ObligationId,
-    [property: Description("One of `applies`, `not_applicable` or `under_assessment`.")] string Applicability,
+    [property: Description("One of `applies`, `not_applicable` or `under_assessment`."), AllowedValues("applies", "not_applicable", "under_assessment")] string Applicability,
     [property: Description("Why, 1 to 2000 characters.")] string Reason,
     [property: Description("The legal entity to answer for, or absent.")] Guid? OrgUnitId = null,
     [property: Description("The unit to answer for, or absent; never together with `orgUnitId`.")] Guid? UnitId = null);
@@ -72,7 +73,7 @@ public sealed record RegisterInterpretationBody(
 public sealed record RegisterEntityStatus(
     [property: Description("The legal entity, as a UUID.")] Guid OrgUnitId,
     [property: Description("The legal entity's name, for display.")] string OrgUnitName,
-    [property: Description("One of `applies`, `not_applicable` or `under_assessment`.")] string Applicability,
+    [property: Description("One of `applies`, `not_applicable` or `under_assessment`."), AllowedValues("applies", "not_applicable", "under_assessment")] string Applicability,
     [property: Description("Why, in the bank's own words, or null while nobody answered.")] string? ApplicabilityReason,
     [property: Description("When the answer was last set, UTC, or null.")] DateTime? ApplicabilityDecidedAt,
     [property: Description("Who last set the answer, or null.")] NamedRef? ApplicabilityDecidedBy,
@@ -90,7 +91,7 @@ public sealed record RegisterEntityStatus(
 [Description("The bank's register entry for one obligation: applicability and compliance status, kept as separate facts, and a row per legal entity where it spans several.")]
 public record RegisterEntry(
     [property: Description("The library obligation, as a UUID.")] Guid ObligationId,
-    [property: Description("One of `applies`, `not_applicable` or `under_assessment`.")] string Applicability,
+    [property: Description("One of `applies`, `not_applicable` or `under_assessment`."), AllowedValues("applies", "not_applicable", "under_assessment")] string Applicability,
     [property: Description("Why, in the bank's own words, or null.")] string? ApplicabilityReason,
     [property: Description("When the answer was last set, UTC, or null.")] DateTime? ApplicabilityDecidedAt,
     [property: Description("Who last set the answer, or null.")] NamedRef? ApplicabilityDecidedBy,
@@ -153,7 +154,7 @@ public sealed record RegisterAssessment(
     [property: Description("The legal entity's name, or null.")] string? OrgUnitName,
     [property: Description("When, UTC.")] DateTime AssessedAt,
     [property: Description("Who assessed.")] NamedRef AssessedBy,
-    [property: Description("One of `self_assessment`, `second_line_review`, `internal_audit`, `external_audit` or `regulator`.")] string Method,
+    [property: Description("One of `self_assessment`, `second_line_review`, `internal_audit`, `external_audit` or `regulator`."), AllowedValues("self_assessment", "second_line_review", "internal_audit", "external_audit", "regulator")] string Method,
     [property: Description("The status assessed.")] VocabRef Status,
     [property: Description("The risk rated at the time, or null.")] VocabRef? RiskRating,
     [property: Description("Why, in the assessor's words.")] string Rationale,
@@ -278,7 +279,7 @@ public record RegisterUnit(
     [property: Description("The legal entity the unit belongs to.")] Guid OrgUnitId,
     [property: Description("The bank's reference, such as `A.5.1`.")] string Reference,
     [property: Description("The bank's name for the clause or control.")] string Title,
-    [property: Description("One of `applies`, `not_applicable` or `under_assessment`.")] string Applicability,
+    [property: Description("One of `applies`, `not_applicable` or `under_assessment`."), AllowedValues("applies", "not_applicable", "under_assessment")] string Applicability,
     [property: Description("Why, or null.")] string? ApplicabilityReason,
     [property: Description("When the answer was last set, UTC, or null.")] DateTime? ApplicabilityDecidedAt,
     [property: Description("Who last set it, or null.")] NamedRef? ApplicabilityDecidedBy,
@@ -288,7 +289,7 @@ public record RegisterUnit(
 
 [Description("One applicability answer a unit was given, as its audit event recorded it.")]
 public sealed record RegisterUnitDecision(
-    [property: Description("One of `applies`, `not_applicable` or `under_assessment`.")] string Applicability,
+    [property: Description("One of `applies`, `not_applicable` or `under_assessment`."), AllowedValues("applies", "not_applicable", "under_assessment")] string Applicability,
     [property: Description("Why.")] string Reason,
     [property: Description("Who set it.")] NamedRef DecidedBy,
     [property: Description("When, UTC.")] DateTime DecidedAt);
@@ -320,7 +321,7 @@ public sealed record RegisterUnitPatch(
 public sealed record RegisterUnitPasteLine(
     [property: Description("The reference as pasted, at most 1000 characters.")] string Reference,
     [property: Description("The title as pasted, at most 1000 characters.")] string Title,
-    [property: Description("`applies` or `not_applicable`, or absent to leave the unit undecided.")] string? Applicability = null,
+    [property: Description("`applies` or `not_applicable`, or absent to leave the unit undecided."), AllowedValues("applies", "not_applicable")] string? Applicability = null,
     [property: Description("Why, at most 2000 characters; sent with `applicability` and only with it.")] string? Reason = null);
 
 [Description("`POST /obligations/{obligationId}/units/paste`: many units for one entity, with a dry run.")]
@@ -334,8 +335,8 @@ public sealed record RegisterUnitPasteRow(
     [property: Description("The line's position, from 1.")] int Line,
     [property: Description("The reference, trimmed.")] string Reference,
     [property: Description("The title, trimmed.")] string Title,
-    [property: Description("One of `will_create`, `created` or `refused`.")] string Outcome,
-    [property: Description("Why a line is refused: `duplicate_reference`, `reference_exists`, `reference_too_long`, `title_too_long`, `empty_line` or `reason_missing`; else null.")] string? Problem,
+    [property: Description("One of `will_create`, `created` or `refused`."), AllowedValues("will_create", "created", "refused")] string Outcome,
+    [property: Description("Why a line is refused: `duplicate_reference`, `reference_exists`, `reference_too_long`, `title_too_long`, `empty_line` or `reason_missing`; else null."), AllowedValues("duplicate_reference", "reference_exists", "reference_too_long", "title_too_long", "empty_line", "reason_missing")] string? Problem,
     [property: Description("The created unit's UUID, or null.")] Guid? UnitId);
 
 [Description("The dry run's or the commit's answer, one row per pasted line.")]
@@ -361,7 +362,7 @@ public sealed record RegisterDutyOccurrence(
     [property: Description("The occurrence's UUID.")] Guid Id,
     [property: Description("The legal entity, or null for the bank as a whole.")] Guid? OrgUnitId,
     [property: Description("The due date in the bank's time zone.")] DateOnly DueDate,
-    [property: Description("One of `upcoming`, `in_progress`, `done`, `missed` or `not_applicable`.")] string Status,
+    [property: Description("One of `upcoming`, `in_progress`, `done`, `missed` or `not_applicable`."), AllowedValues("upcoming", "in_progress", "done", "missed", "not_applicable")] string Status,
     [property: Description("The owner, or null.")] NamedRef? Owner,
     [property: Description("When it was completed, UTC, or null.")] DateTime? CompletedAt,
     [property: Description("Who completed it, or null.")] NamedRef? CompletedBy,
@@ -430,7 +431,7 @@ public sealed record RegisterApplicabilityAnswer(
     [property: Description("Where it sits in its regulation.")] string RefLabel,
     [property: Description("Its title in the reader's language, empty when none.")] string Title,
     [property: Description("What an answer must name as `orgUnitId`: the entity where the obligation spans two or more, else null.")] Guid? OrgUnitId,
-    [property: Description("One of `applies`, `not_applicable` or `under_assessment`.")] string Applicability,
+    [property: Description("One of `applies`, `not_applicable` or `under_assessment`."), AllowedValues("applies", "not_applicable", "under_assessment")] string Applicability,
     [property: Description("Why, or null.")] string? Reason,
     [property: Description("When it was last set, UTC, or null.")] DateTime? DecidedAt,
     [property: Description("Who last set it, or null.")] NamedRef? DecidedBy,
@@ -459,7 +460,7 @@ public sealed record RegisterInstrumentApplicability(
 [Description("`POST /applicability/decide-all`: one confirmed decision over everything unanswered for one legal entity, one regulation of it, or the rows ticked.")]
 public sealed record RegisterDecideAllBody(
     [property: Description("The legal entity, one of the bank's active legal entities.")] Guid OrgUnitId,
-    [property: Description("`applies` or `not_applicable`.")] string Applicability,
+    [property: Description("`applies` or `not_applicable`."), AllowedValues("applies", "not_applicable")] string Applicability,
     [property: Description("Why, 1 to 2000 characters, stored on every row the run sets.")] string Reason,
     [property: Description("One regulation's stable key, at most 120 characters of letters, digits, hyphens and underscores.")] string? Instrument = null,
     [property: Description("Only these obligations, at least 1, each once, at most REGISTER_DECIDE_ALL_SELECTED_MAX.")] IReadOnlyList<Guid>? ObligationIds = null,
@@ -474,23 +475,23 @@ public sealed record RegisterDecideAllRefusal(
 
 [Description("The caller's latest Decide all run, as the worker last wrote it. Progress is kept for REGISTER_DECIDE_ALL_KEEP_S after it last moved.")]
 public sealed record RegisterDecideAll(
-    [property: Description("`idle`, `running` or `finished`.")] string Status,
+    [property: Description("`idle`, `running` or `finished`."), AllowedValues("idle", "running", "finished")] string Status,
     [property: Description("The legal entity, or null when idle.")] Guid? OrgUnitId,
     [property: Description("The regulation key it was narrowed to, or null.")] string? Instrument,
-    [property: Description("`applies` or `not_applicable`, or null when idle.")] string? Applicability,
+    [property: Description("`applies` or `not_applicable`, or null when idle."), AllowedValues("applies", "not_applicable")] string? Applicability,
     [property: Description("How many it set out to decide.")] int Total,
     [property: Description("How many it has set.")] int Set,
     [property: Description("How many a person answered in between, left alone.")] int Skipped,
     [property: Description("How many it could not set.")] int Refused,
     [property: Description("The first 20 refusals.")] IReadOnlyList<RegisterDecideAllRefusal> Refusals,
-    [property: Description("Why it ended early: `permission_revoked`, `membership_ended`, `company_gone`, `reason_expired` or `failed`; else null.")] string? Stopped,
+    [property: Description("Why it ended early: `permission_revoked`, `membership_ended`, `company_gone`, `reason_expired` or `failed`; else null."), AllowedValues("permission_revoked", "membership_ended", "company_gone", "reason_expired", "failed")] string? Stopped,
     [property: Description("When it started, UTC, or null.")] DateTime? StartedAt,
     [property: Description("When the worker last wrote progress, UTC, or null.")] DateTime? UpdatedAt);
 
 [Description("`POST /applicability/reason-draft`: what a reason is to be drafted for. The facts are read by the server, never sent.")]
 public sealed record RegisterReasonDraftBody(
     [property: Description("The legal entity, one of the bank's active legal entities.")] Guid OrgUnitId,
-    [property: Description("`applies`, `not_applicable` or `under_assessment`.")] string Applicability,
+    [property: Description("`applies`, `not_applicable` or `under_assessment`."), AllowedValues("applies", "not_applicable", "under_assessment")] string Applicability,
     [property: Description("One regulation's stable key, at most 120 characters.")] string? Instrument = null,
     [property: Description("These obligations only, at least 1, each once, at most REGISTER_DECIDE_ALL_SELECTED_MAX.")] IReadOnlyList<Guid>? ObligationIds = null);
 
@@ -541,14 +542,14 @@ public sealed record RegisterPanels(
     [property: Description("A standard's units for the first applying entity, else null.")] RegisterPanelUnits? Units,
     [property: Description("Up to 100 participants.")] CollabParticipantPage Participants,
     [property: Description("The newest 20 problem reports; null without `problems.report`.")] ProblemReportPage? ProblemReports,
-    [property: Description("The related-changes panel; read it from `GET /obligations/{obligationId}/changes`. Null in this edition until the watch module serves it here.")] object? Changes,
+    [property: Description("The related-changes panel; read it from `GET /obligations/{obligationId}/changes`. Null in this edition until the watch module serves it here.")] ComplianceWatch.Modules.Watch.WatchObligationChangePage? Changes,
     [property: Description("The oldest 20 comments; null without `library.read`.")] CollabCommentPage? Comments);
 
 [Description("The bank's decision on the obligation for one of its legal entities.")]
 public sealed record RegisterDecisionEntity(
     [property: Description("The legal entity.")] Guid OrgUnitId,
     [property: Description("The legal entity's name.")] string OrgUnitName,
-    [property: Description("`applies`, `not_applicable` or `under_assessment`.")] string Applicability,
+    [property: Description("`applies`, `not_applicable` or `under_assessment`."), AllowedValues("applies", "not_applicable", "under_assessment")] string Applicability,
     [property: Description("Why, or null.")] string? ApplicabilityReason,
     [property: Description("How the bank complies here.")] VocabRef ComplianceStatus,
     [property: Description("The note on the status, or null.")] string? StatusNote,
@@ -570,7 +571,7 @@ public sealed record RegisterDecisionItem(
 public sealed record RegisterDecision(
     [property: Description("The library obligation.")] Guid ObligationId,
     [property: Description("Its stable key.")] string ObligationKey,
-    [property: Description("`applies`, `not_applicable` or `under_assessment`.")] string Applicability,
+    [property: Description("`applies`, `not_applicable` or `under_assessment`."), AllowedValues("applies", "not_applicable", "under_assessment")] string Applicability,
     [property: Description("Why, or null.")] string? ApplicabilityReason,
     [property: Description("How the bank complies.")] VocabRef ComplianceStatus,
     [property: Description("The note on the status, or null.")] string? StatusNote,

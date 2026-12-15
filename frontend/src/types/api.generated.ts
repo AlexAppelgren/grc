@@ -205,7 +205,7 @@ export interface paths {
         };
         /**
          * See which agents the platform ships
-         * @description Every agent definition by key with its kind, scope, current version and whether it is on. Errors: `validation_error` (422) when `limit` is outside 1 to 100 or `offset` above 100000; `unauthenticated` (401) without a signed-in session; `permission_denied` (403) without the permission, named in `requiredPermission`.
+         * @description Every agent definition by key with its kind, scope, current version and whether it is on. A person needs `agent_definitions.manage`, or `agents.manage` to pick the agent an identity is registered for; one gate cannot say either, so the logic checks. Errors: `unauthenticated` (401) without a signed-in session; `permission_denied` (403, requiredPermission agent_definitions.manage) holding neither; `validation_error` (422) when `limit` is outside 1 to 100 or `offset` above 100000.
          */
         get: operations["listAgentDefinitions"];
         put?: never;
@@ -826,7 +826,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    returnTo?: string;
+                    returnTo?: null | string;
                 };
                 header?: never;
                 path?: never;
@@ -902,7 +902,7 @@ export interface paths {
         get: {
             parameters: {
                 query?: {
-                    returnTo?: string;
+                    returnTo?: null | string;
                 };
                 header?: never;
                 path?: never;
@@ -4571,6 +4571,10 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description The query and path parameters by name; a value is kept only when it is a key, never typed text. */
+        AgentAccessCallFilters: {
+            [key: string]: string[];
+        };
         /** @description One page of an agent access entry's calls, newest first. */
         AgentAccessCallPage: {
             /** @description The rows, at most limit of them. */
@@ -4596,20 +4600,18 @@ export interface components {
              */
             durationMs: number;
             /** @description The query and path parameters by name; a value is kept only when it is a key, never typed text. */
-            filters: {
-                [key: string]: string[];
-            };
+            filters: components["schemas"]["AgentAccessCallFilters"];
             /**
              * Format: uuid
              * @description The call's id.
              */
             id: string;
-            person: null | components["schemas"]["NamedRef"];
+            person?: null | components["schemas"]["NamedRef"];
             /**
              * Format: int32
              * @description How many records the answer carried, or null for a refusal or an empty answer.
              */
-            recordCount: null | number;
+            recordCount?: null | number;
             /** @description The entry's scope. */
             scope: components["schemas"]["AgentAccessCallScope"];
             /** @description The credential's scopes. */
@@ -4627,9 +4629,7 @@ export interface components {
             /** @description Whether the entry named departments or products, so answers were narrowed to their terms. */
             narrowed: boolean;
             /** @description The terms it was narrowed to, by dimension key, as term keys. */
-            terms: {
-                [key: string]: string[];
-            };
+            terms: components["schemas"]["AgentAccessCallFilters"];
         };
         /** @description The credential a call came through. */
         AgentAccessCredentialRef: {
@@ -4640,19 +4640,22 @@ export interface components {
             id: string;
             /** @description Its name, the part of it safe to show. */
             keyPrefix: string;
-            /** @description service for a workload identity acting as the entry; personal for a person's token. */
-            kind: string;
+            /**
+             * @description service for a workload identity acting as the entry; personal for a person's token.
+             * @enum {string}
+             */
+            kind: "service" | "personal";
         };
         /** @description `POST /agent-access`: register an agent the organisation runs itself. */
         AgentAccessInput: {
             /** @description Department (org unit) ids, at most 50; an unknown id is 422 `unknown_key`. */
-            departmentIds?: null | string[];
+            departmentIds?: string[];
             /** @description What the organisation calls it, at most 200 characters; blank is 422 `name_required`. */
             name: string;
             /** @description The key of the answering team, at most 80 characters; an unknown or retired key is 422 `unknown_key`. */
             ownerTeam: string;
             /** @description Product ids, at most 50; an unknown id is 422 `unknown_key`. */
-            productIds?: null | string[];
+            productIds?: string[];
             /** @description What it does, at most 500 characters; blank is 422 `purpose_required`. */
             purpose: string;
         };
@@ -4688,8 +4691,8 @@ export interface components {
              * Format: date-time
              * @description When it was revoked, or null.
              */
-            revokedAt: null | string;
-            revokedBy: null | components["schemas"]["NamedRef"];
+            revokedAt?: null | string;
+            revokedBy?: null | components["schemas"]["NamedRef"];
             /** @description The entry's own half of tenant reach. */
             tenantReach: boolean;
             /**
@@ -4746,8 +4749,9 @@ export interface components {
             /**
              * @description Always `team`.
              * @default team
+             * @enum {string}
              */
-            kind: string;
+            kind: "team";
             /** @description The team's name in the reader's language, for display only. */
             label: string;
         };
@@ -4766,8 +4770,11 @@ export interface components {
         };
         /** @description The organisation's monthly cap on its own agents, and what they spent this month (AGT-04). */
         AgentBudget: {
-            /** @description Always `EUR`. */
-            currency: string;
+            /**
+             * @description Always `EUR`.
+             * @enum {string}
+             */
+            currency: "EUR";
             /** @description The cap in euros, a decimal string, or null when none is set. */
             monthlyCap: null | string;
             /** @description What the own agents cost in the current calendar month of the organisation's time zone, in euros. */
@@ -4819,8 +4826,11 @@ export interface components {
              * @description When the current version was published, or null.
              */
             publishedAt: null | string;
-            /** @description `platform` or `tenant`. */
-            scope: string;
+            /**
+             * @description `platform` or `tenant`.
+             * @enum {string}
+             */
+            scope: "platform" | "tenant";
             /** @description Whether the organisation may add it as its own. */
             tenantConfigurable: boolean;
             /** @description Every version, newest first, retired ones included. */
@@ -4849,10 +4859,23 @@ export interface components {
              * @description When the current version was published, or null.
              */
             publishedAt: null | string;
-            /** @description Whose agent this is: `platform` (the library team's) or `tenant` (one the organisation may add as its own). */
-            scope: string;
+            /**
+             * @description Whose agent this is: `platform` (the library team's) or `tenant` (one the organisation may add as its own).
+             * @enum {string}
+             */
+            scope: "platform" | "tenant";
             /** @description Whether the organisation may add it as its own agent. */
             tenantConfigurable: boolean;
+        };
+        /** @description `{items, total}` with `limit` and `offset`. */
+        AgentDefinitionPage: {
+            /** @description The definitions on this page, by key. */
+            items: components["schemas"]["AgentDefinitionOut"][];
+            /**
+             * Format: int32
+             * @description How many definitions exist.
+             */
+            total: number;
         };
         /** @description `POST /agent-runs/{runId}/model-calls`: one model call an agent made under its open run, logged in the AI log (AUD-02) and added to the run's spend. */
         AgentModelCallInput: {
@@ -4973,8 +4996,11 @@ export interface components {
             /** @description Where the run's full working output was stored, at most 500 characters. */
             outputRef?: null | string;
             stats?: null | components["schemas"]["AgentRunStats"];
-            /** @description How the run ended: `succeeded` (it finished and filed everything) or `failed`. */
-            status: string;
+            /**
+             * @description How the run ended: `succeeded` (it finished and filed everything) or `failed`.
+             * @enum {string}
+             */
+            status: "succeeded" | "failed";
         };
         /** @description `POST /agent-runs`, the first call of every execution (AGT-01). `agent` is the definition's stable key, never its label. */
         AgentRunInput: {
@@ -5027,15 +5053,21 @@ export interface components {
             startedAt: string;
             /** @description What the run did. */
             stats: components["schemas"]["AgentRunStats"];
-            /** @description `running`, `succeeded`, `failed` or `interrupted`. */
-            status: string;
+            /**
+             * @description `running`, `succeeded`, `failed` or `interrupted`.
+             * @enum {string}
+             */
+            status: "running" | "succeeded" | "failed" | "interrupted";
             /**
              * Format: uuid
              * @description The organisation's own agent that ran, or null for one of the library's runs.
              */
             tenantAgentId: null | string;
-            /** @description What started it: `schedule`, `manual` (run now), `request` (a research request) or `api` (the agent opened it). */
-            trigger: string;
+            /**
+             * @description What started it: `schedule`, `manual` (run now), `request` (a research request) or `api` (the agent opened it).
+             * @enum {string}
+             */
+            trigger: "schedule" | "manual" | "request" | "api";
         };
         /** @description `{items, total}` with `limit` and `offset`. */
         AgentRunListPage: {
@@ -5076,8 +5108,11 @@ export interface components {
             startedAt: string;
             /** @description What the run did. */
             stats: components["schemas"]["AgentRunStats"];
-            /** @description Where the run stands: `running`, `succeeded`, `failed` or `interrupted`. */
-            status: string;
+            /**
+             * @description Where the run stands: `running`, `succeeded`, `failed` or `interrupted`.
+             * @enum {string}
+             */
+            status: "running" | "succeeded" | "failed" | "interrupted";
         };
         /** @description The counters of one run, counted against the budgets of its definition. The server counts sourcesChecked, recordsRechecked, changesRegistered and proposalsSubmitted from what the run filed; the agent reports the rest. */
         AgentRunStats: {
@@ -5302,13 +5337,15 @@ export interface components {
         /** @description A reader's verdict on their own answer. */
         AnswerFeedbackBody: {
             /** @description helpful or wrong. */
-            feedback: string;
+            feedback: components["schemas"]["AnswerFeedbackKind"];
             /**
              * @description Why, at most SEARCH_FEEDBACK_NOTE_MAX_CHARS (2000) characters. Stays on the answer, never in the audit trail.
              * @default
              */
             note: string;
         };
+        /** @enum {string} */
+        AnswerFeedbackKind: "helpful" | "wrong";
         /** @description One sentence of an answer with the passages it rests on. */
         AnswerStatement: {
             /** @description The citations it rests on, by their index in the answer's citations. */
@@ -5323,8 +5360,11 @@ export interface components {
              * @description When it takes effect, or null.
              */
             pendingChangeInForceOn?: null | string;
-            /** @description day, month, quarter or year, or null. */
-            pendingChangeInForceOnPrecision?: null | string;
+            /**
+             * @description day, month, quarter or year, or null.
+             * @enum {null|string}
+             */
+            pendingChangeInForceOnPrecision?: "day" | "month" | "quarter" | "year" | null;
             /** @description That change's title, or null. */
             pendingChangeLabel?: null | string;
             /** @description The sentence, citations removed. */
@@ -5333,8 +5373,12 @@ export interface components {
         /** @description The whole answer, last. */
         AskAnswerEvent: {
             answer: components["schemas"]["Answer"];
-            /** @description Always answer. */
-            event?: string;
+            /**
+             * @description Always answer.
+             * @default answer
+             * @enum {string}
+             */
+            event: "answer";
             /** @description How the model stopped, or null. */
             stopReason?: null | string;
         };
@@ -5344,8 +5388,12 @@ export interface components {
             code: string;
             /** @description What to do. */
             detail: string;
-            /** @description Always problem. */
-            event?: string;
+            /**
+             * @description Always problem.
+             * @default problem
+             * @enum {string}
+             */
+            event: "problem";
         };
         /** @description A question for Ask. */
         AskRequest: {
@@ -5361,8 +5409,12 @@ export interface components {
         };
         /** @description First event: the answer's id, before the model is asked. */
         AskStartEvent: {
-            /** @description Always start. */
-            event?: string;
+            /**
+             * @description Always start.
+             * @default start
+             * @enum {string}
+             */
+            event: "start";
             /**
              * Format: uuid
              * @description The answer's id.
@@ -5371,8 +5423,12 @@ export interface components {
         };
         /** @description One cited sentence as the model writes it. */
         AskStatementEvent: {
-            /** @description Always statement. */
-            event?: string;
+            /**
+             * @description Always statement.
+             * @default statement
+             * @enum {string}
+             */
+            event: "statement";
             statement: components["schemas"]["AnswerStatement"];
         };
         /** @description Who did it: a person, an agent or the system. */
@@ -5384,8 +5440,11 @@ export interface components {
             id: null | string;
             /** @description Their name at the time, at most 200 characters. */
             label: string;
-            /** @description user, agent or system. */
-            type: string;
+            /**
+             * @description user, agent or system.
+             * @enum {string}
+             */
+            type: "user" | "agent" | "system";
         };
         /** @description One page of the audit log, newest first. */
         AuditEventPage: {
@@ -5403,10 +5462,8 @@ export interface components {
             action: string;
             /** @description Who did it. */
             actor: components["schemas"]["AuditActorRef"];
-            /** @description The values after, as an object. */
-            after: components["schemas"]["JsonElement"];
-            /** @description The values before, as an object. */
-            before: components["schemas"]["JsonElement"];
+            after: components["schemas"]["AuditSnapshot"];
+            before: components["schemas"]["AuditSnapshot"];
             /**
              * Format: date-time
              * @description When it happened.
@@ -5430,6 +5487,9 @@ export interface components {
             subjectType: string;
             /** @description One sentence on what happened, at most 1000 characters. */
             summary: string;
+        };
+        AuditSnapshot: {
+            [key: string]: unknown;
         };
         /** @description One thing that must be done for a case, with an owner and a due date. */
         CasesAction: {
@@ -5515,8 +5575,11 @@ export interface components {
         };
         /** @description The case's impact assessment: whether the change applies, why, what must change, the organisation's own deadline and the effort. */
         CasesAssessment: {
-            /** @description Whether the change applies: yes, partly or no. It never says the organisation complies. */
-            applies: string;
+            /**
+             * @description Whether the change applies: yes, partly or no. It never says the organisation complies.
+             * @enum {string}
+             */
+            applies: "yes" | "partly" | "no";
             effort: null | components["schemas"]["VocabRef"];
             /**
              * Format: date
@@ -5543,8 +5606,11 @@ export interface components {
         };
         /** @description PUT /changes/{changeId}/assessment: the whole assessment, replacing what was saved. */
         CasesAssessmentBody: {
-            /** @description Whether the change applies: yes, partly or no. No closes a case being assessed and needs cases.work. */
-            applies: string;
+            /**
+             * @description Whether the change applies: yes, partly or no. No closes a case being assessed and needs cases.work.
+             * @enum {string}
+             */
+            applies: "yes" | "partly" | "no";
             /** @description A key of the effort_size vocabulary, at most 64 characters, or null. */
             effort?: null | string;
             /**
@@ -5554,15 +5620,18 @@ export interface components {
             internalDeadline?: null | string;
             /** @description An optional key of a case_sub_status row inside the category the case is in after the save, at most 64 characters. */
             subStatus?: null | string;
-            /** @description What must change, at most 4000 characters, empty by default. */
-            whatMustChange?: null | string;
+            /**
+             * @description What must change, at most 4000 characters, empty by default.
+             * @default
+             */
+            whatMustChange: string;
             /** @description Why the change matters, 1 to 4000 characters. */
             why: string;
         };
         /** @description The organisation's case for one regulatory change, as every workflow move answers it. */
         CasesCase: {
             /** @description The categories this case may move to next for the reader, from the state machine and its guards. */
-            allowedTransitions: string[];
+            allowedTransitions: ("new" | "assigned" | "assessing" | "implementing" | "signoff" | "closed" | "dismissed")[];
             assessment: null | components["schemas"]["CasesAssessment"];
             /** @description True when the case is implementing, no action is open and at least one piece of evidence passed the scan: the rule the sign-off request checks. */
             canRequestSignoff: boolean;
@@ -5607,8 +5676,11 @@ export interface components {
              */
             signoffRequestedAt: null | string;
             signoffRequestedBy: null | components["schemas"]["NamedRef"];
-            /** @description The fixed category: new (needs triage), assigned, assessing, implementing, signoff (waiting for sign-off), closed or dismissed. */
-            status: string;
+            /**
+             * @description The fixed category: new (needs triage), assigned, assessing, implementing, signoff (waiting for sign-off), closed or dismissed.
+             * @enum {string}
+             */
+            status: "new" | "assigned" | "assessing" | "implementing" | "signoff" | "closed" | "dismissed";
             subStatus: null | components["schemas"]["VocabRef"];
             /**
              * Format: date-time
@@ -5628,8 +5700,11 @@ export interface components {
         };
         /** @description POST /changes/{changeId}/close: one person closes a case that needs no work, with a reason. */
         CasesCloseBody: {
-            /** @description An optional note for the case file, at most 2000 characters. Never in the audit values. */
-            note?: null | string;
+            /**
+             * @description An optional note for the case file, at most 2000 characters. Never in the audit values.
+             * @default
+             */
+            note: string;
             /** @description A key of the close_reason vocabulary, 1 to 64 characters. Only a row of kind no_action or not_applicable closes on one person's word; signed_off answers 409 four_eyes_violation. */
             reasonKey: string;
         };
@@ -5642,14 +5717,20 @@ export interface components {
              * @description The evidence; the address of its download and its removal.
              */
             id: string;
-            /** @description What it is: file (scanned and hashed bytes), link (an address never fetched) or reference (a name only). */
-            kind: string;
+            /**
+             * @description What it is: file (scanned and hashed bytes), link (an address never fetched) or reference (a name only).
+             * @enum {string}
+             */
+            kind: "file" | "link" | "reference";
             /** @description A file's type as the server identified it, else null. */
             mimeType: null | string;
             /** @description What it is called, at most 500 characters. */
             name: string;
-            /** @description Where the malware scan stands: pending, clean, infected or error. Only clean files download and count for sign-off. */
-            scanState: string;
+            /**
+             * @description Where the malware scan stands: pending, clean, infected or error. Only clean files download and count for sign-off.
+             * @enum {string}
+             */
+            scanState: "pending" | "clean" | "infected" | "error";
             /**
              * Format: int64
              * @description A file's size in bytes, else null.
@@ -5682,8 +5763,11 @@ export interface components {
         };
         /** @description The second person's optional word on a sign-off or a send-back. */
         CasesNoteBody: {
-            /** @description An optional note stored with the move, at most 2000 characters. Never in the audit values. */
-            note?: null | string;
+            /**
+             * @description An optional note stored with the move, at most 2000 characters. Never in the audit values.
+             * @default
+             */
+            note: string;
         };
         /** @description One obligation-link decision of the organisation. The library's own link is unchanged by it. */
         CasesObligationLink: {
@@ -5694,8 +5778,11 @@ export interface components {
             decidedAt: string;
             /** @description Who decided. Null only for a decision the system made. */
             decidedByName: null | string;
-            /** @description What the organisation said: accepted (the case works it) or removed (not related; stored, not deleted). */
-            decision: string;
+            /**
+             * @description What the organisation said: accepted (the case works it) or removed (not related; stored, not deleted).
+             * @enum {string}
+             */
+            decision: "accepted" | "removed";
             /** @description The short name of the obligation's instrument, at most INSTRUMENT_SHORT_NAME_MAX_WORDS words (3 by default), else its compact official reference. */
             instrumentShortName: string;
             /**
@@ -5853,7 +5940,7 @@ export interface components {
             /** @description What you want to say, 1 character to COMMENT_MAX_CHARS (4000 by default). */
             body: string;
             /** @description The members to mention, each told once if they can read the record; at most the members of the organisation. */
-            mentionUserIds?: null | string[];
+            mentionUserIds?: string[];
             /**
              * Format: uuid
              * @description The record's id.
@@ -5948,8 +6035,11 @@ export interface components {
              * @description The notification's id.
              */
             id: string;
-            /** @description What happened: assigned, mention, signoff_requested, approval_requested, due_soon, overdue, escalation, proposal_waiting, saved_search_hit, participant_added, involved_item_changed, review_due or feedback_triaged. */
-            kind: string;
+            /**
+             * @description What happened: assigned, mention, signoff_requested, approval_requested, due_soon, overdue, escalation, proposal_waiting, saved_search_hit, participant_added, involved_item_changed, review_due or feedback_triaged.
+             * @enum {string}
+             */
+            kind: "assigned" | "mention" | "signoff_requested" | "approval_requested" | "due_soon" | "overdue" | "escalation" | "proposal_waiting" | "saved_search_hit" | "participant_added" | "involved_item_changed" | "review_due";
             /**
              * Format: date-time
              * @description When the person marked it read, or null.
@@ -5999,8 +6089,11 @@ export interface components {
              * @description The obligation's or the change's id.
              */
             subjectId: string;
-            /** @description What they take part in: obligation (the register entry) or change (its case). */
-            subjectType: string;
+            /**
+             * @description What they take part in: obligation (the register entry) or change (its case).
+             * @enum {string}
+             */
+            subjectType: "obligation" | "change";
             /** @description The key of the team to add, or null when a person is added. */
             teamKey?: null | string;
             /**
@@ -6054,13 +6147,13 @@ export interface components {
              */
             asOf?: null | string;
             /** @description The stable keys a good answer returns, at most 100. */
-            expected?: null | string[];
+            expected?: string[];
             /** @description Its key, 1 to 40 characters of a-z, 0-9 and hyphens, starting with a letter or digit. */
             key: string;
             /** @description A content language key. */
             lang: string;
             /** @description keyword, concept or both. */
-            matchKind: string;
+            matchKind: components["schemas"]["SearchMatchKind"];
             /**
              * @description Notes, at most 2000 characters.
              * @default
@@ -6072,7 +6165,7 @@ export interface components {
              * @description search (default) or ask.
              * @default search
              */
-            via: string;
+            via: components["schemas"]["EvalVia"];
         };
         /** @description A question of the search evaluation set. */
         EvalQuestionOut: {
@@ -6097,13 +6190,13 @@ export interface components {
             /** @description Its language key. */
             lang: string;
             /** @description keyword, concept or both. */
-            matchKind: string;
+            matchKind: components["schemas"]["SearchMatchKind"];
             /** @description Notes. */
             notes: string;
             /** @description The question. */
             question: string;
             /** @description search or ask. */
-            via: string;
+            via: components["schemas"]["EvalVia"];
         };
         /** @description One page of the evaluation set. */
         EvalQuestionPage: {
@@ -6199,6 +6292,8 @@ export interface components {
              */
             recallAt10: number;
         };
+        /** @enum {string} */
+        EvalVia: "search" | "ask";
         /** @description What an export covers, by key. Every field is optional. */
         ExportFilters: {
             /**
@@ -6226,10 +6321,16 @@ export interface components {
         /** @description An export to build: its kind, its format, and for a case file the case. */
         ExportInput: {
             filters?: null | components["schemas"]["ExportFilters"];
-            /** @description pdf, txt, json, xlsx or csv; each kind offers some of them. */
-            format: string;
-            /** @description case_file, cases, committee_pack, inventory, changes, audit_log, configuration or tenant_export. */
-            kind: string;
+            /**
+             * @description pdf, txt, json, xlsx or csv; each kind offers some of them.
+             * @enum {string}
+             */
+            format: "pdf" | "txt" | "json" | "xlsx" | "csv";
+            /**
+             * @description case_file, cases, committee_pack, inventory, changes, audit_log, configuration or tenant_export.
+             * @enum {string}
+             */
+            kind: "case_file" | "cases" | "committee_pack" | "inventory" | "changes" | "audit_log" | "configuration" | "tenant_export";
             /**
              * Format: uuid
              * @description The case a case file is about; null for every other kind.
@@ -6262,17 +6363,26 @@ export interface components {
              * @description When the file stops being downloadable, EXPORT_RETENTION_DAYS after it was built, or null.
              */
             expiresAt: null | string;
-            /** @description The file's format. */
-            format: string;
+            /**
+             * @description The file's format.
+             * @enum {string}
+             */
+            format: "pdf" | "txt" | "json" | "xlsx" | "csv";
             /**
              * Format: uuid
              * @description The job's id.
              */
             id: string;
-            /** @description The kind of export. */
-            kind: string;
-            /** @description queued, running, succeeded or failed. */
-            status: string;
+            /**
+             * @description The kind of export.
+             * @enum {string}
+             */
+            kind: "case_file" | "cases" | "committee_pack" | "inventory" | "changes" | "audit_log" | "configuration" | "tenant_export";
+            /**
+             * @description queued, running, succeeded or failed.
+             * @enum {string}
+             */
+            status: "queued" | "running" | "succeeded" | "failed";
             /**
              * Format: uuid
              * @description The case a case file is about, or null.
@@ -6358,8 +6468,11 @@ export interface components {
         };
         /** @description A decision on a regulatory scope change. */
         FootprintDecisionBody: {
-            /** @description A note for the record, at most 2000 characters. */
-            note?: null | string;
+            /**
+             * @description A note for the record, at most 2000 characters.
+             * @default
+             */
+            note: string;
         };
         /** @description One dimension of the regulatory scope with its chosen terms. */
         FootprintDimension: {
@@ -6370,26 +6483,26 @@ export interface components {
             /** @description Whether its terms narrow what the organisation sees. */
             restrictsFootprint: boolean;
             /** @description The terms in the scope. */
-            terms: components["schemas"]["VocabRef"][];
+            terms?: components["schemas"]["VocabRef"][];
         };
         /** @description What a regulatory scope change would do, written nowhere. */
         FootprintDryRun: {
             /** @description Terms added. */
-            adds: components["schemas"]["FootprintTermRef"][];
+            adds?: components["schemas"]["FootprintTermRef"][];
             /** @description Always true. */
             dryRun: boolean;
             /** @description Legal entity lines taken out. */
-            entityExclusions: components["schemas"]["FootprintEntityTermRef"][];
+            entityExclusions?: components["schemas"]["FootprintEntityTermRef"][];
             /** @description Legal entity lines put back. */
-            entityInclusions: components["schemas"]["FootprintEntityTermRef"][];
+            entityInclusions?: components["schemas"]["FootprintEntityTermRef"][];
             /** @description What it would hide and reveal. */
             preview: components["schemas"]["FootprintPreview"];
             /** @description Terms removed. */
-            removes: components["schemas"]["FootprintTermRef"][];
+            removes?: components["schemas"]["FootprintTermRef"][];
             /** @description Scope items added. */
-            scopeItemAdds: components["schemas"]["ScopeItemRow"][];
+            scopeItemAdds?: components["schemas"]["ScopeItemRow"][];
             /** @description Scope items removed. */
-            scopeItemRemoves: components["schemas"]["ScopeItemRow"][];
+            scopeItemRemoves?: components["schemas"]["ScopeItemRow"][];
         };
         /** @description Terms the register facts suggest taking out of, or putting back into, one legal entity's own scope. */
         FootprintEntitySuggestion: {
@@ -6422,9 +6535,9 @@ export interface components {
         /** @description What a regulatory scope change hides and reveals: counted again while it waits, kept as it was at the decision. */
         FootprintPreview: {
             /** @description Open cases. */
-            cases: components["schemas"]["FootprintPreviewCount"];
+            cases?: components["schemas"]["FootprintPreviewCount"];
             /** @description Library obligations. */
-            obligations: components["schemas"]["FootprintPreviewCount"];
+            obligations?: components["schemas"]["FootprintPreviewCount"];
         };
         /** @description How many records one side of a change hides and reveals. */
         FootprintPreviewCount: {
@@ -6444,17 +6557,17 @@ export interface components {
         /** @description A regulatory scope change to ask for. Each list is optional; at least one line is needed. */
         FootprintRequestBody: {
             /** @description Terms to add, at most FOOTPRINT_CHANGE_MAX_TERMS. */
-            adds?: null | components["schemas"]["FootprintTermSelector"][];
+            adds?: components["schemas"]["FootprintTermSelector"][];
             /** @description Terms to take out of a legal entity's own scope, at most FOOTPRINT_ENTITY_CHANGE_MAX. */
-            entityExclusions?: null | components["schemas"]["FootprintEntityTermSelector"][];
+            entityExclusions?: components["schemas"]["FootprintEntityTermSelector"][];
             /** @description Terms to put back into a legal entity's own scope, at most FOOTPRINT_ENTITY_CHANGE_MAX. */
-            entityInclusions?: null | components["schemas"]["FootprintEntityTermSelector"][];
+            entityInclusions?: components["schemas"]["FootprintEntityTermSelector"][];
             /** @description Terms to remove, at most FOOTPRINT_CHANGE_MAX_TERMS. */
-            removes?: null | components["schemas"]["FootprintTermSelector"][];
+            removes?: components["schemas"]["FootprintTermSelector"][];
             /** @description Scope items to add, at most FOOTPRINT_CHANGE_MAX_TERMS. */
-            scopeItemAdds?: null | components["schemas"]["ScopeItemInput"][];
+            scopeItemAdds?: components["schemas"]["ScopeItemInput"][];
             /** @description Keys of scope items in scope to remove, at most FOOTPRINT_CHANGE_MAX_TERMS. */
-            scopeItemRemoves?: null | string[];
+            scopeItemRemoves?: string[];
         };
         /** @description One page of regulatory scope change requests, newest first. */
         FootprintRequestPage: {
@@ -6471,19 +6584,19 @@ export interface components {
         /** @description A regulatory scope change request. */
         FootprintRequestRow: {
             /** @description Terms added. */
-            adds: components["schemas"]["FootprintTermRef"][];
+            adds?: components["schemas"]["FootprintTermRef"][];
             /**
              * Format: date-time
              * @description When it was decided, or null.
              */
-            decidedAt: null | string;
-            decidedBy: null | components["schemas"]["NamedRef"];
+            decidedAt?: null | string;
+            decidedBy?: null | components["schemas"]["NamedRef"];
             /** @description The decision's note. */
             decisionNote: string;
             /** @description Terms taken out of a legal entity's own scope. */
-            entityExclusions: components["schemas"]["FootprintEntityTermRef"][];
+            entityExclusions?: components["schemas"]["FootprintEntityTermRef"][];
             /** @description Terms put back into a legal entity's own scope. */
-            entityInclusions: components["schemas"]["FootprintEntityTermRef"][];
+            entityInclusions?: components["schemas"]["FootprintEntityTermRef"][];
             /**
              * Format: uuid
              * @description Its id.
@@ -6492,17 +6605,17 @@ export interface components {
             /** @description What it hides and reveals. */
             preview: components["schemas"]["FootprintPreview"];
             /** @description Terms removed. */
-            removes: components["schemas"]["FootprintTermRef"][];
+            removes?: components["schemas"]["FootprintTermRef"][];
             /**
              * Format: date-time
              * @description When.
              */
             requestedAt: string;
-            requestedBy: null | components["schemas"]["NamedRef"];
+            requestedBy?: null | components["schemas"]["NamedRef"];
             /** @description Scope items added. */
-            scopeItemAdds: components["schemas"]["ScopeItemRow"][];
+            scopeItemAdds?: components["schemas"]["ScopeItemRow"][];
             /** @description Scope items removed. */
-            scopeItemRemoves: components["schemas"]["ScopeItemRow"][];
+            scopeItemRemoves?: components["schemas"]["ScopeItemRow"][];
             /** @description `pending`, `approved`, `rejected` or `withdrawn`. */
             status: string;
             /**
@@ -6514,7 +6627,7 @@ export interface components {
         /** @description A term the register facts suggest adding or removing. */
         FootprintSuggestionLine: {
             /** @description Why. */
-            reasons: components["schemas"]["FootprintSuggestionReason"][];
+            reasons?: components["schemas"]["FootprintSuggestionReason"][];
             /** @description The term. */
             term: components["schemas"]["FootprintTermRef"];
         };
@@ -6523,23 +6636,23 @@ export interface components {
             /** @description The legal entity. */
             orgUnit: components["schemas"]["NamedRef"];
             /** @description The register's own wording, or null. */
-            registerLine: null | string;
+            registerLine?: null | string;
         };
         /** @description The regulatory scope the public register facts suggest; nothing changes until a request is approved. */
         FootprintSuggestions: {
             /** @description Terms to add. */
-            adds: components["schemas"]["FootprintSuggestionLine"][];
+            adds?: components["schemas"]["FootprintSuggestionLine"][];
             /** @description Legal entity lines to take out. */
-            entityExclusions: components["schemas"]["FootprintEntitySuggestion"][];
+            entityExclusions?: components["schemas"]["FootprintEntitySuggestion"][];
             /** @description Legal entity lines to put back. */
-            entityInclusions: components["schemas"]["FootprintEntitySuggestion"][];
+            entityInclusions?: components["schemas"]["FootprintEntitySuggestion"][];
             /**
              * Format: date-time
              * @description When the registers were last read, or null.
              */
-            readAt: null | string;
+            readAt?: null | string;
             /** @description Terms to remove. */
-            removes: components["schemas"]["FootprintSuggestionLine"][];
+            removes?: components["schemas"]["FootprintSuggestionLine"][];
         };
         /** @description A term as the regulatory scope screens show it. */
         FootprintTermRef: {
@@ -6564,10 +6677,10 @@ export interface components {
             /** @description Every active dimension with its chosen terms. */
             dimensions: components["schemas"]["FootprintDimension"][];
             /** @description Every country and how it is followed. */
-            markets: components["schemas"]["MarketRow"][];
-            pendingRequest: null | components["schemas"]["FootprintRequestRow"];
+            markets?: components["schemas"]["MarketRow"][];
+            pendingRequest?: null | components["schemas"]["FootprintRequestRow"];
             /** @description Scope items in scope. */
-            scopeItems: components["schemas"]["ScopeItemRow"][];
+            scopeItems?: components["schemas"]["ScopeItemRow"][];
         };
         /** @description Everything the timeline home shows. */
         Home: {
@@ -6666,14 +6779,23 @@ export interface components {
              * @description The date.
              */
             date: string;
-            /** @description day, month, quarter or year. */
-            datePrecision: string;
+            /**
+             * @description day, month, quarter or year.
+             * @enum {string}
+             */
+            datePrecision: "day" | "month" | "quarter" | "year";
             /** @description type:recordId, at most 300 characters. */
             id: string;
-            /** @description change_date, internal_deadline, action_due, review_due, gap_target, certificate_expiry, certificate_audit or duty_due. */
-            itemType: string;
-            /** @description regulatory or internal. */
-            kind: string;
+            /**
+             * @description change_date, internal_deadline, action_due, review_due, gap_target, certificate_expiry, certificate_audit or duty_due.
+             * @enum {string}
+             */
+            itemType: "change_date" | "internal_deadline" | "action_due" | "review_due" | "gap_target" | "certificate_expiry" | "certificate_audit" | "duty_due";
+            /**
+             * @description regulatory or internal.
+             * @enum {string}
+             */
+            kind: "regulatory" | "internal";
             /** @description What the date is, or null. */
             label: null | string;
             /** @description The confirmed obligation links of a change. */
@@ -6683,8 +6805,11 @@ export interface components {
             quarter: string;
             /** @description The source's name, or null. */
             sourceLabel: null | string;
-            /** @description The case's category, or null. */
-            status: null | string;
+            /**
+             * @description The case's category, or null.
+             * @enum {null|string}
+             */
+            status: "new" | "assigned" | "assessing" | "implementing" | "signoff" | "closed" | "dismissed" | null;
             subject: null | components["schemas"]["HomeRoadmapSubject"];
             /** @description The title, at most 500 characters. */
             title: string;
@@ -6775,8 +6900,11 @@ export interface components {
             keyDate: string;
             /** @description What the date is, or null. */
             keyDateLabel: null | string;
-            /** @description day, month, quarter or year. */
-            keyDatePrecision: null | string;
+            /**
+             * @description day, month, quarter or year.
+             * @enum {null|string}
+             */
+            keyDatePrecision: "day" | "month" | "quarter" | "year" | null;
             /** @description The source's address, at most 2000 characters. */
             sourceUrl: string;
             suggestedUrgency: null | components["schemas"]["VocabRef"];
@@ -6808,10 +6936,16 @@ export interface components {
         };
         /** @description The date that put a row in its section. */
         HomeWorkDate: {
-            /** @description review, gap_target, duty_due, internal_deadline, action_due, key_date, linked, version_applied or commented. */
-            kind: string;
-            /** @description day, month, quarter or year. */
-            precision: string;
+            /**
+             * @description review, gap_target, duty_due, internal_deadline, action_due, key_date, linked, version_applied or commented.
+             * @enum {string}
+             */
+            kind: "review" | "gap_target" | "duty_due" | "internal_deadline" | "action_due" | "key_date" | "linked" | "version_applied" | "commented";
+            /**
+             * @description day, month, quarter or year.
+             * @enum {string}
+             */
+            precision: "day" | "month" | "quarter" | "year";
             /**
              * Format: date
              * @description The date.
@@ -6820,12 +6954,18 @@ export interface components {
         };
         /** @description One row of My work. */
         HomeWorkItem: {
-            /** @description overdue, due_soon, aware or open. */
-            bucket: string;
+            /**
+             * @description overdue, due_soon, aware or open.
+             * @enum {string}
+             */
+            bucket: "overdue" | "due_soon" | "aware" | "open";
             date: null | components["schemas"]["HomeWorkDate"];
             entity: null | components["schemas"]["NamedRef"];
-            /** @description tenant_obligation, internal_item or change_case. */
-            itemKind: string;
+            /**
+             * @description tenant_obligation, internal_item or change_case.
+             * @enum {string}
+             */
+            itemKind: "tenant_obligation" | "internal_item" | "change_case";
             /**
              * Format: int32
              * @description Open changes linked to the obligation, 0 or more.
@@ -6845,9 +6985,12 @@ export interface components {
             /** @description The rows on this page. */
             items: components["schemas"]["HomeWorkItem"][];
             /** @description Kinds left out because the reader's role cannot read them. */
-            permissionLimited: string[];
-            /** @description mine or unit. */
-            scope: string;
+            permissionLimited: ("change_case" | "internal_item" | "tenant_obligation")[];
+            /**
+             * @description mine or unit.
+             * @enum {string}
+             */
+            scope: "mine" | "unit";
             /**
              * Format: int32
              * @description How many rows match, 0 or more.
@@ -6861,8 +7004,11 @@ export interface components {
         };
         /** @description Why a row is on the list. */
         HomeWorkReason: {
-            /** @description owner or participant. */
-            reason: string;
+            /**
+             * @description owner or participant.
+             * @enum {string}
+             */
+            reason: "owner" | "participant";
             via: null | components["schemas"]["HomeWorkVia"];
             /** @description Who. */
             who: components["schemas"]["HomeWorkWho"];
@@ -7084,19 +7230,19 @@ export interface components {
             /** @description Its stable key. */
             stableKey: string;
         };
-        JsonElement: unknown;
         JsonObject: Record<string, never>;
+        JsonValue: unknown;
         /** @description A jurisdiction the library covers. */
         JurisdictionRow: {
-            defaultLanguage: null | components["schemas"]["VocabRef"];
+            defaultLanguage?: null | components["schemas"]["VocabRef"];
             /** @description The jurisdiction's key, such as `se`. */
             key: string;
             /** @description `supranational`, `country` or `international`. */
-            kind: null | string;
+            kind?: null | string;
             /** @description The label in the caller's language order. */
             label: string;
             /** @description The parent's key, such as `eu` for Sweden, or null. */
-            parentKey: null | string;
+            parentKey?: null | string;
         };
         /** @description An issuing authority of the shared library. */
         LibraryAuthority: {
@@ -7182,7 +7328,7 @@ export interface components {
              */
             appliedAt: string;
             confirmedByAgent: null | components["schemas"]["AgentRef"];
-            effectiveFrom: null | components["schemas"]["PartialDate"];
+            effectiveFrom?: null | components["schemas"]["PartialDate"];
             /**
              * Format: uuid
              * @description The approved change behind it.
@@ -7190,23 +7336,23 @@ export interface components {
             id: string;
             /** @description True when the duty is inside the footprint. */
             inFootprint: boolean;
-            instrument: null | components["schemas"]["LibraryUpdateInstrument"];
+            instrument?: null | components["schemas"]["LibraryUpdateInstrument"];
             /** @description Its fixed kind, as ProposalRow.kind lists. */
             kind: string;
             /** @description Why the footprint would hide it, one entry per facet. */
-            outsideReason: components["schemas"]["OutsideReason"][];
+            outsideReason?: components["schemas"]["OutsideReason"][];
             proposedByAgent: null | components["schemas"]["AgentRef"];
-            target: null | components["schemas"]["ProposalTarget"];
+            target?: null | components["schemas"]["ProposalTarget"];
             /** @description Who confirmed it. The values are `agent` (machine-confirmed) and `user`. */
             verifiedOrigin: string;
             /**
              * Format: int32
              * @description The version it created, or null.
              */
-            versionNumber: null | number;
-            vocabulary: null | components["schemas"]["VocabRef"];
+            versionNumber?: null | number;
+            vocabulary?: null | components["schemas"]["VocabRef"];
             /** @description Which shared list or dimension changed, or null. */
-            vocabularyList: null | string;
+            vocabularyList?: null | string;
         };
         /** @description What changed in the shared library since the reader last marked it seen. */
         LibraryUpdatesPage: {
@@ -7247,8 +7393,11 @@ export interface components {
         MarketRow: {
             /** @description The country. */
             jurisdiction: components["schemas"]["VocabRef"];
-            /** @description `operating` when the regulatory scope names it, `watching` when it is watched, else `not_followed`. */
-            level: string;
+            /**
+             * @description `operating` when the regulatory scope names it, `watching` when it is watched, else `not_followed`.
+             * @enum {string}
+             */
+            level: "operating" | "watching" | "not_followed";
         };
         /** @description A country to watch or stop watching. */
         MarketWatchBody: {
@@ -7283,16 +7432,22 @@ export interface components {
         /** @description A JSON-RPC 2.0 message from the MCP server: a result or an error. */
         McpMessage: {
             error?: null | components["schemas"]["McpError"];
-            id?: unknown;
-            /** @description Always 2.0. */
-            jsonrpc: string;
+            id?: (number | string) | null;
+            /**
+             * @description Always 2.0.
+             * @enum {string}
+             */
+            jsonrpc: "2.0";
             result?: null | components["schemas"]["McpResult"];
         };
         /** @description A JSON-RPC result; which fields are present depends on the method. */
         McpResult: {
             _meta?: null | components["schemas"]["McpResultMeta"];
-            /** @description Always private. */
-            cacheScope?: null | string;
+            /**
+             * @description Always private.
+             * @enum {null|string}
+             */
+            cacheScope?: "private" | null;
             capabilities?: null | components["schemas"]["McpServerCapabilities"];
             /** @description A tool's answer as one text block. */
             content?: null | components["schemas"]["McpTextContent"][];
@@ -7302,10 +7457,13 @@ export interface components {
             isError?: null | boolean;
             /** @description The revision agreed by initialize. */
             protocolVersion?: null | string;
-            /** @description complete, in revision 2026-07-28. */
-            resultType?: null | string;
+            /**
+             * @description complete, in revision 2026-07-28.
+             * @enum {null|string}
+             */
+            resultType?: "complete" | null;
             serverInfo?: null | components["schemas"]["McpImplementation"];
-            structuredContent?: unknown;
+            structuredContent?: components["schemas"]["JsonValue"] | null;
             /** @description The revisions this server speaks, from server/discover. */
             supportedVersions?: null | string[];
             /** @description The tools, from tools/list. */
@@ -7330,8 +7488,11 @@ export interface components {
         McpTextContent: {
             /** @description The JSON the tool answered. */
             text: string;
-            /** @description Always text. */
-            type: string;
+            /**
+             * @description Always text.
+             * @enum {string}
+             */
+            type: "text";
         };
         /** @description A tool the credential may call. */
         McpTool: {
@@ -7363,8 +7524,11 @@ export interface components {
             };
             /** @description The arguments that must be given. */
             required: string[];
-            /** @description Always object. */
-            type: string;
+            /**
+             * @description Always object.
+             * @enum {string}
+             */
+            type: "object";
         };
         /** @description One argument a tool takes. */
         McpToolProperty: {
@@ -7375,8 +7539,11 @@ export interface components {
             default?: null | number;
             /** @description What it is. */
             description: string;
-            /** @description date for a date, or absent. */
-            format?: null | string;
+            /**
+             * @description date for a date, or absent.
+             * @enum {null|string}
+             */
+            format?: "date" | null;
             /**
              * Format: int32
              * @description The largest value, or absent.
@@ -7387,8 +7554,11 @@ export interface components {
              * @description The smallest value, or absent.
              */
             minimum?: null | number;
-            /** @description string or integer. */
-            type: string;
+            /**
+             * @description string or integer.
+             * @enum {string}
+             */
+            type: "string" | "integer";
         };
         /** @description Whether the tool list can change during a session; it cannot. */
         McpToolsCapability: {
@@ -7621,6 +7791,8 @@ export interface components {
             weeklyBriefing?: null | boolean;
             /** @description The weekly digest, or null to keep. */
             weeklyDigest?: null | boolean;
+        } & {
+            [key: string]: unknown;
         };
         /** @description A record named on another, as every screen and list reads it: the id to store and compare, and a name to show. A person, a unit of the organisation or an agent access entry; the field that carries it says which. A person's id and name are the only personal data a record carries about them. */
         NamedRef: {
@@ -7634,8 +7806,11 @@ export interface components {
         };
         /** @description One duty as it stood on a date, with its facts, versions, citations and the organisation's register overlay. */
         ObligationDetail: {
-            /** @description The organisation's answer: applies, not_applicable or under_assessment. */
-            applicability: string;
+            /**
+             * @description The organisation's answer: applies, not_applicable or under_assessment.
+             * @enum {string}
+             */
+            applicability: "applies" | "not_applicable" | "under_assessment";
             /** @description False for guidance a bank complies with or explains. */
             binding: boolean;
             /** @description The instrument's level. */
@@ -7778,8 +7953,11 @@ export interface components {
         };
         /** @description One duty of the inventory as a list row: the library's facts and the organisation's register overlay beside them. */
         ObligationRow: {
-            /** @description The organisation's answer: applies, not_applicable or under_assessment. */
-            applicability: string;
+            /**
+             * @description The organisation's answer: applies, not_applicable or under_assessment.
+             * @enum {string}
+             */
+            applicability: "applies" | "not_applicable" | "under_assessment";
             /** @description False for guidance a bank complies with or explains. */
             binding: boolean;
             /** @description The instrument's level. */
@@ -7832,14 +8010,14 @@ export interface components {
         /** @description One obligation's scope change in a re-tag batch. */
         ObligationScopeChange: {
             /** @description Terms to add, as dimension:key, at most PROPOSAL_SCOPE_MAX_TERMS (20). */
-            add?: null | string[];
+            add?: string[];
             /**
              * Format: uuid
              * @description The shared obligation in force whose scope changes.
              */
             obligationId: string;
             /** @description Terms to take off, as dimension:key, at most PROPOSAL_SCOPE_MAX_TERMS (20). */
-            remove?: null | string[];
+            remove?: string[];
             /** @description Why: an https link or a provision's stable key, at most PROPOSAL_SOURCE_MAX_CHARS (2000) characters. */
             source: string;
         };
@@ -7909,18 +8087,8 @@ export interface components {
             /** @description The record's terms in it, none of which the scope names. */
             terms: components["schemas"]["VocabRef"][];
         };
-        PageOfAgentDefinitionOut: {
-            items: components["schemas"]["AgentDefinitionOut"][];
-            /** Format: int32 */
-            total: number;
-        };
         PageOfFeedbackOut: {
             items: components["schemas"]["FeedbackOut"][];
-            /** Format: int32 */
-            total: number;
-        };
-        PageOfVocabularySuggestionRow: {
-            items: components["schemas"]["VocabularySuggestionRow"][];
             /** Format: int32 */
             total: number;
         };
@@ -7947,16 +8115,25 @@ export interface components {
         PlatformAgentSettings: {
             /** @description The agent's stable key. */
             agentKey: string;
-            /** @description How often it starts: `daily`, `weekly`, `monthly` or `manual`. */
-            cadence: string;
-            /** @description The effort while `effort` is null. */
-            defaultEffort: string;
+            /**
+             * @description How often it starts: `daily`, `weekly`, `monthly` or `manual`.
+             * @enum {string}
+             */
+            cadence: "daily" | "weekly" | "monthly" | "manual";
+            /**
+             * @description The effort while `effort` is null.
+             * @enum {string}
+             */
+            defaultEffort: "low" | "medium" | "high" | "xhigh" | "max";
             /** @description The model while `model` is null. */
             defaultModel: string;
             /** @description The monthly budget while `monthlyBudget` is null (PLATFORM_AGENT_MONTHLY_BUDGET). */
             defaultMonthlyBudget: string;
-            /** @description The effort it runs at: `low`, `medium`, `high`, `xhigh` or `max`, or null for the default. */
-            effort: null | string;
+            /**
+             * @description The effort it runs at: `low`, `medium`, `high`, `xhigh` or `max`, or null for the default.
+             * @enum {null|string}
+             */
+            effort: "low" | "medium" | "high" | "xhigh" | "max" | null;
             /** @description The jurisdiction keys it sweeps; empty means every covered jurisdiction. */
             jurisdictions: string[];
             /** @description The model it runs on, one of `models`, or null for the default. */
@@ -7968,10 +8145,16 @@ export interface components {
         };
         /** @description `PUT /agent-definitions/{agentKey}/settings`: the whole setting. */
         PlatformAgentSettingsInput: {
-            /** @description `daily`, `weekly`, `monthly` or `manual`. */
-            cadence: string;
-            /** @description `low`, `medium`, `high`, `xhigh` or `max`, or null for the default. */
-            effort?: null | string;
+            /**
+             * @description `daily`, `weekly`, `monthly` or `manual`.
+             * @enum {string}
+             */
+            cadence: "daily" | "weekly" | "monthly" | "manual";
+            /**
+             * @description `low`, `medium`, `high`, `xhigh` or `max`, or null for the default.
+             * @enum {null|string}
+             */
+            effort?: "low" | "medium" | "high" | "xhigh" | "max" | null;
             /** @description Jurisdiction keys, 1 to 100, each an active row, else 422 `unknown_key`. */
             jurisdictions: string[];
             /** @description One of the configured models, or null for the default. */
@@ -7980,12 +8163,15 @@ export interface components {
              * Format: double
              * @description Monthly budget in euros, at least 0, at most two decimals and eight digits before the point; null for the default.
              */
-            monthlyBudget?: null | number | string;
+            monthlyBudget: null | number | string;
         };
         /** @description What one of the library team's agents watches, as any member reads it. */
         PlatformWatchItem: {
-            /** @description `daily`, `weekly`, `monthly` or `manual`. */
-            cadence: string;
+            /**
+             * @description `daily`, `weekly`, `monthly` or `manual`.
+             * @enum {string}
+             */
+            cadence: "daily" | "weekly" | "monthly" | "manual";
             /** @description The jurisdiction keys it sweeps. */
             jurisdictions: string[];
             /** @description The agent's stable key. */
@@ -8008,8 +8194,11 @@ export interface components {
              * @description When it finished, or null while running.
              */
             finishedAt: null | string;
-            /** @description `running`, `succeeded` or `failed` (an interrupted run reads as failed). */
-            status: string;
+            /**
+             * @description `running`, `succeeded` or `failed` (an interrupted run reads as failed).
+             * @enum {string}
+             */
+            status: "running" | "succeeded" | "failed" | "interrupted";
         };
         /** @description `{items, total}` with `limit` and `offset`. */
         PlatformWatchPage: {
@@ -8060,7 +8249,7 @@ export interface components {
              */
             createdAt: string;
             /** @description Per changed field, the https link its value came from. */
-            fieldSources: {
+            fieldSources?: {
                 [key: string]: string;
             };
             /**
@@ -8074,8 +8263,9 @@ export interface components {
             kind: string;
             /** @description Who made it: agent or user. */
             origin: string;
-            /** @description What was proposed, in the shape its kind names. */
-            payload: components["schemas"]["JsonElement"];
+            payload?: {
+                [key: string]: unknown;
+            };
             /** @description The page the record is read from. */
             sourceUrl: string;
             /** @description Where it stands: open, approved, rejected or superseded. */
@@ -8094,8 +8284,11 @@ export interface components {
              * @description The record's id.
              */
             subjectId: string;
-            /** @description obligation or instrument. */
-            subjectType: string;
+            /**
+             * @description obligation or instrument.
+             * @enum {string}
+             */
+            subjectType: "obligation" | "instrument";
             /**
              * Format: int32
              * @description The version the reader had on screen, 1 or more, or null.
@@ -8106,8 +8299,11 @@ export interface components {
         ProblemReportClose: {
             /** @description Why, for the reporter, 1 to 4000 characters. */
             resolutionNote: string;
-            /** @description answered, fixed or rejected. */
-            status: string;
+            /**
+             * @description answered, fixed or rejected.
+             * @enum {string}
+             */
+            status: "answered" | "fixed" | "rejected";
         };
         /** @description A report just filed. */
         ProblemReportCreated: {
@@ -8160,8 +8356,11 @@ export interface components {
             reporter: components["schemas"]["NamedRef"];
             /** @description Why, or null while open. */
             resolutionNote: null | string;
-            /** @description open, answered, fixed or rejected. */
-            status: string;
+            /**
+             * @description open, answered, fixed or rejected.
+             * @enum {string}
+             */
+            status: "open" | "answered" | "fixed" | "rejected";
             /**
              * Format: uuid
              * @description The record's id.
@@ -8171,8 +8370,11 @@ export interface components {
             subjectReference: string;
             /** @description The record's title in the reader's language, or empty. */
             subjectTitle: string;
-            /** @description instrument, provision or obligation. */
-            subjectType: string;
+            /**
+             * @description instrument, provision or obligation.
+             * @enum {string}
+             */
+            subjectType: "instrument" | "provision" | "obligation";
             /**
              * Format: int32
              * @description The version the reporter had on screen, or null.
@@ -8200,7 +8402,7 @@ export interface components {
              * Format: date
              * @description The legal date it binds from, or null when none was given.
              */
-            effectiveFrom: null | string;
+            effectiveFrom?: null | string;
             /**
              * Format: uuid
              * @description The version's id.
@@ -8274,7 +8476,9 @@ export interface components {
              */
             note: string;
             /** @description A person's corrections, merged field by field over the payload; an agent sends none. */
-            payloadOverrides?: null | Record<string, never>;
+            payloadOverrides?: null | {
+                [key: string]: unknown;
+            };
         };
         /** @description A batch as a reviewer decides it: the queue's row and every row beneath it. */
         ProposalBatch: {
@@ -8299,7 +8503,7 @@ export interface components {
              * Format: date-time
              * @description When it was filed.
              */
-            createdAt?: string;
+            createdAt: string;
             /**
              * Format: date
              * @description The legal date the change comes into force, or null.
@@ -8310,28 +8514,29 @@ export interface components {
                 [key: string]: string;
             };
             /** @description Always false: every proposal is the organisation's own. */
-            fromOrganisation?: boolean;
+            fromOrganisation: boolean;
             /**
              * Format: uuid
              * @description The proposal's id.
              */
-            id?: string;
+            id: string;
             /** @description True for a batch, whose rows GET /proposal-batches/{batch_id} reads. */
-            isBatch?: boolean;
+            isBatch: boolean;
             /** @description What it changes. A fixed kind: vocabulary_create, vocabulary_relabel, vocabulary_retire, vocabulary_restore, vocabulary_merge, term_create, term_update, new_obligation_version, new_instrument, new_obligation, new_provision, new_provision_version, new_recurring_duty, new_control, new_instrument_summary, new_translations or obligation_scope (a batch). */
-            kind?: string;
+            kind: string;
             /** @description The model that drafted it, at most 200 characters, or empty. */
-            model?: string;
+            model: string;
             /** @description Who made it. The values are `agent` and `user`. */
-            origin?: string;
-            /** @description What was proposed, in the shape its kind names, kept as it arrived even when a reviewer corrected it. */
-            payload?: components["schemas"]["JsonElement"];
+            origin: string;
+            payload?: {
+                [key: string]: unknown;
+            };
             proposedBy?: null | components["schemas"]["NamedRef"];
             proposedByAgent?: null | components["schemas"]["ProposalAgentRef"];
             /** @description The key of the rejection_reason row it was refused with, or empty. */
-            rejectionCode?: string;
+            rejectionCode: string;
             /** @description The reviewer's sentence to the proposer, or empty. */
-            reviewNote?: string;
+            reviewNote: string;
             /**
              * Format: date-time
              * @description When it was decided, or null while open.
@@ -8345,26 +8550,28 @@ export interface components {
              * Format: int32
              * @description How many records a batch changes; 0 for a single proposal.
              */
-            rowCount?: number;
+            rowCount: number;
             /** @description Every row of the batch. */
-            rows: components["schemas"]["ProposalBatchRow"][];
+            rows?: components["schemas"]["ProposalBatchRow"][];
             /** @description Scope terms an agent suggests. Always empty today. */
-            scopeSuggestion?: unknown[];
+            scopeSuggestion?: {
+                [key: string]: unknown;
+            }[];
             /** @description The source in words, at most 500 characters. */
-            sourceLabel?: string;
+            sourceLabel: string;
             /** @description The page the proposal was drawn from, or empty. */
-            sourceUrl?: string;
+            sourceUrl: string;
             /** @description Where it stands. The values are `open` (waiting), `approved` (applied, see appliedAt), `rejected` (refused with a reason) and `superseded`. */
-            status?: string;
+            status: string;
             /**
              * Format: uuid
              * @description The record it changes, or null.
              */
             targetId?: null | string;
             /** @description What it changes when it changes one record: `obligation` or `provision`; empty when it creates one and for a batch. */
-            targetType?: string;
+            targetType: string;
             /** @description The request in one line, at most 500 characters. */
-            title?: string;
+            title: string;
         };
         /** @description A decision on a batch: the rows named, and what happens to every row still pending. */
         ProposalBatchDecision: {
@@ -8381,7 +8588,7 @@ export interface components {
              */
             restRejectionCode: string;
             /** @description Decisions on named rows. */
-            rows?: null | components["schemas"]["ProposalBatchRowDecision"][];
+            rows?: components["schemas"]["ProposalBatchRowDecision"][];
         };
         /** @description A batch: one request that changes many shared library records the same way. */
         ProposalBatchInput: {
@@ -8422,8 +8629,8 @@ export interface components {
              * Format: date-time
              * @description When it was decided, or null.
              */
-            decidedAt: null | string;
-            decidedBy: null | components["schemas"]["NamedRef"];
+            decidedAt?: null | string;
+            decidedBy?: null | components["schemas"]["NamedRef"];
             /** @description Where the row stands. The values are `pending`, `approved` and `rejected`. */
             decision: string;
             /**
@@ -8444,7 +8651,7 @@ export interface components {
             subjectId: string;
             /** @description What the row changes. The one value is `obligation`. */
             subjectType: string;
-            target: null | components["schemas"]["ProposalTarget"];
+            target?: null | components["schemas"]["ProposalTarget"];
         };
         /** @description One row's decision. */
         ProposalBatchRowDecision: {
@@ -8464,7 +8671,7 @@ export interface components {
         /** @description The fields of a record a batch row changes. */
         ProposalBatchRowPayload: {
             /** @description The obligation's scope terms, as dimension:key, sorted. */
-            terms: string[];
+            terms?: string[];
         };
         /** @description A provision a version adds to or drops from its obligation's citations. */
         ProposalCitedProvision: {
@@ -8491,7 +8698,7 @@ export interface components {
              */
             effectiveFrom?: null | string;
             /** @description Per field the payload sets, where its value came from: an https link or a provision's stable key, each at most PROPOSAL_SOURCE_MAX_CHARS (2000) characters. */
-            fieldSources?: null | {
+            fieldSources?: {
                 [key: string]: string;
             };
             /** @description What is asked for, which decides the shape of payload; one of the fixed kinds ProposalRow.kind lists, except obligation_scope (a batch) and new_control (filed by the organisation's own agent). */
@@ -8501,7 +8708,9 @@ export interface components {
              * @default
              */
             model: string;
-            payload?: unknown;
+            payload?: {
+                [key: string]: unknown;
+            };
             /**
              * @description The source in words, at most 500 characters.
              * @default
@@ -8549,7 +8758,7 @@ export interface components {
              * Format: date-time
              * @description When it was filed.
              */
-            createdAt?: string;
+            createdAt: string;
             currentSummary?: null | components["schemas"]["LocalizedText"];
             /** @description Sentence by sentence, the current wording against the proposed one. */
             diff?: components["schemas"]["DiffSegment"][];
@@ -8563,34 +8772,35 @@ export interface components {
                 [key: string]: string;
             };
             /** @description Always false: every proposal is the organisation's own. */
-            fromOrganisation?: boolean;
+            fromOrganisation: boolean;
             /**
              * Format: uuid
              * @description The proposal's id.
              */
-            id?: string;
+            id: string;
             /** @description The short name of the instrument a new record sits under, or empty. */
-            instrumentShortName?: string;
+            instrumentShortName: string;
             /** @description True for a batch, whose rows GET /proposal-batches/{batch_id} reads. */
-            isBatch?: boolean;
+            isBatch: boolean;
             /** @description True when the reader filed it. */
-            isMine?: boolean;
+            isMine: boolean;
             /** @description What it changes. A fixed kind: vocabulary_create, vocabulary_relabel, vocabulary_retire, vocabulary_restore, vocabulary_merge, term_create, term_update, new_obligation_version, new_instrument, new_obligation, new_provision, new_provision_version, new_recurring_duty, new_control, new_instrument_summary, new_translations or obligation_scope (a batch). */
-            kind?: string;
+            kind: string;
             /** @description The language the diff compares, the version's original; empty for other kinds. */
-            language?: string;
+            language: string;
             /** @description The model that drafted it, at most 200 characters, or empty. */
-            model?: string;
+            model: string;
             /** @description Who made it. The values are `agent` and `user`. */
-            origin?: string;
+            origin: string;
             originalSummary?: null | components["schemas"]["LocalizedText"];
             originalTitle?: null | components["schemas"]["LocalizedText"];
-            /** @description What was proposed, in the shape its kind names, kept as it arrived even when a reviewer corrected it. */
-            payload?: components["schemas"]["JsonElement"];
+            payload?: {
+                [key: string]: unknown;
+            };
             proposedBy?: null | components["schemas"]["NamedRef"];
             proposedByAgent?: null | components["schemas"]["ProposalAgentRef"];
             /** @description The proposed wording in that language. */
-            proposedText?: string;
+            proposedText: string;
             /** @description Provisions the version starts citing. */
             provisionsAdded?: components["schemas"]["ProposalCitedProvision"][];
             /** @description Provisions the version stops citing. */
@@ -8598,12 +8808,12 @@ export interface components {
             /** @description The citation after, or null when left alone. */
             refLabelAfter?: null | string;
             /** @description The citation before. */
-            refLabelBefore?: string;
+            refLabelBefore: string;
             /** @description The key of the rejection_reason row it was refused with, or empty. */
-            rejectionCode?: string;
+            rejectionCode: string;
             rejectionReason?: null | components["schemas"]["VocabRef"];
             /** @description The reviewer's sentence to the proposer, or empty. */
-            reviewNote?: string;
+            reviewNote: string;
             /**
              * Format: date-time
              * @description When it was decided, or null while open.
@@ -8617,21 +8827,23 @@ export interface components {
              * Format: int32
              * @description How many records a batch changes; 0 for a single proposal.
              */
-            rowCount?: number;
+            rowCount: number;
             /** @description The scope terms after, or null when the version leaves the scope alone. */
             scopeAfter?: null | string[];
             /** @description The obligation's scope terms before, as dimension:key. */
             scopeBefore?: string[];
             /** @description Scope terms an agent suggests. Always empty today. */
-            scopeSuggestion?: unknown[];
+            scopeSuggestion?: {
+                [key: string]: unknown;
+            }[];
             /** @description The source in words, at most 500 characters. */
-            sourceLabel?: string;
+            sourceLabel: string;
             /** @description The page the proposal was drawn from, or empty. */
-            sourceUrl?: string;
+            sourceUrl: string;
             /** @description One source per changed field. */
             sources?: components["schemas"]["ProposalSource"][];
             /** @description Where it stands. The values are `open` (waiting), `approved` (applied, see appliedAt), `rejected` (refused with a reason) and `superseded`. */
-            status?: string;
+            status: string;
             target?: null | components["schemas"]["ProposalTarget"];
             /**
              * Format: uuid
@@ -8639,13 +8851,13 @@ export interface components {
              */
             targetId?: null | string;
             /** @description What it changes when it changes one record: `obligation` or `provision`; empty when it creates one and for a batch. */
-            targetType?: string;
+            targetType: string;
             /** @description The request in one line, at most 500 characters. */
-            title?: string;
+            title: string;
             /** @description The title after, or null when the version leaves it alone. */
             titleAfter?: null | string;
             /** @description The obligation's title before. */
-            titleBefore?: string;
+            titleBefore: string;
         };
         /** @description A page of the review queue. */
         ProposalPage: {
@@ -8680,7 +8892,7 @@ export interface components {
              * Format: date-time
              * @description When it was filed.
              */
-            createdAt?: string;
+            createdAt: string;
             /**
              * Format: date
              * @description The legal date the change comes into force, or null.
@@ -8691,30 +8903,31 @@ export interface components {
                 [key: string]: string;
             };
             /** @description Always false: every proposal is the organisation's own. */
-            fromOrganisation?: boolean;
+            fromOrganisation: boolean;
             /**
              * Format: uuid
              * @description The proposal's id.
              */
-            id?: string;
+            id: string;
             /** @description True for a batch, whose rows GET /proposal-batches/{batch_id} reads. */
-            isBatch?: boolean;
+            isBatch: boolean;
             /** @description True when the reader filed it, which four eyes will not let them decide. */
             isMine: boolean;
             /** @description What it changes. A fixed kind: vocabulary_create, vocabulary_relabel, vocabulary_retire, vocabulary_restore, vocabulary_merge, term_create, term_update, new_obligation_version, new_instrument, new_obligation, new_provision, new_provision_version, new_recurring_duty, new_control, new_instrument_summary, new_translations or obligation_scope (a batch). */
-            kind?: string;
+            kind: string;
             /** @description The model that drafted it, at most 200 characters, or empty. */
-            model?: string;
+            model: string;
             /** @description Who made it. The values are `agent` and `user`. */
-            origin?: string;
-            /** @description What was proposed, in the shape its kind names, kept as it arrived even when a reviewer corrected it. */
-            payload?: components["schemas"]["JsonElement"];
+            origin: string;
+            payload?: {
+                [key: string]: unknown;
+            };
             proposedBy?: null | components["schemas"]["NamedRef"];
             proposedByAgent?: null | components["schemas"]["ProposalAgentRef"];
             /** @description The key of the rejection_reason row it was refused with, or empty. */
-            rejectionCode?: string;
+            rejectionCode: string;
             /** @description The reviewer's sentence to the proposer, or empty. */
-            reviewNote?: string;
+            reviewNote: string;
             /**
              * Format: date-time
              * @description When it was decided, or null while open.
@@ -8728,25 +8941,27 @@ export interface components {
              * Format: int32
              * @description How many records a batch changes; 0 for a single proposal.
              */
-            rowCount?: number;
+            rowCount: number;
             /** @description Scope terms an agent suggests. Always empty today. */
-            scopeSuggestion?: unknown[];
+            scopeSuggestion?: {
+                [key: string]: unknown;
+            }[];
             /** @description The source in words, at most 500 characters. */
-            sourceLabel?: string;
+            sourceLabel: string;
             /** @description The page the proposal was drawn from, or empty. */
-            sourceUrl?: string;
+            sourceUrl: string;
             /** @description Where it stands. The values are `open` (waiting), `approved` (applied, see appliedAt), `rejected` (refused with a reason) and `superseded`. */
-            status?: string;
-            target: null | components["schemas"]["ProposalTarget"];
+            status: string;
+            target?: null | components["schemas"]["ProposalTarget"];
             /**
              * Format: uuid
              * @description The record it changes, or null.
              */
             targetId?: null | string;
             /** @description What it changes when it changes one record: `obligation` or `provision`; empty when it creates one and for a batch. */
-            targetType?: string;
+            targetType: string;
             /** @description The request in one line, at most 500 characters. */
-            title?: string;
+            title: string;
         };
         /** @description A refusal: a live reason and a note the proposer reads. */
         ProposalRejectBody: {
@@ -8773,19 +8988,19 @@ export interface components {
              * Format: uuid
              * @description The agent run that filed it, or null for a person's.
              */
-            agentRunId: null | string;
+            agentRunId?: null | string;
             /**
              * Format: date-time
              * @description When it reached the library, or null unless approved.
              */
-            appliedAt: null | string;
+            appliedAt?: null | string;
             /**
              * Format: uuid
              * @description The regulatory change that prompted it, or null when none was linked.
              */
-            changeId: null | string;
-            correctedBy: null | components["schemas"]["NamedRef"];
-            correctedByAgent: null | components["schemas"]["ProposalAgentRef"];
+            changeId?: null | string;
+            correctedBy?: null | components["schemas"]["NamedRef"];
+            correctedByAgent?: null | components["schemas"]["ProposalAgentRef"];
             /**
              * Format: date-time
              * @description When it was filed.
@@ -8795,9 +9010,9 @@ export interface components {
              * Format: date
              * @description The legal date the change comes into force, or null.
              */
-            effectiveFrom: null | string;
+            effectiveFrom?: null | string;
             /** @description Per changed field, an https link or a provision's stable key, each at most 2000 characters. */
-            fieldSources: {
+            fieldSources?: {
                 [key: string]: string;
             };
             /** @description Always false: every proposal is the organisation's own. */
@@ -8815,10 +9030,11 @@ export interface components {
             model: string;
             /** @description Who made it. The values are `agent` and `user`. */
             origin: string;
-            /** @description What was proposed, in the shape its kind names, kept as it arrived even when a reviewer corrected it. */
-            payload: components["schemas"]["JsonElement"];
-            proposedBy: null | components["schemas"]["NamedRef"];
-            proposedByAgent: null | components["schemas"]["ProposalAgentRef"];
+            payload?: {
+                [key: string]: unknown;
+            };
+            proposedBy?: null | components["schemas"]["NamedRef"];
+            proposedByAgent?: null | components["schemas"]["ProposalAgentRef"];
             /** @description The key of the rejection_reason row it was refused with, or empty. */
             rejectionCode: string;
             /** @description The reviewer's sentence to the proposer, or empty. */
@@ -8827,18 +9043,20 @@ export interface components {
              * Format: date-time
              * @description When it was decided, or null while open.
              */
-            reviewedAt: null | string;
-            reviewedBy: null | components["schemas"]["NamedRef"];
-            reviewedByAgent: null | components["schemas"]["ProposalAgentRef"];
+            reviewedAt?: null | string;
+            reviewedBy?: null | components["schemas"]["NamedRef"];
+            reviewedByAgent?: null | components["schemas"]["ProposalAgentRef"];
             /** @description What the injection screen found: empty, or `embedded_instructions`, which keeps the approval for a person. */
-            riskFlags: string[];
+            riskFlags?: string[];
             /**
              * Format: int32
              * @description How many records a batch changes; 0 for a single proposal.
              */
             rowCount: number;
             /** @description Scope terms an agent suggests. Always empty today. */
-            scopeSuggestion: unknown[];
+            scopeSuggestion?: {
+                [key: string]: unknown;
+            }[];
             /** @description The source in words, at most 500 characters. */
             sourceLabel: string;
             /** @description The page the proposal was drawn from, or empty. */
@@ -8849,7 +9067,7 @@ export interface components {
              * Format: uuid
              * @description The record it changes, or null.
              */
-            targetId: null | string;
+            targetId?: null | string;
             /** @description What it changes when it changes one record: `obligation` or `provision`; empty when it creates one and for a batch. */
             targetType: string;
             /** @description The request in one line, at most 500 characters. */
@@ -8935,8 +9153,11 @@ export interface components {
         };
         /** @description An applicability answer as stored. */
         RegisterApplicability: {
-            /** @description One of `applies`, `not_applicable` or `under_assessment`. */
-            applicability: string;
+            /**
+             * @description One of `applies`, `not_applicable` or `under_assessment`.
+             * @enum {string}
+             */
+            applicability: "applies" | "not_applicable" | "under_assessment";
             /**
              * Format: date-time
              * @description When the answer was stored, UTC.
@@ -8969,8 +9190,11 @@ export interface components {
         };
         /** @description One obligation the register offers for one legal entity, with the answer so far. Never a suggested answer. */
         RegisterApplicabilityAnswer: {
-            /** @description One of `applies`, `not_applicable` or `under_assessment`. */
-            applicability: string;
+            /**
+             * @description One of `applies`, `not_applicable` or `under_assessment`.
+             * @enum {string}
+             */
+            applicability: "applies" | "not_applicable" | "under_assessment";
             /**
              * Format: date-time
              * @description When it was last set, UTC, or null.
@@ -9013,8 +9237,11 @@ export interface components {
         };
         /** @description `PUT /obligations/{obligationId}/applicability`: one confirmed answer. */
         RegisterApplicabilityBody: {
-            /** @description One of `applies`, `not_applicable` or `under_assessment` (back to undecided). */
-            applicability: string;
+            /**
+             * @description One of `applies`, `not_applicable` or `under_assessment` (back to undecided).
+             * @enum {string}
+             */
+            applicability: "applies" | "not_applicable" | "under_assessment";
             /**
              * Format: uuid
              * @description The legal entity to answer for; absent with `unitId` answers for the obligation as a whole.
@@ -9131,8 +9358,11 @@ export interface components {
         };
         /** @description One row of a confirmed batch: the obligation, then the same target and answer as one answer. */
         RegisterApplicabilityRow: {
-            /** @description One of `applies`, `not_applicable` or `under_assessment`. */
-            applicability: string;
+            /**
+             * @description One of `applies`, `not_applicable` or `under_assessment`.
+             * @enum {string}
+             */
+            applicability: "applies" | "not_applicable" | "under_assessment";
             /**
              * Format: uuid
              * @description The library obligation, as a UUID.
@@ -9202,8 +9432,11 @@ export interface components {
              * @description The assessment's UUID.
              */
             id: string;
-            /** @description One of `self_assessment`, `second_line_review`, `internal_audit`, `external_audit` or `regulator`. */
-            method: string;
+            /**
+             * @description One of `self_assessment`, `second_line_review`, `internal_audit`, `external_audit` or `regulator`.
+             * @enum {string}
+             */
+            method: "self_assessment" | "second_line_review" | "internal_audit" | "external_audit" | "regulator";
             /**
              * Format: date
              * @description The next review date set at the time, or null.
@@ -9234,8 +9467,11 @@ export interface components {
         };
         /** @description The caller's latest Decide all run, as the worker last wrote it. Progress is kept for REGISTER_DECIDE_ALL_KEEP_S after it last moved. */
         RegisterDecideAll: {
-            /** @description `applies` or `not_applicable`, or null when idle. */
-            applicability: null | string;
+            /**
+             * @description `applies` or `not_applicable`, or null when idle.
+             * @enum {null|string}
+             */
+            applicability: "applies" | "not_applicable" | null;
             /** @description The regulation key it was narrowed to, or null. */
             instrument: null | string;
             /**
@@ -9265,10 +9501,16 @@ export interface components {
              * @description When it started, UTC, or null.
              */
             startedAt: null | string;
-            /** @description `idle`, `running` or `finished`. */
-            status: string;
-            /** @description Why it ended early: `permission_revoked`, `membership_ended`, `company_gone`, `reason_expired` or `failed`; else null. */
-            stopped: null | string;
+            /**
+             * @description `idle`, `running` or `finished`.
+             * @enum {string}
+             */
+            status: "idle" | "running" | "finished";
+            /**
+             * @description Why it ended early: `permission_revoked`, `membership_ended`, `company_gone`, `reason_expired` or `failed`; else null.
+             * @enum {null|string}
+             */
+            stopped: "permission_revoked" | "membership_ended" | "company_gone" | "reason_expired" | "failed" | null;
             /**
              * Format: int32
              * @description How many it set out to decide.
@@ -9282,8 +9524,11 @@ export interface components {
         };
         /** @description `POST /applicability/decide-all`: one confirmed decision over everything unanswered for one legal entity, one regulation of it, or the rows ticked. */
         RegisterDecideAllBody: {
-            /** @description `applies` or `not_applicable`. */
-            applicability: string;
+            /**
+             * @description `applies` or `not_applicable`.
+             * @enum {string}
+             */
+            applicability: "applies" | "not_applicable";
             /** @description One regulation's stable key, at most 120 characters of letters, digits, hyphens and underscores. */
             instrument?: null | string;
             /** @description Only these obligations, at least 1, each once, at most REGISTER_DECIDE_ALL_SELECTED_MAX. */
@@ -9317,8 +9562,11 @@ export interface components {
         };
         /** @description The bank's settled decisions on one obligation, as its own agent reads them (D-76). */
         RegisterDecision: {
-            /** @description `applies`, `not_applicable` or `under_assessment`. */
-            applicability: string;
+            /**
+             * @description `applies`, `not_applicable` or `under_assessment`.
+             * @enum {string}
+             */
+            applicability: "applies" | "not_applicable" | "under_assessment";
             /** @description Why, or null. */
             applicabilityReason: null | string;
             /** @description How the bank complies. */
@@ -9352,8 +9600,11 @@ export interface components {
         };
         /** @description The bank's decision on the obligation for one of its legal entities. */
         RegisterDecisionEntity: {
-            /** @description `applies`, `not_applicable` or `under_assessment`. */
-            applicability: string;
+            /**
+             * @description `applies`, `not_applicable` or `under_assessment`.
+             * @enum {string}
+             */
+            applicability: "applies" | "not_applicable" | "under_assessment";
             /** @description Why, or null. */
             applicabilityReason: null | string;
             /** @description How the bank complies here. */
@@ -9452,8 +9703,11 @@ export interface components {
              */
             orgUnitId: null | string;
             owner: null | components["schemas"]["NamedRef"];
-            /** @description One of `upcoming`, `in_progress`, `done`, `missed` or `not_applicable`. */
-            status: string;
+            /**
+             * @description One of `upcoming`, `in_progress`, `done`, `missed` or `not_applicable`.
+             * @enum {string}
+             */
+            status: "upcoming" | "in_progress" | "done" | "missed" | "not_applicable";
         };
         /** @description `{items, total}` with `limit` and `offset`. */
         RegisterDutyPage: {
@@ -9496,8 +9750,11 @@ export interface components {
         };
         /** @description One legal entity's row under an obligation that spans several: its own applicability and its own compliance status (REG-01, REG-02, D-42). */
         RegisterEntityStatus: {
-            /** @description One of `applies`, `not_applicable` or `under_assessment`. */
-            applicability: string;
+            /**
+             * @description One of `applies`, `not_applicable` or `under_assessment`.
+             * @enum {string}
+             */
+            applicability: "applies" | "not_applicable" | "under_assessment";
             /**
              * Format: date-time
              * @description When the answer was last set, UTC, or null.
@@ -9539,8 +9796,11 @@ export interface components {
         };
         /** @description The bank's register entry for one obligation: applicability and compliance status, kept as separate facts, and a row per legal entity where it spans several. */
         RegisterEntry: {
-            /** @description One of `applies`, `not_applicable` or `under_assessment`. */
-            applicability: string;
+            /**
+             * @description One of `applies`, `not_applicable` or `under_assessment`.
+             * @enum {string}
+             */
+            applicability: "applies" | "not_applicable" | "under_assessment";
             /**
              * Format: date-time
              * @description When the answer was last set, UTC, or null.
@@ -9590,8 +9850,11 @@ export interface components {
         };
         /** @description The bank's register entry for one obligation and what the obligation page's panels show on load, in one read. */
         RegisterEntryWithPanels: {
-            /** @description One of `applies`, `not_applicable` or `under_assessment`. */
-            applicability: string;
+            /**
+             * @description One of `applies`, `not_applicable` or `under_assessment`.
+             * @enum {string}
+             */
+            applicability: "applies" | "not_applicable" | "under_assessment";
             /**
              * Format: date-time
              * @description When the answer was last set, UTC, or null.
@@ -10027,8 +10290,11 @@ export interface components {
             createdAt: string;
             /** @description The companies found, parents first; empty until it succeeded. */
             entities: components["schemas"]["RegisterLookupEntity"][];
-            /** @description Why it failed: lookup_not_found, lookup_ambiguous or register_unavailable; null otherwise. */
-            error: null | string;
+            /**
+             * @description Why it failed: lookup_not_found, lookup_ambiguous or register_unavailable; null otherwise.
+             * @enum {null|string}
+             */
+            error: "lookup_not_found" | "lookup_ambiguous" | "register_unavailable" | null;
             /**
              * Format: uuid
              * @description The lookup's id.
@@ -10036,8 +10302,11 @@ export interface components {
             id: string;
             /** @description The number or LEI looked up. */
             query: string;
-            /** @description queued, running, succeeded or failed. */
-            status: string;
+            /**
+             * @description queued, running, succeeded or failed.
+             * @enum {string}
+             */
+            status: "queued" | "running" | "succeeded" | "failed";
         };
         /** @description The units of the legal entity the units panel opens on. */
         RegisterPanelUnits: {
@@ -10053,8 +10322,7 @@ export interface components {
         RegisterPanels: {
             /** @description The newest 20 assessments. */
             assessments: components["schemas"]["RegisterAssessmentPage"];
-            /** @description The related-changes panel; read it from `GET /obligations/{obligationId}/changes`. Null in this edition until the watch module serves it here. */
-            changes: unknown;
+            changes: null | components["schemas"]["WatchObligationChangePage"];
             comments: null | components["schemas"]["CollabCommentPage"];
             /** @description The gaps, up to 100. */
             gaps: components["schemas"]["RegisterGapPage"];
@@ -10115,8 +10383,11 @@ export interface components {
         };
         /** @description `POST /applicability/reason-draft`: what a reason is to be drafted for. The facts are read by the server, never sent. */
         RegisterReasonDraftBody: {
-            /** @description `applies`, `not_applicable` or `under_assessment`. */
-            applicability: string;
+            /**
+             * @description `applies`, `not_applicable` or `under_assessment`.
+             * @enum {string}
+             */
+            applicability: "applies" | "not_applicable" | "under_assessment";
             /** @description One regulation's stable key, at most 120 characters. */
             instrument?: null | string;
             /** @description These obligations only, at least 1, each once, at most REGISTER_DECIDE_ALL_SELECTED_MAX. */
@@ -10183,8 +10454,11 @@ export interface components {
         };
         /** @description A unit as the Statement of Applicability shows it: the unit and its decisions. */
         RegisterStatementUnit: {
-            /** @description One of `applies`, `not_applicable` or `under_assessment`. */
-            applicability: string;
+            /**
+             * @description One of `applies`, `not_applicable` or `under_assessment`.
+             * @enum {string}
+             */
+            applicability: "applies" | "not_applicable" | "under_assessment";
             /**
              * Format: date-time
              * @description When the answer was last set, UTC, or null.
@@ -10226,8 +10500,11 @@ export interface components {
         };
         /** @description A unit as listed: one clause or control of a standard a legal entity follows, in the bank's own words (REG-08). */
         RegisterUnit: {
-            /** @description One of `applies`, `not_applicable` or `under_assessment`. */
-            applicability: string;
+            /**
+             * @description One of `applies`, `not_applicable` or `under_assessment`.
+             * @enum {string}
+             */
+            applicability: "applies" | "not_applicable" | "under_assessment";
             /**
              * Format: date-time
              * @description When the answer was last set, UTC, or null.
@@ -10279,8 +10556,11 @@ export interface components {
         };
         /** @description One applicability answer a unit was given, as its audit event recorded it. */
         RegisterUnitDecision: {
-            /** @description One of `applies`, `not_applicable` or `under_assessment`. */
-            applicability: string;
+            /**
+             * @description One of `applies`, `not_applicable` or `under_assessment`.
+             * @enum {string}
+             */
+            applicability: "applies" | "not_applicable" | "under_assessment";
             /**
              * Format: date-time
              * @description When, UTC.
@@ -10330,8 +10610,11 @@ export interface components {
         };
         /** @description One pasted line: a reference, a title and optionally an answer. */
         RegisterUnitPasteLine: {
-            /** @description `applies` or `not_applicable`, or absent to leave the unit undecided. */
-            applicability?: null | string;
+            /**
+             * @description `applies` or `not_applicable`, or absent to leave the unit undecided.
+             * @enum {null|string}
+             */
+            applicability?: "applies" | "not_applicable" | null;
             /** @description Why, at most 2000 characters; sent with `applicability` and only with it. */
             reason?: null | string;
             /** @description The reference as pasted, at most 1000 characters. */
@@ -10346,10 +10629,16 @@ export interface components {
              * @description The line's position, from 1.
              */
             line: number;
-            /** @description One of `will_create`, `created` or `refused`. */
-            outcome: string;
-            /** @description Why a line is refused: `duplicate_reference`, `reference_exists`, `reference_too_long`, `title_too_long`, `empty_line` or `reason_missing`; else null. */
-            problem: null | string;
+            /**
+             * @description One of `will_create`, `created` or `refused`.
+             * @enum {string}
+             */
+            outcome: "will_create" | "created" | "refused";
+            /**
+             * @description Why a line is refused: `duplicate_reference`, `reference_exists`, `reference_too_long`, `title_too_long`, `empty_line` or `reason_missing`; else null.
+             * @enum {null|string}
+             */
+            problem: "duplicate_reference" | "reference_exists" | "reference_too_long" | "title_too_long" | "empty_line" | "reason_missing" | null;
             /** @description The reference, trimmed. */
             reference: string;
             /** @description The title, trimmed. */
@@ -10384,8 +10673,11 @@ export interface components {
         };
         /** @description `POST /research-requests`: ask one of the organisation's own agents for work (AGT-05). */
         ResearchRequestInput: {
-            /** @description `run_now`, `check_source` (needs `sourceId`), `check_url` (needs `url`) or `research_topic` (needs `topic`). */
-            kind: string;
+            /**
+             * @description `run_now`, `check_source` (needs `sourceId`), `check_url` (needs `url`) or `research_topic` (needs `topic`).
+             * @enum {string}
+             */
+            kind: "run_now" | "check_source" | "check_url" | "research_topic";
             /**
              * Format: uuid
              * @description The registered source for `check_source`.
@@ -10423,8 +10715,11 @@ export interface components {
              * @description The request's identifier.
              */
             id: string;
-            /** @description `run_now`, `check_source`, `check_url`, `research_topic`, `retag` or `scope_item`. */
-            kind: string;
+            /**
+             * @description `run_now`, `check_source`, `check_url`, `research_topic`, `retag` or `scope_item`.
+             * @enum {string}
+             */
+            kind: "run_now" | "check_source" | "check_url" | "research_topic" | "retag" | "scope_item";
             /** @description Who asked. */
             requestedBy: components["schemas"]["NamedRef"];
             /**
@@ -10432,8 +10727,11 @@ export interface components {
              * @description The source to check, or null.
              */
             sourceId: null | string;
-            /** @description `queued`, `running`, `done`, `failed`, `rejected` or `cancelled`. */
-            status: string;
+            /**
+             * @description `queued`, `running`, `done`, `failed`, `rejected` or `cancelled`.
+             * @enum {string}
+             */
+            status: "queued" | "running" | "done" | "failed" | "rejected" | "cancelled";
             /**
              * Format: uuid
              * @description The own agent asked, or null for the console's `retag`.
@@ -10461,8 +10759,11 @@ export interface components {
         };
         /** @description A check of an obligation against its source. */
         ReverificationBody: {
-            /** @description What the checker saw, kept with the check and never copied onto the record. At most LIBRARY_REPORT_TEXT_MAX_CHARS (4000) characters. */
-            note?: null | string;
+            /**
+             * @description What the checker saw, kept with the check and never copied onto the record. At most LIBRARY_REPORT_TEXT_MAX_CHARS (4000) characters.
+             * @default
+             */
+            note: string;
             /** @description What the checker found: no_change (the only outcome that moves the stamp), change_found or source_unavailable. At most 64 characters. */
             outcome: string;
         };
@@ -10525,14 +10826,20 @@ export interface components {
         };
         /** @description A regulation the library does not cover, asked into the regulatory scope. */
         ScopeItemInput: {
-            /** @description What it covers, at most SCOPE_ITEM_DESCRIPTION_MAX_CHARS characters. */
-            description?: null | string;
+            /**
+             * @description What it covers, at most SCOPE_ITEM_DESCRIPTION_MAX_CHARS characters.
+             * @default
+             */
+            description: string;
             /** @description The jurisdiction's key. */
             jurisdiction: string;
             /** @description Its name, 1 to 200 characters. */
             name: string;
-            /** @description Its official reference, at most 200 characters. */
-            officialReference?: null | string;
+            /**
+             * @description Its official reference, at most 200 characters.
+             * @default
+             */
+            officialReference: string;
             /** @description The key of a `regime` term. */
             regimeTerm: string;
             /** @description A public https page that publishes it, at most 2000 characters. */
@@ -10546,7 +10853,7 @@ export interface components {
              * Format: uuid
              * @description Its id, or null on a dry run.
              */
-            id: null | string;
+            id?: null | string;
             /** @description Its jurisdiction. */
             jurisdiction: components["schemas"]["VocabRef"];
             /** @description Its key, made from its name. */
@@ -10558,7 +10865,7 @@ export interface components {
             /** @description Its regime term. */
             regimeTerm: components["schemas"]["FootprintTermRef"];
             /** @description `waiting_for_agent` while in scope, else null. */
-            research: null | string;
+            research?: null | string;
             /** @description The public page that publishes it. */
             sourceUrl: string;
             /** @description `requested`, `in_scope`, `declined` or `removed`. */
@@ -10573,13 +10880,14 @@ export interface components {
             /**
              * @description in (the regulatory scope, the default), all (lift it) or watched (only what the watched markets add).
              * @default in
+             * @enum {string}
              */
-            footprint: string;
+            footprint: "in" | "all" | "watched";
             /** @description An instrument's stable key, or null. */
             instrument?: null | string;
-            jurisdiction?: unknown;
+            jurisdiction?: (string | string[]) | null;
             /** @description Taxonomy terms as dimension:key, at most 20; a record must carry every one. */
-            term?: null | string[];
+            term?: string[];
         };
         /** @description One record found. */
         SearchHit: {
@@ -10593,7 +10901,7 @@ export interface components {
             /** @description The instrument's short name, or null. */
             instrumentShortName?: null | string;
             /** @description keyword, concept or both: which leg found it. */
-            matchKind: string;
+            matchKind: components["schemas"]["SearchMatchKind"];
             /**
              * Format: double
              * @description The fused reciprocal-rank score, higher is better.
@@ -10604,7 +10912,7 @@ export interface components {
             /** @description The record's heading in the language searched. */
             title: string;
             /** @description obligation, provision or change. */
-            type: string;
+            type: components["schemas"]["SearchHitType"];
             urgency?: null | components["schemas"]["VocabRef"];
             /**
              * Format: date
@@ -10622,6 +10930,10 @@ export interface components {
              */
             versionNo?: null | number;
         };
+        /** @enum {string} */
+        SearchHitType: "obligation" | "provision" | "change";
+        /** @enum {string} */
+        SearchMatchKind: "keyword" | "concept" | "both";
         /** @description A search of the shared library. */
         SearchRequest: {
             /**
@@ -10641,7 +10953,7 @@ export interface components {
             /** @description What to look for, 1 to SEARCH_QUERY_MAX_CHARS (500) characters: an identifier or a phrase. */
             q: string;
             /** @description The kinds to search: obligation, provision or change; all when empty. */
-            types?: null | string[];
+            types?: components["schemas"]["SearchHitType"][];
         };
         /** @description One ranked page of hits, best first. */
         SearchResponse: {
@@ -10782,8 +11094,10 @@ export interface components {
             /** @description The text, 1 to SEARCH_SIMILAR_MAX_CHARS (8000) characters. Untrusted, never stored. */
             text: string;
             /** @description The kinds to search: obligation, provision or change; all when empty. */
-            types?: null | string[];
+            types?: components["schemas"]["SearchHitType"][];
         };
+        /** Format: binary */
+        Stream: string;
         /** @description One tag on many records of one kind. */
         TaggingBatchBody: {
             /** @description The records' ids, at least one and at most BULK_TAGGING_MAX_RECORDS. */
@@ -10860,8 +11174,11 @@ export interface components {
             };
             /** @description The key of a parent term in the same dimension, or null. */
             parent?: null | string;
-            /** @description When to use the term. */
-            usageNote?: null | string;
+            /**
+             * @description When to use the term.
+             * @default
+             */
+            usageNote: string;
         };
         /** @description Terms, whole, in dimension order. */
         TaxonomyTermPage: {
@@ -10877,7 +11194,7 @@ export interface components {
         TaxonomyTermRow: {
             /** @description False once retired. */
             active: boolean;
-            confirmedByAgent: null | components["schemas"]["AgentRef"];
+            confirmedByAgent?: null | components["schemas"]["AgentRef"];
             /** @description The dimension the term sits in. */
             dimension: components["schemas"]["VocabRef"];
             /**
@@ -10890,18 +11207,18 @@ export interface components {
             /** @description The term's stable key. */
             key: string;
             /** @description Always null: a term carries no kind. */
-            kind: null | string;
+            kind?: null | string;
             /** @description The label in the caller's language order. */
             label: string;
             /** @description Every label, by content language code. */
-            labels: {
+            labels?: {
                 [key: string]: string;
             };
             /** @description True when the dimension's terms mirror the jurisdictions and are never proposed. */
             mirrored: boolean;
             /** @description The parent term's key, or null. */
-            parentKey: null | string;
-            proposedByAgent: null | components["schemas"]["AgentRef"];
+            parentKey?: null | string;
+            proposedByAgent?: null | components["schemas"]["AgentRef"];
             /**
              * Format: int32
              * @description Its place in its dimension.
@@ -10924,8 +11241,9 @@ export interface components {
             /**
              * @description `daily`, `weekly`, `monthly` or `manual`; by default `weekly`.
              * @default weekly
+             * @enum {string}
              */
-            cadence: string;
+            cadence: "daily" | "weekly" | "monthly" | "manual";
             /**
              * Format: int32
              * @description The run hour in the organisation's time zone, 0 to 23, or null.
@@ -10936,14 +11254,18 @@ export interface components {
              * @description The run day, 1 (Monday) to 7 (Sunday), or null.
              */
             runWeekday?: null | number;
-            scope?: null | components["schemas"]["TenantAgentScope"];
+            /** @description What the agent looks at, by keys. */
+            scope?: components["schemas"]["TenantAgentScope"];
         };
         /** @description One of the organisation's own agents (AGT-04). */
         TenantAgentOut: {
             /** @description The definition's key. */
             agent: string;
-            /** @description `daily`, `weekly`, `monthly` or `manual`. */
-            cadence: string;
+            /**
+             * @description `daily`, `weekly`, `monthly` or `manual`.
+             * @enum {string}
+             */
+            cadence: "daily" | "weekly" | "monthly" | "manual";
             /** @description Whether it is switched on. */
             enabled: boolean;
             /**
@@ -10994,8 +11316,11 @@ export interface components {
         TenantAgentRow: {
             /** @description The definition's key. */
             agent: string;
-            /** @description `daily`, `weekly`, `monthly` or `manual`. */
-            cadence: string;
+            /**
+             * @description `daily`, `weekly`, `monthly` or `manual`.
+             * @enum {string}
+             */
+            cadence: "daily" | "weekly" | "monthly" | "manual";
             /** @description Whether it is switched on. */
             enabled: boolean;
             /**
@@ -11037,14 +11362,17 @@ export interface components {
         /** @description An own agent's scope: keys only. Empty lists mean the organisation's markets. */
         TenantAgentScope: {
             /** @description Jurisdiction keys, at most 100, each an active row. */
-            jurisdictions?: null | string[];
+            jurisdictions?: string[];
             /** @description Taxonomy term keys, at most 100, each an active row. */
-            terms?: null | string[];
+            terms?: string[];
         };
         /** @description `PATCH /agents/{tenantAgentId}`: change what the body sends and nothing else. */
         TenantAgentUpdate: {
-            /** @description The new cadence. */
-            cadence?: null | string;
+            /**
+             * @description The new cadence.
+             * @enum {null|string}
+             */
+            cadence?: "daily" | "weekly" | "monthly" | "manual" | null;
             /** @description Switch the agent on or off. */
             enabled?: null | boolean;
             /** @description `true` pauses the agent, `false` resumes it. */
@@ -11174,7 +11502,7 @@ export interface components {
              */
             scopeStatement: string;
             /** @description The services it covers: at most 50 keys of terms obligations are scoped with. */
-            serviceTerms?: null | string[];
+            serviceTerms?: string[];
             /**
              * Format: date
              * @description When it stops being valid; not before it was issued.
@@ -11245,7 +11573,7 @@ export interface components {
         /** @description A removal: the new owner of each kind of work the member holds. */
         TenantMemberRemoveBody: {
             /** @description At most 10, one per kind. */
-            owners?: null | components["schemas"]["TenantRemovalOwner"][];
+            owners?: components["schemas"]["TenantRemovalOwner"][];
         };
         /** @description How many of one kind of work a member holds. */
         TenantOpenWork: {
@@ -11254,8 +11582,11 @@ export interface components {
              * @description How many.
              */
             count: number;
-            /** @description register_entry, register_entity, gap, duty_occurrence, internal_item, case, action, participation or team_membership. */
-            kind: string;
+            /**
+             * @description register_entry, register_entity, gap, duty_occurrence, internal_item, case, action, participation or team_membership.
+             * @enum {string}
+             */
+            kind: "register_entry" | "register_entity" | "gap" | "duty_occurrence" | "internal_item" | "case" | "action" | "participation" | "team_membership";
         };
         /** @description A unit of the organisation: the group, a legal entity, or a business area, business unit or function. */
         TenantOrgUnit: {
@@ -11270,8 +11601,11 @@ export interface components {
              * @description The unit's id.
              */
             id: string;
-            /** @description What the unit is, fixed once it exists: group, legal_entity, business_area, business_unit or function. */
-            kind: string;
+            /**
+             * @description What the unit is, fixed once it exists: group, legal_entity, business_area, business_unit or function.
+             * @enum {string}
+             */
+            kind: "group" | "legal_entity" | "business_area" | "business_unit" | "function";
             /** @description A legal entity's legal entity identifier, else empty. */
             lei: string;
             /** @description Its name. */
@@ -11303,8 +11637,11 @@ export interface components {
              * @description The active member who heads the unit.
              */
             headUserId?: null | string;
-            /** @description What the unit is, fixed once it exists: group, legal_entity, business_area, business_unit or function. */
-            kind: string;
+            /**
+             * @description What the unit is, fixed once it exists: group, legal_entity, business_area, business_unit or function.
+             * @enum {string}
+             */
+            kind: "group" | "legal_entity" | "business_area" | "business_unit" | "function";
             /**
              * @description A legal entity's LEI: 20 letters and digits ending in two digits.
              * @default
@@ -11371,8 +11708,11 @@ export interface components {
              * @description The unit's id.
              */
             id: string;
-            /** @description What the unit is: group, legal_entity, business_area, business_unit or function. */
-            kind: string;
+            /**
+             * @description What the unit is: group, legal_entity, business_area, business_unit or function.
+             * @enum {string}
+             */
+            kind: "group" | "legal_entity" | "business_area" | "business_unit" | "function";
             /** @description A legal entity's legal entity identifier, else empty. */
             lei: string;
             /** @description A legal entity's licences and certificates, withdrawn ones included, by grant date; empty for other units. */
@@ -11388,7 +11728,7 @@ export interface components {
             parentId: null | string;
             registerEntry: null | components["schemas"]["TenantRegisterEntry"];
             /** @description The scope terms an approved request took out of this legal entity's own scope. */
-            scopeExclusions: components["schemas"]["VocabRef"][];
+            scopeExclusions?: components["schemas"]["VocabRef"][];
             /**
              * Format: int32
              * @description The version; send it in If-Match to change the unit.
@@ -11460,10 +11800,11 @@ export interface components {
             /**
              * @description planned, live or retired; live by default.
              * @default live
+             * @enum {string}
              */
-            status: string;
+            status: "planned" | "live" | "retired";
             /** @description Its scope: at most 50 keys of terms obligations are scoped with. */
-            terms?: null | string[];
+            terms?: string[];
         };
         /** @description A product the organisation offers, with its scope. */
         TenantProductOut: {
@@ -11487,8 +11828,11 @@ export interface components {
              */
             orgUnitId: null | string;
             owner: null | components["schemas"]["NamedRef"];
-            /** @description planned, live or retired; a retired product scopes nothing. */
-            status: string;
+            /**
+             * @description planned, live or retired; a retired product scopes nothing.
+             * @enum {string}
+             */
+            status: "planned" | "live" | "retired";
             /** @description Its scope, terms obligations are scoped with. */
             terms: components["schemas"]["VocabRef"][];
             /**
@@ -11528,8 +11872,11 @@ export interface components {
              * @description A new owner, an active member.
              */
             ownerUserId?: null | string;
-            /** @description planned, live or retired. */
-            status?: null | string;
+            /**
+             * @description planned, live or retired.
+             * @enum {null|string}
+             */
+            status?: "planned" | "live" | "retired" | null;
             /** @description The whole scope, at most 50 term keys. */
             terms?: null | string[];
         };
@@ -11568,8 +11915,8 @@ export interface components {
              * Format: date-time
              * @description When, or null while pending.
              */
-            decidedAt: null | string;
-            decidedBy: null | components["schemas"]["NamedRef"];
+            decidedAt?: null | string;
+            decidedBy?: null | components["schemas"]["NamedRef"];
             /**
              * Format: uuid
              * @description The request's id.
@@ -11582,8 +11929,11 @@ export interface components {
             requestedAt: string;
             /** @description Who asked. */
             requestedBy: components["schemas"]["NamedRef"];
-            /** @description pending, approved or rejected. */
-            status: string;
+            /**
+             * @description pending, approved or rejected.
+             * @enum {string}
+             */
+            status: "pending" | "approved" | "rejected";
             /**
              * Format: int32
              * @description The version; send it in If-Match to approve or reject.
@@ -11641,8 +11991,11 @@ export interface components {
         };
         /** @description The new owner of one kind of work: a person or a team. */
         TenantRemovalOwner: {
-            /** @description register_entry, register_entity, gap, duty_occurrence, internal_item, case or action. */
-            kind: string;
+            /**
+             * @description register_entry, register_entity, gap, duty_occurrence, internal_item, case or action.
+             * @enum {string}
+             */
+            kind: "register_entry" | "register_entity" | "gap" | "duty_occurrence" | "internal_item" | "case" | "action";
             /** @description A team's key, at most 80 characters; never for a case or an action. */
             teamKey?: null | string;
             /**
@@ -11787,9 +12140,14 @@ export interface components {
         /** @description A new value for a list. */
         VocabularyCreateBody: {
             /** @description The list's own columns, by name or camelCase; others are ignored. */
-            extra?: null | Record<string, never>;
-            /** @description True to add the value although a near match exists. Defaults to false. */
-            force?: null | boolean;
+            extra?: {
+                [key: string]: unknown;
+            };
+            /**
+             * @description True to add the value although a near match exists. Defaults to false.
+             * @default false
+             */
+            force: boolean;
             /** @description The stable key, at most 80 characters; made from the English label when left out. */
             key?: null | string;
             /** @description The fixed kind, one of the list's `kinds`; required on lists whose values sit inside categories. */
@@ -11803,8 +12161,11 @@ export interface components {
              * @description Its place in pickers; after the last value when left out.
              */
             sortOrder?: null | number;
-            /** @description When to use the value. */
-            usageNote?: null | string;
+            /**
+             * @description When to use the value.
+             * @default
+             */
+            usageNote: string;
         };
         /** @description One vocabulary list: its name, its tier (2 the shared library, 3 the organisation's own), its fixed kinds and how many values it holds. */
         VocabularyListEntry: {
@@ -11814,9 +12175,9 @@ export interface components {
              */
             count: number;
             /** @description The name of the fixed kind the list's values carry, or null when they carry none. */
-            kind: null | string;
+            kind?: null | string;
             /** @description The values that kind may take; empty when the list has none. */
-            kinds: string[];
+            kinds?: string[];
             /** @description The list's name, as `/vocab/{list}` takes it. */
             list: string;
             /** @description Whether a library list takes proposals; always true for the lists served here. */
@@ -11869,7 +12230,9 @@ export interface components {
         /** @description A change to a value: only the fields sent change; the key never does. */
         VocabularyPatchBody: {
             /** @description The list's own columns to change. */
-            extra?: null | Record<string, never>;
+            extra?: null | {
+                [key: string]: unknown;
+            };
             /** @description Labels to write, by content language code. */
             labels?: null | {
                 [key: string]: string;
@@ -11901,8 +12264,11 @@ export interface components {
         };
         /** @description Retire a value. */
         VocabularyRetireBody: {
-            /** @description True to retire a value records still carry. Defaults to false. */
-            confirm?: null | boolean;
+            /**
+             * @description True to retire a value records still carry. Defaults to false.
+             * @default false
+             */
+            confirm: boolean;
         };
         /** @description A value retired. */
         VocabularyRetired: {
@@ -11920,9 +12286,11 @@ export interface components {
         VocabularyRow: {
             /** @description False once retired: records keep it, pickers stop offering it. */
             active: boolean;
-            confirmedByAgent: null | components["schemas"]["AgentRef"];
+            confirmedByAgent?: null | components["schemas"]["AgentRef"];
             /** @description The list's own columns, camelCased, such as `slaDays` or `restrictsFootprint`; a reference is the referenced row's key. */
-            extra: Record<string, never>;
+            extra?: {
+                [key: string]: unknown;
+            };
             /** @description Whether a new record takes this value by default. */
             isDefault: boolean;
             /** @description A system value can be relabelled but never retired or merged away. */
@@ -11930,14 +12298,14 @@ export interface components {
             /** @description The stable key, which never changes. */
             key: string;
             /** @description The fixed kind, or null when the list has none. */
-            kind: null | string;
+            kind?: null | string;
             /** @description The label in the caller's language order. */
             label: string;
             /** @description Every label, keyed by content language code such as `en` or `sv`. */
-            labels: {
+            labels?: {
                 [key: string]: string;
             };
-            proposedByAgent: null | components["schemas"]["AgentRef"];
+            proposedByAgent?: null | components["schemas"]["AgentRef"];
             /**
              * Format: int32
              * @description Its place in pickers, lowest first.
@@ -11962,9 +12330,11 @@ export interface components {
         VocabularyRowDetail: {
             /** @description False once retired: records keep it, pickers stop offering it. */
             active: boolean;
-            confirmedByAgent: null | components["schemas"]["AgentRef"];
+            confirmedByAgent?: null | components["schemas"]["AgentRef"];
             /** @description The list's own columns, camelCased, such as `slaDays` or `restrictsFootprint`; a reference is the referenced row's key. */
-            extra: Record<string, never>;
+            extra?: {
+                [key: string]: unknown;
+            };
             /** @description Whether a new record takes this value by default. */
             isDefault: boolean;
             /** @description A system value can be relabelled but never retired or merged away. */
@@ -11972,18 +12342,18 @@ export interface components {
             /** @description The stable key, which never changes. */
             key: string;
             /** @description The fixed kind, or null when the list has none. */
-            kind: null | string;
+            kind?: null | string;
             /** @description The label in the caller's language order. */
             label: string;
             /** @description Every label, keyed by content language code such as `en` or `sv`. */
-            labels: {
+            labels?: {
                 [key: string]: string;
             };
             /** @description The languages whose label a machine translated and no person has confirmed. */
-            machineLanguages: string[];
+            machineLanguages?: string[];
             /** @description The language the value was first written in, or null. */
-            originalLanguage: null | string;
-            proposedByAgent: null | components["schemas"]["AgentRef"];
+            originalLanguage?: null | string;
+            proposedByAgent?: null | components["schemas"]["AgentRef"];
             /**
              * Format: int32
              * @description Its place in pickers, lowest first.
@@ -12022,8 +12392,21 @@ export interface components {
             labels: {
                 [key: string]: string;
             };
-            /** @description When to use the value. */
-            usageNote?: null | string;
+            /**
+             * @description When to use the value.
+             * @default
+             */
+            usageNote: string;
+        };
+        /** @description One page of waiting suggestions, oldest first. */
+        VocabularySuggestionPage: {
+            /** @description The suggestions. */
+            items: components["schemas"]["VocabularySuggestionRow"][];
+            /**
+             * Format: int32
+             * @description How many are waiting.
+             */
+            total: number;
         };
         /** @description A suggestion waiting for an admin, or answered. */
         VocabularySuggestionRow: {
@@ -12039,13 +12422,14 @@ export interface components {
             id: string;
             /** @description The key asked for. */
             key: string;
-            /** @description The labels asked for, by content language code. */
-            labels: components["schemas"]["JsonElement"];
+            labels?: {
+                [key: string]: string;
+            };
             /** @description The list it is for. */
             list: string;
             /** @description `pending`, `accepted` once the value was created, or `declined`. */
             status: string;
-            suggestedBy: null | components["schemas"]["NamedRef"];
+            suggestedBy?: null | components["schemas"]["NamedRef"];
             /** @description The usage note asked for. */
             usageNote: string;
         };
@@ -12058,8 +12442,11 @@ export interface components {
             decidedAt: string;
             /** @description Who decided, or null. */
             decidedByName: null | string;
-            /** @description accepted or removed. */
-            decision: string;
+            /**
+             * @description accepted or removed.
+             * @enum {string}
+             */
+            decision: "accepted" | "removed";
             /**
              * Format: uuid
              * @description The obligation.
@@ -12069,12 +12456,15 @@ export interface components {
         /** @description The case on a change page with its workflow: the people, reasons, assessment and the moves the state machine allows the reader. */
         WatchCaseWorkflow: {
             /** @description The categories the reader may move the case to now. */
-            allowedTransitions: string[];
+            allowedTransitions: ("new" | "assigned" | "assessing" | "implementing" | "signoff" | "closed" | "dismissed")[];
             assessment: null | components["schemas"]["CasesAssessment"];
             /** @description True when the state machine allows the move to signoff now. */
             canRequestSignoff: boolean;
-            /** @description new, assigned, assessing, implementing, signoff, closed or dismissed. */
-            category: string;
+            /**
+             * @description new, assigned, assessing, implementing, signoff, closed or dismissed.
+             * @enum {string}
+             */
+            category: "new" | "assigned" | "assessing" | "implementing" | "signoff" | "closed" | "dismissed";
             closeReason: null | components["schemas"]["VocabRef"];
             /**
              * Format: date-time
@@ -12189,21 +12579,30 @@ export interface components {
             keyDate: null | string;
             /** @description What the key date is, or null. */
             keyDateLabel: null | string;
-            /** @description day, month, quarter or year. */
-            keyDatePrecision: null | string;
+            /**
+             * @description day, month, quarter or year.
+             * @enum {null|string}
+             */
+            keyDatePrecision: "day" | "month" | "quarter" | "year" | null;
             /** @description The model the run classified with, or null. */
             model: null | string;
             /** @description The obligations it affects. */
             obligations: components["schemas"]["WatchObligationLink"][];
-            /** @description agent or user. */
-            origin: string;
+            /**
+             * @description agent or user.
+             * @enum {string}
+             */
+            origin: "agent" | "user";
             /**
              * Format: date
              * @description When it was published, or null.
              */
             publishedOn: null | string;
-            /** @description day, month, quarter or year. */
-            publishedPrecision: null | string;
+            /**
+             * @description day, month, quarter or year.
+             * @enum {null|string}
+             */
+            publishedPrecision: "day" | "month" | "quarter" | "year" | null;
             /** @description A recurrence rule, or null. */
             recurrenceRule: null | string;
             /** @description The AI-drafted "So what?", labelled as AI output until a person confirms it on a case, or null. */
@@ -12214,8 +12613,11 @@ export interface components {
             sourceUrl: string;
             /** @description Its permanent name. */
             stableKey: string;
-            /** @description active, superseded or withdrawn. */
-            status: string;
+            /**
+             * @description active, superseded or withdrawn.
+             * @enum {string}
+             */
+            status: "active" | "superseded" | "withdrawn";
             suggestedUrgency: null | components["schemas"]["VocabRef"];
             /** @description What it is about. */
             summary: string;
@@ -12226,8 +12628,11 @@ export interface components {
         };
         /** @description The organisation's own case beside a change. */
         WatchChangeCase: {
-            /** @description new, assigned, assessing, implementing, signoff, closed or dismissed. */
-            category: string;
+            /**
+             * @description new, assigned, assessing, implementing, signoff, closed or dismissed.
+             * @enum {string}
+             */
+            category: "new" | "assigned" | "assessing" | "implementing" | "signoff" | "closed" | "dismissed";
             /** @description True when the change matched the footprint when the case opened. */
             footprintMatch: boolean;
             /**
@@ -12275,7 +12680,7 @@ export interface components {
             case: null | components["schemas"]["WatchCaseWorkflow"];
             /** @description Its type. */
             changeType: components["schemas"]["VocabRef"];
-            changeTypeFact: null | components["schemas"]["WatchFact"];
+            changeTypeFact?: null | components["schemas"]["WatchFact"];
             /** @description Its pages. */
             documents: components["schemas"]["WatchChangeDocument"][];
             /**
@@ -12306,21 +12711,30 @@ export interface components {
             keyDate: null | string;
             /** @description What the key date is, or null. */
             keyDateLabel: null | string;
-            /** @description day, month, quarter or year. */
-            keyDatePrecision: null | string;
+            /**
+             * @description day, month, quarter or year.
+             * @enum {null|string}
+             */
+            keyDatePrecision: "day" | "month" | "quarter" | "year" | null;
             /** @description The model, or null. */
             model: null | string;
             /** @description The obligations it affects. */
             obligations: components["schemas"]["WatchObligationLink"][];
-            /** @description agent or user. */
-            origin: string;
+            /**
+             * @description agent or user.
+             * @enum {string}
+             */
+            origin: "agent" | "user";
             /**
              * Format: date
              * @description When it was published, or null.
              */
             publishedOn: null | string;
-            /** @description day, month, quarter or year. */
-            publishedPrecision: null | string;
+            /**
+             * @description day, month, quarter or year.
+             * @enum {null|string}
+             */
+            publishedPrecision: "day" | "month" | "quarter" | "year" | null;
             /** @description A recurrence rule, or null. */
             recurrenceRule: null | string;
             /** @description The AI-drafted "So what?", or null. */
@@ -12331,8 +12745,11 @@ export interface components {
             sourceUrl: string;
             /** @description Its permanent name. */
             stableKey: string;
-            /** @description active, superseded or withdrawn. */
-            status: string;
+            /**
+             * @description active, superseded or withdrawn.
+             * @enum {string}
+             */
+            status: "active" | "superseded" | "withdrawn";
             suggestedUrgency: null | components["schemas"]["VocabRef"];
             /** @description What it is about. */
             summary: string;
@@ -12388,7 +12805,7 @@ export interface components {
             /** @description Who published it, at most 200 characters. */
             publisher?: null | string;
             /** @description Risk flags the run's own screen found in the body, at most 50 keys of 40 characters. */
-            riskFlags?: null | string[];
+            riskFlags?: string[];
             /** @description The page's headline, at most 500 characters. */
             title?: null | string;
             /** @description The page's address, http or https, 1 to 2000 characters. Unique on its change. */
@@ -12396,8 +12813,11 @@ export interface components {
         };
         /** @description One milestone of a change's timeline. */
         WatchChangeEvent: {
-            /** @description day, month, quarter or year. */
-            datePrecision: null | string;
+            /**
+             * @description day, month, quarter or year.
+             * @enum {null|string}
+             */
+            datePrecision: "day" | "month" | "quarter" | "year" | null;
             /**
              * Format: date
              * @description The date, or null.
@@ -12422,8 +12842,11 @@ export interface components {
         };
         /** @description One milestone of a change's path. The date is a plain date with its precision. */
         WatchChangeEventInput: {
-            /** @description day (the default), month, quarter or year. */
-            datePrecision?: null | string;
+            /**
+             * @description day (the default), month, quarter or year.
+             * @enum {null|string}
+             */
+            datePrecision?: "day" | "month" | "quarter" | "year" | null;
             /**
              * Format: date
              * @description The date, or null when the source states none.
@@ -12464,11 +12887,11 @@ export interface components {
              */
             changeTypeConfidence?: null | number;
             /** @description The pages it was found on, at most 50, at most one primary. */
-            documents?: null | components["schemas"]["WatchChangeDocumentInput"][];
+            documents?: components["schemas"]["WatchChangeDocumentInput"][];
             /** @description The timeline, at most 50 entries. */
-            events?: null | components["schemas"]["WatchChangeEventInput"][];
+            events?: components["schemas"]["WatchChangeEventInput"][];
             /** @description flag keys, at most 50. */
-            flags?: null | string[];
+            flags?: string[];
             /**
              * Format: date
              * @description The key date, or null.
@@ -12476,19 +12899,25 @@ export interface components {
             keyDate?: null | string;
             /** @description What the key date is, at most 200 characters. */
             keyDateLabel?: null | string;
-            /** @description day (the default), month, quarter or year. */
-            keyDatePrecision?: null | string;
+            /**
+             * @description day (the default), month, quarter or year.
+             * @enum {null|string}
+             */
+            keyDatePrecision?: "day" | "month" | "quarter" | "year" | null;
             /** @description The model the run classified with, at most 200 characters. */
             model?: null | string;
             /** @description The obligations it affects, at most 200. */
-            obligationLinks?: null | components["schemas"]["WatchObligationLinkInput"][];
+            obligationLinks?: components["schemas"]["WatchObligationLinkInput"][];
             /**
              * Format: date
              * @description When it was published, or null.
              */
             publishedOn?: null | string;
-            /** @description day (the default), month, quarter or year. */
-            publishedPrecision?: null | string;
+            /**
+             * @description day (the default), month, quarter or year.
+             * @enum {null|string}
+             */
+            publishedPrecision?: "day" | "month" | "quarter" | "year" | null;
             /** @description An RFC 5545 recurrence rule for a recurring duty, at most 500 characters. */
             recurrenceRule?: null | string;
             soWhat?: null | components["schemas"]["WatchSoWhatInput"];
@@ -12503,7 +12932,7 @@ export interface components {
             /** @description What it is about, 1 to 4000 characters. */
             summary: string;
             /** @description Taxonomy term ids, at most 100. A new change carries at least one regime term. */
-            termIds?: null | string[];
+            termIds?: string[];
             /** @description The title, 1 to 300 characters. */
             title: string;
         };
@@ -12530,11 +12959,17 @@ export interface components {
             keyDate?: null | string;
             /** @description What the key date is, at most 200 characters. */
             keyDateLabel?: null | string;
-            /** @description day, month, quarter or year. */
-            keyDatePrecision?: null | string;
+            /**
+             * @description day, month, quarter or year.
+             * @enum {null|string}
+             */
+            keyDatePrecision?: "day" | "month" | "quarter" | "year" | null;
             soWhat?: null | components["schemas"]["WatchSoWhatInput"];
-            /** @description active, superseded or withdrawn. A library editor's only. */
-            status?: null | string;
+            /**
+             * @description active, superseded or withdrawn. A library editor's only.
+             * @enum {null|string}
+             */
+            status?: "active" | "superseded" | "withdrawn" | null;
             /** @description A new summary, 1 to 4000 characters. */
             summary?: null | string;
             /**
@@ -12580,20 +13015,29 @@ export interface components {
             keyDate: null | string;
             /** @description What the key date is, or null. */
             keyDateLabel: null | string;
-            /** @description day, month, quarter or year. */
-            keyDatePrecision: null | string;
+            /**
+             * @description day, month, quarter or year.
+             * @enum {null|string}
+             */
+            keyDatePrecision: "day" | "month" | "quarter" | "year" | null;
             market: null | components["schemas"]["VocabRef"];
             /**
              * Format: date
              * @description When it was published, or null.
              */
             publishedOn: null | string;
-            /** @description day, month, quarter or year. */
-            publishedPrecision: null | string;
+            /**
+             * @description day, month, quarter or year.
+             * @enum {null|string}
+             */
+            publishedPrecision: "day" | "month" | "quarter" | "year" | null;
             /** @description Its permanent name. */
             stableKey: string;
-            /** @description active, superseded or withdrawn. */
-            status: string;
+            /**
+             * @description active, superseded or withdrawn.
+             * @enum {string}
+             */
+            status: "active" | "superseded" | "withdrawn";
             suggestedUrgency: null | components["schemas"]["VocabRef"];
             /** @description Its scope terms with provenance. */
             terms: components["schemas"]["WatchFact"][];
@@ -12640,14 +13084,20 @@ export interface components {
              * @description When it was published, or null.
              */
             publishedOn: null | string;
-            /** @description day, month, quarter or year. */
-            publishedPrecision: null | string;
+            /**
+             * @description day, month, quarter or year.
+             * @enum {null|string}
+             */
+            publishedPrecision: "day" | "month" | "quarter" | "year" | null;
             /** @description True when a page carries a content screen flag, so no agent may confirm it. */
             riskFlagged: boolean;
             /** @description Its permanent name. */
             stableKey: string;
-            /** @description active, superseded or withdrawn. */
-            status: string;
+            /**
+             * @description active, superseded or withdrawn.
+             * @enum {string}
+             */
+            status: "active" | "superseded" | "withdrawn";
             /** @description Its scope terms with provenance. */
             terms: components["schemas"]["WatchFact"][];
             /** @description Its title. */
@@ -12669,11 +13119,11 @@ export interface components {
             changeType?: null | string;
             decision?: null | components["schemas"]["AgentDecision"];
             /** @description Flag keys the change carries, at most 50. */
-            flags?: null | string[];
+            flags?: string[];
             /** @description Obligation ids the change is linked to, at most 200. */
-            obligationIds?: null | string[];
+            obligationIds?: string[];
             /** @description Term ids the change carries, at most 100. */
-            termIds?: null | string[];
+            termIds?: string[];
         };
         /** @description One curated fact of a change (its type, a flag or a scope term) with who suggested and who confirmed it. */
         WatchFact: {
@@ -12682,14 +13132,17 @@ export interface components {
              * @description The suggester's confidence from 0 to 1, or null.
              */
             confidence: null | number;
-            confirmedByAgent: null | components["schemas"]["AgentRef"];
-            /** @description Who confirmed it: agent (machine-confirmed, never read as a person's) or user; null while unconfirmed. */
-            confirmedOrigin: null | string;
+            confirmedByAgent?: null | components["schemas"]["AgentRef"];
+            /**
+             * @description Who confirmed it: agent (machine-confirmed, never read as a person's) or user; null while unconfirmed.
+             * @enum {null|string}
+             */
+            confirmedOrigin?: "agent" | "user" | null;
             /** @description The fact itself. */
             ref: components["schemas"]["VocabRef"];
             /** @description True while nobody has confirmed it; a suggestion is never a settled fact. */
             suggested: boolean;
-            suggestedByAgent: null | components["schemas"]["AgentRef"];
+            suggestedByAgent?: null | components["schemas"]["AgentRef"];
         };
         /** @description The changes linked to one obligation and how many still have open work. */
         WatchObligationChangePage: {
@@ -12715,9 +13168,12 @@ export interface components {
             confidence: null | number;
             /** @description True once an independent agent or a person confirmed the link for the library. */
             confirmed: boolean;
-            confirmedByAgent: null | components["schemas"]["AgentRef"];
-            /** @description agent or user once confirmed, else null. */
-            confirmedOrigin: null | string;
+            confirmedByAgent?: null | components["schemas"]["AgentRef"];
+            /**
+             * @description agent or user once confirmed, else null.
+             * @enum {null|string}
+             */
+            confirmedOrigin?: "agent" | "user" | null;
             /** @description The instrument's short name, one to three words. */
             instrumentShortName: string;
             /**
@@ -12725,11 +13181,14 @@ export interface components {
              * @description The obligation's id.
              */
             obligationId: string;
-            /** @description Who filed the link: agent or user. */
-            origin: string;
+            /**
+             * @description Who filed the link: agent or user.
+             * @enum {string}
+             */
+            origin: "agent" | "user";
             /** @description The obligation's reference inside its instrument. */
             refLabel: string;
-            suggestedByAgent: null | components["schemas"]["AgentRef"];
+            suggestedByAgent?: null | components["schemas"]["AgentRef"];
             /** @description The obligation's title in the reader's language, or its stable key. */
             title: string;
         };
@@ -12778,19 +13237,26 @@ export interface components {
             /**
              * @description sweep (the default) or recheck.
              * @default sweep
+             * @enum {string}
              */
-            kind: string;
+            kind: "sweep" | "recheck";
             /** @description The registered source's name, 1 to 300 characters, as GET /sources gives it. */
             sourceName: string;
-            /** @description ok or failed. */
-            status: string;
+            /**
+             * @description ok or failed.
+             * @enum {string}
+             */
+            status: "ok" | "failed";
             /**
              * Format: uuid
              * @description For a recheck: the record's id. A sweep sends none.
              */
             subjectId?: null | string;
-            /** @description For a recheck: instrument, provision or obligation. A sweep sends none. */
-            subjectType?: null | string;
+            /**
+             * @description For a recheck: instrument, provision or obligation. A sweep sends none.
+             * @enum {null|string}
+             */
+            subjectType?: "instrument" | "provision" | "obligation" | null;
         };
         /** @description A source with the last line of its coverage log and whether it has gone stale. */
         WatchSourceCoverage: {
@@ -12801,8 +13267,11 @@ export interface components {
             lastCheckedAt: null | string;
             /** @description What the latest sweep's failure said, or null. */
             lastError: null | string;
-            /** @description ok, failed, or never when no sweep has run. */
-            lastStatus: string;
+            /**
+             * @description ok, failed, or never when no sweep has run.
+             * @enum {string}
+             */
+            lastStatus: "ok" | "failed" | "never";
             /** @description True when the latest SOURCE_STALE_AFTER_CHECKS sweeps failed, or the last good one is older than the cadence plus SOURCE_STALE_GRACE_HOURS. */
             overdue: boolean;
             /** @description The source. */
@@ -12818,8 +13287,9 @@ export interface components {
             /**
              * @description daily (the default), weekly or monthly.
              * @default daily
+             * @enum {string}
              */
-            checkFrequency: string;
+            checkFrequency: "daily" | "weekly" | "monthly";
             /** @description A source_kind key, at most 80 characters. */
             kind: string;
             /** @description A unique name, 1 to 200 characters. */
@@ -12836,8 +13306,11 @@ export interface components {
              * @description The authority it belongs to, or null.
              */
             authorityId: null | string;
-            /** @description How often a sweep reads it: daily, weekly or monthly. */
-            checkFrequency: string;
+            /**
+             * @description How often a sweep reads it: daily, weekly or monthly.
+             * @enum {string}
+             */
+            checkFrequency: "daily" | "weekly" | "monthly";
             /**
              * Format: uuid
              * @description The source's id.
@@ -12854,8 +13327,11 @@ export interface components {
         WatchSourcePatch: {
             /** @description Switch automated checks on or off. */
             active?: null | boolean;
-            /** @description daily, weekly or monthly. */
-            checkFrequency?: null | string;
+            /**
+             * @description daily, weekly or monthly.
+             * @enum {null|string}
+             */
+            checkFrequency?: "daily" | "weekly" | "monthly" | null;
             /** @description A new address, http or https, at most 2000 characters. */
             url?: null | string;
         };
@@ -12870,8 +13346,11 @@ export interface components {
              * @description How many of the organisation's private obligations are left out.
              */
             ownRecordsLeftOut: number;
-            /** @description Whether the register could be read: `not_granted` (the principal holds no `tenant:read`), `tenant_reach_off` (tenant reach is off for the organisation or the entry) or `not_included` (it may read the register, which this answer does not carry: read the decisions from the register itself). */
-            registerRead: string;
+            /**
+             * @description Whether the register could be read: `not_granted` (the principal holds no `tenant:read`), `tenant_reach_off` (tenant reach is off for the organisation or the entry) or `not_included` (it may read the register, which this answer does not carry: read the decisions from the register itself).
+             * @enum {string}
+             */
+            registerRead: "not_included" | "tenant_reach_off" | "not_granted";
             /** @description The scope it was answered in. */
             scope: components["schemas"]["AgentAccessScopeStatement"];
             /** @description The summary slot. */
@@ -12905,8 +13384,11 @@ export interface components {
         };
         /** @description What the description touches outside the entry's scope (ACC-07). */
         WhatAppliesOutsideScope: {
-            /** @description `ask_compliance` whenever `terms` is not empty, else null. */
-            advice: null | string;
+            /**
+             * @description `ask_compliance` whenever `terms` is not empty, else null.
+             * @enum {null|string}
+             */
+            advice: "ask_compliance" | null;
             /** @description The terms, in the footprint's order. */
             terms: components["schemas"]["WhatAppliesOutsideTerm"][];
         };
@@ -12925,10 +13407,16 @@ export interface components {
             citations: string[];
             /** @description A fixed sentence to show with any summary. */
             notice: string;
-            /** @description Why there is none: `model_failed`, `timeout`, `ai_off`, `budget_cap`, `nothing_to_summarise` or `later_page`; null when drafted. */
-            reason: null | string;
-            /** @description `drafted` or `not_drafted`. */
-            status: string;
+            /**
+             * @description Why there is none: `model_failed`, `timeout`, `ai_off`, `budget_cap`, `nothing_to_summarise` or `later_page`; null when drafted.
+             * @enum {null|string}
+             */
+            reason: "model_failed" | "timeout" | "ai_off" | "budget_cap" | "nothing_to_summarise" | "later_page" | null;
+            /**
+             * @description `drafted` or `not_drafted`.
+             * @enum {string}
+             */
+            status: "drafted" | "not_drafted";
             /** @description The drafted summary, or null. */
             text: null | string;
         };
@@ -13249,7 +13737,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PageOfAgentDefinitionOut"];
+                    "application/json": components["schemas"]["AgentDefinitionPage"];
                 };
             };
         };
@@ -13445,7 +13933,7 @@ export interface operations {
     listAgentRuns: {
         parameters: {
             query?: {
-                tenantAgentId?: string;
+                tenantAgentId?: null | string;
                 mine?: boolean;
                 limit?: number;
                 offset?: number;
@@ -13712,9 +14200,9 @@ export interface operations {
     listAiGenerations: {
         parameters: {
             query?: {
-                purpose?: string;
-                status?: string;
-                subjectId?: string;
+                purpose?: null | string;
+                status?: null | string;
+                subjectId?: null | string;
                 limit?: number;
                 offset?: number;
             };
@@ -13875,8 +14363,8 @@ export interface operations {
         parameters: {
             query: {
                 orgUnitId: string;
-                state?: string;
-                q?: string;
+                state?: "to_decide" | "decided" | null;
+                q?: null | string;
                 limit?: number;
                 offset?: number;
             };
@@ -13902,7 +14390,7 @@ export interface operations {
             query: {
                 orgUnitId: string;
                 instrument: string;
-                state?: string;
+                state?: "to_decide" | "decided" | null;
                 limit?: number;
                 offset?: number;
             };
@@ -13950,11 +14438,11 @@ export interface operations {
     listAuditEvents: {
         parameters: {
             query?: {
-                subjectType?: string;
-                subjectId?: string;
-                actorId?: string;
-                from?: string;
-                to?: string;
+                subjectType?: null | string;
+                subjectId?: null | string;
+                actorId?: null | string;
+                from?: null | string;
+                to?: null | string;
                 limit?: number;
                 offset?: number;
             };
@@ -14064,9 +14552,9 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": null | components["schemas"]["HomeCalendarFeedInput"];
+                "application/json": components["schemas"]["HomeCalendarFeedInput"];
             };
         };
         responses: {
@@ -14128,17 +14616,17 @@ export interface operations {
             query?: {
                 limit?: number;
                 offset?: number;
-                tab?: string;
-                status?: string;
-                urgency?: string;
+                tab?: "all" | "new" | "assigned" | "assessing" | "implementing" | "signoff" | "closed" | "dismissed";
+                status?: "active" | "superseded" | "withdrawn" | null;
+                urgency?: null | string;
                 termId?: string[];
-                changeType?: string;
-                ownerId?: string;
-                inFootprint?: string;
-                footprint?: string;
-                week?: string;
-                unconfirmedSoWhat?: boolean;
-                q?: string;
+                changeType?: null | string;
+                ownerId?: null | string;
+                inFootprint?: null | string;
+                footprint?: "in" | "all" | "watched";
+                week?: null | string;
+                unconfirmedSoWhat?: null | boolean;
+                q?: null | string;
             };
             header?: never;
             path?: never;
@@ -14628,9 +15116,10 @@ export interface operations {
         requestBody: {
             content: {
                 "multipart/form-data": {
-                    kind?: string;
+                    /** @enum {string} */
+                    kind: "file" | "link" | "reference";
                 } & {
-                    name?: string;
+                    name: string;
                 } & {
                     url?: string;
                 } & {
@@ -14943,9 +15432,9 @@ export interface operations {
             query?: {
                 limit?: number;
                 offset?: number;
-                confirmed?: string;
-                authorityId?: string;
-                q?: string;
+                confirmed?: "false" | "all";
+                authorityId?: null | string;
+                q?: null | string;
             };
             header?: never;
             path?: never;
@@ -15273,16 +15762,18 @@ export interface operations {
                 headers: {
                     [name: string]: unknown;
                 };
-                content?: never;
+                content: {
+                    "application/octet-stream": components["schemas"]["Stream"];
+                };
             };
         };
     };
     listFeedback: {
         parameters: {
             query?: {
-                status?: string;
-                category?: string;
-                statusKind?: string;
+                status?: null | string;
+                category?: null | string;
+                statusKind?: null | string;
                 limit?: number;
                 offset?: number;
             };
@@ -15401,12 +15892,12 @@ export interface operations {
     listRegisterGaps: {
         parameters: {
             query?: {
-                status?: string;
-                severity?: string;
-                owner?: string;
-                entity?: string;
-                targetFrom?: string;
-                targetTo?: string;
+                status?: null | string;
+                severity?: null | string;
+                owner?: null | string;
+                entity?: null | string;
+                targetFrom?: null | string;
+                targetTo?: null | string;
                 limit?: number;
                 offset?: number;
             };
@@ -15546,10 +16037,10 @@ export interface operations {
     listInstruments: {
         parameters: {
             query?: {
-                regime?: string;
-                q?: string;
-                footprint?: string;
-                outsideFootprint?: string;
+                regime?: null | string;
+                q?: null | string;
+                footprint?: "in" | "all" | "watched";
+                outsideFootprint?: null | string;
                 limit?: number;
                 offset?: number;
             };
@@ -15617,7 +16108,7 @@ export interface operations {
     listInstrumentProvisions: {
         parameters: {
             query?: {
-                asOf?: string;
+                asOf?: null | string;
             };
             header?: never;
             path: {
@@ -15685,7 +16176,7 @@ export interface operations {
     listLibraryUpdates: {
         parameters: {
             query?: {
-                kind?: string;
+                kind?: null | string;
                 outsideFootprint?: boolean;
                 limit?: number;
                 offset?: number;
@@ -15803,7 +16294,7 @@ export interface operations {
     listMyComments: {
         parameters: {
             query: {
-                about: string;
+                about: "written" | "mentioned";
                 limit?: number;
                 offset?: number;
             };
@@ -15929,9 +16420,9 @@ export interface operations {
     getMyWork: {
         parameters: {
             query?: {
-                scope?: string;
-                unit?: string;
-                bucket?: string;
+                scope?: "mine" | "unit";
+                unit?: null | string;
+                bucket?: "overdue" | "due_soon" | "aware" | "open" | null;
                 limit?: number;
                 offset?: number;
             };
@@ -16017,20 +16508,20 @@ export interface operations {
     listObligations: {
         parameters: {
             query?: {
-                instrument?: string;
-                dutyType?: string;
+                instrument?: null | string;
+                dutyType?: null | string;
                 term?: string[];
                 tag?: string[];
                 tenantTag?: string[];
                 jurisdiction?: string[];
-                q?: string;
-                asOf?: string;
-                footprint?: string;
-                applicability?: string;
-                complianceStatus?: string;
-                owner?: string;
-                ownerTeam?: string;
-                outsideFootprint?: string;
+                q?: null | string;
+                asOf?: null | string;
+                footprint?: "in" | "all" | "watched";
+                applicability?: "applies" | "not_applicable" | "under_assessment" | null;
+                complianceStatus?: null | string;
+                owner?: null | string;
+                ownerTeam?: null | string;
+                outsideFootprint?: null | string;
                 limit?: number;
                 offset?: number;
             };
@@ -16406,7 +16897,7 @@ export interface operations {
     listUnits: {
         parameters: {
             query?: {
-                entity?: string;
+                entity?: null | string;
                 limit?: number;
                 offset?: number;
             };
@@ -16484,7 +16975,7 @@ export interface operations {
     getObligation: {
         parameters: {
             query?: {
-                asOf?: string;
+                asOf?: null | string;
             };
             header?: never;
             path: {
@@ -16508,9 +16999,9 @@ export interface operations {
     getObligationDiff: {
         parameters: {
             query?: {
-                from?: number;
-                to?: number;
-                lang?: string;
+                from?: null | number;
+                to?: null | number;
+                lang?: null | string;
             };
             header?: never;
             path: {
@@ -16582,7 +17073,7 @@ export interface operations {
     listParticipants: {
         parameters: {
             query: {
-                subjectType: string;
+                subjectType: "obligation" | "change";
                 subjectId: string;
                 limit?: number;
                 offset?: number;
@@ -16631,7 +17122,7 @@ export interface operations {
     removeParticipant: {
         parameters: {
             query: {
-                subjectType: string;
+                subjectType: "obligation" | "change";
                 subjectId: string;
             };
             header?: never;
@@ -16729,9 +17220,9 @@ export interface operations {
     listProblemReports: {
         parameters: {
             query?: {
-                status?: string;
-                subjectType?: string;
-                subjectId?: string;
+                status?: null | string;
+                subjectType?: null | string;
+                subjectId?: null | string;
                 limit?: number;
                 offset?: number;
             };
@@ -16886,12 +17377,12 @@ export interface operations {
     listProposals: {
         parameters: {
             query?: {
-                status?: string;
-                kind?: string;
-                targetList?: string;
-                origin?: string;
+                status?: null | string;
+                kind?: null | string;
+                targetList?: null | string;
+                origin?: null | string;
                 notMine?: boolean;
-                order?: string;
+                order?: null | string;
                 limit?: number;
                 offset?: number;
             };
@@ -17066,9 +17557,9 @@ export interface operations {
     getProvisionDiff: {
         parameters: {
             query?: {
-                from?: number;
-                to?: number;
-                lang?: string;
+                from?: null | number;
+                to?: null | number;
+                lang?: null | string;
             };
             header?: never;
             path: {
@@ -17132,7 +17623,7 @@ export interface operations {
     listPeople: {
         parameters: {
             query?: {
-                permission?: string;
+                permission?: null | string;
             };
             header?: never;
             path?: never;
@@ -17266,9 +17757,9 @@ export interface operations {
     getRoadmap: {
         parameters: {
             query?: {
-                kind?: string;
-                from?: string;
-                to?: string;
+                kind?: "all" | "regulatory" | "internal";
+                from?: null | string;
+                to?: null | string;
             };
             header?: never;
             path?: never;
@@ -17502,7 +17993,7 @@ export interface operations {
     listTerms: {
         parameters: {
             query?: {
-                dimension?: string;
+                dimension?: null | string;
                 includeRetired?: boolean;
             };
             header?: never;
@@ -17771,9 +18262,9 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": null | components["schemas"]["FootprintDecisionBody"];
+                "application/json": components["schemas"]["FootprintDecisionBody"];
             };
         };
         responses: {
@@ -17797,9 +18288,9 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": null | components["schemas"]["FootprintDecisionBody"];
+                "application/json": components["schemas"]["FootprintDecisionBody"];
             };
         };
         responses: {
@@ -18268,9 +18759,9 @@ export interface operations {
     listTenantProposals: {
         parameters: {
             query?: {
-                status?: string;
-                kind?: string;
-                targetList?: string;
+                status?: null | string;
+                kind?: null | string;
+                targetList?: null | string;
                 limit?: number;
                 offset?: number;
             };
@@ -18902,7 +19393,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PageOfVocabularySuggestionRow"];
+                    "application/json": components["schemas"]["VocabularySuggestionPage"];
                 };
             };
         };
@@ -19069,9 +19560,9 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": null | components["schemas"]["VocabularyRetireBody"];
+                "application/json": components["schemas"]["VocabularyRetireBody"];
             };
         };
         responses: {

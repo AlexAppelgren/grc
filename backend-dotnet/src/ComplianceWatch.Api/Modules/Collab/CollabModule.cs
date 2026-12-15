@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using ComplianceWatch.Data;
 using ComplianceWatch.Modules.Me;
 using ComplianceWatch.Platform;
@@ -98,14 +99,14 @@ public sealed class CollabModule : IModule
             .WithSummary("Delete your comment")
             .WithDescription("Marks the author's own comment deleted; it keeps its place without its text. A second delete changes nothing. Errors: `not_found` (404), `not_author` (403).");
 
-        api.MapGet("/me/comments", (string about, int? limit, int? offset, CommentsLogic logic, Settings settings, CancellationToken ct) =>
+        api.MapGet("/me/comments", ([AllowedValues("written", "mentioned")] string about, int? limit, int? offset, CommentsLogic logic, Settings settings, CancellationToken ct) =>
                 logic.Mine(about, Paging.Validate(settings, limit, offset), ct))
             .RequirePerson().WithTags("Collab")
             .WithName("listMyComments")
             .WithSummary("List your comments or your mentions")
             .WithDescription("`about=written` lists the caller's comments, `about=mentioned` others' comments that name the caller, newest first, on kinds the caller can read; the other kinds are named in `permissionLimitedKinds`. Errors: `validation_error` (422) for another `about`.");
 
-        api.MapGet("/participants", (string subjectType, Guid subjectId, int? limit, int? offset, ParticipantsLogic logic, Settings settings, CancellationToken ct) =>
+        api.MapGet("/participants", ([AllowedValues("obligation", "change")] string subjectType, Guid subjectId, int? limit, int? offset, ParticipantsLogic logic, Settings settings, CancellationToken ct) =>
                 logic.List(subjectType, subjectId, Paging.Validate(settings, limit, offset), ct))
             .RequirePerson().WithTags("Collab")
             .WithName("listParticipants")
@@ -119,7 +120,7 @@ public sealed class CollabModule : IModule
             .WithSummary("Add a person or a team to an obligation or a case")
             .WithDescription("Names a person or a team on the register entry (created on the first add) or the case; it grants nothing. The gate is in the logic: register.edit for an obligation, cases.contribute for a change. Errors: `permission_denied` (403), `not_found` (404), `invalid_transition` (409) for a closed or dismissed case, `already_participant` (409), `validation_error` (422) for both or neither of userId and teamKey, `unknown_member`, `unknown_key`, `participant_cannot_read` and `too_many_participants` (422).");
 
-        api.MapDelete("/participants/{participant_id:guid}", async ([FromRoute(Name = "participant_id")] Guid participantId, string subjectType, Guid subjectId,
+        api.MapDelete("/participants/{participant_id:guid}", async ([FromRoute(Name = "participant_id")] Guid participantId, [AllowedValues("obligation", "change")] string subjectType, Guid subjectId,
                 ParticipantsLogic logic, CancellationToken ct) =>
             {
                 await logic.Remove(subjectType, subjectId, participantId, ct);

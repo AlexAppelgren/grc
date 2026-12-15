@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+using ComplianceWatch.Platform.Http;
 using System.ComponentModel;
 
 using ComplianceWatch.Modules.Register;
@@ -9,7 +11,7 @@ public sealed record CollabCommentInput(
     [property: Description("The kind of record: obligation, change_case, action, tenant_obligation or tenant_agent; at most 64 characters.")] string SubjectType,
     [property: Description("The record's id.")] Guid SubjectId,
     [property: Description("What you want to say, 1 character to COMMENT_MAX_CHARS (4000 by default).")] string Body,
-    [property: Description("The members to mention, each told once if they can read the record; at most the members of the organisation.")] IReadOnlyList<Guid>? MentionUserIds = null);
+    [property: Description("The members to mention, each told once if they can read the record; at most the members of the organisation.")] IReadOnlyList<Guid> MentionUserIds = null!);
 
 [Description("The comment as written, with the mentioned people the notice did not reach.")]
 public sealed record CollabCommentCreated(
@@ -55,7 +57,7 @@ public sealed record CollabMyCommentPage(
 [Description("One thing a person was told about.")]
 public sealed record CollabNotification(
     [property: Description("The notification's id.")] Guid Id,
-    [property: Description("What happened: assigned, mention, signoff_requested, approval_requested, due_soon, overdue, escalation, proposal_waiting, saved_search_hit, participant_added, involved_item_changed, review_due or feedback_triaged.")] string Kind,
+    [property: Description("What happened: assigned, mention, signoff_requested, approval_requested, due_soon, overdue, escalation, proposal_waiting, saved_search_hit, participant_added, involved_item_changed, review_due or feedback_triaged."), AllowedValues("assigned", "mention", "signoff_requested", "approval_requested", "due_soon", "overdue", "escalation", "proposal_waiting", "saved_search_hit", "participant_added", "involved_item_changed", "review_due")] string Kind,
     [property: Description("The kind of record, at most 64 characters.")] string SubjectType,
     [property: Description("The record's id.")] Guid SubjectId,
     [property: Description("The record's own title in the person's language when they were told.")] string Title,
@@ -69,7 +71,7 @@ public sealed record CollabNotificationPage(
 
 [Description("A person or a team to name on a register entry or a case: exactly one of userId and teamKey.")]
 public sealed record CollabParticipantInput(
-    [property: Description("What they take part in: obligation (the register entry) or change (its case).")] string SubjectType,
+    [property: Description("What they take part in: obligation (the register entry) or change (its case)."), AllowedValues("obligation", "change")] string SubjectType,
     [property: Description("The obligation's or the change's id.")] Guid SubjectId,
     [property: Description("The member to add, or null when a team is added.")] Guid? UserId = null,
     [property: Description("The key of the team to add, or null when a person is added.")] string? TeamKey = null);

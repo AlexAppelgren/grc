@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel;
 using System.Globalization;
 using System.Text;
@@ -18,7 +19,7 @@ namespace ComplianceWatch.Modules.Organisation;
 [Description("A unit of the organisation: the group, a legal entity, or a business area, business unit or function.")]
 public sealed record TenantOrgUnit(
     [property: Description("The unit's id.")] Guid Id,
-    [property: Description("What the unit is, fixed once it exists: group, legal_entity, business_area, business_unit or function.")] string Kind,
+    [property: Description("What the unit is, fixed once it exists: group, legal_entity, business_area, business_unit or function."), AllowedValues("group", "legal_entity", "business_area", "business_unit", "function")] string Kind,
     [property: Description("Its name.")] string Name,
     [property: Description("The unit it sits under, or null at the top of the tree.")] Guid? ParentId,
     [property: Description("A legal entity's registration number, else empty.")] string OrgNumber,
@@ -32,7 +33,7 @@ public sealed record TenantOrgUnit(
 [Description("A unit of the organisation with a legal entity's licences, register facts and scope exclusions.")]
 public sealed record TenantOrgUnitRow(
     [property: Description("The unit's id.")] Guid Id,
-    [property: Description("What the unit is: group, legal_entity, business_area, business_unit or function.")] string Kind,
+    [property: Description("What the unit is: group, legal_entity, business_area, business_unit or function."), AllowedValues("group", "legal_entity", "business_area", "business_unit", "function")] string Kind,
     [property: Description("Its name.")] string Name,
     [property: Description("The unit it sits under, or null at the top of the tree.")] Guid? ParentId,
     [property: Description("A legal entity's registration number, else empty.")] string OrgNumber,
@@ -44,7 +45,7 @@ public sealed record TenantOrgUnitRow(
     [property: Description("The version; send it in If-Match to change the unit.")] int Version,
     [property: Description("A legal entity's licences and certificates, withdrawn ones included, by grant date; empty for other units.")] IReadOnlyList<TenantLicence> Licences,
     [property: Description("A legal entity's facts from a public register with what each line brings into scope, or null.")] TenantRegisterEntry? RegisterEntry,
-    [property: Description("The scope terms an approved request took out of this legal entity's own scope.")] IReadOnlyList<VocabRef> ScopeExclusions);
+    [property: Description("The scope terms an approved request took out of this legal entity's own scope."), Optional] IReadOnlyList<VocabRef> ScopeExclusions);
 
 [Description("One page of the organisation's units, by name.")]
 public sealed record TenantOrgUnitPage(
@@ -53,7 +54,7 @@ public sealed record TenantOrgUnitPage(
 
 [Description("A new unit of the organisation.")]
 public sealed record TenantOrgUnitBody(
-    [property: Description("What the unit is, fixed once it exists: group, legal_entity, business_area, business_unit or function.")] string Kind,
+    [property: Description("What the unit is, fixed once it exists: group, legal_entity, business_area, business_unit or function."), AllowedValues("group", "legal_entity", "business_area", "business_unit", "function")] string Kind,
     [property: Description("Its name, one line of at most 200 visible characters.")] string Name,
     [property: Description("The unit it sits under; null puts it at the top of the tree.")] Guid? ParentId = null,
     [property: Description("A legal entity's registration number, at most 40 characters.")] string OrgNumber = "",
@@ -106,7 +107,7 @@ public sealed record TenantLicenceBody(
     [property: Description("When it stops being valid; not before it was issued.")] DateOnly? ValidUntil = null,
     [property: Description("The next audit.")] DateOnly? NextAuditOn = null,
     [property: Description("The owner, an active member.")] Guid? OwnerUserId = null,
-    [property: Description("The services it covers: at most 50 keys of terms obligations are scoped with.")] IReadOnlyList<string>? ServiceTerms = null);
+    [property: Description("The services it covers: at most 50 keys of terms obligations are scoped with.")] IReadOnlyList<string> ServiceTerms = null!);
 
 [Description("A change to a licence or certificate. A field left out or null keeps its value; withdrawnOn withdraws it.")]
 public sealed record TenantLicencePatch(
@@ -129,7 +130,7 @@ public sealed record TenantProductOut(
     [property: Description("The product's id.")] Guid Id,
     [property: Description("Its name, unique in the organisation.")] string Name,
     [property: Description("What it is.")] string Description,
-    [property: Description("planned, live or retired; a retired product scopes nothing.")] string Status,
+    [property: Description("planned, live or retired; a retired product scopes nothing."), AllowedValues("planned", "live", "retired")] string Status,
     [property: Description("When it launched or will, or null.")] DateOnly? LaunchDate,
     [property: Description("The unit that offers it, or null.")] Guid? OrgUnitId,
     [property: Description("Who owns it, or null.")] NamedRef? Owner,
@@ -145,17 +146,17 @@ public sealed record TenantProductPage(
 public sealed record TenantProductBody(
     [property: Description("Its name, one line of at most 200 visible characters, unique in the organisation.")] string Name,
     [property: Description("What it is, at most 4000 characters; named in the audit row, never copied.")] string Description = "",
-    [property: Description("planned, live or retired; live by default.")] string Status = "live",
+    [property: Description("planned, live or retired; live by default."), AllowedValues("planned", "live", "retired")] string Status = "live",
     [property: Description("When it launched or will.")] DateOnly? LaunchDate = null,
     [property: Description("The unit that offers it.")] Guid? OrgUnitId = null,
     [property: Description("The owner, an active member.")] Guid? OwnerUserId = null,
-    [property: Description("Its scope: at most 50 keys of terms obligations are scoped with.")] IReadOnlyList<string>? Terms = null);
+    [property: Description("Its scope: at most 50 keys of terms obligations are scoped with.")] IReadOnlyList<string> Terms = null!);
 
 [Description("A change to a product. A field left out or null keeps its value; status retired retires it.")]
 public sealed record TenantProductPatch(
     [property: Description("A new name, unique in the organisation.")] string? Name = null,
     [property: Description("A new description, at most 4000 characters.")] string? Description = null,
-    [property: Description("planned, live or retired.")] string? Status = null,
+    [property: Description("planned, live or retired."), AllowedValues("planned", "live", "retired")] string? Status = null,
     [property: Description("A new launch date.")] DateOnly? LaunchDate = null,
     [property: Description("A new unit.")] Guid? OrgUnitId = null,
     [property: Description("A new owner, an active member.")] Guid? OwnerUserId = null,

@@ -1,0 +1,98 @@
+# Differences from Django's contract (/openapi.json) that the SEB edition makes on purpose.
+# ContractParityTests fails on any other difference, and on a line here that matches none.
+# One difference per line (a * matches any text), then " # " and why it is on purpose.
+# What changed and why: docs/seb/SPEC.md sections 4 to 7 and backend-dotnet/PORTING.md section 1.
+
+# Operations Django has and the SEB edition dropped (SPEC 7: Entra ID replaces passkeys, codes,
+# invitations, device links, refresh and the context switch; machine principals replace API keys,
+# agent keys, agent access keys and personal tokens; one organisation has no tenant console,
+# support access or invitations).
+operation passkey*: only in Django # no passkeys: Entra ID is the only way in (SPEC 4.1, ID-02)
+operation listMyPasskeys: only in Django # no passkeys (SPEC 4.1, ID-02)
+operation removeMyPasskey: only in Django # no passkeys (SPEC 4.1, ID-02)
+operation renameMyPasskey: only in Django # no passkeys (SPEC 4.1, ID-02)
+operation stepUpOptions: only in Django # step-up is a fresh Entra ID sign-in at GET /auth/step-up (SPEC 4.1, ID-06)
+operation stepUpVerify: only in Django # step-up is a fresh Entra ID sign-in at GET /auth/step-up (SPEC 4.1, ID-06)
+operation requestCode: only in Django # no emailed codes (SPEC 4.1, ID-03)
+operation verifyCode: only in Django # no emailed codes (SPEC 4.1, ID-03)
+operation refreshSession: only in Django # the session lives in user_session with idle and absolute limits, no refresh (SPEC 4.1)
+operation signOut: only in Django # POST /auth/sign-out is an Entra ID route of the platform, without an operation id
+operation switchContext: only in Django # one organisation: no context to switch (SPEC 7)
+operation startDeviceLink: only in Django # no device links (SPEC 7)
+operation claimDeviceLink: only in Django # no device links (SPEC 7)
+operation approveDeviceLink: only in Django # no device links (SPEC 7)
+operation deviceLinkStatus: only in Django # no device links (SPEC 7)
+operation openInvitation: only in Django # no invitations: people join by their first Entra ID sign-in (SPEC 4.3, ID-01)
+operation verifyInvitationCode: only in Django # no invitations (SPEC 4.3, ID-01)
+operation acceptInvitation: only in Django # no invitations (SPEC 4.3, ID-01)
+operation inviteMember: only in Django # POST /tenant/members is gone: people come from Entra ID (SPEC 7)
+operation listInvitations: only in Django # no invitations (SPEC 7)
+operation resendInvitation: only in Django # no invitations (SPEC 7)
+operation revokeInvitation: only in Django # no invitations (SPEC 7)
+operation reissueEnrolment: only in Django # no enrolment: Entra ID holds the credentials (SPEC 7)
+operation listApiKeys: only in Django # no API keys: machines call with workload tokens (SPEC 4.2, ID-10)
+operation createApiKey: only in Django # no API keys (SPEC 4.2, ID-10)
+operation revokeApiKey: only in Django # no API keys (SPEC 4.2, ID-10)
+operation listAgentKeys: only in Django # no agent keys: agents are machine principals (SPEC 4.2)
+operation createAgentKey: only in Django # no agent keys (SPEC 4.2)
+operation revokeAgentKey: only in Django # no agent keys (SPEC 4.2)
+operation createAgentAccessKey: only in Django # agent access entries hold machine principals, not keys (SPEC 4.2)
+operation revokeAgentAccessKey: only in Django # agent access entries hold machine principals, not keys (SPEC 4.2)
+operation listMyTokens: only in Django # no personal tokens: a person's own Entra ID delegated token replaces them (SPEC 4.2, ACC-03)
+operation createMyToken: only in Django # no personal tokens (SPEC 4.2, ACC-03)
+operation revokeMyToken: only in Django # no personal tokens (SPEC 4.2, ACC-03)
+operation listTenantSupportAccess: only in Django # no support access (SPEC 5, SPEC 7)
+operation approveSupportAccess: only in Django # no support access (SPEC 7)
+operation declineSupportAccess: only in Django # no support access (SPEC 7)
+operation revokeSupportAccess: only in Django # no support access (SPEC 7)
+operation listConsoleSupportAccess: only in Django # no support access (SPEC 7)
+operation requestConsoleSupportAccess: only in Django # no support access (SPEC 7)
+operation enterConsoleSupportAccess: only in Django # no support access (SPEC 7)
+operation listConsoleTenants: only in Django # one organisation: no tenant console (SPEC 7)
+operation createConsoleTenant: only in Django # one organisation: no tenant console (SPEC 7)
+operation resendConsoleFirstAdministrator: only in Django # one organisation: no tenant console (SPEC 7)
+operation consoleReissueEnrolment: only in Django # one organisation: no tenant console, no enrolment (SPEC 7)
+
+# Parameters.
+operation * parameter header idempotencykey: only in Django # the watch and agent-run writes are idempotent by their data (stable key, document address, event label); the header is accepted and not read
+operation startAgentRun parameter header idempotencykey: nullable: Django yes, .NET no # a header carries no null: an absent header is the only "no value"
+
+# /me: one organisation, roles from Entra ID (SPEC 4.1, SPEC 7).
+schema Me.tenant: only in Django # /me returns organisation where it returned the tenant (SPEC 7)
+schema Me.organisation: only in .NET # /me returns organisation (id, name, timezone) where it returned the tenant (SPEC 7)
+schema Me.contexts: only in Django # one organisation: no list of tenants and no context switch (SPEC 7)
+schema Me.enrolmentPending: only in Django # no enrolment session: Entra ID holds the credentials (SPEC 4.1)
+schema Me.passkeyCount: only in Django # no passkeys (SPEC 4.1)
+schema Me.counts: nullable: Django yes, .NET no # counts were null for an enrolment or a platform session; the SEB edition has one kind of session and always counts
+schema Me.roles[]: type: * # roles are keys: system roles come from Entra ID app roles and screens decide from permissions, never a role's label (SPEC 4.1, D-154)
+schema Me.platformRoles[]: type: * # library team roles are keys, from Entra ID app roles (SPEC 5, D-154)
+
+# Machine principals replace keys (SPEC 4.2, ID-10).
+schema AgentAccessOut.keys: only in Django # an agent access entry holds machine principals, not keys (SPEC 4.2)
+schema AgentAccessOut.principals: only in .NET # the machine principals registered for the entry, which replace its keys (SPEC 4.2)
+
+# Agents run on Gemini models (SPEC 8, D-153).
+schema PlatformAgentSettings.model: enum: * # the models are the Gemini models AGENT_MODELS names, a setting, so the contract does not fix them
+schema PlatformAgentSettings.models[]: enum: * # the models are the Gemini models AGENT_MODELS names, a setting
+schema PlatformAgentSettingsInput.model: enum: * # the models are the Gemini models AGENT_MODELS names, a setting
+
+# What applies for an agent access entry (ACC-06): the answer does not carry the register's decisions.
+schema WhatAppliesItem.decision: only in Django # the answer leaves out the organisation's register decisions; an agent with tenant:read reads them from the register itself
+schema WhatAppliesAnswer.registerRead: enum: * # `not_included` replaces `included`, since the answer never carries the decisions (see WhatAppliesItem.decision)
+
+# The Ask stream (SRC-06).
+operation ask response 200 text/event-stream: type: * # the stream names its four event kinds as a union of their components; Django published a bare object and the same four components
+
+# Retired filters: Django declared them as type null so that any value is refused; the routes
+# read them as strings and refuse any value with 422 `retired` the same way.
+operation listChanges parameter query inFootprint: type: Django null, .NET string # read as a string only to refuse any value with 422, as Django did
+operation listInstruments parameter query outsideFootprint: type: Django null, .NET string # read as a string only to refuse any value with 422 `retired`, as Django did
+operation listObligations parameter query outsideFootprint: type: Django null, .NET string # read as a string only to refuse any value with 422 `retired`, as Django did
+
+# The evidence form: every field is read optional so the rules answer 422 `validation_error` for
+# a missing kind or name, as Django did; a multipart part is present or absent, never null.
+operation addEvidence request body multipart/form-data.file: nullable: Django yes, .NET no # a multipart part is present or absent; it carries no null
+operation addEvidence request body multipart/form-data.url: required: Django yes, .NET no # read optional; an absent url reads as empty, as Django's default did
+operation listChanges parameter query inFootprint: nullable: Django no, .NET yes # see the type line above: read only to refuse any value
+operation listInstruments parameter query outsideFootprint: nullable: Django no, .NET yes # see the type line above: read only to refuse any value
+operation listObligations parameter query outsideFootprint: nullable: Django no, .NET yes # see the type line above: read only to refuse any value

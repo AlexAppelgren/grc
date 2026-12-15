@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel;
 using System.Text.Json;
 using ComplianceWatch.Data;
@@ -21,7 +22,7 @@ public sealed record GovernanceSettings(int ProblemReportsPerUserPerHour, int Ag
 
 [Description("Who did it: a person, an agent or the system.")]
 public sealed record AuditActorRef(
-    [property: Description("user, agent or system.")] string Type,
+    [property: Description("user, agent or system."), AllowedValues("user", "agent", "system")] string Type,
     [property: Description("The person's or the agent's id, or null for the system.")] Guid? Id,
     [property: Description("Their name at the time, at most 200 characters.")] string Label);
 
@@ -35,8 +36,8 @@ public sealed record AuditEventRow(
     [property: Description("The record's id, or null.")] Guid? SubjectId,
     [property: Description("The record's name at the time, at most 500 characters.")] string SubjectTitle,
     [property: Description("One sentence on what happened, at most 1000 characters.")] string Summary,
-    [property: Description("The values before, as an object.")] JsonElement Before,
-    [property: Description("The values after, as an object.")] JsonElement After,
+    [property: Description("The values before, as an object."), PublishedAs(typeof(IReadOnlyDictionary<string, JsonElement>)), Component("AuditSnapshot")] JsonElement Before,
+    [property: Description("The values after, as an object."), PublishedAs(typeof(IReadOnlyDictionary<string, JsonElement>)), Component("AuditSnapshot")] JsonElement After,
     [property: Description("Whether a fresh step-up confirmed it.")] bool SteppedUp);
 
 [Description("One model call as the AI log keeps it: what for, which model, the output and its review.")]
@@ -65,7 +66,7 @@ public sealed record AiGenerationRow(
 
 [Description("A new problem report on a library record.")]
 public sealed record ProblemReportBody(
-    [property: Description("obligation or instrument.")] string SubjectType,
+    [property: Description("obligation or instrument."), AllowedValues("obligation", "instrument")] string SubjectType,
     [property: Description("The record's id.")] Guid SubjectId,
     [property: Description("What looks wrong, 1 to 4000 characters. It stays inside the organisation and reaches no audit row or log.")] string Description,
     [property: Description("The version the reader had on screen, 1 or more, or null.")] int? VersionNumber = null,
@@ -79,13 +80,13 @@ public sealed record ProblemReportCreated(
 
 [Description("A close of a problem report.")]
 public sealed record ProblemReportClose(
-    [property: Description("answered, fixed or rejected.")] string Status,
+    [property: Description("answered, fixed or rejected."), AllowedValues("answered", "fixed", "rejected")] string Status,
     [property: Description("Why, for the reporter, 1 to 4000 characters.")] string ResolutionNote);
 
 [Description("A problem report with its record named.")]
 public sealed record ProblemReportRow(
     [property: Description("The report's id.")] Guid Id,
-    [property: Description("instrument, provision or obligation.")] string SubjectType,
+    [property: Description("instrument, provision or obligation."), AllowedValues("instrument", "provision", "obligation")] string SubjectType,
     [property: Description("The record's id.")] Guid SubjectId,
     [property: Description("The record's title in the reader's language, or empty.")] string SubjectTitle,
     [property: Description("The record's reference, or empty.")] string SubjectReference,
@@ -93,7 +94,7 @@ public sealed record ProblemReportRow(
     [property: Description("The version the reporter had on screen, or null.")] int? VersionNumber,
     [property: Description("The language the reporter read it in, or null.")] string? Language,
     [property: Description("Who filed it.")] NamedRef Reporter,
-    [property: Description("open, answered, fixed or rejected.")] string Status,
+    [property: Description("open, answered, fixed or rejected."), AllowedValues("open", "answered", "fixed", "rejected")] string Status,
     [property: Description("When it was filed.")] DateTime CreatedAt,
     [property: Description("Who closed it, or null while open.")] NamedRef? ClosedBy,
     [property: Description("When, or null while open.")] DateTime? ClosedAt,

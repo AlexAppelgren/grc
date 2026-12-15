@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel;
 using ComplianceWatch.Data;
 using ComplianceWatch.Data.Entities;
@@ -17,16 +18,16 @@ public sealed record TenantMemberOpenWork(
 
 [Description("How many of one kind of work a member holds.")]
 public sealed record TenantOpenWork(
-    [property: Description("register_entry, register_entity, gap, duty_occurrence, internal_item, case, action, participation or team_membership.")] string Kind,
+    [property: Description("register_entry, register_entity, gap, duty_occurrence, internal_item, case, action, participation or team_membership."), AllowedValues("register_entry", "register_entity", "gap", "duty_occurrence", "internal_item", "case", "action", "participation", "team_membership")] string Kind,
     [property: Description("How many.")] int Count);
 
 [Description("A removal: the new owner of each kind of work the member holds.")]
 public sealed record TenantMemberRemoveBody(
-    [property: Description("At most 10, one per kind.")] IReadOnlyList<TenantRemovalOwner>? Owners = null);
+    [property: Description("At most 10, one per kind.")] IReadOnlyList<TenantRemovalOwner> Owners = null!);
 
 [Description("The new owner of one kind of work: a person or a team.")]
 public sealed record TenantRemovalOwner(
-    [property: Description("register_entry, register_entity, gap, duty_occurrence, internal_item, case or action.")] string Kind,
+    [property: Description("register_entry, register_entity, gap, duty_occurrence, internal_item, case or action."), AllowedValues("register_entry", "register_entity", "gap", "duty_occurrence", "internal_item", "case", "action")] string Kind,
     [property: Description("The new owner, another active member; a case's must work cases.")] Guid? UserId = null,
     [property: Description("A team's key, at most 80 characters; never for a case or an action.")] string? TeamKey = null);
 

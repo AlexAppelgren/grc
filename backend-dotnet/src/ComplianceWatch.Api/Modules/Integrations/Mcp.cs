@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.ComponentModel;
 using System.Text;
 using System.Text.Json;
@@ -16,8 +17,8 @@ namespace ComplianceWatch.Modules.Integrations;
 
 [Description("A JSON-RPC 2.0 message from the MCP server: a result or an error.")]
 public sealed record McpMessage(
-    [property: Description("Always 2.0.")] string Jsonrpc,
-    [property: Description("The request's id, a string or an integer; absent on an error about a message with no usable id.")] JsonNode? Id = null,
+    [property: Description("Always 2.0."), AllowedValues("2.0")] string Jsonrpc,
+    [property: Description("The request's id, a string or an integer; absent on an error about a message with no usable id."), PublishedAs(typeof(long), typeof(string))] JsonNode? Id = null,
     [property: Description("The answer, on success.")] McpResult? Result = null,
     [property: Description("Why the message was refused.")] McpError? Error = null);
 
@@ -46,20 +47,20 @@ public sealed record McpResultMeta(
     [property: JsonPropertyName("io.modelcontextprotocol/serverInfo"), Description("The server.")] McpImplementation ServerInfo);
 
 [Description("One text block of a tool's answer.")]
-public sealed record McpTextContent([property: Description("Always text.")] string Type, [property: Description("The JSON the tool answered.")] string Text);
+public sealed record McpTextContent([property: Description("Always text."), AllowedValues("text")] string Type, [property: Description("The JSON the tool answered.")] string Text);
 
 [Description("One argument a tool takes.")]
 public sealed record McpToolProperty(
-    [property: Description("string or integer.")] string Type,
+    [property: Description("string or integer."), AllowedValues("string", "integer")] string Type,
     [property: Description("What it is.")] string Description,
-    [property: Description("date for a date, or absent.")] string? Format = null,
+    [property: Description("date for a date, or absent."), AllowedValues("date")] string? Format = null,
     [property: Description("The smallest value, or absent.")] int? Minimum = null,
     [property: Description("The largest value, or absent.")] int? Maximum = null,
     [property: Description("The value when not given, or absent.")] int? Default = null);
 
 [Description("The JSON Schema of a tool's arguments.")]
 public sealed record McpToolInputSchema(
-    [property: Description("Always object.")] string Type,
+    [property: Description("Always object."), AllowedValues("object")] string Type,
     [property: Description("The arguments by name.")] IReadOnlyDictionary<string, McpToolProperty> Properties,
     [property: Description("The arguments that must be given.")] IReadOnlyList<string> Required,
     [property: Description("Always false: an undeclared argument is refused.")] bool AdditionalProperties);
@@ -77,7 +78,7 @@ public sealed record McpTool(
 
 [Description("A JSON-RPC result; which fields are present depends on the method.")]
 public sealed record McpResult(
-    [property: Description("complete, in revision 2026-07-28.")] string? ResultType = null,
+    [property: Description("complete, in revision 2026-07-28."), AllowedValues("complete")] string? ResultType = null,
     [property: Description("The revision agreed by initialize.")] string? ProtocolVersion = null,
     [property: Description("The revisions this server speaks, from server/discover.")] IReadOnlyList<string>? SupportedVersions = null,
     [property: Description("What the server offers.")] McpServerCapabilities? Capabilities = null,
@@ -85,10 +86,10 @@ public sealed record McpResult(
     [property: Description("How to use the server.")] string? Instructions = null,
     [property: Description("The tools, from tools/list.")] IReadOnlyList<McpTool>? Tools = null,
     [property: Description("A tool's answer as one text block.")] IReadOnlyList<McpTextContent>? Content = null,
-    [property: Description("A tool's answer: the body its REST route answered.")] JsonNode? StructuredContent = null,
+    [property: Description("A tool's answer: the body its REST route answered."), Component("JsonValue")] JsonNode? StructuredContent = null,
     [property: Description("Whether the tool's route refused the call.")] bool? IsError = null,
     [property: Description("Always 0: do not cache.")] int? TtlMs = null,
-    [property: Description("Always private.")] string? CacheScope = null,
+    [property: Description("Always private."), AllowedValues("private")] string? CacheScope = null,
     [property: JsonPropertyName("_meta"), Description("The server, in revision 2026-07-28.")] McpResultMeta? Meta = null);
 
 /// <summary>
