@@ -9,17 +9,18 @@ wrong. Problem reports (AUD-03) are about a library record, not about the app.
 
 ## Decision
 
-1. A feedback button in the shell of every signed-in screen opens a dialog: category, title,
-   description. The app adds the path (no query or fragment), the app version and the
+1. "Send feedback" in the account menu of every signed-in screen opens a dialog: category,
+   title, description. The app adds the path (no query or fragment), the app version and the
    browser. No screenshots, because a screenshot can carry any record on screen.
 2. Feedback is a table of its own with a running number. Category and status are
    vocabularies (`feedback_category`, `feedback_status`), so an admin extends them.
-3. `feedback.create` is in every system role; `feedback.manage` is in admin. The sender
+3. `feedback.create` is in every system role and in both library team roles;
+   `feedback.manage` is in admin. The sender
    reads their own; a manager reads all, sets the status and answers. A closed status needs
    an answer; `If-Match` refuses a stale change. The sender is notified through the outbox
    topic `feedback.triaged`.
 4. Feedback text is SEB's content: never in a log, analytics or a model. The audit row names
-   the feedback and its category only. `FEEDBACK_PER_HOUR` limits sending.
+   the feedback, its category and its status, never what the person wrote. `FEEDBACK_PER_HOUR` limits sending.
 
 ## Consequences
 
