@@ -472,11 +472,12 @@ public sealed class LibraryTests(TestApp app)
     [Fact]
     public async Task INV_S17_the_inventory_narrows_to_one_country_or_several()
     {
+        // The country filter is what this proves; footprint=all keeps it independent of the scope other tests approve.
         var reader = await app.Person("reader");
         var token = Guid.NewGuid().ToString("N");
         foreach (var country in new[] { "eu", "se", "dk", "no" })
             await Obligation(await Instrument(Key(country), jurisdiction: country), $"{country}-{token}"[..30], false, $"Duty {token} {country}");
-        async Task<string[]> Listed(string query) => Keys(await Get(reader, $"/api/v1/obligations?q={token}{query}")).Select(k => k[..2]).ToArray();
+        async Task<string[]> Listed(string query) => Keys(await Get(reader, $"/api/v1/obligations?footprint=all&q={token}{query}")).Select(k => k[..2]).ToArray();
 
         Assert.Equal(["dk", "eu", "no", "se"], await Listed(""));
         Assert.Equal(["se"], await Listed("&jurisdiction=se"));

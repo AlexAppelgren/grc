@@ -201,6 +201,642 @@
         ],
         "type": "object"
       },
+      "FootprintDecisionBody": {
+        "description": "A decision on a regulatory scope change.",
+        "properties": {
+          "note": {
+            "description": "A note for the record, at most 2000 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "FootprintDimension": {
+        "description": "One dimension of the regulatory scope with its chosen terms.",
+        "properties": {
+          "allSelected": {
+            "description": "Whether every active term of the dimension is in the scope.",
+            "type": "boolean"
+          },
+          "dimension": {
+            "$ref": "#/components/schemas/VocabRef",
+            "description": "The dimension."
+          },
+          "restrictsFootprint": {
+            "description": "Whether its terms narrow what the organisation sees.",
+            "type": "boolean"
+          },
+          "terms": {
+            "description": "The terms in the scope.",
+            "items": {
+              "$ref": "#/components/schemas/VocabRef"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "dimension",
+          "restrictsFootprint",
+          "terms",
+          "allSelected"
+        ],
+        "type": "object"
+      },
+      "FootprintDryRun": {
+        "description": "What a regulatory scope change would do, written nowhere.",
+        "properties": {
+          "adds": {
+            "description": "Terms added.",
+            "items": {
+              "$ref": "#/components/schemas/FootprintTermRef"
+            },
+            "type": "array"
+          },
+          "dryRun": {
+            "description": "Always true.",
+            "type": "boolean"
+          },
+          "entityExclusions": {
+            "description": "Legal entity lines taken out.",
+            "items": {
+              "$ref": "#/components/schemas/FootprintEntityTermRef"
+            },
+            "type": "array"
+          },
+          "entityInclusions": {
+            "description": "Legal entity lines put back.",
+            "items": {
+              "$ref": "#/components/schemas/FootprintEntityTermRef"
+            },
+            "type": "array"
+          },
+          "preview": {
+            "$ref": "#/components/schemas/FootprintPreview",
+            "description": "What it would hide and reveal."
+          },
+          "removes": {
+            "description": "Terms removed.",
+            "items": {
+              "$ref": "#/components/schemas/FootprintTermRef"
+            },
+            "type": "array"
+          },
+          "scopeItemAdds": {
+            "description": "Scope items added.",
+            "items": {
+              "$ref": "#/components/schemas/ScopeItemRow"
+            },
+            "type": "array"
+          },
+          "scopeItemRemoves": {
+            "description": "Scope items removed.",
+            "items": {
+              "$ref": "#/components/schemas/ScopeItemRow"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "adds",
+          "removes",
+          "scopeItemAdds",
+          "scopeItemRemoves",
+          "entityExclusions",
+          "entityInclusions",
+          "preview",
+          "dryRun"
+        ],
+        "type": "object"
+      },
+      "FootprintEntitySuggestion": {
+        "description": "Terms the register facts suggest taking out of, or putting back into, one legal entity's own scope.",
+        "properties": {
+          "mainBusiness": {
+            "description": "Its main business as the register names it.",
+            "type": "string"
+          },
+          "orgUnit": {
+            "$ref": "#/components/schemas/NamedRef",
+            "description": "The legal entity."
+          },
+          "terms": {
+            "description": "The terms.",
+            "items": {
+              "$ref": "#/components/schemas/FootprintTermRef"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "orgUnit",
+          "mainBusiness",
+          "terms"
+        ],
+        "type": "object"
+      },
+      "FootprintEntityTermRef": {
+        "description": "A term taken out of, or put back into, one legal entity's own scope.",
+        "properties": {
+          "orgUnit": {
+            "$ref": "#/components/schemas/NamedRef",
+            "description": "The legal entity."
+          },
+          "term": {
+            "$ref": "#/components/schemas/FootprintTermRef",
+            "description": "The term."
+          }
+        },
+        "required": [
+          "orgUnit",
+          "term"
+        ],
+        "type": "object"
+      },
+      "FootprintEntityTermSelector": {
+        "description": "A term in one legal entity's own scope.",
+        "properties": {
+          "dimension": {
+            "description": "`regime`, `service_type` or `licensed_activity`.",
+            "type": "string"
+          },
+          "key": {
+            "description": "The term's key.",
+            "type": "string"
+          },
+          "orgUnitId": {
+            "description": "The legal entity's id.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "orgUnitId",
+          "dimension",
+          "key"
+        ],
+        "type": "object"
+      },
+      "FootprintPreview": {
+        "description": "What a regulatory scope change hides and reveals: counted again while it waits, kept as it was at the decision.",
+        "properties": {
+          "cases": {
+            "$ref": "#/components/schemas/FootprintPreviewCount",
+            "description": "Open cases."
+          },
+          "obligations": {
+            "$ref": "#/components/schemas/FootprintPreviewCount",
+            "description": "Library obligations."
+          }
+        },
+        "required": [
+          "obligations",
+          "cases"
+        ],
+        "type": "object"
+      },
+      "FootprintPreviewCount": {
+        "description": "How many records one side of a change hides and reveals.",
+        "properties": {
+          "available": {
+            "description": "Whether the count could be made.",
+            "type": "boolean"
+          },
+          "hidden": {
+            "description": "Records now in scope that the change takes out.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "revealed": {
+            "description": "Records now out of scope that the change brings in.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "hidden",
+          "revealed",
+          "available"
+        ],
+        "type": "object"
+      },
+      "FootprintRequestBody": {
+        "description": "A regulatory scope change to ask for. Each list is optional; at least one line is needed.",
+        "properties": {
+          "adds": {
+            "description": "Terms to add, at most FOOTPRINT_CHANGE_MAX_TERMS.",
+            "items": {
+              "$ref": "#/components/schemas/FootprintTermSelector"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "entityExclusions": {
+            "description": "Terms to take out of a legal entity's own scope, at most FOOTPRINT_ENTITY_CHANGE_MAX.",
+            "items": {
+              "$ref": "#/components/schemas/FootprintEntityTermSelector"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "entityInclusions": {
+            "description": "Terms to put back into a legal entity's own scope, at most FOOTPRINT_ENTITY_CHANGE_MAX.",
+            "items": {
+              "$ref": "#/components/schemas/FootprintEntityTermSelector"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "removes": {
+            "description": "Terms to remove, at most FOOTPRINT_CHANGE_MAX_TERMS.",
+            "items": {
+              "$ref": "#/components/schemas/FootprintTermSelector"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "scopeItemAdds": {
+            "description": "Scope items to add, at most FOOTPRINT_CHANGE_MAX_TERMS.",
+            "items": {
+              "$ref": "#/components/schemas/ScopeItemInput"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "scopeItemRemoves": {
+            "description": "Keys of scope items in scope to remove, at most FOOTPRINT_CHANGE_MAX_TERMS.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "FootprintRequestPage": {
+        "description": "One page of regulatory scope change requests, newest first.",
+        "properties": {
+          "items": {
+            "description": "The requests.",
+            "items": {
+              "$ref": "#/components/schemas/FootprintRequestRow"
+            },
+            "type": "array"
+          },
+          "soleApprover": {
+            "description": "Whether the caller is the only person who may approve, and so may approve their own request.",
+            "type": "boolean"
+          },
+          "total": {
+            "description": "How many there are.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "soleApprover"
+        ],
+        "type": "object"
+      },
+      "FootprintRequestRow": {
+        "description": "A regulatory scope change request.",
+        "properties": {
+          "adds": {
+            "description": "Terms added.",
+            "items": {
+              "$ref": "#/components/schemas/FootprintTermRef"
+            },
+            "type": "array"
+          },
+          "decidedAt": {
+            "description": "When it was decided, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "decidedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "Who decided, or null."
+              }
+            ]
+          },
+          "decisionNote": {
+            "description": "The decision's note.",
+            "type": "string"
+          },
+          "entityExclusions": {
+            "description": "Terms taken out of a legal entity's own scope.",
+            "items": {
+              "$ref": "#/components/schemas/FootprintEntityTermRef"
+            },
+            "type": "array"
+          },
+          "entityInclusions": {
+            "description": "Terms put back into a legal entity's own scope.",
+            "items": {
+              "$ref": "#/components/schemas/FootprintEntityTermRef"
+            },
+            "type": "array"
+          },
+          "id": {
+            "description": "Its id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "preview": {
+            "$ref": "#/components/schemas/FootprintPreview",
+            "description": "What it hides and reveals."
+          },
+          "removes": {
+            "description": "Terms removed.",
+            "items": {
+              "$ref": "#/components/schemas/FootprintTermRef"
+            },
+            "type": "array"
+          },
+          "requestedAt": {
+            "description": "When.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "requestedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "Who asked."
+              }
+            ]
+          },
+          "scopeItemAdds": {
+            "description": "Scope items added.",
+            "items": {
+              "$ref": "#/components/schemas/ScopeItemRow"
+            },
+            "type": "array"
+          },
+          "scopeItemRemoves": {
+            "description": "Scope items removed.",
+            "items": {
+              "$ref": "#/components/schemas/ScopeItemRow"
+            },
+            "type": "array"
+          },
+          "status": {
+            "description": "`pending`, `approved`, `rejected` or `withdrawn`.",
+            "type": "string"
+          },
+          "version": {
+            "description": "The version: send it in If-Match to decide.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "requestedBy",
+          "requestedAt",
+          "adds",
+          "removes",
+          "scopeItemAdds",
+          "scopeItemRemoves",
+          "entityExclusions",
+          "entityInclusions",
+          "preview",
+          "decidedBy",
+          "decidedAt",
+          "decisionNote",
+          "version"
+        ],
+        "type": "object"
+      },
+      "FootprintSuggestionLine": {
+        "description": "A term the register facts suggest adding or removing.",
+        "properties": {
+          "reasons": {
+            "description": "Why.",
+            "items": {
+              "$ref": "#/components/schemas/FootprintSuggestionReason"
+            },
+            "type": "array"
+          },
+          "term": {
+            "$ref": "#/components/schemas/FootprintTermRef",
+            "description": "The term."
+          }
+        },
+        "required": [
+          "term",
+          "reasons"
+        ],
+        "type": "object"
+      },
+      "FootprintSuggestionReason": {
+        "description": "Why a term is suggested: the legal entity and the register line behind it.",
+        "properties": {
+          "orgUnit": {
+            "$ref": "#/components/schemas/NamedRef",
+            "description": "The legal entity."
+          },
+          "registerLine": {
+            "description": "The register's own wording, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "orgUnit",
+          "registerLine"
+        ],
+        "type": "object"
+      },
+      "FootprintSuggestions": {
+        "description": "The regulatory scope the public register facts suggest; nothing changes until a request is approved.",
+        "properties": {
+          "adds": {
+            "description": "Terms to add.",
+            "items": {
+              "$ref": "#/components/schemas/FootprintSuggestionLine"
+            },
+            "type": "array"
+          },
+          "entityExclusions": {
+            "description": "Legal entity lines to take out.",
+            "items": {
+              "$ref": "#/components/schemas/FootprintEntitySuggestion"
+            },
+            "type": "array"
+          },
+          "entityInclusions": {
+            "description": "Legal entity lines to put back.",
+            "items": {
+              "$ref": "#/components/schemas/FootprintEntitySuggestion"
+            },
+            "type": "array"
+          },
+          "readAt": {
+            "description": "When the registers were last read, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "removes": {
+            "description": "Terms to remove.",
+            "items": {
+              "$ref": "#/components/schemas/FootprintSuggestionLine"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "adds",
+          "removes",
+          "entityExclusions",
+          "entityInclusions",
+          "readAt"
+        ],
+        "type": "object"
+      },
+      "FootprintTermRef": {
+        "description": "A term as the regulatory scope screens show it.",
+        "properties": {
+          "dimension": {
+            "description": "The dimension's key.",
+            "type": "string"
+          },
+          "key": {
+            "description": "The term's key.",
+            "type": "string"
+          },
+          "kind": {
+            "description": "Always null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "label": {
+            "description": "The label in the caller's language order.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "kind",
+          "label",
+          "dimension"
+        ],
+        "type": "object"
+      },
+      "FootprintTermSelector": {
+        "description": "A term, by its dimension's key and its own.",
+        "properties": {
+          "dimension": {
+            "description": "The dimension's key.",
+            "type": "string"
+          },
+          "key": {
+            "description": "The term's key.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dimension",
+          "key"
+        ],
+        "type": "object"
+      },
+      "FootprintView": {
+        "description": "The organisation's regulatory scope.",
+        "properties": {
+          "dimensions": {
+            "description": "Every active dimension with its chosen terms.",
+            "items": {
+              "$ref": "#/components/schemas/FootprintDimension"
+            },
+            "type": "array"
+          },
+          "markets": {
+            "description": "Every country and how it is followed.",
+            "items": {
+              "$ref": "#/components/schemas/MarketRow"
+            },
+            "type": "array"
+          },
+          "pendingRequest": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/FootprintRequestRow",
+                "description": "The request waiting for a decision, or null."
+              }
+            ]
+          },
+          "scopeItems": {
+            "description": "Scope items in scope.",
+            "items": {
+              "$ref": "#/components/schemas/ScopeItemRow"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "dimensions",
+          "pendingRequest",
+          "markets",
+          "scopeItems"
+        ],
+        "type": "object"
+      },
       "InstrumentAuthorityRef": {
         "description": "The authority behind an instrument.",
         "properties": {
@@ -724,6 +1360,53 @@
         ],
         "type": "object"
       },
+      "JsonElement": {},
+      "JurisdictionRow": {
+        "description": "A jurisdiction the library covers.",
+        "properties": {
+          "defaultLanguage": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VocabRef",
+                "description": "The language its law is published in, or null."
+              }
+            ]
+          },
+          "key": {
+            "description": "The jurisdiction's key, such as `se`.",
+            "type": "string"
+          },
+          "kind": {
+            "description": "`supranational`, `country` or `international`.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "label": {
+            "description": "The label in the caller's language order.",
+            "type": "string"
+          },
+          "parentKey": {
+            "description": "The parent's key, such as `eu` for Sweden, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "kind",
+          "label",
+          "parentKey",
+          "defaultLanguage"
+        ],
+        "type": "object"
+      },
       "LibraryAuthority": {
         "description": "An issuing authority of the shared library.",
         "properties": {
@@ -869,6 +1552,37 @@
           "language",
           "isOriginal",
           "isMachine"
+        ],
+        "type": "object"
+      },
+      "MarketRow": {
+        "description": "One country and how the organisation follows it.",
+        "properties": {
+          "jurisdiction": {
+            "$ref": "#/components/schemas/VocabRef",
+            "description": "The country."
+          },
+          "level": {
+            "description": "`operating` when the regulatory scope names it, `watching` when it is watched, else `not_followed`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "jurisdiction",
+          "level"
+        ],
+        "type": "object"
+      },
+      "MarketWatchBody": {
+        "description": "A country to watch or stop watching.",
+        "properties": {
+          "jurisdiction": {
+            "description": "The country's jurisdiction key, at most 80 characters.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "jurisdiction"
         ],
         "type": "object"
       },
@@ -1840,6 +2554,29 @@
         ],
         "type": "object"
       },
+      "PageOfVocabularySuggestionRow": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/VocabularySuggestionRow"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
       "PartialDate": {
         "description": "A legal date known to a precision: a plain date, never a timestamp.",
         "properties": {
@@ -1856,6 +2593,276 @@
         "required": [
           "date",
           "precision"
+        ],
+        "type": "object"
+      },
+      "ProposalAccepted": {
+        "description": "A library change filed as a proposal: nothing changes until a second person or agent approves it.",
+        "properties": {
+          "proposal": {
+            "$ref": "#/components/schemas/ProposalRow",
+            "description": "The proposal filed."
+          }
+        },
+        "required": [
+          "proposal"
+        ],
+        "type": "object"
+      },
+      "ProposalAgentRef": {
+        "description": "An agent named on a proposal: its definition key and the version that acted.",
+        "properties": {
+          "key": {
+            "description": "The agent definition's key.",
+            "type": "string"
+          },
+          "version": {
+            "description": "The definition's version that acted.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ProposalRow": {
+        "description": "A proposal for the shared library, as the queue shows it.",
+        "properties": {
+          "agentRunId": {
+            "description": "The agent run it was filed under, or null.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "appliedAt": {
+            "description": "When the approval wrote it, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "changeId": {
+            "description": "The change it came from, or null.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "correctedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "The person who corrected it, or null."
+              }
+            ]
+          },
+          "correctedByAgent": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProposalAgentRef",
+                "description": "The agent that corrected it, or null."
+              }
+            ]
+          },
+          "createdAt": {
+            "description": "When it was filed.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "effectiveFrom": {
+            "description": "The legal date it takes effect, or null.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fieldSources": {
+            "$ref": "#/components/schemas/JsonElement",
+            "description": "A source per field, or empty."
+          },
+          "fromOrganisation": {
+            "description": "Always false in this edition: there is one organisation.",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "The proposal's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "isBatch": {
+            "description": "Whether it carries many rows.",
+            "type": "boolean"
+          },
+          "kind": {
+            "description": "What it proposes, such as `vocabulary_create` or `term_update`.",
+            "type": "string"
+          },
+          "model": {
+            "description": "The model that drafted it, or empty.",
+            "type": "string"
+          },
+          "origin": {
+            "description": "`user` for a person, `agent` for an agent.",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/JsonElement",
+            "description": "What it proposes, as the approval would write it."
+          },
+          "proposedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "The person who proposed it, or null."
+              }
+            ]
+          },
+          "proposedByAgent": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProposalAgentRef",
+                "description": "The agent that proposed it, or null."
+              }
+            ]
+          },
+          "rejectionCode": {
+            "description": "Why it was rejected, or empty.",
+            "type": "string"
+          },
+          "reviewNote": {
+            "description": "The reviewer's note, or empty.",
+            "type": "string"
+          },
+          "reviewedAt": {
+            "description": "When it was decided, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reviewedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "The person who decided it, or null."
+              }
+            ]
+          },
+          "reviewedByAgent": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProposalAgentRef",
+                "description": "The agent that decided it, or null."
+              }
+            ]
+          },
+          "riskFlags": {
+            "description": "Risk flag keys the screen raised; empty when none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "rowCount": {
+            "description": "How many rows a batch carries.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "sourceLabel": {
+            "description": "The source's label, or empty.",
+            "type": "string"
+          },
+          "sourceUrl": {
+            "description": "The source's https link, or empty.",
+            "type": "string"
+          },
+          "status": {
+            "description": "`open` until a second person or agent decides it.",
+            "type": "string"
+          },
+          "targetId": {
+            "description": "The record it targets, or null for a new one.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "targetType": {
+            "description": "The kind of record it targets, such as a list name or `taxonomy_term`.",
+            "type": "string"
+          },
+          "title": {
+            "description": "A one-line title.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "status",
+          "title",
+          "targetType",
+          "targetId",
+          "changeId",
+          "payload",
+          "fieldSources",
+          "sourceLabel",
+          "sourceUrl",
+          "riskFlags",
+          "effectiveFrom",
+          "origin",
+          "agentRunId",
+          "model",
+          "proposedBy",
+          "proposedByAgent",
+          "fromOrganisation",
+          "reviewedBy",
+          "reviewedByAgent",
+          "correctedBy",
+          "correctedByAgent",
+          "reviewedAt",
+          "rejectionCode",
+          "reviewNote",
+          "appliedAt",
+          "isBatch",
+          "rowCount",
+          "createdAt"
         ],
         "type": "object"
       },
@@ -2118,6 +3125,459 @@
         ],
         "type": "object"
       },
+      "ScopeItemInput": {
+        "description": "A regulation the library does not cover, asked into the regulatory scope.",
+        "properties": {
+          "description": {
+            "description": "What it covers, at most SCOPE_ITEM_DESCRIPTION_MAX_CHARS characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "jurisdiction": {
+            "description": "The jurisdiction's key.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its name, 1 to 200 characters.",
+            "type": "string"
+          },
+          "officialReference": {
+            "description": "Its official reference, at most 200 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "regimeTerm": {
+            "description": "The key of a `regime` term.",
+            "type": "string"
+          },
+          "sourceUrl": {
+            "description": "A public https page that publishes it, at most 2000 characters.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "jurisdiction",
+          "regimeTerm",
+          "sourceUrl"
+        ],
+        "type": "object"
+      },
+      "ScopeItemRow": {
+        "description": "A scope item: a regulation the library does not cover, in or asked into the regulatory scope.",
+        "properties": {
+          "description": {
+            "description": "What it covers.",
+            "type": "string"
+          },
+          "id": {
+            "description": "Its id, or null on a dry run.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "jurisdiction": {
+            "$ref": "#/components/schemas/VocabRef",
+            "description": "Its jurisdiction."
+          },
+          "key": {
+            "description": "Its key, made from its name.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its name.",
+            "type": "string"
+          },
+          "officialReference": {
+            "description": "Its official reference.",
+            "type": "string"
+          },
+          "regimeTerm": {
+            "$ref": "#/components/schemas/FootprintTermRef",
+            "description": "Its regime term."
+          },
+          "research": {
+            "description": "`waiting_for_agent` while in scope, else null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "sourceUrl": {
+            "description": "The public page that publishes it.",
+            "type": "string"
+          },
+          "status": {
+            "description": "`requested`, `in_scope`, `declined` or `removed`.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "name",
+          "description",
+          "jurisdiction",
+          "regimeTerm",
+          "officialReference",
+          "sourceUrl",
+          "status",
+          "research"
+        ],
+        "type": "object"
+      },
+      "TaggingBatchBody": {
+        "description": "One tag on many records of one kind.",
+        "properties": {
+          "subjectIds": {
+            "description": "The records' ids, at least one and at most BULK_TAGGING_MAX_RECORDS.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "subjectType": {
+            "description": "`obligation`, `change`, `change_case` or `tenant_obligation`.",
+            "type": "string"
+          },
+          "tagKey": {
+            "description": "The tag's key on the `tenant_tag` list.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tagKey",
+          "subjectType",
+          "subjectIds"
+        ],
+        "type": "object"
+      },
+      "TaggingBatchOutcome": {
+        "description": "What a bulk tagging did, or would do on a dry run.",
+        "properties": {
+          "alreadyTagged": {
+            "$ref": "#/components/schemas/TaggingIds",
+            "description": "Records that already carried it."
+          },
+          "gained": {
+            "$ref": "#/components/schemas/TaggingIds",
+            "description": "Records that gain the tag."
+          },
+          "skipped": {
+            "$ref": "#/components/schemas/TaggingSkipped",
+            "description": "Records skipped."
+          },
+          "subjectType": {
+            "description": "The records' kind.",
+            "type": "string"
+          },
+          "tag": {
+            "$ref": "#/components/schemas/VocabRef",
+            "description": "The tag."
+          }
+        },
+        "required": [
+          "tag",
+          "subjectType",
+          "gained",
+          "alreadyTagged",
+          "skipped"
+        ],
+        "type": "object"
+      },
+      "TaggingBody": {
+        "description": "One tag on one record.",
+        "properties": {
+          "subjectId": {
+            "description": "The record's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "subjectType": {
+            "description": "`obligation`, `change`, `change_case` or `tenant_obligation`.",
+            "type": "string"
+          },
+          "tagKey": {
+            "description": "The tag's key on the `tenant_tag` list.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tagKey",
+          "subjectType",
+          "subjectId"
+        ],
+        "type": "object"
+      },
+      "TaggingIds": {
+        "description": "Records named by id, with their count.",
+        "properties": {
+          "count": {
+            "description": "How many.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "ids": {
+            "description": "Their ids.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "count",
+          "ids"
+        ],
+        "type": "object"
+      },
+      "TaggingRecordTags": {
+        "description": "The tags one record carries.",
+        "properties": {
+          "subjectId": {
+            "description": "The record's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "subjectType": {
+            "description": "The record's kind.",
+            "type": "string"
+          },
+          "tags": {
+            "description": "Its tags.",
+            "items": {
+              "$ref": "#/components/schemas/VocabRef"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "subjectType",
+          "subjectId",
+          "tags"
+        ],
+        "type": "object"
+      },
+      "TaggingSkipped": {
+        "description": "Records left alone because the caller cannot read them or they do not exist.",
+        "properties": {
+          "count": {
+            "description": "How many.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "type": "object"
+      },
+      "TaxonomyTermCreateBody": {
+        "description": "A new term for the shared library, filed as a proposal.",
+        "properties": {
+          "dimension": {
+            "description": "The dimension's key, such as `service_type`.",
+            "type": "string"
+          },
+          "key": {
+            "description": "The stable key; made from the English label when left out.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The labels by content language code; at least one.",
+            "type": "object"
+          },
+          "parent": {
+            "description": "The key of a parent term in the same dimension, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "usageNote": {
+            "description": "When to use the term.",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "dimension",
+          "labels"
+        ],
+        "type": "object"
+      },
+      "TaxonomyTermPage": {
+        "description": "Terms, whole, in dimension order.",
+        "properties": {
+          "items": {
+            "description": "The terms.",
+            "items": {
+              "$ref": "#/components/schemas/TaxonomyTermRow"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many terms were returned.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
+      "TaxonomyTermRow": {
+        "description": "One taxonomy term with its dimension, labels and whether it mirrors a jurisdiction.",
+        "properties": {
+          "active": {
+            "description": "False once retired.",
+            "type": "boolean"
+          },
+          "confirmedByAgent": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentRef",
+                "description": "The agent that confirmed it, or null."
+              }
+            ]
+          },
+          "dimension": {
+            "$ref": "#/components/schemas/VocabRef",
+            "description": "The dimension the term sits in."
+          },
+          "id": {
+            "description": "The term's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "isSystem": {
+            "description": "Whether the platform seeded it.",
+            "type": "boolean"
+          },
+          "key": {
+            "description": "The term's stable key.",
+            "type": "string"
+          },
+          "kind": {
+            "description": "Always null: a term carries no kind.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "label": {
+            "description": "The label in the caller's language order.",
+            "type": "string"
+          },
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Every label, by content language code.",
+            "type": "object"
+          },
+          "mirrored": {
+            "description": "True when the dimension's terms mirror the jurisdictions and are never proposed.",
+            "type": "boolean"
+          },
+          "parentKey": {
+            "description": "The parent term's key, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "proposedByAgent": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentRef",
+                "description": "The agent that proposed it, or null."
+              }
+            ]
+          },
+          "sortOrder": {
+            "description": "Its place in its dimension.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "usageNote": {
+            "description": "When to use the term.",
+            "type": "string"
+          },
+          "verifiedOrigin": {
+            "description": "Who confirmed the wording: `seed`, `person`, `agent` or empty.",
+            "type": "string"
+          },
+          "version": {
+            "description": "The term's version: send it in If-Match to propose a change.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "kind",
+          "label",
+          "labels",
+          "dimension",
+          "parentKey",
+          "usageNote",
+          "sortOrder",
+          "active",
+          "isSystem",
+          "version",
+          "mirrored",
+          "verifiedOrigin",
+          "confirmedByAgent",
+          "proposedByAgent"
+        ],
+        "type": "object"
+      },
       "VerificationCreated": {
         "description": "The check that was filed, and the record's stamp after it.",
         "properties": {
@@ -2318,6 +3778,703 @@
           "key",
           "kind",
           "label"
+        ],
+        "type": "object"
+      },
+      "VocabularyCreateBody": {
+        "description": "A new value for a list.",
+        "properties": {
+          "extra": {
+            "description": "The list's own columns, by name or camelCase; others are ignored.",
+            "type": [
+              "null",
+              "object"
+            ]
+          },
+          "force": {
+            "description": "True to add the value although a near match exists. Defaults to false.",
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "key": {
+            "description": "The stable key, at most 80 characters; made from the English label when left out.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "kind": {
+            "description": "The fixed kind, one of the list's `kinds`; required on lists whose values sit inside categories.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The labels by content language code; at least one, each at most 200 characters.",
+            "type": "object"
+          },
+          "sortOrder": {
+            "description": "Its place in pickers; after the last value when left out.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "usageNote": {
+            "description": "When to use the value.",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "labels"
+        ],
+        "type": "object"
+      },
+      "VocabularyListEntry": {
+        "description": "One vocabulary list: its name, its tier (2 the shared library, 3 the organisation's own), its fixed kinds and how many values it holds.",
+        "properties": {
+          "count": {
+            "description": "How many active values the list holds.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "kind": {
+            "description": "The name of the fixed kind the list's values carry, or null when they carry none.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "kinds": {
+            "description": "The values that kind may take; empty when the list has none.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "list": {
+            "description": "The list's name, as `/vocab/{list}` takes it.",
+            "type": "string"
+          },
+          "proposable": {
+            "description": "Whether a library list takes proposals; always true for the lists served here.",
+            "type": "boolean"
+          },
+          "retiredCount": {
+            "description": "How many retired values the list holds.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "tier": {
+            "description": "2 for a shared library list, changed through proposals; 3 for one of the organisation's own lists, changed by holders of `vocab.manage`.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "list",
+          "tier",
+          "kind",
+          "kinds",
+          "count",
+          "retiredCount",
+          "proposable"
+        ],
+        "type": "object"
+      },
+      "VocabularyListPage": {
+        "description": "Every vocabulary list, whole: the set is short and fixed by the product.",
+        "properties": {
+          "items": {
+            "description": "The lists, library lists first.",
+            "items": {
+              "$ref": "#/components/schemas/VocabularyListEntry"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many lists there are.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
+      "VocabularyMergeBody": {
+        "description": "The value to keep.",
+        "properties": {
+          "into": {
+            "description": "The key of the value the duplicate folds into.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "into"
+        ],
+        "type": "object"
+      },
+      "VocabularyMerged": {
+        "description": "A merge, previewed or done.",
+        "properties": {
+          "dryRun": {
+            "description": "True when nothing was written.",
+            "type": "boolean"
+          },
+          "from": {
+            "description": "The key merged away.",
+            "type": "string"
+          },
+          "into": {
+            "description": "The key kept.",
+            "type": "string"
+          },
+          "repointed": {
+            "description": "How many records move; a record that already carries the kept value keeps one link and is not counted.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "usageCount": {
+            "description": "How many records carried the merged-away value.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "from",
+          "into",
+          "usageCount",
+          "repointed",
+          "dryRun"
+        ],
+        "type": "object"
+      },
+      "VocabularyPatchBody": {
+        "description": "A change to a value: only the fields sent change; the key never does.",
+        "properties": {
+          "extra": {
+            "description": "The list's own columns to change.",
+            "type": [
+              "null",
+              "object"
+            ]
+          },
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Labels to write, by content language code.",
+            "type": [
+              "null",
+              "object"
+            ]
+          },
+          "sortOrder": {
+            "description": "The new place in pickers.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "usageNote": {
+            "description": "The new usage note.",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "VocabularyReorderBody": {
+        "description": "The keys in the order people should see them; keys left out keep their order after them.",
+        "properties": {
+          "keys": {
+            "description": "Keys of the list, in the new order.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "keys"
+        ],
+        "type": "object"
+      },
+      "VocabularyRestored": {
+        "description": "A value restored.",
+        "properties": {
+          "key": {
+            "description": "The value's key.",
+            "type": "string"
+          },
+          "restored": {
+            "description": "Always true.",
+            "type": "boolean"
+          },
+          "usageCount": {
+            "description": "How many records carry it.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "usageCount",
+          "restored"
+        ],
+        "type": "object"
+      },
+      "VocabularyRetireBody": {
+        "description": "Retire a value.",
+        "properties": {
+          "confirm": {
+            "description": "True to retire a value records still carry. Defaults to false.",
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "VocabularyRetired": {
+        "description": "A value retired.",
+        "properties": {
+          "key": {
+            "description": "The value's key.",
+            "type": "string"
+          },
+          "retired": {
+            "description": "Always true.",
+            "type": "boolean"
+          },
+          "usageCount": {
+            "description": "How many records carry it and keep it.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "usageCount",
+          "retired"
+        ],
+        "type": "object"
+      },
+      "VocabularyRow": {
+        "description": "One value of a vocabulary list with its labels, usage and the list's own columns.",
+        "properties": {
+          "active": {
+            "description": "False once retired: records keep it, pickers stop offering it.",
+            "type": "boolean"
+          },
+          "confirmedByAgent": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentRef",
+                "description": "The agent that confirmed the approval that wrote it, or null."
+              }
+            ]
+          },
+          "extra": {
+            "description": "The list's own columns, camelCased, such as `slaDays` or `restrictsFootprint`; a reference is the referenced row's key.",
+            "type": "object"
+          },
+          "isDefault": {
+            "description": "Whether a new record takes this value by default.",
+            "type": "boolean"
+          },
+          "isSystem": {
+            "description": "A system value can be relabelled but never retired or merged away.",
+            "type": "boolean"
+          },
+          "key": {
+            "description": "The stable key, which never changes.",
+            "type": "string"
+          },
+          "kind": {
+            "description": "The fixed kind, or null when the list has none.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "label": {
+            "description": "The label in the caller's language order.",
+            "type": "string"
+          },
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Every label, keyed by content language code such as `en` or `sv`.",
+            "type": "object"
+          },
+          "proposedByAgent": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentRef",
+                "description": "The agent that proposed what an approval wrote, or null."
+              }
+            ]
+          },
+          "sortOrder": {
+            "description": "Its place in pickers, lowest first.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "usageCount": {
+            "description": "How many records carry the value.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "usageNote": {
+            "description": "When to use the value, as the admin wrote it.",
+            "type": "string"
+          },
+          "verifiedOrigin": {
+            "description": "Who confirmed the wording of a library value: `seed`, `person`, `agent` or empty.",
+            "type": "string"
+          },
+          "version": {
+            "description": "The value's version: send it in If-Match to change it.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "kind",
+          "label",
+          "labels",
+          "usageNote",
+          "sortOrder",
+          "active",
+          "isSystem",
+          "isDefault",
+          "usageCount",
+          "version",
+          "extra",
+          "verifiedOrigin",
+          "confirmedByAgent",
+          "proposedByAgent"
+        ],
+        "type": "object"
+      },
+      "VocabularyRowDetail": {
+        "description": "One vocabulary value with where its labels came from.",
+        "properties": {
+          "active": {
+            "description": "False once retired: records keep it, pickers stop offering it.",
+            "type": "boolean"
+          },
+          "confirmedByAgent": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentRef",
+                "description": "The agent that confirmed the approval that wrote it, or null."
+              }
+            ]
+          },
+          "extra": {
+            "description": "The list's own columns, camelCased, such as `slaDays` or `restrictsFootprint`; a reference is the referenced row's key.",
+            "type": "object"
+          },
+          "isDefault": {
+            "description": "Whether a new record takes this value by default.",
+            "type": "boolean"
+          },
+          "isSystem": {
+            "description": "A system value can be relabelled but never retired or merged away.",
+            "type": "boolean"
+          },
+          "key": {
+            "description": "The stable key, which never changes.",
+            "type": "string"
+          },
+          "kind": {
+            "description": "The fixed kind, or null when the list has none.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "label": {
+            "description": "The label in the caller's language order.",
+            "type": "string"
+          },
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Every label, keyed by content language code such as `en` or `sv`.",
+            "type": "object"
+          },
+          "machineLanguages": {
+            "description": "The languages whose label a machine translated and no person has confirmed.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "originalLanguage": {
+            "description": "The language the value was first written in, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "proposedByAgent": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentRef",
+                "description": "The agent that proposed what an approval wrote, or null."
+              }
+            ]
+          },
+          "sortOrder": {
+            "description": "Its place in pickers, lowest first.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "usageCount": {
+            "description": "How many records carry the value.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "usageNote": {
+            "description": "When to use the value, as the admin wrote it.",
+            "type": "string"
+          },
+          "verifiedOrigin": {
+            "description": "Who confirmed the wording of a library value: `seed`, `person`, `agent` or empty.",
+            "type": "string"
+          },
+          "version": {
+            "description": "The value's version: send it in If-Match to change it.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "originalLanguage",
+          "machineLanguages",
+          "key",
+          "kind",
+          "label",
+          "labels",
+          "usageNote",
+          "sortOrder",
+          "active",
+          "isSystem",
+          "isDefault",
+          "usageCount",
+          "version",
+          "extra",
+          "verifiedOrigin",
+          "confirmedByAgent",
+          "proposedByAgent"
+        ],
+        "type": "object"
+      },
+      "VocabularyRowPage": {
+        "description": "A list's values, whole: a list holds at most TENANT_LIST_MAX_ROWS values.",
+        "properties": {
+          "items": {
+            "description": "The values in their order.",
+            "items": {
+              "$ref": "#/components/schemas/VocabularyRow"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many values were returned.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
+      "VocabularySuggestBody": {
+        "description": "A value a member asks for.",
+        "properties": {
+          "key": {
+            "description": "The stable key; made from the English label when left out.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The labels by content language code; at least one.",
+            "type": "object"
+          },
+          "usageNote": {
+            "description": "When to use the value.",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "labels"
+        ],
+        "type": "object"
+      },
+      "VocabularySuggestionRow": {
+        "description": "A suggestion waiting for an admin, or answered.",
+        "properties": {
+          "createdAt": {
+            "description": "When it was suggested.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "description": "The suggestion's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "key": {
+            "description": "The key asked for.",
+            "type": "string"
+          },
+          "labels": {
+            "$ref": "#/components/schemas/JsonElement",
+            "description": "The labels asked for, by content language code."
+          },
+          "list": {
+            "description": "The list it is for.",
+            "type": "string"
+          },
+          "status": {
+            "description": "`pending`, `accepted` once the value was created, or `declined`.",
+            "type": "string"
+          },
+          "suggestedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "Who suggested it."
+              }
+            ]
+          },
+          "usageNote": {
+            "description": "The usage note asked for.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "list",
+          "key",
+          "labels",
+          "usageNote",
+          "suggestedBy",
+          "status",
+          "createdAt"
         ],
         "type": "object"
       }
@@ -3243,6 +5400,31 @@
         ]
       }
     },
+    "/api/v1/reference/jurisdictions": {
+      "get": {
+        "description": "Active jurisdictions in order, with parent and legal language, as a plain array. Any signed-in person.",
+        "operationId": "listJurisdictions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/JurisdictionRow"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See the jurisdictions the library covers",
+        "tags": [
+          "Taxonomy"
+        ]
+      }
+    },
     "/api/v1/reference/languages": {
       "get": {
         "description": "Every active content language as key, a null kind and its own name, in key order: what fills a language picker. Any signed-in person may read it, because a person has to choose a language before reading anything else. Errors: `unauthenticated` (401) without a session.",
@@ -3267,6 +5449,1136 @@
           "Library"
         ]
       }
+    },
+    "/api/v1/taggings": {
+      "post": {
+        "description": "Records `taggings.added`. Errors: `unsupported_subject` (422); `unknown_key` (422) for an unknown or retired tag; `not_found` (404) for a record the caller cannot read.",
+        "operationId": "tagRecord",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaggingBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaggingRecordTags"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Put one of our tags on a record",
+        "tags": [
+          "Taxonomy"
+        ]
+      }
+    },
+    "/api/v1/taggings/batch": {
+      "post": {
+        "description": "Previews with `dryRun=true`; otherwise one write and one audit event, `taggings.batch_added`. Records the caller cannot read are skipped. Errors: `too_many_records` (422) above BULK_TAGGING_MAX_RECORDS; `unsupported_subject` (422); `unknown_key` (422).",
+        "operationId": "tagRecords",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "dryRun",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaggingBatchBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaggingBatchOutcome"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Put one of our tags on many records at once",
+        "tags": [
+          "Taxonomy"
+        ]
+      }
+    },
+    "/api/v1/taggings/remove": {
+      "post": {
+        "description": "Records `taggings.removed`. Errors: `unsupported_subject` (422); `unknown_key` (422); `not_found` (404).",
+        "operationId": "untagRecord",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaggingBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaggingRecordTags"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Take one of our tags off a record",
+        "tags": [
+          "Taxonomy"
+        ]
+      }
+    },
+    "/api/v1/taxonomy/terms": {
+      "get": {
+        "description": "Gated in the logic: a person's session, or a machine holding `library:read`. Errors: `permission_denied` (403) naming `library:read`; `unknown_key` (422) for an unknown dimension.",
+        "operationId": "listTerms",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "dimension",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "includeRetired",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxonomyTermPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See the terms we can choose in our regulatory scope and tag records with",
+        "tags": [
+          "Taxonomy"
+        ]
+      },
+      "post": {
+        "description": "Gated in the logic: `proposals.create` or `library_vocab.manage`, a person's session. Files a proposal (202). Errors: `permission_denied` (403); `jurisdiction_term_mirrored` (422) for a dimension mirroring the jurisdictions; `unknown_key` (422); `duplicate_key` (409); `validation_error` (422).",
+        "operationId": "createTerm",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaxonomyTermCreateBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalAccepted"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "summary": "Propose a new taxonomy term for the shared library",
+        "tags": [
+          "Taxonomy"
+        ]
+      }
+    },
+    "/api/v1/taxonomy/terms/{term_id}": {
+      "patch": {
+        "description": "Gated in the logic like `POST /taxonomy/terms`. Files a proposal (202). Errors: `permission_denied` (403); `not_found` (404); `jurisdiction_term_mirrored` (422); `stale_write` (409) when If-Match names an old version.",
+        "operationId": "updateTerm",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "term_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VocabularyPatchBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalAccepted"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "summary": "Propose a change to a taxonomy term's labels, note or order",
+        "tags": [
+          "Taxonomy"
+        ]
+      }
+    },
+    "/api/v1/tenant/footprint": {
+      "get": {
+        "description": "Every dimension with its chosen terms, the request waiting for a decision, every country's level and the scope items in scope. Any signed-in person.",
+        "operationId": "getFootprint",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FootprintView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See our regulatory scope",
+        "tags": [
+          "Taxonomy"
+        ]
+      }
+    },
+    "/api/v1/tenant/footprint/requests": {
+      "get": {
+        "description": "Newest first, paged, with `soleApprover` for the caller. Any signed-in person.",
+        "operationId": "listFootprintRequests",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FootprintRequestPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See the regulatory scope changes asked for and decided",
+        "tags": [
+          "Taxonomy"
+        ]
+      },
+      "post": {
+        "description": "Previews with `dryRun=true` (200, writes nothing); otherwise files the request (201), which a second person approves. Records `footprint.change_requested`. Errors: `request_pending` (409) while another waits; `unknown_key` (422); `source_not_public` (422); `description_too_long` (422); `not_a_legal_entity` (422); `dimension_not_narrowable` (422); `validation_error` (422).",
+        "operationId": "createFootprintRequest",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "dryRun",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FootprintRequestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FootprintDryRun"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FootprintRequestRow"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "Ask for a change to our regulatory scope",
+        "tags": [
+          "Taxonomy"
+        ]
+      }
+    },
+    "/api/v1/tenant/footprint/requests/{request_id}/approve": {
+      "post": {
+        "description": "Needs `footprint.approve` and a fresh step-up. Switches every term, scope item and company line, each with a history row and an audit event. Errors: `step_up_required` (403); `four_eyes_violation` (409) for the requester unless they are the only approver (D-125); `invalid_transition` (409) when already decided; `stale_write` (409); `not_found` (404).",
+        "operationId": "approveFootprintRequest",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/FootprintDecisionBody"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FootprintRequestRow"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Approve a regulatory scope change",
+        "tags": [
+          "Taxonomy"
+        ]
+      }
+    },
+    "/api/v1/tenant/footprint/requests/{request_id}/reject": {
+      "post": {
+        "description": "Records `footprint.change_rejected`; scope items it asked for are declined. Errors: `four_eyes_violation` (409) for the requester; `invalid_transition` (409); `stale_write` (409); `not_found` (404).",
+        "operationId": "rejectFootprintRequest",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/FootprintDecisionBody"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FootprintRequestRow"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Turn down a regulatory scope change",
+        "tags": [
+          "Taxonomy"
+        ]
+      }
+    },
+    "/api/v1/tenant/footprint/requests/{request_id}/withdraw": {
+      "post": {
+        "description": "Only the requester. Records `footprint.change_withdrawn`. Errors: `permission_denied` (403) for anyone else; `invalid_transition` (409); `stale_write` (409); `not_found` (404).",
+        "operationId": "withdrawFootprintRequest",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "request_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FootprintRequestRow"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Withdraw a regulatory scope change you asked for",
+        "tags": [
+          "Taxonomy"
+        ]
+      }
+    },
+    "/api/v1/tenant/footprint/suggestions": {
+      "get": {
+        "description": "Terms to add and remove and each company's own exclusions, with the register lines behind them. Changes nothing.",
+        "operationId": "getFootprintSuggestions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FootprintSuggestions"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See the regulatory scope our companies' public register facts suggest",
+        "tags": [
+          "Taxonomy"
+        ]
+      }
+    },
+    "/api/v1/tenant/footprint/watching": {
+      "post": {
+        "description": "Watching hides nothing and needs no approval. Records `markets.watch_added`. Errors: `unknown_key` (422); `not_a_country` (422); `already_watching` (409).",
+        "operationId": "watchMarket",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarketWatchBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketRow"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Start watching a country we do not operate in",
+        "tags": [
+          "Taxonomy"
+        ]
+      }
+    },
+    "/api/v1/tenant/footprint/watching/remove": {
+      "post": {
+        "description": "Records `markets.watch_removed`. Errors: `unknown_key` (422); `not_a_country` (422); `not_found` (404) when it is not watched.",
+        "operationId": "unwatchMarket",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarketWatchBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketRow"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Stop watching a country",
+        "tags": [
+          "Taxonomy"
+        ]
+      }
+    },
+    "/api/v1/vocab": {
+      "get": {
+        "description": "Every vocabulary list with how many active and retired values it holds and the fixed kinds its values may carry; library lists first. Not paginated: the set is short and fixed by the product. Any signed-in person.",
+        "operationId": "listVocabularies",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VocabularyListPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See every list whose values can be picked and managed",
+        "tags": [
+          "Taxonomy"
+        ]
+      }
+    },
+    "/api/v1/vocab/{list_name}": {
+      "get": {
+        "description": "Gated in the logic: a person's session, or a machine holding `library:read`; an agent access credential reads the organisation's own lists only with `tenant:read` and its tenant reach on. Retired values only with `includeRetired`. Errors: `permission_denied` (403) naming `library:read`; `tenant_reach_off` (403); `not_found` (404) for an unknown list.",
+        "operationId": "listVocabularyRows",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "list_name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "includeRetired",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VocabularyRowPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Read the values of one list, for a picker, a filter or an agent",
+        "tags": [
+          "Taxonomy"
+        ]
+      },
+      "post": {
+        "description": "On one of the organisation's own lists it needs `vocab.manage`; on a shared library list it files a proposal and answers 202, and needs `proposals.create` or `library_vocab.manage`; nothing in the library changes until a second person or agent approves it. A person's session only. Records `vocabulary.created` (or `proposal.created`). Errors: `permission_denied` (403); `not_found` (404); `duplicate_key` (409) with `candidates`; `near_duplicate` (422) with `candidates` unless `force`; `list_full` (422) at TENANT_LIST_MAX_ROWS; `unknown_key` (422) for an unknown language or kind; `jurisdiction_term_mirrored` (422); `validation_error` (422).",
+        "operationId": "createVocabularyRow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "list_name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VocabularyCreateBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VocabularyRow"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalAccepted"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "summary": "Add a value to a list",
+        "tags": [
+          "Taxonomy"
+        ]
+      }
+    },
+    "/api/v1/vocab/{list_name}/reorder": {
+      "post": {
+        "description": "The keys named come first, in the order given; the rest keep their order after them. Records `vocabulary.reordered`. Errors: `permission_denied` (403) without `vocab.manage`, or on a library list naming `library_vocab.manage`; `not_found` (404) for an unknown list; `unknown_key` (422) for a key not on the list.",
+        "operationId": "reorderVocabulary",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "list_name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VocabularyReorderBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VocabularyRowPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Put the values of one of our lists in the order people should see them",
+        "tags": [
+          "Taxonomy"
+        ]
+      }
+    },
+    "/api/v1/vocab/{list_name}/suggest": {
+      "post": {
+        "description": "Any signed-in person. On one of the organisation's own lists the suggestion waits for an admin (201, `pending`); on a library list it becomes a proposal (202). Checked like a create, with no `force`. Errors: `not_found` (404); `duplicate_key` (409) with `candidates`; `near_duplicate` (422) with `candidates`; `unknown_key` (422) for a label in an unknown language; `validation_error` (422).",
+        "operationId": "suggestVocabularyRow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "list_name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VocabularySuggestBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VocabularySuggestionRow"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalAccepted"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "summary": "Ask for a value a list does not have yet",
+        "tags": [
+          "Taxonomy"
+        ]
+      }
+    },
+    "/api/v1/vocab/{list_name}/suggestions": {
+      "get": {
+        "description": "The list's waiting suggestions, oldest first, paged. Errors: `permission_denied` (403) without `vocab.manage`; `not_found` (404) for an unknown list.",
+        "operationId": "listVocabularySuggestions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "list_name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfVocabularySuggestionRow"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Work through what members suggested adding to one of our lists",
+        "tags": [
+          "Taxonomy"
+        ]
+      }
+    },
+    "/api/v1/vocab/{list_name}/suggestions/{suggestion_id}/decline": {
+      "post": {
+        "description": "Records `vocabulary.suggestion_declined`. Errors: `not_found` (404) for an unknown list or suggestion; `invalid_transition` (409) when it was already answered.",
+        "operationId": "declineVocabularySuggestion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "list_name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "suggestion_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VocabularySuggestionRow"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Turn down a value a member suggested",
+        "tags": [
+          "Taxonomy"
+        ]
+      }
+    },
+    "/api/v1/vocab/{list_name}/{key}": {
+      "get": {
+        "description": "Gated in the logic like `GET /vocab/{list}`. Errors: `permission_denied` (403); `tenant_reach_off` (403); `not_found` (404) for an unknown list or key.",
+        "operationId": "getVocabularyRow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "list_name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VocabularyRowDetail"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Open one value of a list, with where its labels came from",
+        "tags": [
+          "Taxonomy"
+        ]
+      },
+      "patch": {
+        "description": "On one of the organisation's own lists it needs `vocab.manage`; on a shared library list it files a proposal and answers 202, and needs `proposals.create` or `library_vocab.manage`; nothing in the library changes until a second person or agent approves it. A person's session only. The key never changes. Records `vocabulary.updated`. Errors: `permission_denied` (403); `not_found` (404); `stale_write` (409) when If-Match names an old version; `unknown_key` (422); `validation_error` (422).",
+        "operationId": "updateVocabularyRow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "list_name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VocabularyPatchBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VocabularyRow"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalAccepted"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "summary": "Rename a value, or change its note, its place or its own columns",
+        "tags": [
+          "Taxonomy"
+        ]
+      }
+    },
+    "/api/v1/vocab/{list_name}/{key}/merge": {
+      "post": {
+        "description": "On one of the organisation's own lists it needs `vocab.manage`; on a shared library list it files a proposal and answers 202, and needs `proposals.create` or `library_vocab.manage`; nothing in the library changes until a second person or agent approves it. A person's session only. Every record carrying the value moves to the one kept, in one audited transaction (`vocabulary.merged`), and the value is retired; `dryRun=true` previews and writes nothing. Errors: `system_row` (409); `duplicate_key` (409) when moving would make twins that must be resolved first; `invalid_transition` (409); `not_found` (404); `validation_error` (422) for the same value or values of different kinds.",
+        "operationId": "mergeVocabularyRow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "list_name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dryRun",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VocabularyMergeBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VocabularyMerged"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalAccepted"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "summary": "Fold a duplicate value into the one to keep",
+        "tags": [
+          "Taxonomy"
+        ]
+      }
+    },
+    "/api/v1/vocab/{list_name}/{key}/restore": {
+      "post": {
+        "description": "On one of the organisation's own lists it needs `vocab.manage`; on a shared library list it files a proposal and answers 202, and needs `proposals.create` or `library_vocab.manage`; nothing in the library changes until a second person or agent approves it. A person's session only. Records `vocabulary.restored`. Errors: `invalid_transition` (409) when the value is not retired; `not_found` (404).",
+        "operationId": "restoreVocabularyRow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "list_name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VocabularyRestored"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalAccepted"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "summary": "Offer a retired value again",
+        "tags": [
+          "Taxonomy"
+        ]
+      }
+    },
+    "/api/v1/vocab/{list_name}/{key}/retire": {
+      "post": {
+        "description": "On one of the organisation's own lists it needs `vocab.manage`; on a shared library list it files a proposal and answers 202, and needs `proposals.create` or `library_vocab.manage`; nothing in the library changes until a second person or agent approves it. A person's session only. Retire, never delete. Records `vocabulary.retired`. Errors: `category_empty` (409) for the last value of a category; `system_row` (409); `open_work` (409) with `openWork` for a team that owns open work; `in_use` (409) with `usageCount` unless `confirm`; `invalid_transition` (409) when already retired; `not_found` (404).",
+        "operationId": "retireVocabularyRow",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "list_name",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/components/schemas/VocabularyRetireBody"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VocabularyRetired"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProposalAccepted"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "summary": "Stop offering a value, keeping every record that carries it",
+        "tags": [
+          "Taxonomy"
+        ]
+      }
     }
   },
   "tags": [
@@ -3278,6 +6590,9 @@
     },
     {
       "name": "Library"
+    },
+    {
+      "name": "Taxonomy"
     }
   ]
 }
