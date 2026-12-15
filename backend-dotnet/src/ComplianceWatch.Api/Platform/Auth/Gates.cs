@@ -81,11 +81,17 @@ public static class Gates
     public static TBuilder Ungated<TBuilder>(this TBuilder builder, UngatedReason reason) where TBuilder : IEndpointConventionBuilder =>
         builder.WithMetadata(new GateMetadata(null, null, false, reason));
 
-    /// <summary>Signed in as a person, with no particular permission (for example the caller's own profile or My work).</summary>
+    /// <summary>
+    /// Signed in as a person, with no particular permission (for example the caller's own profile or My work).
+    /// A person's token may read but never write, as under RequirePermission.
+    /// </summary>
     public static TBuilder RequirePerson<TBuilder>(this TBuilder builder) where TBuilder : IEndpointConventionBuilder =>
         builder.WithMetadata(new GateMetadata(null, null, false, null, PersonOnly: true)).AddEndpointFilter(async (ctx, next) =>
         {
-            if (!Current(ctx.HttpContext).IsPerson) throw Problems.Of("unauthenticated", "Sign in to continue.");
+            var caller = Current(ctx.HttpContext);
+            if (!caller.IsPerson) throw Problems.Of("unauthenticated", "Sign in to continue.");
+            if (caller.IsReadOnlyCredential && !IsRead(ctx.HttpContext))
+                throw Problems.Of("read_only_credential", "This credential can read but never change anything.");
             return await next(ctx);
         });
 

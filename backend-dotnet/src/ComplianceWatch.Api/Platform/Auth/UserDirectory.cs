@@ -14,7 +14,8 @@ namespace ComplianceWatch.Platform.Auth;
 /// People come from Entra ID (ADR 0072). On every sign-in the person's account is found by
 /// Entra object id (or created on first sign-in), and the roles they hold here are set from
 /// the app roles SEB assigned them in Entra ID. Access is granted and reviewed in Entra ID,
-/// SEB's identity governance, never in the app. A person with no app role is refused.
+/// SEB's identity governance, never in the app. A person with no app role is refused, and
+/// loses the roles Entra ID gave them and every open session.
 /// </summary>
 public sealed class UserDirectory(AppDb db, Settings settings, SessionStore store, TimeProvider clock, ILogger<UserDirectory> log)
 {
@@ -32,79 +33,59 @@ public sealed class UserDirectory(AppDb db, Settings settings, SessionStore stor
             return;
         }
 
-        var oid = Guid.Parse(token.FindFirst("oid")!.Value);
+        var http = ctx.HttpContext;
         var email = token.FindFirst("email")?.Value ?? token.FindFirst("preferred_username")?.Value ?? "";
+        if (!Guid.TryParse(token.FindFirst("oid")?.Value, out var oid) || email.Length == 0)
+        {
+            // Without an object id nobody is named, and without an address no notice reaches them.
+            await LogSignIn(http, null, email, false, "claims_missing", "sign_in");
+            Refuse(ctx, "signin_failed");
+            return;
+        }
         var name = token.FindFirst("name")?.Value ?? email;
         var appRoles = token.FindAll("roles").Select(c => c.Value).ToHashSet(StringComparer.Ordinal);
-        var http = ctx.HttpContext;
         var now = clock.GetUtcNow().UtcDateTime;
 
         var outcome = await db.InTransaction(async () =>
         {
-            var user = await db.AppUsers.AsTracking().FirstOrDefaultAsync(u => u.EntraOid == oid)
-                       ?? await db.AppUsers.AsTracking().FirstOrDefaultAsync(u => u.EntraOid == null && u.Email == email);
-            var tenantRoles = await db.TenantRoles.Where(r => r.Active && r.EntraAppRole != null && appRoles.Contains(r.EntraAppRole)).ToListAsync();
-            var platformRoles = await db.PlatformRoles.Where(r => r.Active && r.EntraAppRole != null && appRoles.Contains(r.EntraAppRole)).ToListAsync();
-            if (tenantRoles.Count == 0 && platformRoles.Count == 0) return ("no_access", (AppUser?)null);
-            if (user is { DeactivatedAt: not null }) return ("no_access", user);
-
+            // Only the Entra object id names a person. An address can change hands, so it never
+            // links a sign-in to an account that is already here.
+            var user = await db.AppUsers.AsTracking().FirstOrDefaultAsync(u => u.EntraOid == oid);
+            var membership = user is null ? null : await db.Memberships.AsTracking().FirstOrDefaultAsync(m => m.UserId == user.Id);
+            if (user is { DeactivatedAt: not null } || membership is { DeactivatedAt: not null }) return ("no_access", user);
+            var (tenantRoles, platformRoles) = await RolesFor(appRoles);
+            if (tenantRoles.Count == 0 && platformRoles.Count == 0)
+            {
+                if (user is not null) await DropAccess(http, user, membership, now);
+                return ("no_access", user);
+            }
+            var emailTaken = await db.AppUsers.AnyAsync(u => u.Email == email && u.EntraOid != oid);
             if (user is null)
             {
+                if (emailTaken) return ("email_in_use", (AppUser?)null);
                 user = new AppUser { Id = Guid.CreateVersion7(), Email = email, Name = name, Status = "active", CreatedAt = now, EntraOid = oid };
                 db.AppUsers.Add(user);
             }
-            user.EntraOid = oid;
+            else if (!emailTaken)
+            {
+                user.Email = email;
+            }
             user.Name = name;
-            user.Email = email;
             user.LastSeenAt = now;
-            var membership = await db.Memberships.AsTracking().FirstOrDefaultAsync(m => m.UserId == user.Id);
             if (membership is null)
             {
                 membership = new Membership { Id = Guid.CreateVersion7(), UserId = user.Id, Title = "", NotificationPrefs = "{}", CreatedAt = now };
                 db.Memberships.Add(membership);
             }
-            else if (membership.DeactivatedAt is not null)
-            {
-                return ("no_access", user);
-            }
             await db.SaveChangesAsync();
-
-            var auditor = http.RequestServices.GetRequiredService<Auditor>();
-            var actor = Actor.System("Entra ID");
-            // Only the system roles follow Entra ID; a custom role an admin gave here survives sign-in.
-            var held = await db.MembershipRoles.Where(mr => mr.MembershipId == membership.Id && mr.Role.EntraAppRole != null).ToListAsync();
-            var want = tenantRoles.Select(r => r.Id).ToHashSet();
-            var heldIds = held.Select(h => h.RoleId).ToHashSet();
-            if (!want.SetEquals(heldIds))
-            {
-                db.MembershipRoles.RemoveRange(held.Where(h => !want.Contains(h.RoleId)));
-                db.MembershipRoles.AddRange(want.Where(id => !heldIds.Contains(id)).Select(id =>
-                    new MembershipRole { Id = Guid.CreateVersion7(), MembershipId = membership.Id, RoleId = id, CreatedAt = now }));
-                await db.SaveChangesAsync();
-                await auditor.Record(new AuditEntry("membership.roles_synced", "membership", membership.Id, user.Name,
-                    "Roles set from the app roles assigned in Entra ID",
-                    Before: new { roles = heldIds }, After: new { roles = want }, Actor: actor));
-            }
-            var heldPlatform = await db.PlatformRoleAssignments.Where(a => a.UserId == user.Id).ToListAsync();
-            var wantPlatform = platformRoles.Select(r => r.Id).ToHashSet();
-            var heldPlatformIds = heldPlatform.Select(a => a.RoleId).ToHashSet();
-            if (!wantPlatform.SetEquals(heldPlatformIds))
-            {
-                db.PlatformRoleAssignments.RemoveRange(heldPlatform.Where(a => !wantPlatform.Contains(a.RoleId)));
-                db.PlatformRoleAssignments.AddRange(wantPlatform.Where(id => !heldPlatformIds.Contains(id)).Select(id =>
-                    new PlatformRoleAssignment { Id = Guid.CreateVersion7(), UserId = user.Id, RoleId = id, CreatedAt = now }));
-                await db.SaveChangesAsync();
-                await auditor.Record(new AuditEntry("platform_role.assignments_synced", "app_user", user.Id, user.Name,
-                    "Library roles set from the app roles assigned in Entra ID",
-                    Before: new { roles = heldPlatformIds }, After: new { roles = wantPlatform }, Actor: actor));
-            }
+            await SetRoles(http, user, membership, tenantRoles, platformRoles, now);
             return ("ok", user);
         });
 
         await LogSignIn(http, outcome.Item2?.Id, email, outcome.Item1 == "ok", outcome.Item1 == "ok" ? "" : outcome.Item1, "sign_in");
         if (outcome.Item1 != "ok")
         {
-            Refuse(ctx, outcome.Item1);
+            Refuse(ctx, outcome.Item1 == "no_access" ? "no_access" : "signin_failed");
             return;
         }
         var identity = new ClaimsIdentity(
@@ -117,9 +98,63 @@ public sealed class UserDirectory(AppDb db, Settings settings, SessionStore stor
         ctx.Principal = new ClaimsPrincipal(identity);
     }
 
+    /// <summary>The roles here that the token's app roles name: the organisation's system roles and the library team's.</summary>
+    private async Task<(HashSet<Guid> Tenant, HashSet<Guid> Platform)> RolesFor(HashSet<string> appRoles) => (
+        (await db.TenantRoles.Where(r => r.Active && r.EntraAppRole != null && appRoles.Contains(r.EntraAppRole)).Select(r => r.Id).ToListAsync()).ToHashSet(),
+        (await db.PlatformRoles.Where(r => r.Active && r.EntraAppRole != null && appRoles.Contains(r.EntraAppRole)).Select(r => r.Id).ToListAsync()).ToHashSet());
+
+    /// <summary>
+    /// Makes the roles Entra ID gives exactly the wanted ones, with an audit row per change.
+    /// Only the system roles follow Entra ID; a custom role an admin gave here stays.
+    /// </summary>
+    private async Task SetRoles(HttpContext http, AppUser user, Membership? membership, HashSet<Guid> want, HashSet<Guid> wantPlatform, DateTime now)
+    {
+        var auditor = http.RequestServices.GetRequiredService<Auditor>();
+        var actor = Actor.System("Entra ID");
+        var held = membership is null ? [] : await db.MembershipRoles.Where(mr => mr.MembershipId == membership.Id && mr.Role.EntraAppRole != null).ToListAsync();
+        var heldIds = held.Select(h => h.RoleId).ToHashSet();
+        if (membership is not null && !want.SetEquals(heldIds))
+        {
+            db.MembershipRoles.RemoveRange(held.Where(h => !want.Contains(h.RoleId)));
+            db.MembershipRoles.AddRange(want.Where(id => !heldIds.Contains(id)).Select(id =>
+                new MembershipRole { Id = Guid.CreateVersion7(), MembershipId = membership.Id, RoleId = id, CreatedAt = now }));
+            await db.SaveChangesAsync();
+            await auditor.Record(new AuditEntry("membership.roles_synced", "membership", membership.Id, user.Name,
+                "Roles set from the app roles assigned in Entra ID",
+                Before: new { roles = heldIds }, After: new { roles = want }, Actor: actor));
+        }
+        var heldPlatform = await db.PlatformRoleAssignments.Where(a => a.UserId == user.Id).ToListAsync();
+        var heldPlatformIds = heldPlatform.Select(a => a.RoleId).ToHashSet();
+        if (!wantPlatform.SetEquals(heldPlatformIds))
+        {
+            db.PlatformRoleAssignments.RemoveRange(heldPlatform.Where(a => !wantPlatform.Contains(a.RoleId)));
+            db.PlatformRoleAssignments.AddRange(wantPlatform.Where(id => !heldPlatformIds.Contains(id)).Select(id =>
+                new PlatformRoleAssignment { Id = Guid.CreateVersion7(), UserId = user.Id, RoleId = id, CreatedAt = now }));
+            await db.SaveChangesAsync();
+            await auditor.Record(new AuditEntry("platform_role.assignments_synced", "app_user", user.Id, user.Name,
+                "Library roles set from the app roles assigned in Entra ID",
+                Before: new { roles = heldPlatformIds }, After: new { roles = wantPlatform }, Actor: actor));
+        }
+    }
+
+    /// <summary>
+    /// Entra ID holds no role for the person any more: the roles it gave go and every open
+    /// session ends, so nothing they opened before keeps working.
+    /// </summary>
+    private async Task DropAccess(HttpContext http, AppUser user, Membership? membership, DateTime now)
+    {
+        await SetRoles(http, user, membership, [], [], now);
+        var ended = await db.UserSessions.Where(s => s.UserId == user.Id && s.RevokedAt == null)
+            .ExecuteUpdateAsync(u => u.SetProperty(s => s.RevokedAt, now).SetProperty(s => s.RevokedReason, "no_access"));
+        if (ended == 0) return;
+        await http.RequestServices.GetRequiredService<Auditor>().Record(new AuditEntry("session.revoked", "app_user", user.Id, user.Name,
+            $"{ended} session(s) revoked (no_access).", After: new { reason = "no_access", sessions = ended }, Actor: Actor.System("Entra ID")));
+    }
+
     /// <summary>
     /// The person proved themselves again under the authentication context. The step-up is
-    /// stored and put on the existing session; no new session is made.
+    /// stored and put on the existing session; no new session is made. The token of a step-up
+    /// names the person's app roles as they are now, so the roles follow it here too.
     /// </summary>
     private async Task CompleteStepUp(TokenValidatedContext ctx, ClaimsPrincipal token)
     {
@@ -137,6 +172,21 @@ public sealed class UserDirectory(AppDb db, Settings settings, SessionStore stor
         {
             await LogSignIn(http, user?.Id, user?.Email ?? "", false, "step_up_failed", "step_up");
             Redirect(ctx, "/step-up-done?error=step_up_failed");
+            return;
+        }
+        var (tenantRoles, platformRoles) = await RolesFor(token.FindAll("roles").Select(c => c.Value).ToHashSet(StringComparer.Ordinal));
+        var holdsRole = tenantRoles.Count > 0 || platformRoles.Count > 0;
+        await db.InTransaction(async () =>
+        {
+            var membership = await db.Memberships.FirstOrDefaultAsync(m => m.UserId == user.Id);
+            if (holdsRole) await SetRoles(http, user, membership, tenantRoles, platformRoles, now.UtcDateTime);
+            else await DropAccess(http, user, membership, now.UtcDateTime);
+        });
+        db.ChangeTracker.Clear();
+        if (!holdsRole)
+        {
+            await LogSignIn(http, user.Id, user.Email, false, "no_access", "step_up");
+            Redirect(ctx, "/step-up-done?error=no_access");
             return;
         }
         var stepUp = new StepUpEvent

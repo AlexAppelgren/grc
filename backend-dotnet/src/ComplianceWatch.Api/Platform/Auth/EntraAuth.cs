@@ -106,12 +106,7 @@ public static class EntraAuth
                     ctx.TokenEndpointRequest.ClientAssertion = await oidc.GetAccessTokenAsync();
                 };
                 o.Events.OnTokenValidated = ctx => ctx.HttpContext.RequestServices.GetRequiredService<UserDirectory>().OnEntraSignIn(ctx);
-                o.Events.OnRemoteFailure = ctx =>
-                {
-                    ctx.Response.Redirect($"{settings.AppBaseUrl}/sign-in?error=signin_failed");
-                    ctx.HandleResponse();
-                    return Task.CompletedTask;
-                };
+                o.Events.OnRemoteFailure = ctx => OnRemoteFailure(ctx, settings);
             });
 
             if (entraBearer)
@@ -145,6 +140,18 @@ public static class EntraAuth
         }
         services.AddAuthorization();
         return services;
+    }
+
+    /// <summary>
+    /// Entra ID or the person gave up or refused. A failed step-up goes back to the pop-up's own
+    /// page, which tells the screen that asked; a failed sign-in goes back to the sign-in screen.
+    /// </summary>
+    internal static Task OnRemoteFailure(RemoteFailureContext ctx, Settings settings)
+    {
+        var stepUp = ctx.Properties?.Items.ContainsKey(StepUpItem) == true;
+        ctx.Response.Redirect(settings.AppBaseUrl + (stepUp ? "/step-up-done?error=step_up_failed" : "/sign-in?error=signin_failed"));
+        ctx.HandleResponse();
+        return Task.CompletedTask;
     }
 
     /// <summary>

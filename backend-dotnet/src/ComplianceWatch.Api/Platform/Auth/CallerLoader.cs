@@ -55,20 +55,30 @@ public static class CallerLoader
         };
     }
 
-    /// <summary>A person's own Entra ID token from a tool: their permissions, read-only, never a step-up (ACC-03 as amended).</summary>
+    /// <summary>
+    /// A person's own Entra ID token from a tool: their permissions, read-only, never a step-up
+    /// (ACC-03 as amended). The token names the app roles Entra ID holds for the person now, so
+    /// a system role counts only while the token still carries it.
+    /// </summary>
     private static async Task<Caller?> FromPersonToken(AppDb db, ClaimsPrincipal user)
     {
         if (!Guid.TryParse(user.FindFirst("oid")?.Value, out var oid)) return null;
         var uid = await db.AppUsers.Where(u => u.EntraOid == oid).Select(u => (Guid?)u.Id).FirstOrDefaultAsync();
         if (uid is null) return null;
-        var person = await Person(db, uid.Value);
+        var person = await Person(db, uid.Value, user.FindAll("roles").Select(c => c.Value).ToHashSet(StringComparer.Ordinal));
         return person is null ? null : new Caller
         {
             Kind = CallerKind.PersonToken, UserId = uid, Label = person.Value.Name, Permissions = person.Value.Permissions,
         };
     }
 
-    internal static async Task<(string Name, IReadOnlySet<string> Permissions)?> Person(AppDb db, Guid uid)
+    /// <summary>
+    /// The active member and the permissions of their roles, or null. A removed member is
+    /// nobody, whatever library role they still hold. With <paramref name="appRoles"/> (a
+    /// token's `roles` claim) a role mapped to an Entra ID app role counts only when the claim
+    /// names it, and a token naming none of the app's roles is refused, as at sign-in.
+    /// </summary>
+    internal static async Task<(string Name, IReadOnlySet<string> Permissions)?> Person(AppDb db, Guid uid, IReadOnlySet<string>? appRoles = null)
     {
         var row = await db.AppUsers
             .Where(u => u.Id == uid && u.DeactivatedAt == null && u.Status == "active")
@@ -76,17 +86,18 @@ public static class CallerLoader
             .FirstOrDefaultAsync();
         if (row is null) return null;
         var membershipId = await db.Memberships.Where(m => m.UserId == uid && m.DeactivatedAt == null).Select(m => (Guid?)m.Id).FirstOrDefaultAsync();
-        var permissions = new HashSet<string>(StringComparer.Ordinal);
-        if (membershipId is not null)
-        {
-            var roleIds = db.MembershipRoles.Where(mr => mr.MembershipId == membershipId).Select(mr => mr.RoleId);
-            foreach (var list in await db.TenantRoles.Where(r => r.Active && roleIds.Contains(r.Id)).Select(r => r.Permissions).ToListAsync())
-                permissions.UnionWith(list);
-        }
+        if (membershipId is null) return null;
+        var roleIds = db.MembershipRoles.Where(mr => mr.MembershipId == membershipId).Select(mr => mr.RoleId);
         var platformIds = db.PlatformRoleAssignments.Where(a => a.UserId == uid).Select(a => a.RoleId);
-        foreach (var list in await db.PlatformRoles.Where(r => r.Active && platformIds.Contains(r.Id)).Select(r => r.Permissions).ToListAsync())
-            permissions.UnionWith(list);
-        if (membershipId is null && permissions.Count == 0) return null;
+        var roles = await db.TenantRoles.Where(r => r.Active && roleIds.Contains(r.Id)).Select(r => new { r.EntraAppRole, r.Permissions }).ToListAsync();
+        roles.AddRange(await db.PlatformRoles.Where(r => r.Active && platformIds.Contains(r.Id)).Select(r => new { r.EntraAppRole, r.Permissions }).ToListAsync());
+        if (appRoles is not null)
+        {
+            roles.RemoveAll(r => r.EntraAppRole is not null && !appRoles.Contains(r.EntraAppRole));
+            if (roles.All(r => r.EntraAppRole is null)) return null;
+        }
+        var permissions = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var role in roles) permissions.UnionWith(role.Permissions);
         return (row.Name, permissions);
     }
 
