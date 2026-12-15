@@ -4,6 +4,7 @@ using ComplianceWatch.Data.Entities;
 using ComplianceWatch.Modules.Register;
 using ComplianceWatch.Platform;
 using ComplianceWatch.Platform.Auth;
+using ComplianceWatch.Platform.Db;
 using ComplianceWatch.Platform.Jobs;
 using Microsoft.EntityFrameworkCore;
 
@@ -97,7 +98,7 @@ public sealed class RiskAcceptanceRequested(AppDb db, Notifier notifier) : IOutb
 {
     public IReadOnlyCollection<string> Topics { get; } = [GapsLogic.RiskAcceptanceRequested];
 
-    public async Task Handle(OutboxEvent evt, CancellationToken ct)
+    public Task Handle(OutboxEvent evt, CancellationToken ct) => db.InTransaction(async () =>
     {
         var audit = await db.AuditEvents.SingleAsync(a => a.Id == evt.AuditEventId, ct);
         var requesterId = audit.ActorType == "user" ? audit.ActorId : null;
@@ -114,7 +115,31 @@ public sealed class RiskAcceptanceRequested(AppDb db, Notifier notifier) : IOutb
             """, ("permission", Permissions.RiskAcceptApprove)).ToListAsync(ct);
         await notifier.Notify(NotificationKinds.ApprovalRequested, "tenant_obligation", entryId.Value,
             approvers.Where(id => id != requesterId).Select(id => (id, "approver")), requesterId, ct);
-    }
+    }, ct);
+}
+
+/// <summary>
+/// The monthly cap paused one of the organisation's own agents (AGT-06; agents/tasks.py
+/// `_notify_cap`): everyone who manages agents is told, once. The pause names them in its
+/// event, and the notifier checks again that each may still see the agent. A person's own
+/// pause carries no one to tell.
+/// </summary>
+public sealed class AgentPaused(AppDb db, Notifier notifier) : IOutboxHandler
+{
+    public IReadOnlyCollection<string> Topics { get; } = ["agents.tenant_agent_paused"];
+
+    public Task Handle(OutboxEvent evt, CancellationToken ct) => db.InTransaction(async () =>
+    {
+        using var doc = JsonDocument.Parse(evt.Payload);
+        if (!doc.RootElement.TryGetProperty("recipientIds", out var recipients) || recipients.ValueKind != JsonValueKind.Array) return;
+        var agentId = doc.RootElement.GetProperty("tenantAgentId").GetGuid();
+        var reason = doc.RootElement.GetProperty("reason").GetString() ?? "";
+        // Delivered twice, told once.
+        var pausedAt = await db.AuditEvents.Where(a => a.Id == evt.AuditEventId).Select(a => a.Created).SingleAsync(ct);
+        if (await db.Notifications.AnyAsync(n => n.SubjectType == "tenant_agent" && n.SubjectId == agentId && n.Kind == NotificationKinds.Escalation && n.CreatedAt >= pausedAt, ct))
+            return;
+        await notifier.Notify(NotificationKinds.Escalation, "tenant_agent", agentId, recipients.EnumerateArray().Select(r => (r.GetGuid(), reason)), null, ct);
+    }, ct);
 }
 
 /// <summary>

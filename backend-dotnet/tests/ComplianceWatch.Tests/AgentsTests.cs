@@ -240,7 +240,7 @@ public sealed class AgentsTests(TestApp app)
     }
 
     [Fact]
-    public async Task AGT_S6_the_cap_refuses_a_run_now_pauses_a_scheduled_one_and_names_the_people_to_tell()
+    public async Task AGT_S6_the_cap_refuses_a_run_now_pauses_a_scheduled_one_and_tells_the_people_who_manage_agents()
     {
         var admin = await Person("admin");
         var id = await OwnAgent(admin);
@@ -259,6 +259,22 @@ public sealed class AgentsTests(TestApp app)
             var audit = await app.Db(db => db.OutboxEvents.Where(o => o.Topic == "agents.tenant_agent_paused")
                 .Join(db.AuditEvents.Where(a => a.SubjectId == id), o => o.AuditEventId, a => a.Id, (o, _) => o.Payload).ToListAsync(Ct));
             Assert.Contains(audit, p => p.Contains("\"escalation\"", StringComparison.Ordinal) && p.Contains(admin.Id.ToString(), StringComparison.Ordinal));
+
+            // The worker's delivery tells them, once however often it is delivered, and a person's own pause tells nobody.
+            async Task Deliver()
+            {
+                using var scope = Host.Services.CreateScope();
+                var handler = scope.ServiceProvider.GetServices<IOutboxHandler>().OfType<Modules.Collab.AgentPaused>().Single();
+                var events = await scope.ServiceProvider.GetRequiredService<AppDb>().OutboxEvents
+                    .Where(o => o.Topic == "agents.tenant_agent_paused" && o.AuditEvent.SubjectId == id).OrderBy(o => o.Created).ToListAsync(Ct);
+                foreach (var evt in events) await handler.Handle(evt, Ct);
+            }
+            await Deliver();
+            Assert.Equal(HttpStatusCode.OK, (await admin.Client.PatchAsJsonAsync($"/api/v1/agents/{id}", new { paused = false }, Ct)).StatusCode);
+            Assert.Equal(HttpStatusCode.OK, (await admin.Client.PatchAsJsonAsync($"/api/v1/agents/{id}", new { paused = true }, Ct)).StatusCode);
+            await Deliver();
+            var told = Assert.Single(await app.Db(db => db.Notifications.Where(n => n.SubjectId == id && n.UserId == admin.Id).ToListAsync(Ct)));
+            Assert.Equal(("escalation", "tenant_agent"), (told.Kind, told.SubjectType));
 
             var budget = await admin.Client.GetFromJsonAsync<JsonElement>("/api/v1/tenant/agent-budget", Ct);
             Assert.Equal("1.00", budget.GetProperty("monthlyCap").GetString());
