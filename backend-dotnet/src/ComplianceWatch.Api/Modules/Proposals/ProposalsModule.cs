@@ -34,7 +34,7 @@ public sealed class ProposalsModule : IModule
 {
     public static void AddServices(IServiceCollection services)
     {
-        services.AddSingleton(sp => ProposalsSettings.Load(sp.GetRequiredService<IConfiguration>()));
+        services.AddSingleton(sp => ProposalsSettings.Load(sp.GetRequiredService<IConfiguration>(), sp.GetRequiredService<Settings>()));
         services.AddScoped<ProposalChecks>();
         services.AddScoped<ProposalApplier>();
         services.AddScoped<ProposalLogic>();
@@ -42,6 +42,8 @@ public sealed class ProposalsModule : IModule
         services.AddScoped<ProposalBatches>();
         services.AddScoped<ProposalApproveAllRuns>();
         services.AddScoped<LibraryBaseline>();
+        services.AddScoped<LibraryTranslator>();
+        services.AddScoped<IScheduledJob, LibraryTranslations>();
         services.AddScoped<IOutboxHandler, ApproveAllHandler>();
         services.AddScoped<Me.IMeCounter, OpenProposalsCounter>();
     }

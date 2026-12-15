@@ -787,7 +787,7 @@ public sealed class AgentsTests(TestApp app)
     });
 
     /// <summary>The versioned definitions the repository ships, which the image ships beside the app.</summary>
-    private static string DefinitionsDir()
+    internal static string DefinitionsDir()
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
             if (Directory.Exists(Path.Combine(dir.FullName, "backend", "agents"))) return Path.Combine(dir.FullName, "backend", "agents");
