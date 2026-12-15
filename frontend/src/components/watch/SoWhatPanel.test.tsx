@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { ChangeDetail } from '@/features/watch/api';
 import { createT } from '@/shared/i18n';
 import { installAdapter, resetApiForTests, type Answer, type Sent } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 import { defaultFormatContext } from '@/shared/utils/format';
 import { renderWith } from '@/shared/testing/render';
 import { session } from '@/shared/testing/fixtures';
@@ -79,7 +78,6 @@ describe('whose wording the panel shows', () => {
 describe('the So what panel', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('labels an unconfirmed wording as a draft and names where it came from', () => {

@@ -2,7 +2,7 @@ import type { AxiosAdapter, InternalAxiosRequestConfig } from 'axios';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { resetApiForTests } from '@/shared/testing/api-adapter';
-import { api, pathOf, tokenStore } from '@/shared/utils/api-client';
+import { api, pathOf } from '@/shared/utils/api-client';
 
 import * as org from './api';
 
@@ -36,7 +36,6 @@ function server(data: unknown): Call[] {
 describe('organisation api', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('reads the units, each entity with its licences, and the products as lists', async () => {

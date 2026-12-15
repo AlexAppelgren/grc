@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LocaleProvider } from '@/shared/i18n/LocaleProvider';
 import { PermissionsProvider } from '@/shared/navigation/require-permission';
 import { installAdapter, queryWrapper, resetApiForTests, type Answer, type Sent } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 
 import { InstrumentRow } from './InstrumentRow';
 import { InventoryScreen, filtersFrom, isNarrowed, queryOf, searchOf, searchRequestOf, selectedInView } from './InventoryScreen';
@@ -283,7 +282,6 @@ describe('inventory filters in the URL', () => {
 describe('ObligationRow', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
     nav.search = '';
     nav.replace.mockReset();
   });
@@ -384,7 +382,6 @@ describe('ObligationRow', () => {
 describe('InventoryScreen', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
     nav.search = '';
     nav.replace.mockReset();
   });
@@ -809,7 +806,6 @@ describe('InventoryScreen', () => {
 describe('InstrumentRow', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
     nav.search = '';
     nav.replace.mockReset();
   });
@@ -907,7 +903,6 @@ describe('bulk tagging on the inventory', () => {
 
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
     nav.search = '';
     nav.replace.mockReset();
   });
@@ -1123,7 +1118,6 @@ describe('bulk tagging on the inventory', () => {
 describe('the register overlay on the inventory', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
     nav.search = '';
     nav.replace.mockReset();
   });

@@ -7,7 +7,6 @@ import { RESEARCH_POLL_MS } from '@/components/admin/ResearchRequestList';
 import { requestBody } from '@/components/admin/ResearchRequestPanel';
 import { createT } from '@/shared/i18n';
 import { installAdapter, resetApiForTests, type Answer, type Sent } from '@/shared/testing/api-adapter';
-import { REFRESH_PATH } from '@/shared/utils/api-client';
 import { defaultFormatContext } from '@/shared/utils/format';
 import { renderWith } from '@/shared/testing/render';
 
@@ -132,7 +131,7 @@ describe('admin agents screen', () => {
     const watch = await screen.findByText('Watch sweeper');
     const row = watch.closest('[data-platform-agent]') as HTMLElement;
     expect(within(row).getByText(watchItem.purpose)).toBeInTheDocument();
-    expect(within(row).getByText('European Union')).toHaveAttribute('data-pill', 'brand');
+    expect(await within(row).findByText('European Union')).toHaveAttribute('data-pill', 'brand');
     expect(within(row).getByText('Daily')).toBeInTheDocument();
     expect(within(row).getByText('Done')).toHaveAttribute('data-pill', 'positive');
     expect(screen.getByText('Changing agents needs agents manage.')).toBeInTheDocument();
@@ -209,7 +208,7 @@ describe('admin agents screen', () => {
     await waitFor(() => expect(card()).not.toBeNull());
     fireEvent.click(await within(card()).findByRole('button', { name: 'Run now' }));
     expect(await within(card()).findByText('Run started. It is at the top of Recent runs.')).toBeInTheDocument();
-    expect(sent.filter((s) => s.method === 'post' && s.path !== REFRESH_PATH).map((s) => s.path)).toEqual([`${AGENTS}/ta1/runs`]);
+    expect(sent.filter((s) => s.method === 'post').map((s) => s.path)).toEqual([`${AGENTS}/ta1/runs`]);
   });
 
   it('stops a running run after one confirmation', async () => {
@@ -224,7 +223,7 @@ describe('admin agents screen', () => {
     expect(within(card()).getByText('Stop this run?')).toBeInTheDocument();
     fireEvent.click(within(card()).getByRole('button', { name: 'Stop the run' }));
     expect(await within(card()).findByText('Stopped. The run shows as stopped under Recent runs.')).toBeInTheDocument();
-    expect(sent.filter((s) => s.method === 'post' && s.path !== REFRESH_PATH).map((s) => s.path)).toEqual([`${RUNS}/r9/interrupt`]);
+    expect(sent.filter((s) => s.method === 'post').map((s) => s.path)).toEqual([`${RUNS}/r9/interrupt`]);
   });
 
   it('renders a cadence above the plan limit in place and keeps the old one', async () => {
@@ -283,7 +282,7 @@ describe('admin agents screen', () => {
     refuse = false;
     fireEvent.click(within(dialog).getByRole('button', { name: 'Add the agent' }));
     expect(await screen.findByText('Added Research and watch. It is switched off until you switch it on.')).toBeInTheDocument();
-    expect(sent.filter((s) => s.method === 'post' && s.path !== REFRESH_PATH).map((s) => s.body)[1]).toEqual({
+    expect(sent.filter((s) => s.method === 'post').map((s) => s.body)[1]).toEqual({
       agent: 'scope-researcher',
       cadence: 'weekly',
       runWeekday: 1,
@@ -348,7 +347,7 @@ describe('research requests', () => {
     fireEvent.change(within(panel).getByLabelText('Topic'), { target: { value: 'DORA subcontracting' } });
     fireEvent.click(within(panel).getByRole('button', { name: 'Ask' }));
     expect(await within(panel).findByText('Asked. The request is at the top of Our requests.')).toBeInTheDocument();
-    expect(sent.filter((s) => s.method === 'post' && s.path !== REFRESH_PATH).map((s) => s.body)).toEqual([{ kind: 'research_topic', tenantAgentId: 'ta1', topic: 'DORA subcontracting' }]);
+    expect(sent.filter((s) => s.method === 'post').map((s) => s.body)).toEqual([{ kind: 'research_topic', tenantAgentId: 'ta1', topic: 'DORA subcontracting' }]);
 
     const row = await found('[data-research-request="rq1"]');
     expect(row).toHaveAttribute('data-request-status', 'queued');

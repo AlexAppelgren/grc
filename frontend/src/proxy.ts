@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 import { API_MAX_BODY_BYTES, bodyRefusal } from '@/shared/navigation/api-body';
 import { hostSettingsFrom, routeByHost, variesByRequest } from '@/shared/navigation/hosts';
-import { SESSION_MARKER } from '@/shared/navigation/session-marker';
+import { holdsSession } from '@/shared/navigation/session-marker';
 
 // The public site and the app on their own hosts (shared/navigation/hosts.ts).
 // Read at run time, so the same build serves every environment; with
@@ -24,7 +24,7 @@ export function proxy(request: NextRequest): NextResponse {
     search: request.nextUrl.search,
     protocol,
     dest: request.headers.get('sec-fetch-dest'),
-    signedIn: request.cookies.has(SESSION_MARKER),
+    signedIn: holdsSession(request.cookies),
   };
   const route = routeByHost(settings, hostRequest);
   const response =

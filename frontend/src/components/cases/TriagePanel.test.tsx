@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { CaseWorkflow } from '@/features/cases/types';
 import type { ChangeDetail } from '@/features/watch/api';
 import { installAdapter, resetApiForTests, type Answer, type Sent } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 import { renderWith } from '@/shared/testing/render';
 
 import { TriagePanel } from './TriagePanel';
@@ -87,7 +86,6 @@ function renderPanel(workflow: CaseWorkflow, permissions: string[]): void {
 
 beforeEach(() => {
   resetApiForTests();
-  tokenStore.set('tok');
 });
 
 describe('triage, needs triage', () => {

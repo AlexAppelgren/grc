@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { RegisterEntityStatus, RegisterUnit } from '@/features/register/types';
 import { withPanels } from '@/features/register/testing';
 import { installAdapter, resetApiForTests, type Answer, type Sent } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 import { renderWith } from '@/shared/testing/render';
 
 import { ObligationUnitsPanel } from './ObligationUnitsPanel';
@@ -65,7 +64,7 @@ const fresh: RegisterUnit = {
 };
 
 function meWith(permissions: string[]) {
-  return { user: { id: 'me', name: 'Me', locale: 'en' }, tenant: { timezone: 'Europe/Stockholm' }, permissions, enrolmentPending: false };
+  return { user: { id: 'me', name: 'Me', locale: 'en' }, organisation: { timezone: 'Europe/Stockholm' }, permissions };
 }
 
 function serve(permissions: string[], rows: RegisterEntityStatus[], units: (sent: Sent) => Answer, write: (sent: Sent) => Answer = () => ({ status: 200, data: {} })): Sent[] {
@@ -91,7 +90,6 @@ function row(id: string): HTMLElement {
 describe('ObligationUnitsPanel', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('offers only the legal entities that follow the standard and lists the chosen one units', async () => {

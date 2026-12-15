@@ -2,7 +2,6 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { installAdapter, queryWrapper, resetApiForTests } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 
 import { AUDIT_LOG_PAGE, governanceKeys, useAuditEvents } from './hooks';
 
@@ -12,7 +11,6 @@ import { AUDIT_LOG_PAGE, governanceKeys, useAuditEvents } from './hooks';
 describe('governance hooks', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('reads a page of the audit log, and a filtered page under its own key', async () => {

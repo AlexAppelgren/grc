@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { LibraryUpdateRow, LibraryUpdatesPage } from '@/features/library/updates/types';
 import { installAdapter, resetApiForTests } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 import { renderWith } from '@/shared/testing/render';
 
 import { LibraryUpdatesScreen } from './LibraryUpdatesScreen';
@@ -90,7 +89,6 @@ function rowOf(id: string): HTMLElement {
 describe('LibraryUpdatesScreen', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('renders a change under the record it touched, with its legal date at the precision it is known to', async () => {

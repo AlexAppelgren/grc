@@ -185,6 +185,12 @@ callout (foundations.md), not a pill, and it stays until a person decides.
 |---|---|---|
 | "Platform staff" on a member (Admin › Members, a member's page) | `notice` | Computed from the account's platform roles (`platformStaff`): a fact worth seeing, as "Reads our register" is, because the same person can work in the platform console. First in the row, before the roles |
 
+## Feedback (SEB edition)
+
+| Pill | Tone | Slot or kind, and why |
+|---|---|---|
+| Feedback status: "New", "Under review", "Planned", "Done", "Declined" (My feedback, Admin › Feedback) | `notice` while open, `information` once closed | Kind (`feedback_status`): the status kind decides the tone, never the status. Open is being worked on, as a running agent is; closed is a decision made on purpose, a neutral fact, whether done or declined. The label is the vocabulary row's |
+
 ## The gallery covers R2 (r2-gallery-coldstart-demo)
 
 `/dev/pills` and `pills-and-labels.html` draw every R2 record type beside the R1 sections,
@@ -195,6 +201,6 @@ category with one sub-status label ("Waiting for legal" stays `information`), ev
 states and "Overdue", a participant's "You" and a contributor team, every notification kind,
 My work's repeated pills, a certificate's "Our deadline", a bank's agent, run, research
 request and definition states, an agent access entry with its reach and its credentials, a
-support grant's states, and the bank's own records with "Proposed by our agent" and a scope
+feedback status open and closed, and the bank's own records with "Proposed by our agent" and a scope
 item's research states. `frontend/tests/e2e/pills.gallery.spec.ts` pins each section's
 pills as text; a changed tone, label or slot order fails it.

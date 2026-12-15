@@ -22,6 +22,6 @@
   "dev.pills.certificate": "Certifikat",
   "dev.pills.agents": "Våra agenter och deras körningar",
   "dev.pills.agentAccess": "Agentåtkomst",
-  "dev.pills.supportAccess": "Supportåtkomst",
-  "dev.pills.ownRecords": "Våra egna poster"
+  "dev.pills.ownRecords": "Våra egna poster",
+  "dev.pills.feedback": "Feedback"
 }

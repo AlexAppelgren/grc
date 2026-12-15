@@ -8,7 +8,6 @@ import type { Me } from '@/features/identity/types';
 import { LocaleProvider } from '@/shared/i18n/LocaleProvider';
 import { PermissionsProvider } from '@/shared/navigation/require-permission';
 import { installAdapter, queryWrapper, resetApiForTests, type Answer, type Sent } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 import { defaultFormatContext, formatDate } from '@/shared/utils/format';
 
 import { FootprintScreen } from './FootprintScreen';
@@ -35,13 +34,10 @@ const ERIK = { id: 'u3', name: 'Erik Holm' };
 function meOf(user: { id: string; name: string }, permissions: readonly string[]): Me {
   return {
     user: { id: user.id, email: `${user.id}@example.test`, name: user.name, locale: 'en' },
-    tenant: { id: 't1', name: 'Example Bank AB', slug: 'example-bank', timezone: 'Europe/Stockholm' },
+    organisation: { id: 't1', name: 'Example Bank AB', timezone: 'Europe/Stockholm' },
     roles: [],
     permissions: [...permissions],
     platformRoles: [],
-    contexts: [],
-    enrolmentPending: false,
-    passkeyCount: 1,
     stepUpValidUntil: null,
     counts: { triage: 0, proposals: 0, assignedToMe: 0, unreadNotifications: 0, signoffs: 0, riskAcceptances: 0, supportAccessRequests: 0, tenantReachRequests: 0 },
     lastVisitAt: null,
@@ -211,7 +207,6 @@ function expectWarnNoticesInTextColour(): void {
 
 beforeEach(() => {
   resetApiForTests();
-  tokenStore.set('tok');
 });
 
 describe('FootprintScreen: the read state', () => {
@@ -234,7 +229,7 @@ describe('FootprintScreen: the read state', () => {
     expect(group('client_category').querySelector('[data-term]')).toBeNull();
     expect(within(group('jurisdiction')).getByText('The markets we operate in.')).toBeVisible();
 
-    expect(screen.getByText('Changes apply to every member once someone else approves them with a passkey.')).toBeVisible();
+    expect(screen.getByText('Changes apply to every member once someone else approves them, signing in again to confirm.')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Propose a change' })).toBeEnabled();
     expect(statusLine()).toBeEmptyDOMElement();
     expect(statusLine()).toHaveAttribute('role', 'status');
@@ -270,7 +265,7 @@ describe('FootprintScreen: the read state', () => {
     await waitFor(() => expect(group('service_type')).not.toBeNull());
     expect(screen.queryByRole('button', { name: 'Propose a change' })).toBeNull();
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
-    expect(screen.getByText('Changes apply to every member once someone else approves them with a passkey.')).toBeVisible();
+    expect(screen.getByText('Changes apply to every member once someone else approves them, signing in again to confirm.')).toBeVisible();
   });
 });
 
@@ -506,7 +501,7 @@ describe('FootprintScreen: a waiting request', () => {
     expect(within(banner).queryByRole('button', { name: 'Approve' })).toBeNull();
     expectWarnNoticesInTextColour();
     // One warn notice at most above the groups: the banner replaces the rule.
-    expect(screen.queryByText('Changes apply to every member once someone else approves them with a passkey.')).toBeNull();
+    expect(screen.queryByText('Changes apply to every member once someone else approves them, signing in again to confirm.')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Propose a change' })).toBeNull();
 
     await waitFor(() => expect(group('client_category')).not.toBeNull());
@@ -578,7 +573,7 @@ describe('FootprintScreen: deciding', () => {
     expect(within(warning).getByText('Client category will start to filter: records tagged only with other options in it are hidden from every member.')).toBeVisible();
     expectWarnNoticesInTextColour();
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve with passkey' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve and confirm' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(statusLine()));
     expect(statusLine()).toHaveTextContent('Approved. The regulatory scope has changed.');
@@ -591,10 +586,10 @@ describe('FootprintScreen: deciding', () => {
     open(me);
     fireEvent.click(await screen.findByRole('button', { name: 'Approve' }));
     const dialog = await screen.findByRole('dialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve with passkey' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve and confirm' }));
     const refusal = await within(dialog).findByRole('alert');
     expect(refusal).toHaveTextContent('You requested this change, so someone else has to approve it.');
-    expect(within(dialog).getByRole('button', { name: 'Approve with passkey' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Approve and confirm' })).toBeDisabled();
     expect(statusLine()).toBeEmptyDOMElement();
   });
 

@@ -6,7 +6,6 @@ import { adminKeys } from '@/features/tenant-admin/hooks';
 import { teamKeys } from '@/features/tenant-admin/teams/hooks';
 import { createT } from '@/shared/i18n';
 import { installAdapter, queryWrapper, resetApiForTests } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 
 import { getOpenWork, isMoved, kindCount, kindsStillOwned, movedWork, participationCount, removalBody, removeMember, useOpenWork, useRemoveMember, type MovedKind, type OpenWork } from './removal';
 
@@ -102,7 +101,6 @@ describe('the removal kinds', () => {
 describe('the removal calls', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('reads the open work and posts the removal for the member, with the id escaped', async () => {

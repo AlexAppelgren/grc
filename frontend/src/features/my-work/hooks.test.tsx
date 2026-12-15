@@ -2,7 +2,6 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { installAdapter, queryWrapper, resetApiForTests } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 
 import { MY_WORK_PAGE, myWorkKeys, useMyWork } from './hooks';
 
@@ -14,7 +13,6 @@ const COUNTS = { overdue: 0, dueSoon: 0, aware: 0, open: 0 };
 describe('useMyWork', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('reads the view it is given, then the next page while rows remain', async () => {

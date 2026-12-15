@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MemberDetailScreen } from '@/components/admin/MemberDetailScreen';
 import { installAdapter, resetApiForTests, type Sent } from '@/shared/testing/api-adapter';
-import { REFRESH_PATH, setStepUpHandler } from '@/shared/utils/api-client';
+import { setStepUpHandler } from '@/shared/utils/api-client';
 import { renderWith } from '@/shared/testing/render';
 
 // A member's teams and removal (TEN-03, TEN-05, TEN-S8, TEN-S5, TEN-S9): the
@@ -80,7 +80,7 @@ async function openRemoval(): Promise<HTMLElement> {
   return dialog;
 }
 
-const writes = (sent: Sent[]) => sent.filter((s) => s.method !== 'get' && s.path !== REFRESH_PATH);
+const writes = (sent: Sent[]) => sent.filter((s) => s.method !== 'get');
 
 beforeEach(() => {
   resetApiForTests();
@@ -161,7 +161,7 @@ describe("a member's removal", () => {
     await renderScreen();
     const dialog = await openRemoval();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Deactivate' }));
-    expect(await within(dialog).findByText('Nothing changed. Deactivating needs your passkey.')).toBeInTheDocument();
+    expect(await within(dialog).findByText('Nothing changed. Deactivating needs you to sign in again.')).toBeInTheDocument();
     expect(writes(sent)).toHaveLength(1);
   });
 });

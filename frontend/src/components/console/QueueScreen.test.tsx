@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LocaleProvider } from '@/shared/i18n/LocaleProvider';
 import { installAdapter, queryWrapper, resetApiForTests, type Sent } from '@/shared/testing/api-adapter';
-import { api, tokenStore } from '@/shared/utils/api-client';
+import { api } from '@/shared/utils/api-client';
 
 import type { ProposalQueueRow } from '@/features/proposals/types';
 import { QUEUE_PAGE, QueueScreen, offsetFrom, searchOf } from './QueueScreen';
@@ -97,7 +97,6 @@ function renderScreen(): void {
 describe('the console queue', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
     nav.search = '';
     nav.replace.mockReset();
   });

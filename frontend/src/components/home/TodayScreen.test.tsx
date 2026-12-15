@@ -7,7 +7,6 @@ import type { Me } from '@/features/identity/types';
 import { LocaleProvider } from '@/shared/i18n/LocaleProvider';
 import { PermissionsProvider } from '@/shared/navigation/require-permission';
 import { installAdapter, queryWrapper, resetApiForTests, type Sent } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 
 import { TodayScreen } from './TodayScreen';
 
@@ -23,13 +22,10 @@ const STATUSES_PATH = '/api/v1/vocab/compliance_status';
 
 const me: Me = {
   user: { id: 'u1', email: 'sara@example.test', name: 'Sara Lindqvist', locale: 'en' },
-  tenant: { id: 't1', name: 'Example Bank AB', slug: 'example-bank', timezone: 'Europe/Stockholm' },
-  roles: [{ key: 'compliance_officer', kind: null, label: 'Compliance officer' }],
+  organisation: { id: 't1', name: 'Example Bank AB', timezone: 'Europe/Stockholm' },
+  roles: ['compliance_officer'],
   permissions: ['watch.read', 'roadmap.read', 'cases.triage', 'proposals.create'],
   platformRoles: [],
-  contexts: [],
-  enrolmentPending: false,
-  passkeyCount: 1,
   stepUpValidUntil: null,
   counts: { triage: 3, proposals: 2, assignedToMe: 1, unreadNotifications: 0, signoffs: 1, riskAcceptances: 2, supportAccessRequests: 1, tenantReachRequests: 1 },
   lastVisitAt: null,
@@ -129,7 +125,6 @@ function serve(homeAnswer: { status: number; data?: unknown }, meAnswer: { statu
 
 beforeEach(() => {
   resetApiForTests();
-  tokenStore.set('tok');
 });
 
 afterEach(() => {
@@ -166,8 +161,7 @@ describe('TodayScreen', () => {
     expect(screen.queryByText(/pending review/)).not.toBeInTheDocument();
     expect(screen.queryByText(/sign-off/)).not.toBeInTheDocument();
     expect(screen.queryByText(/risk acceptance/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/support access/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/tenant reach/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/organisation reach/)).not.toBeInTheDocument();
   });
 
   it('shows each decision the permissions unlock with the way to where it is decided', async () => {
@@ -177,8 +171,7 @@ describe('TodayScreen', () => {
 
     expect(await screen.findByRole('link', { name: '1 case waiting for your sign-off.' })).toHaveAttribute('href', '/watch?tab=inProgress');
     expect(screen.getByRole('link', { name: '2 risk acceptances to approve.' })).toHaveAttribute('href', '/gaps');
-    expect(screen.getByRole('link', { name: '1 support access request to decide.' })).toHaveAttribute('href', '/admin/support-access');
-    expect(screen.getByRole('link', { name: '1 tenant reach request to decide.' })).toHaveAttribute('href', '/admin/security');
+    expect(screen.getByRole('link', { name: '1 organisation reach request to decide.' })).toHaveAttribute('href', '/admin/security');
     expect(screen.queryByText(/needs triage/)).not.toBeInTheDocument();
   });
 
@@ -188,7 +181,7 @@ describe('TodayScreen', () => {
     serve({ status: 200, data: quiet }, { status: 200, data: { ...me, permissions: ['security.manage'], counts: zeros } });
     render(shell(<TodayScreen />, ['security.manage']));
 
-    expect(await screen.findByRole('link', { name: '1 tenant reach request to decide.' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: '1 organisation reach request to decide.' })).toBeInTheDocument();
     expect(screen.queryByText('Nothing to show yet')).not.toBeInTheDocument();
   });
 

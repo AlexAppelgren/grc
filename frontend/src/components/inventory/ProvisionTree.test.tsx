@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CLAMP_LINES } from '@/features/library/rule-words-presentation';
 import { LocaleProvider } from '@/shared/i18n/LocaleProvider';
 import { installAdapter, queryWrapper, resetApiForTests } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 
 import { defaultVersion, ProvisionTree } from './ProvisionTree';
 import type { ProvisionNode } from '@/features/library/types';
@@ -116,7 +115,6 @@ describe('defaultVersion', () => {
 describe('ProvisionTree', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
   afterEach(() => vi.restoreAllMocks());
 

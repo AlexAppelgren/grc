@@ -3,7 +3,7 @@
   "dev.pills.light": "Light",
   "dev.pills.dark": "Dark",
   "dev.pills.tones": "Six tones",
-  "dev.pills.tenantTag": "Tenant tag",
+  "dev.pills.tenantTag": "Organisation tag",
   "dev.pills.changeRow": "Change row",
   "dev.pills.obligationRow": "Obligation row",
   "dev.pills.obligationHeader": "Obligation header",
@@ -22,6 +22,6 @@
   "dev.pills.certificate": "Certificate",
   "dev.pills.agents": "Our agents and their runs",
   "dev.pills.agentAccess": "Agent access",
-  "dev.pills.supportAccess": "Support access",
-  "dev.pills.ownRecords": "Our own records"
+  "dev.pills.ownRecords": "Our own records",
+  "dev.pills.feedback": "Feedback"
 }

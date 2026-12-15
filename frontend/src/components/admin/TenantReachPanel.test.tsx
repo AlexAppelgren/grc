@@ -57,7 +57,7 @@ describe('tenant reach panel', () => {
     server({ ...off, pending }, 'u-sara');
     open();
     expect(await screen.findByText(/^You asked to switch this on/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Approve with passkey' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Approve and confirm' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Reject' })).toBeNull();
   });
 
@@ -66,7 +66,7 @@ describe('tenant reach panel', () => {
     open();
     await waitFor(() => expect(document.querySelector('[data-reach-pending]')).not.toBeNull());
     expect(await screen.findByText(/^Sara Lindqvist asked to switch this on/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Approve with passkey' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Approve and confirm' }));
     expect(await screen.findByText(/^Approved\./)).toBeInTheDocument();
     expect(writes(sent)).toEqual([`${REACH}/requests/r1/approve`]);
   });
@@ -74,7 +74,7 @@ describe('tenant reach panel', () => {
   it('draws a four-eyes refusal as its own state, not an error banner', async () => {
     server({ ...off, pending }, 'u-erik', (s) => (s.method === 'post' ? { status: 409, data: { code: 'four_eyes_violation', detail: 'Server words.' } } : undefined));
     open();
-    fireEvent.click(await screen.findByRole('button', { name: 'Approve with passkey' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve and confirm' }));
     const state = await screen.findByRole('alert');
     expect(within(state).getByRole('heading', { name: 'Someone else must approve this' })).toBeInTheDocument();
     expect(screen.queryByText('Server words.')).toBeNull();

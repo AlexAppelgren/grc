@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createT } from '@/shared/i18n';
 import { LocaleProvider } from '@/shared/i18n/LocaleProvider';
 import { installAdapter, queryWrapper, resetApiForTests, type Sent } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 import { defaultFormatContext } from '@/shared/utils/format';
 
 import type { ChangeRow } from '@/features/watch/api';
@@ -205,7 +204,6 @@ describe('a change row', () => {
 describe('the watch feed screen', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
     nav.search = '';
     nav.replace.mockReset();
   });

@@ -2,7 +2,6 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { installAdapter, queryWrapper, resetApiForTests } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 
 import * as vocab from './api';
 import { useRestoreValue, vocabularyKeys } from './hooks';
@@ -15,7 +14,6 @@ const row = { key: 'legacy', kind: null, label: 'Legacy', labels: { en: 'Legacy'
 describe('restore', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('restores a retired value, or turns a library restore into a proposal', async () => {

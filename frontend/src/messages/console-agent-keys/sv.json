@@ -23,7 +23,7 @@
   "console.agentKeys.scopesHint": "Ge nyckeln det minsta den behöver. Ingen av dem skriver till biblioteket: en agent föreslår, och en annan person eller agent godkänner.",
   "console.agentKeys.scopesRequired": "Välj minst en behörighet.",
   "console.agentKeys.createAction": "Skapa nyckeln",
-  "console.agentKeys.stepUpNote": "Att skapa en agentnyckel kräver din nyckel.",
+  "console.agentKeys.stepUpNote": "Att skapa en agentnyckel kräver att du loggar in igen.",
   "console.agentKeys.secretTitle": "Kopiera nyckeln nu",
   "console.agentKeys.secretBody": "Vi sparar bara en hash av den, så det här är sista gången den syns. Lägg den där agentkörningen förvarar sina hemligheter.",
   "console.agentKeys.copy": "Kopiera nyckeln",

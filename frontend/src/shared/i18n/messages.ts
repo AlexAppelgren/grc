@@ -25,6 +25,9 @@ import enConsoleSources from '@/messages/console-sources/en.json';
 import svConsoleSources from '@/messages/console-sources/sv.json';
 import enDev from '@/messages/dev/en.json';
 import svDev from '@/messages/dev/sv.json';
+// SEB edition: the feedback button, My feedback and the team's triage.
+import enFeedback from '@/messages/feedback/en.json';
+import svFeedback from '@/messages/feedback/sv.json';
 import enFootprint from '@/messages/footprint/en.json';
 import svFootprint from '@/messages/footprint/sv.json';
 // c8-ui-gaps-risk: the gaps screen and the gap record.
@@ -64,8 +67,6 @@ import enRoadmap from '@/messages/roadmap/en.json';
 import svRoadmap from '@/messages/roadmap/sv.json';
 import enSearch from '@/messages/search/en.json';
 import svSearch from '@/messages/search/sv.json';
-import enSupportAccess from '@/messages/support-access/en.json';
-import svSupportAccess from '@/messages/support-access/sv.json';
 import enTenantAdmin from '@/messages/tenant-admin/en.json';
 import svTenantAdmin from '@/messages/tenant-admin/sv.json';
 import enToday from '@/messages/today/en.json';
@@ -124,6 +125,7 @@ const en = {
   ...enConsoleChangeFacts,
   ...enConsoleSources,
   ...enDev,
+  ...enFeedback,
   ...enFootprint,
   // c8-ui-gaps-risk
   ...enGaps,
@@ -145,7 +147,6 @@ const en = {
   ...enPublic,
   ...enRoadmap,
   ...enSearch,
-  ...enSupportAccess,
   ...enTenantAdmin,
   ...enToday,
   ...enVocabularies,
@@ -181,6 +182,7 @@ const sv = {
   ...svConsoleChangeFacts,
   ...svConsoleSources,
   ...svDev,
+  ...svFeedback,
   ...svFootprint,
   // c8-ui-gaps-risk
   ...svGaps,
@@ -202,7 +204,6 @@ const sv = {
   ...svPublic,
   ...svRoadmap,
   ...svSearch,
-  ...svSupportAccess,
   ...svTenantAdmin,
   ...svToday,
   ...svVocabularies,

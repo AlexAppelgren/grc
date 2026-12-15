@@ -9,7 +9,6 @@ import type { CasePanelProps } from '@/features/cases/types';
 import { LocaleProvider } from '@/shared/i18n/LocaleProvider';
 import { PermissionsProvider } from '@/shared/navigation/require-permission';
 import { installAdapter, queryWrapper, resetApiForTests, type Answer, type Sent } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 import { renderWith } from '@/shared/testing/render';
 
 import { CommentsPanel } from './CommentsPanel';
@@ -75,7 +74,6 @@ const rowOf = (id: string) => document.querySelector<HTMLElement>(`[data-comment
 describe('CommentsPanel', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(NOW);
   });
@@ -262,7 +260,6 @@ describe('CommentsPanel', () => {
 describe('the obligation page and the change page', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   const workflow = { change: {}, workflow: { id: 'case-1' } } as unknown as CasePanelProps;
@@ -300,7 +297,6 @@ describe('the obligation page and the change page', () => {
 describe('CommentsPanel edges', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(NOW);
   });

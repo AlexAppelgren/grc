@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { withPanels } from '@/features/register/testing';
 import { installAdapter, resetApiForTests, type Answer, type Sent } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 import { renderWith } from '@/shared/testing/render';
 
 import { ObligationParticipantsPanel } from './ObligationParticipantsPanel';
@@ -29,7 +28,7 @@ interface Server {
 
 function serve({ meId, items = [erik, legal], entry, write = () => ({ status: 204 }) }: Server) {
   return installAdapter((s) => {
-    if (s.path === '/api/v1/me') return { status: 200, data: { user: { id: meId, name: 'Me', locale: 'en' }, tenant: { timezone: 'Europe/Stockholm' }, permissions: [], enrolmentPending: false } };
+    if (s.path === '/api/v1/me') return { status: 200, data: { user: { id: meId, name: 'Me', locale: 'en' }, organisation: { timezone: 'Europe/Stockholm' }, permissions: [] } };
     if (s.path.endsWith('/register')) return entry ?? { status: 200, data: withPanels({ firstLineOwner: ANNA, complianceContact: { id: 'u-sara', name: 'Sara Lindqvist' } }) };
     if (s.path === '/api/v1/reference/people') return { status: 200, data: [ERIK, ANNA] };
     if (s.path === '/api/v1/tenant/teams') return { status: 200, data: { items: [{ key: 'legal', label: 'Legal', active: true, email: '', memberCount: 2, orgUnitId: null }], total: 1 } };
@@ -51,7 +50,6 @@ function row(id: string): HTMLElement {
 describe('ObligationParticipantsPanel', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('shows the owners read-only, who added each row, and Leave on the reader’s own row only', async () => {

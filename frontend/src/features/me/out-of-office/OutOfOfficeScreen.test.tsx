@@ -31,13 +31,10 @@ const NOT_AWAY: OutOfOffice = { untilDate: null, delegate: null, away: false };
 function me(): Me {
   return {
     user: { id: SELF.id, email: 'away@example.test', name: SELF.name, locale: 'en' },
-    tenant: { id: 't1', name: 'Example Bank AB', slug: 'example-bank', timezone: TZ },
+    organisation: { id: 't1', name: 'Example Bank AB', timezone: TZ },
     roles: [],
     permissions: [],
     platformRoles: [],
-    contexts: [],
-    enrolmentPending: false,
-    passkeyCount: 1,
     stepUpValidUntil: null,
     counts: { triage: 0, proposals: 0, assignedToMe: 0, unreadNotifications: 0, signoffs: 0, riskAcceptances: 0, supportAccessRequests: 0, tenantReachRequests: 0 },
     lastVisitAt: null,

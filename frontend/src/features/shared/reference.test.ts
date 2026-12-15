@@ -2,7 +2,6 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { installAdapter, queryWrapper, resetApiForTests } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 
 import { listPeople, listTeams, listTermRows, referenceKeys, termRowsQuery, usePeople, useTeams } from './reference';
 
@@ -13,7 +12,6 @@ import { listPeople, listTeams, listTermRows, referenceKeys, termRowsQuery, useP
 describe('reference data', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('reads the people picker, all members or those holding a permission', async () => {

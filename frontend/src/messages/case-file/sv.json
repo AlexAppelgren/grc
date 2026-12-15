@@ -10,5 +10,5 @@
   "caseFile.download": "Ladda ner ärendeakten",
   "caseFile.exportFailed": "Filen kunde inte förberedas. Försök igen.",
   "caseFile.exportExpired": "Filen sparas inte längre. Exportera den igen.",
-  "caseFile.stepUpCancelled": "Inget exporterades. Export kräver din passkey."
+  "caseFile.stepUpCancelled": "Inget exporterades. Export kräver att du loggar in igen."
 }

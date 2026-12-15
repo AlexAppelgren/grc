@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { installAdapter, resetApiForTests } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 
 import * as privateRecords from './api';
 
@@ -11,7 +10,6 @@ import * as privateRecords from './api';
 describe('private records api', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('reads a page of the queue, leaving out the first page\'s offset', async () => {

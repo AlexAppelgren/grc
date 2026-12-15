@@ -6,7 +6,6 @@ import ConsoleChangeFactsPage from '@/app/(console)/console/change-facts/page';
 import { ChangeFactsScreen } from '@/components/console/ChangeFactsScreen';
 import { PermissionsProvider } from '@/shared/navigation/require-permission';
 import { installAdapter, queryWrapper, resetApiForTests, type Answer, type Sent } from '@/shared/testing/api-adapter';
-import { REFRESH_PATH } from '@/shared/utils/api-client';
 
 // The console's Change facts queue (WAT-03, WAT-04, ADM-02): the four states,
 // the two filters the route answers, paging, and the fence that matters here —
@@ -140,8 +139,8 @@ describe('console change facts queue', () => {
     // problem-report surface are not merely hidden here — they are never asked
     // for (NFR-01, and Alex's item 3: a bank's report stays inside the bank).
     const paths = [...new Set(sent.map((s) => s.path))].sort();
-    expect(paths).toEqual([CHANGES_PATH, ME_PATH, REFRESH_PATH].sort());
-    expect(sent.every((s) => s.method === 'get' || s.path === REFRESH_PATH)).toBe(true);
+    expect(paths).toEqual([CHANGES_PATH, ME_PATH].sort());
+    expect(sent.every((s) => s.method === 'get')).toBe(true);
     expect(container.textContent).not.toMatch(/case|footprint|report|owner|assigned/i);
   });
 

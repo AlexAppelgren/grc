@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { installAdapter, resetApiForTests } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 
 import * as participants from './api';
 
@@ -10,7 +9,6 @@ import * as participants from './api';
 describe('participants api', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('reads, adds and removes on one route per verb, naming the record in the query or the body', async () => {

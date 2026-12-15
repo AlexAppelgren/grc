@@ -8,8 +8,6 @@ import type {
   ApiKey,
   ApiKeyCreate,
   ApiKeyCreated,
-  Invitation,
-  InviteBody,
   LanguageRef,
   LoginEvent,
   Member,
@@ -30,7 +28,6 @@ export const adminKeys = {
   tenant: ['tenant'] as const,
   members: ['tenant', 'members'] as const,
   memberSessions: (userId: string) => ['tenant', 'members', userId, 'sessions'] as const,
-  invitations: ['tenant', 'invitations'] as const,
   roles: ['tenant', 'roles'] as const,
   apiKeys: ['tenant', 'api-keys'] as const,
   securityLog: (offset: number, limit: number) => ['tenant', 'security-log', offset, limit] as const,
@@ -39,7 +36,7 @@ export const adminKeys = {
 };
 
 export const SECURITY_LOG_PAGE = 20;
-// Members, invitations and keys: one page at the server's maximum; a tenant
+// Members and keys: one page at the server's maximum; a tenant
 // with more than a hundred members gets paging in a later chunk.
 export const ADMIN_LIST_PAGE = 100;
 
@@ -58,7 +55,7 @@ export function useUpdateTenant(): UseMutationResult<Tenant, unknown, TenantUpda
   });
 }
 
-// A security change: the api client opens the passkey prompt on the server's step_up_required.
+// A security change: the api client opens the step-up prompt on the server's step_up_required.
 export function useSetTenantAi(): UseMutationResult<Tenant, unknown, boolean> {
   const queryClient = useQueryClient();
   return useMutation({ mutationFn: (enabled) => admin.setTenantAi(enabled), onSuccess: (tenant) => queryClient.setQueryData(adminKeys.tenant, tenant) });
@@ -74,38 +71,16 @@ export function useMembers(): UseQueryResult<Page<Member>> {
   return useQuery({ queryKey: adminKeys.members, queryFn: () => admin.listMembers({ limit: ADMIN_LIST_PAGE, offset: 0 }) });
 }
 
-export function useInvitations(): UseQueryResult<Page<Invitation>> {
-  return useQuery({ queryKey: adminKeys.invitations, queryFn: () => admin.listInvitations({ limit: ADMIN_LIST_PAGE, offset: 0 }) });
-}
-
 function useInvalidateMembers(): () => Promise<void> {
   const queryClient = useQueryClient();
   return async () => {
     await queryClient.invalidateQueries({ queryKey: adminKeys.members });
-    await queryClient.invalidateQueries({ queryKey: adminKeys.invitations });
   };
-}
-
-export function useInviteMember(): UseMutationResult<Invitation, unknown, InviteBody> {
-  const invalidate = useInvalidateMembers();
-  return useMutation({ mutationFn: (body) => admin.inviteMember(body), onSuccess: () => invalidate() });
 }
 
 export function useUpdateMember(): UseMutationResult<Member, unknown, { userId: string; body: MemberUpdate }> {
   const invalidate = useInvalidateMembers();
   return useMutation({ mutationFn: ({ userId, body }) => admin.updateMember(userId, body), onSuccess: () => invalidate() });
-}
-
-export function useReissueEnrolment(): UseMutationResult<void, unknown, string> {
-  const queryClient = useQueryClient();
-  const invalidate = useInvalidateMembers();
-  return useMutation({
-    mutationFn: (userId) => admin.reissueEnrolment(userId),
-    onSuccess: async (_result, userId) => {
-      await invalidate();
-      await queryClient.invalidateQueries({ queryKey: adminKeys.memberSessions(userId) });
-    },
-  });
 }
 
 export function useMemberSessions(userId: string): UseQueryResult<MemberSession[]> {
@@ -122,16 +97,6 @@ export function useRevokeMemberSessions(): UseMutationResult<void, unknown, stri
       await queryClient.invalidateQueries({ queryKey: adminKeys.memberSessions(userId) });
     },
   });
-}
-
-export function useResendInvitation(): UseMutationResult<Invitation, unknown, string> {
-  const invalidate = useInvalidateMembers();
-  return useMutation({ mutationFn: (invitationId) => admin.resendInvitation(invitationId), onSuccess: () => invalidate() });
-}
-
-export function useRevokeInvitation(): UseMutationResult<void, unknown, string> {
-  const invalidate = useInvalidateMembers();
-  return useMutation({ mutationFn: (invitationId) => admin.revokeInvitation(invitationId), onSuccess: () => invalidate() });
 }
 
 export function useRoles(): UseQueryResult<TenantRole[]> {

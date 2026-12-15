@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { installAdapter, resetApiForTests, type Sent } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 import { renderWith } from '@/shared/testing/render';
 
 import { MentionPicker, mentionQuery } from './MentionPicker';
@@ -45,7 +44,6 @@ describe('mentionQuery', () => {
 describe('MentionPicker', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('asks for the people only once someone types "@"', async () => {

@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { installAdapter, queryWrapper, resetApiForTests } from '@/shared/testing/api-adapter';
 import { PermissionsProvider } from '@/shared/navigation/require-permission';
-import { tokenStore } from '@/shared/utils/api-client';
 
 import { lastOption, VocabularyPicker } from './VocabularyPicker';
 
@@ -23,7 +22,7 @@ function Harness({ list, tier, permissions, initial = [] }: { list: string; tier
   const [value, setValue] = useState<string[]>(initial);
   return (
     <PermissionsProvider permissions={permissions}>
-      <VocabularyPicker list={list} tier={tier} label="Tenant tags" value={value} onChange={setValue} />
+      <VocabularyPicker list={list} tier={tier} label="Organisation tags" value={value} onChange={setValue} />
       <output data-testid="value">{value.join(',')}</output>
     </PermissionsProvider>
   );
@@ -49,7 +48,6 @@ describe('lastOption', () => {
 describe('VocabularyPicker', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('offers the near match first and picks it', async () => {
@@ -203,7 +201,7 @@ describe('VocabularyPicker', () => {
   it('offers nothing to create or suggest before the permission list is known', async () => {
     installAdapter(() => ({ status: 200, data: rows }));
     const { wrapper } = queryWrapper();
-    render(createElement(VocabularyPicker, { list: 'tenant_tag', tier: 'tenant', label: 'Tenant tags', value: [], onChange: () => undefined }), { wrapper: wrapper as (p: { children: ReactNode }) => ReactNode });
+    render(createElement(VocabularyPicker, { list: 'tenant_tag', tier: 'tenant', label: 'Organisation tags', value: [], onChange: () => undefined }), { wrapper: wrapper as (p: { children: ReactNode }) => ReactNode });
     const input = await screen.findByRole('combobox');
     await waitFor(() => expect((input as HTMLInputElement).disabled).toBe(false));
     fireEvent.change(input, { target: { value: 'Zzz' } });

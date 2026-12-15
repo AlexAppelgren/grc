@@ -22,9 +22,9 @@ import { PUBLIC_HOME } from './registry';
 // host through and rated the app host Suspicious, with the same addresses and
 // the same service behind both. The one difference was what each host answered:
 // the public host a whole page, the app host a sign-in and, at /, the session
-// gate's waiting text, since only script knows whether a session exists. So a
-// page load of / on the app host from a browser that does not say it holds a
-// session (shared/navigation/session-marker.ts) is answered with the public
+// gate's waiting text, since only script knew whether a session existed. So a
+// page load of / on the app host from a browser that does not carry a session
+// cookie (shared/navigation/session-marker.ts) is answered with the public
 // page too, naming the public host as its canonical address. A browser that
 // says it does gets the app as before, and the gate still decides.
 
@@ -42,7 +42,7 @@ export interface HostRequest {
   protocol: string;
   /** Sec-Fetch-Dest, or null when the client sent none. */
   dest: string | null;
-  /** The browser says it holds a session: the marker cookie is present. A hint, never a proof. */
+  /** The browser carries the API's session cookie. A hint, never a proof. */
   signedIn: boolean;
 }
 
@@ -92,7 +92,7 @@ export function routeByHost(settings: HostSettings | null, request: HostRequest)
 /**
  * Whether one address has more than one answer: every path on a public host but
  * its files, where the answer turns on Sec-Fetch-Dest, and the app host's front
- * door, where it also turns on the session marker. A shared cache keys an answer
+ * door, where it also turns on the session cookie. A shared cache keys an answer
  * on its address alone (Railway's edge: the method, host, path and query), so it
  * must never store one of these, or the public page reaches the demo's frame, a
  * move to the app host reaches the app inside it, which the app host may not

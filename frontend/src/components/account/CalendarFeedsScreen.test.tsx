@@ -8,7 +8,7 @@ import { CalendarFeedsScreen } from '@/components/account/CalendarFeedsScreen';
 import type { Me } from '@/features/identity/types';
 import { PermissionsProvider } from '@/shared/navigation/require-permission';
 import { installAdapter, queryWrapper, resetApiForTests, type Answer, type Sent } from '@/shared/testing/api-adapter';
-import { REFRESH_PATH, setStepUpHandler } from '@/shared/utils/api-client';
+import { setStepUpHandler } from '@/shared/utils/api-client';
 import { logger } from '@/shared/utils/logger';
 
 // Calendar feeds (design/screens/tenant-calendar-feeds.html, HOM-04, D-52,
@@ -23,13 +23,10 @@ const ADDRESS = 'http://localhost:8000/api/v1/calendar/feed.ics?token=a1b2c3d4e5
 
 const me: Me = {
   user: { id: 'u1', email: 'sara@example.test', name: 'Sara Lindqvist', locale: 'en' },
-  tenant: { id: 't1', name: 'Example Bank AB', slug: 'example-bank', timezone: 'Europe/Stockholm' },
-  roles: [{ key: 'compliance_officer', kind: null, label: 'Compliance officer' }],
+  organisation: { id: 't1', name: 'Example Bank AB', timezone: 'Europe/Stockholm' },
+  roles: ['compliance_officer'],
   permissions: ['roadmap.read'],
   platformRoles: [],
-  contexts: [],
-  enrolmentPending: false,
-  passkeyCount: 1,
   stepUpValidUntil: null,
   counts: null,
   lastVisitAt: null,
@@ -65,7 +62,7 @@ function renderIn(node: ReactNode) {
 const REVOKE_F1 = /^Revoke the feed created 10 Sept? 2026, 10:00$/;
 const REVOKE_F1_DIALOG = /^Revoke the feed created 10 Sept? 2026, 10:00\?$/;
 const rowOf = (id: string) => document.querySelector(`[data-feed-id="${id}"]`) as HTMLElement;
-const writes = (sent: Sent[]) => sent.filter((s) => (s.method === 'post' || s.method === 'delete') && s.path !== REFRESH_PATH);
+const writes = (sent: Sent[]) => sent.filter((s) => (s.method === 'post' || s.method === 'delete'));
 
 describe('calendar feeds', () => {
   beforeEach(() => {
@@ -152,7 +149,7 @@ describe('calendar feeds', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
-  it('asks for the passkey when the sign-in is not recent, and says nothing changed when the person cancels', async () => {
+  it('asks to sign in again when the sign-in is not recent, and says nothing changed when the person cancels', async () => {
     server({ status: 200, data: [] }, creates(STEP_UP));
     renderIn(
       <StepUpProvider>
@@ -162,7 +159,7 @@ describe('calendar feeds', () => {
     await screen.findByText('No calendar feeds');
 
     fireEvent.click(screen.getByRole('button', { name: 'New feed' }));
-    const prompt = await screen.findByRole('dialog', { name: 'Confirm with your passkey' });
+    const prompt = await screen.findByRole('dialog', { name: 'Confirm it is you' });
     fireEvent.click(within(prompt).getByRole('button', { name: 'Cancel' }));
 
     const alert = await screen.findByRole('alert');
@@ -171,7 +168,7 @@ describe('calendar feeds', () => {
     expect(screen.queryByText(ADDRESS)).toBeNull();
   });
 
-  it('retries once the passkey is confirmed, and then shows the address', async () => {
+  it('retries once the sign-in is confirmed, and then shows the address', async () => {
     const sent = server({ status: 200, data: [] }, creates((index) => (index === 0 ? STEP_UP : { status: 201, data: { feed: live, url: ADDRESS } })));
     setStepUpHandler(() => Promise.resolve(true));
     renderIn(<CalendarFeedsScreen />);

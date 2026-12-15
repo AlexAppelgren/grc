@@ -1,7 +1,7 @@
 {
   "footprint.title": "Regulatorisk omfattning",
   "footprint.lede": "Vilka regler som gäller för oss, vad vi gör och för vem",
-  "footprint.rule": "Ändringar gäller alla medlemmar när någon annan har godkänt dem med sin nyckel.",
+  "footprint.rule": "Ändringar gäller alla medlemmar när någon annan har godkänt dem och bekräftat genom att logga in igen.",
   "footprint.propose": "Föreslå en ändring",
   "footprint.term.in": "I vår omfattning",
   "footprint.term.out": "Inte i vår omfattning",
@@ -42,7 +42,7 @@
   "footprint.banner.seePreview": "Se förhandsvisningen",
   "footprint.banner.withdraw": "Återkalla",
   "footprint.approve.title": "Godkänn \"{title}\"?",
-  "footprint.approve.button": "Godkänn med nyckel",
+  "footprint.approve.button": "Godkänn och bekräfta",
   "footprint.approvedDone": "Godkänt. Den regulatoriska omfattningen har ändrats.",
   "footprint.fourEyes": "Du begärde ändringen, så någon annan måste godkänna den.",
   "footprint.reject.title": "Avvisa denna ändring",

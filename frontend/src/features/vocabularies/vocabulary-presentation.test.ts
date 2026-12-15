@@ -136,7 +136,7 @@ describe('nearDuplicateFrom', () => {
 
 describe('listLabel and list summaries', () => {
   it('names the known lists from the catalog and humanises an unknown one', () => {
-    expect(listLabel('tenant_tag', t)).toBe('Tenant tags');
+    expect(listLabel('tenant_tag', t)).toBe('Organisation tags');
     expect(listLabel('change_type', t)).toBe('Change types');
     expect(listLabel('flag', t)).toBe('Flags');
     expect(listLabel('pet_kind', t)).toBe('pet kind');
@@ -146,7 +146,7 @@ describe('listLabel and list summaries', () => {
     const tenant: VocabularyListSummary = { list: 'tenant_tag', tier: 'tenant', kind: null, count: 6, retiredCount: 1, pendingSuggestions: 2 };
     const library: VocabularyListSummary = { list: 'flag', tier: 'library', kind: null, count: 6, retiredCount: 0 };
     expect(presentListSummary(tenant, t).map((p) => [p.label, p.tone, p.outlined ?? false])).toEqual([
-      ['Tenant tag', 'information', true],
+      ['Organisation tag', 'information', true],
       ['2 suggestions', 'warning', false],
     ]);
     expect(presentListSummary(library, t).map((p) => [p.label, p.tone])).toEqual([['Flag', 'brand']]);

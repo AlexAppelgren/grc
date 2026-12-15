@@ -2,7 +2,6 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { installAdapter, resetApiForTests } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 
 import type { ProposalDetail } from '@/features/proposals/types';
 import { renderWith } from '@/shared/testing/render';
@@ -113,7 +112,6 @@ async function decision(marker: 'applied' | 'rejected'): Promise<HTMLElement> {
 describe('the decision panel', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('reads an agent\'s approval as machine-confirmed, naming the agent, and labels its note as the agent\'s', async () => {

@@ -6,7 +6,6 @@ import { libraryKeys } from '@/features/library/hooks';
 import type { ObligationDetail } from '@/features/library/types';
 import { PermissionsProvider } from '@/shared/navigation/require-permission';
 import { installAdapter, queryWrapper, resetApiForTests, type Answer, type Sent } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 
 import { ObligationTagsPanel } from './ObligationTagsPanel';
 
@@ -45,7 +44,6 @@ async function typeInPicker(text: string) {
 describe('ObligationTagsPanel', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it('removes a tag for a holder of vocab.manage through the tagging route and shows the tags that remain', async () => {

@@ -7,7 +7,7 @@ import { presentScanState } from '@/features/cases/case-presentation';
 import type { CaseEvidence, CaseWorkflow } from '@/features/cases/types';
 import { createT } from '@/shared/i18n';
 import { installAdapter, resetApiForTests, type Answer, type Sent } from '@/shared/testing/api-adapter';
-import { api, tokenStore } from '@/shared/utils/api-client';
+import { api } from '@/shared/utils/api-client';
 import { renderWith } from '@/shared/testing/render';
 import { session } from '@/shared/testing/fixtures';
 
@@ -57,7 +57,6 @@ const writes = (sent: Sent[]) => sent.filter((request) => request.method !== 'ge
 beforeEach(() => {
   cleanup();
   resetApiForTests();
-  tokenStore.set('tok');
 });
 
 afterEach(() => {

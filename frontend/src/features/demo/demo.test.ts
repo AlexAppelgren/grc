@@ -7,7 +7,7 @@ import { DEMO_FRAME_NAME, isDemoFrame, isDemoFrameWindow } from './frame';
 import { useDemoFrame } from './use-demo-frame';
 import committed from './recordings.json';
 import { type DemoRecordings, patternOf, requestKey, shapeDifference, shapeOf, staleness } from './recordings';
-import { createReplayAdapter, DEMO_ACCESS_TOKEN, DEMO_NOT_RECORDED_CODE, DEMO_READ_ONLY_CODE } from './replay';
+import { createReplayAdapter, DEMO_NOT_RECORDED_CODE, DEMO_READ_ONLY_CODE } from './replay';
 
 const ID = '068cca19-1a10-4a1b-8146-27aa18679c1e';
 const OTHER_ID = '2e05374e-7cb7-436c-8bde-ad62ec2a815c';
@@ -129,9 +129,8 @@ describe('the demo replay', () => {
     }
   });
 
-  it('grants itself a session and ends it without a server', async () => {
+  it('ends its session without a server', async () => {
     const api = client(recorded);
-    expect((await api.post('/api/v1/auth/refresh')).data).toEqual({ accessToken: DEMO_ACCESS_TOKEN });
     expect((await api.post('/api/v1/auth/sign-out')).status).toBe(204);
   });
 

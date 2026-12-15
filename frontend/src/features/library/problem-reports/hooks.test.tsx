@@ -2,7 +2,6 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { installAdapter, queryWrapper, resetApiForTests } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 
 import { problemReportKeys, RECORD_REPORTS_PAGE, useCloseProblemReport, useRecordProblemReports, useRefreshProblemReports } from './hooks';
 
@@ -12,7 +11,6 @@ import { problemReportKeys, RECORD_REPORTS_PAGE, useCloseProblemReport, useRecor
 describe('problem report hooks', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
   });
 
   it("reads one record's first page, and nothing while disabled", async () => {

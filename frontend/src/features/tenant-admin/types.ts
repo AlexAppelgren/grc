@@ -27,16 +27,7 @@ export type TenantUpdate = Schemas['TenantPatch'];
 export type MemberStatus = 'invited' | 'active' | 'deactivated';
 
 export type Member = Omit<Schemas['MemberOut'], 'status'> & { status: MemberStatus };
-export type InviteBody = Schemas['MemberInvite'];
 export type MemberUpdate = Schemas['MemberPatch'];
-
-// Local: the backend types the invitation kind as a plain string; the fixed kind list lives here.
-export type InvitationKind = 'invite' | 'reenrolment';
-
-// Local: the backend types the server-computed invitation status as a plain string; the fixed kind list lives here.
-export type InvitationStatus = 'pending' | 'accepted' | 'revoked' | 'expired';
-
-export type Invitation = Omit<Schemas['InvitationOut'], 'kind' | 'status'> & { kind: InvitationKind; status: InvitationStatus };
 
 export type MemberSession = UserSession;
 

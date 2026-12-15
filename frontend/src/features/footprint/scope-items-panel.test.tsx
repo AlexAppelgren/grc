@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { FootprintScreen } from '@/components/admin/FootprintScreen';
 import type { Me } from '@/features/identity/types';
 import { installAdapter, resetApiForTests, type Answer, type Sent } from '@/shared/testing/api-adapter';
-import { tokenStore } from '@/shared/utils/api-client';
 import { renderWith } from '@/shared/testing/render';
 
 // The scope-item panel of /admin/footprint (design/screens/admin-footprint.html, states
@@ -24,14 +23,11 @@ const OFFICER = ['footprint.request', 'footprint.approve'];
 function meOf(user: { id: string; name: string }, permissions: readonly string[]): Me {
   return {
     user: { id: user.id, email: `${user.id}@example.test`, name: user.name, locale: 'en' },
-    tenant: { id: 't1', name: 'Example Bank AB', slug: 'example-bank', timezone: 'Europe/Stockholm' },
+    organisation: { id: 't1', name: 'Example Bank AB', timezone: 'Europe/Stockholm' },
     roles: [],
     permissions: [...permissions],
     platformRoles: [],
-    contexts: [],
-    enrolmentPending: false,
     notificationPrefs: null,
-    passkeyCount: 1,
     stepUpValidUntil: null,
     counts: { triage: 0, proposals: 0, assignedToMe: 0, unreadNotifications: 0, signoffs: 0, riskAcceptances: 0, supportAccessRequests: 0, tenantReachRequests: 0 },
     lastVisitAt: null,
@@ -123,7 +119,6 @@ async function findPanel(): Promise<HTMLElement> {
 
 beforeEach(() => {
   resetApiForTests();
-  tokenStore.set('tok');
 });
 
 describe('scope items: reading', () => {
@@ -283,7 +278,7 @@ describe('scope items: deciding', () => {
     expect(dialog).toHaveAccessibleDescription('Hides nothing and reveals nothing. Our agent starts researching it, and what it finds waits in our own records.');
     expect(dialog.querySelector('[data-notice="warn"]')).toBeNull();
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve with passkey' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve and confirm' }));
     await waitFor(() => expect(statusLine()).toHaveTextContent('Approved. Our agent will research Betaltjänstlagen.'));
     expect(sent.filter((s) => s.path === `${REQUESTS}/r1/approve`)).toHaveLength(1);
     await waitFor(() => expect(within(row('betaltjanstlagen')).getByText('Waiting for your agent')).toBeVisible());
@@ -303,8 +298,8 @@ describe('scope items: deciding', () => {
     open(me);
     fireEvent.click(await screen.findByRole('button', { name: 'Approve' }));
     const dialog = await screen.findByRole('dialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve with passkey' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve and confirm' }));
     expect(await within(dialog).findByText('You requested this change, so someone else has to approve it.')).toBeVisible();
-    expect(within(dialog).getByRole('button', { name: 'Approve with passkey' })).toBeDisabled();
+    expect(within(dialog).getByRole('button', { name: 'Approve and confirm' })).toBeDisabled();
   });
 });

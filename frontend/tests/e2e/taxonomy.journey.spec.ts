@@ -130,7 +130,7 @@ test.describe('taxonomy journeys', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Vocabularies' })).toBeVisible();
     await expect(page.getByRole('tab', { name: 'Our lists' })).toHaveAttribute('aria-selected', 'true');
     await page.locator(`[data-vocabulary-list="${TAGS}"]`).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Tenant tags' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Organisation tags' })).toBeVisible();
 
     await addTenantValue(page, 'Custody', 'Anything about safekeeping client assets');
     // A tenant tag is always an outlined information pill: the slot decides, never a person.
@@ -651,7 +651,7 @@ test.describe('taxonomy journeys', () => {
       const banner = approver.locator('[data-pending-request]');
       await banner.getByRole('button', { name: 'Approve' }).click();
       const dialog = approver.getByRole('dialog', { name: /^Approve ".+"\?$/ });
-      await dialog.getByRole('button', { name: 'Approve with passkey' }).click();
+      await dialog.getByRole('button', { name: 'Approve and confirm' }).click();
       // Step-up: settle on the prompt or the outcome, since a sign-in moments ago may still count.
       const prompt = approver.getByRole('dialog', { name: 'Confirm with your passkey' });
       const done = approver.getByText('Approved. The regulatory scope has changed.');
@@ -803,7 +803,7 @@ test.describe('taxonomy journeys', () => {
       await expect(events).toHaveCount(1);
       await expect(events.locator(`[data-audit-diff] [data-field="term"] [data-${side}]`)).toHaveText('advice');
       await expect(events.locator(`[data-audit-diff] [data-field="dimension"] [data-${side}]`)).toHaveText(SERVICES);
-      await expect(events.getByText('Confirmed with a passkey')).toBeVisible();
+      await expect(events.getByText('Confirmed by signing in again')).toBeVisible();
     }
 
     test("FP-S5 J-6 @smoke: footprint change with preview and second-person approval", async ({ page, browser, apiGuard }, testInfo) => {
@@ -993,7 +993,7 @@ test.describe('taxonomy journeys', () => {
       await banner.getByRole('button', { name: 'Approve' }).click();
       const dialog = approver.getByRole('dialog', { name: `Approve "Add the regulation ${name}"?` });
       await expect(dialog.getByText('Hides nothing and reveals nothing.', { exact: false })).toBeVisible();
-      await dialog.getByRole('button', { name: 'Approve with passkey' }).click();
+      await dialog.getByRole('button', { name: 'Approve and confirm' }).click();
       const prompt = approver.getByRole('dialog', { name: 'Confirm with your passkey' });
       const done = approver.getByText(`Approved. Our agent will research ${name}.`);
       await expect(prompt.or(done).first()).toBeVisible();
@@ -1185,7 +1185,7 @@ test.describe('regulatory scope, markets and standards', () => {
     async function approveScopeChange(approver: Page): Promise<void> {
       await approver.goto('/admin/footprint');
       await approver.locator('[data-pending-request]').getByRole('button', { name: 'Approve' }).click();
-      await approver.getByRole('dialog', { name: /^Approve ".+"\?$/ }).getByRole('button', { name: 'Approve with passkey' }).click();
+      await approver.getByRole('dialog', { name: /^Approve ".+"\?$/ }).getByRole('button', { name: 'Approve and confirm' }).click();
       // Step-up: settle on the prompt or the outcome, since a sign-in moments ago may still count.
       const prompt = approver.getByRole('dialog', { name: 'Confirm with your passkey' });
       const done = approver.getByText('Approved. The regulatory scope has changed.');
@@ -1465,7 +1465,7 @@ test.describe('regulatory scope, markets and standards', () => {
         const added = page.locator('[data-audit-row][data-action="markets.watch_added"]').filter({ has: page.locator('[data-field="jurisdiction"] [data-after]', { hasText: /^no$/ }) });
         await expect(added.first()).toBeVisible();
         await expect(added.first().locator('[data-audit-diff] [data-field]')).toHaveCount(1);
-        await expect(added.first().getByText('Confirmed with a passkey')).toHaveCount(0);
+        await expect(added.first().getByText('Confirmed by signing in again')).toHaveCount(0);
 
         // Someone without footprint.request sees which markets are operating and watched, and no toggle.
         const readOnly = await secondPerson(browser, apiGuard, testInfo, LOGINS.approver);

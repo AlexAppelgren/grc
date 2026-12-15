@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { installAdapter, resetApiForTests, type Sent } from '@/shared/testing/api-adapter';
-import { setStepUpHandler, tokenStore } from '@/shared/utils/api-client';
+import { setStepUpHandler } from '@/shared/utils/api-client';
 
 import type { ProposalBatch, ProposalBatchRow } from '@/features/proposals/types';
 import { renderWith } from '@/shared/testing/render';
@@ -127,7 +127,6 @@ function card(id: string): HTMLElement {
 describe('the batch review', () => {
   beforeEach(() => {
     resetApiForTests();
-    tokenStore.set('tok');
     setStepUpHandler(() => Promise.resolve(true));
   });
 
@@ -200,7 +199,7 @@ describe('the batch review', () => {
     await waitFor(() => expect(within(card('r-2')).getAllByRole('option')).toHaveLength(3));
     fireEvent.change(within(card('r-2')).getByLabelText('Reason'), { target: { value: 'wrong_scope' } });
     fireEvent.click(within(card('r-2')).getByRole('button', { name: 'Reject the row' }));
-    expect(screen.getByText('Approving asks for your passkey.')).toBeInTheDocument();
+    expect(screen.getByText('Approving asks you to sign in again.')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Approve the rest' }));
 
     const result = await screen.findByRole('heading', { name: '1 changed, 1 did not' });

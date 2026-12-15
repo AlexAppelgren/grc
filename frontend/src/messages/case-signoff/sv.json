@@ -14,7 +14,7 @@
   "caseSignoff.approve": "Attestera och stäng",
   "caseSignoff.sendBack": "Skicka tillbaka",
   "caseSignoff.fourEyes": "Du begärde den här attesten, så du kan inte ge den. En andra person måste attestera.",
-  "caseSignoff.stepUpCancelled": "Ärendet attesterades inte. Attestera och stäng kräver din passkey.",
+  "caseSignoff.stepUpCancelled": "Ärendet attesterades inte. Attestera och stäng kräver att du loggar in igen.",
   "caseSignoff.sendBackTitle": "Skicka tillbaka för mer arbete?",
   "caseSignoff.sendBackBody": "Ärendet går tillbaka till genomförande och dess åtgärder kan ändras igen. {name} kan begära attest igen när det är klart.",
   "caseSignoff.sendBackNote": "Vad behöver ändras",

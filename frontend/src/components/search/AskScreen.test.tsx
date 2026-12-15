@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { framesOf, sseResponse, stubFetch } from '@/features/search/ask-testing';
 import { LocaleProvider } from '@/shared/i18n/LocaleProvider';
 import { installAdapter, queryWrapper, resetApiForTests } from '@/shared/testing/api-adapter';
-import { api, tokenStore } from '@/shared/utils/api-client';
+import { api } from '@/shared/utils/api-client';
 
 import { AskScreen } from './AskScreen';
 
@@ -34,7 +34,6 @@ function renderScreen(): void {
 
 beforeEach(() => {
   resetApiForTests();
-  tokenStore.set('tok');
   nav.search = '';
   nav.replace.mockReset();
   nav.push.mockReset();

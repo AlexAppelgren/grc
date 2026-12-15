@@ -1,75 +1,63 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { MembersScreen } from '@/components/admin/MembersScreen';
-import { installAdapter, queryWrapper, resetApiForTests, type Answer, type Sent } from '@/shared/testing/api-adapter';
-import { REFRESH_PATH, setStepUpHandler } from '@/shared/utils/api-client';
+import { installAdapter, queryWrapper, resetApiForTests } from '@/shared/testing/api-adapter';
 
-// Inviting a person (ID-01): an invitation grants roles, so the server asks
-// for a passkey step-up as it does for a role change (review 2026-11-11 S-4).
-// The api client opens the prompt on step_up_required and sends once more;
-// a cancelled prompt leaves the form saying nothing changed.
+// The members list (ID-01, SEB edition): a person joins the first time they
+// sign in with Entra ID, so the screen lists members and offers no invitation.
 
 const MEMBERS = '/api/v1/tenant/members';
-const reader = { key: 'reader', kind: 'system', label: 'Reader', active: true, usageNote: '', isSystem: true, permissions: [], memberCount: 0 };
-const invitation = { id: 'i1', email: 'new.analyst@example-bank.test', roles: [{ key: 'reader', kind: 'system', label: 'Reader' }], title: '', kind: 'invite', status: 'pending', createdAt: '2026-11-11T08:00:00Z', expiresAt: '2026-11-14T08:00:00Z' };
-const stepUpRequired: Answer = { status: 403, data: { code: 'step_up_required', detail: 'Confirm with your passkey.', status: 403 } };
+const member = {
+  userId: 'u1',
+  name: 'Sara Lindqvist',
+  email: 'sara@example-bank.test',
+  title: 'Head of compliance',
+  roles: [{ key: 'reader', kind: 'system', label: 'Reader' }],
+  status: 'active',
+  platformStaff: false,
+  lastSeenAt: null,
+  activeSessions: 2,
+};
 
-function server(invite: (count: number) => Answer): Sent[] {
-  let posts = 0;
-  return installAdapter((sent) => {
-    if (sent.path === REFRESH_PATH) return { status: 200, data: { accessToken: 'tok' } };
-    if (sent.path === MEMBERS && sent.method === 'post') {
-      posts += 1;
-      return invite(posts);
-    }
-    if (sent.path === MEMBERS) return { status: 200, data: { items: [], total: 0 } };
-    if (sent.path === '/api/v1/tenant/invitations') return { status: 200, data: { items: [], total: 0 } };
-    if (sent.path === '/api/v1/tenant/roles') return { status: 200, data: [reader] };
-    return { status: 403, data: { code: 'forbidden', detail: 'Not for this test.' } };
-  });
-}
-
-async function invite(): Promise<HTMLElement> {
+function renderScreen() {
   const { wrapper: Query } = queryWrapper();
   render(
     <Query>
       <MembersScreen />
     </Query>,
   );
-  fireEvent.click(await screen.findByRole('button', { name: 'Invite a person' }));
-  const form = await screen.findByRole('dialog', { name: 'Invite a person' });
-  fireEvent.change(within(form).getByLabelText('Email address'), { target: { value: 'new.analyst@example-bank.test' } });
-  fireEvent.click(await within(form).findByLabelText('Reader'));
-  fireEvent.click(within(form).getByRole('button', { name: 'Send invitation' }));
-  return form;
 }
 
 beforeEach(() => {
   resetApiForTests();
 });
 
-describe('inviting a person', () => {
-  it('opens the passkey prompt when the server asks for one, and sends the invitation once it is confirmed', async () => {
-    let prompts = 0;
-    setStepUpHandler(() => {
-      prompts += 1;
-      return Promise.resolve(true);
-    });
-    const sent = server((count) => (count === 1 ? stepUpRequired : { status: 201, data: invitation }));
-    await invite();
-    expect(await screen.findByText('Invitation sent to new.analyst@example-bank.test.')).toBeInTheDocument();
-    expect(prompts).toBe(1);
-    expect(sent.filter((s) => s.method === 'post' && s.path === MEMBERS).map((s) => s.body)).toEqual([
-      { email: 'new.analyst@example-bank.test', roleKeys: ['reader'], title: '' },
-      { email: 'new.analyst@example-bank.test', roleKeys: ['reader'], title: '' },
-    ]);
+describe('the members list', () => {
+  it('lists each member with their roles and sessions, and offers no invitation', async () => {
+    const sent = installAdapter((s) => (s.path === MEMBERS ? { status: 200, data: { items: [member], total: 1 } } : { status: 404 }));
+    renderScreen();
+    const row = await screen.findByRole('link', { name: /Sara Lindqvist/ });
+    expect(row).toHaveAttribute('href', '/admin/members/u1');
+    expect(row).toHaveTextContent('Reader');
+    expect(row).toHaveTextContent('Head of compliance');
+    expect(row).toHaveTextContent('Never signed in');
+    expect(screen.queryByRole('button', { name: 'Invite a person' })).toBeNull();
+    expect(screen.queryByRole('tablist')).toBeNull();
+    expect(sent.some((s) => s.path.includes('invitations'))).toBe(false);
   });
 
-  it('says nothing changed when the passkey prompt is cancelled', async () => {
-    setStepUpHandler(() => Promise.resolve(false));
-    server(() => stepUpRequired);
-    const form = await invite();
-    expect(await within(form).findByText('The action was not confirmed, so nothing changed.')).toBeInTheDocument();
+  it('says when there is nobody yet', async () => {
+    installAdapter(() => ({ status: 200, data: { items: [], total: 0 } }));
+    renderScreen();
+    expect(await screen.findByRole('heading', { name: 'Members', level: 1 })).toBeInTheDocument();
+    expect(await screen.findByText('No members yet')).toBeInTheDocument();
+    expect(screen.getByText(/Everyone who has signed in with Entra ID/)).toBeInTheDocument();
+  });
+
+  it('offers a retry when the list cannot be read', async () => {
+    installAdapter(() => ({ status: 500, data: { code: 'server_error', detail: 'Down.' } }));
+    renderScreen();
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 });
