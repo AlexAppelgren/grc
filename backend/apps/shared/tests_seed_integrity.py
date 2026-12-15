@@ -1399,9 +1399,6 @@ class SeedRunsInsideTheTest(TestCase):
         with self.assertRaises(SeedRefused):
             refuse_across_midnight(30, datetime.datetime(2026, 9, 27, 21, 58, 50, tzinfo=datetime.UTC))
 
-        start_backend = (Path(settings.BASE_DIR).parent / "frontend" / "tests" / "e2e" / "support" / "start-backend.sh").read_text(encoding="utf-8")
-        self.assertIn('manage.py seed_e2e --run-minutes "${E2E_RUN_MINUTES:-30}"', start_backend)
-
     def test_the_seeded_dates_land_in_two_quarters_whatever_day_this_runs_on(self) -> None:
         """The near and far offsets `_quarter_safe_offsets()` derives stay in two different
         quarters on four anchors a quarter apart (CLAUDE.md §11): the seed never depends on
@@ -1437,7 +1434,9 @@ class SeedRunsInsideTheTest(TestCase):
 # --- r2-e2e-login-roster ------------------------------------------------------------------------
 class SeededR2Roster(SeededOnce):
     """Every login the R2 journeys need sits in one numbered block from `_id(18)`, reserved for
-    its journeys, mirrored in passkeys.ts, and holding the permissions its journeys rely on."""
+    its journeys, each with a fixed passkey, and holding the permissions its journeys rely on. On the
+    SEB edition's branch the journeys sign in through Entra ID on the .NET stack, so no journey
+    file mirrors this roster any more."""
 
     def _login(self, email: str) -> SeedLogin:
         return next(login for login in SEED_LOGINS if login.email == email)
@@ -1450,18 +1449,16 @@ class SeededR2Roster(SeededOnce):
         membership = Membership.objects.get(user__email=email, tenant=tenant)
         return {permission for role in membership.roles.all() for permission in role.permissions}
 
-    def test_the_roster_is_one_numbered_block_each_login_reserved_and_mirrored(self) -> None:
+    def test_the_roster_is_one_numbered_block_and_each_login_is_reserved(self) -> None:
         ids = [login.id for login in SEED_LOGINS]
         emails = [login.email for login in SEED_LOGINS]
         self.assertEqual(len(ids), len(set(ids)), "no two logins share an _id(n)")
         self.assertEqual(len(emails), len(set(emails)))
         roster = [login for login in SEED_LOGINS if login.id in {_id(n) for n in R2_ROSTER_IDS}]
         self.assertEqual([login.id for login in roster], [_id(n) for n in R2_ROSTER_IDS], "the roster runs in order from _id(18)")
-        passkeys_ts = (Path(settings.BASE_DIR).parent / "frontend" / "tests" / "e2e" / "support" / "passkeys.ts").read_text(encoding="utf-8")
         for login in roster:
             with self.subTest(login=login.email):
                 self.assertTrue(login.reserved_for)
-                self.assertTrue(f"'{login.email}'" in passkeys_ts, "every roster login has a LOGINS entry in passkeys.ts")
                 self.assertIn(login.email, E2E_PASSKEYS)
 
     def test_each_journey_finds_the_people_it_needs(self) -> None:
