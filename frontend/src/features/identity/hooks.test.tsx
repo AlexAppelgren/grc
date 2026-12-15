@@ -1,12 +1,14 @@
 import { renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { setSigningInAgain } from '@/shared/navigation/sign-in';
 import { installAdapter, queryWrapper, resetApiForTests } from '@/shared/testing/api-adapter';
 
 import {
   sessionStatusOf,
   signOutKey,
   stepUpFresh,
+  useCheckSignedInAgain,
   useCheckStepUp,
   useFailedSignOut,
   useFormatContext,
@@ -73,6 +75,64 @@ describe('identity hooks', () => {
     const second = renderHook(() => useSession(), { wrapper: queryWrapper().wrapper });
     await waitFor(() => expect(second.result.current.status).toBe('error'));
     second.result.current.refetch();
+  });
+
+  it('useSession keeps the person the screens hold while they are asked to sign in again on the page', async () => {
+    let ended = false;
+    installAdapter(() => (ended ? { status: 401 } : { status: 200, data: me }));
+    const { wrapper, queryClient } = queryWrapper();
+    const { result } = renderHook(() => useSession(), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe('signed-in'));
+
+    ended = true;
+    setSigningInAgain(true);
+    await queryClient.refetchQueries({ queryKey: ['me'] });
+    expect(result.current.status).toBe('signed-in');
+    expect(result.current.me?.user.id).toBe('u1');
+
+    // Once nobody is being asked, an ended session is an ended session.
+    setSigningInAgain(false);
+    await queryClient.refetchQueries({ queryKey: ['me'] });
+    await waitFor(() => expect(result.current.status).toBe('anonymous'));
+  });
+
+  it('useSession has nobody to keep when the first read finds no session, asked or not', async () => {
+    installAdapter(() => ({ status: 401 }));
+    setSigningInAgain(true);
+    const { result } = renderHook(() => useSession(), { wrapper: queryWrapper().wrapper });
+    await waitFor(() => expect(result.current.status).toBe('anonymous'));
+  });
+
+  it('useCheckSignedInAgain says whether the same person, another or nobody holds the session now', async () => {
+    let answer: { status: number; data?: unknown } = { status: 200, data: { ...me, permissions: ['watch.read', 'cases.work'] } };
+    const sent = installAdapter(() => answer);
+    const { wrapper, queryClient } = queryWrapper();
+    queryClient.setQueryData(['me'], me);
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    const { result } = renderHook(() => useCheckSignedInAgain(), { wrapper });
+
+    // The same person: the fresh read takes the old one's place, with the roles of this sign-in, and every screen reads again.
+    await expect(result.current()).resolves.toBe('same');
+    expect(queryClient.getQueryData<Me>(['me'])?.permissions).toEqual(['watch.read', 'cases.work']);
+    expect(invalidate).toHaveBeenCalledOnce();
+
+    // Another person: nothing of theirs is put into this page.
+    answer = { status: 200, data: { ...me, user: { ...me.user, id: 'u2', name: 'Bo' } } };
+    await expect(result.current()).resolves.toBe('other');
+    expect(queryClient.getQueryData<Me>(['me'])?.user.id).toBe('u1');
+
+    // Nobody, or no answer.
+    answer = { status: 401 };
+    await expect(result.current()).resolves.toBe('none');
+    answer = { status: 500 };
+    await expect(result.current()).resolves.toBe('none');
+    expect(invalidate).toHaveBeenCalledOnce();
+    expect(sent.every((s) => s.path === '/api/v1/me')).toBe(true);
+
+    // A page that held nobody cannot say it is the same person.
+    queryClient.removeQueries({ queryKey: ['me'] });
+    answer = { status: 200, data: me };
+    await expect(result.current()).resolves.toBe('other');
   });
 
   it('sessionStatusOf and userLocaleOf are pure', () => {
