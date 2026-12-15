@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { installAdapter, queryWrapper, resetApiForTests } from '@/shared/testing/api-adapter';
 
 import { COLLAB_PAGE, useComments } from '@/features/collab/hooks';
-import { PARTICIPANTS_PAGE } from '@/features/participants/api';
+import { PAGE_MAX } from '@/features/shared/pages';
 import { useObligationParticipants } from '@/features/participants/hooks';
 import { RECORD_REPORTS_PAGE, useRecordProblemReports } from '@/features/library/problem-reports/hooks';
 import { CHANGE_PAGE, useObligationChanges } from '@/features/watch/hooks';
@@ -222,7 +222,7 @@ describe('register hooks', () => {
     it('carries the pages the panels ask their own routes for, as the server fills them', () => {
       // backend/apps/register/panels.py: FIRST_PAGE 20 and WHOLE_LIST 100.
       expect([hooks.PANEL_PAGE, CHANGE_PAGE, COLLAB_PAGE, RECORD_REPORTS_PAGE]).toEqual([20, 20, 20, 20]);
-      expect([hooks.PANEL_WHOLE_LIST, PARTICIPANTS_PAGE]).toEqual([100, 100]);
+      expect([hooks.PANEL_WHOLE_LIST, PAGE_MAX]).toEqual([100, 100]);
       expect(hooks.OBLIGATION_GAPS_PAGE).toEqual({ limit: 100 });
       expect(hooks.FIRST_ASSESSMENTS_PAGE).toEqual({ limit: 20, offset: 0 });
       expect(hooks.FIRST_UNITS_PAGE).toEqual({ limit: 100, offset: 0 });

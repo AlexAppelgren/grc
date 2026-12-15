@@ -1,6 +1,6 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import { useMutation, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 
 import {
@@ -16,6 +16,7 @@ import {
   scopeMarkets,
   spendOf,
   useBankBudget,
+  usePlatformWatch,
   WEEKDAYS,
   weekdayLabel,
 } from '@/components/admin/admin-agents';
@@ -31,8 +32,6 @@ import { CADENCE_KEY, presentTenantAgentState } from '@/features/agents/agents-p
 import {
   createTenantAgent,
   interruptAgentRun,
-  listPlatformWatch,
-  MAX_PAGE,
   runTenantAgentNow,
   updateTenantAgent,
 } from '@/features/agents/api';
@@ -357,7 +356,7 @@ export function OurAgentsPanel({ agents, aiEnabled }: { agents: UseQueryResult<T
   const t = useT();
   const budget = useBankBudget(true);
   // bleqq's keys, from the same read the watch panel makes: a row with one never gets a control.
-  const watch = useQuery({ queryKey: bankAgentKeys.platform, queryFn: () => listPlatformWatch({ limit: MAX_PAGE, offset: 0 }) });
+  const watch = usePlatformWatch();
   const platformKeys = new Set((watch.data?.items ?? []).map((item) => item.key));
   const [adding, setAdding] = useState(false);
   const [status, setStatus] = useState<string | null>(null);

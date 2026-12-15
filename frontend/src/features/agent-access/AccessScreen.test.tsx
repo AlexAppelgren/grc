@@ -144,6 +144,22 @@ describe('agent access tab', () => {
     expect(await screen.findByText('No agents registered')).toBeInTheDocument();
   });
 
+  it('lists every entry, past the first page of the route', async () => {
+    const entries = Array.from({ length: 130 }, (_, i) => accessEntry({ id: `e${i}`, name: `Agent ${i}`, principals: [] }));
+    const sent = server({}, (s) => {
+      if (s.method !== 'get' || s.path !== ACCESS) return undefined;
+      const { limit, offset } = s.params as { limit: number; offset: number };
+      return { status: 200, data: { items: entries.slice(offset, offset + limit), total: entries.length } };
+    });
+    open(ADMIN);
+    expect(await screen.findByText('Agent 129')).toBeInTheDocument();
+    expect(screen.getByText('Agent 0')).toBeInTheDocument();
+    expect(sent.filter((s) => s.path === ACCESS).map((s) => s.params)).toEqual([
+      { limit: 100, offset: 0 },
+      { limit: 100, offset: 100 },
+    ]);
+  });
+
   it('says so when the list cannot load', async () => {
     server({}, (s) => (s.path === ACCESS ? { status: 500 } : undefined));
     open(ADMIN);

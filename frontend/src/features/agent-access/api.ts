@@ -9,6 +9,7 @@ import type {
   TenantReachRequest,
 } from '@/features/agent-access/types';
 import type { Principal } from '@/features/machine-principals/presentation';
+import { everyPage } from '@/features/shared/pages';
 import { api, segment } from '@/shared/utils/api-client';
 
 // Thin typed wrappers returning `.data` (playbook 6.1) over the agent access
@@ -20,15 +21,14 @@ import { api, segment } from '@/shared/utils/api-client';
 const ACCESS = '/api/v1/agent-access';
 const REACH = '/api/v1/tenant/reach';
 
-/** The route maximum: an organisation's entries fit one page. */
-export const MAX_PAGE = 100;
 /** The access log's page (design/screens/admin-agent-access.html, "1 to 20 of 146"). */
 export const CALLS_PAGE = 20;
 
 const versioned = (version: number) => ({ version });
 
+/** Every entry, revoked ones included: the screen lists them all, so this reads every page. */
 export async function listEntries(): Promise<AccessEntryPage> {
-  return (await api.get<AccessEntryPage>(ACCESS, { params: { limit: MAX_PAGE, offset: 0 } })).data;
+  return everyPage(async (page) => (await api.get<AccessEntryPage>(ACCESS, { params: page })).data);
 }
 
 export async function getEntry(entryId: string): Promise<AccessEntry> {
