@@ -25,13 +25,13 @@ playbook Section 5 live here and are kept forever.
 
 Priority: MoSCoW (PRD §6). Status: `pending` | `in_progress` | `built` | `verified`.
 
-| ID | Requirement (condensed; full text in PRD) | Priority | Release | Status |
-|----|----|----|----|----|
-| NFR-01 | Tenant isolation by row-level security, proven per route | M | R1 | built |
-| NFR-02 | Performance budgets of playbook 10. R1's and R2's baselines are recorded (`backend/perf/baseline.json`, NFR-S7; r2-perf measured every R2 route and the heavy reads at scale); real-model and real-embedder timings wait for the D-07 and D-09 keys, the load profile for chunk 14 | M | R1 | built |
-| NFR-03 | The design is reproduced: flow, labels, six-tone pill system, light and dark, WCAG AA | M | R1 | built |
-| NFR-04 | EU-only hosting and the assurance pack of playbook 18 | M | R3 | pending |
-| I18N-02 | UI in `en` and `sv` at R1, the others by R3, from message catalogs. `en` and `sv` are built for R1; `da`, `nb`, `fi`, `et`, `lv`, `lt`, `de` and `nl` come by R3 (D-145) | M | R1 | built |
+| ID | Requirement (condensed; full text in PRD) | Priority | Release | Status | SEB edition |
+|----|----|----|----|----|----|
+| NFR-01 | Tenant isolation by row-level security, proven per route | M | R1 | built | changed (SPEC 10) |
+| NFR-02 | Performance budgets of playbook 10. R1's and R2's baselines are recorded (`backend/perf/baseline.json`, NFR-S7; r2-perf measured every R2 route and the heavy reads at scale); real-model and real-embedder timings wait for the D-07 and D-09 keys, the load profile for chunk 14 | M | R1 | built | kept |
+| NFR-03 | The design is reproduced: flow, labels, six-tone pill system, light and dark, WCAG AA | M | R1 | built | kept |
+| NFR-04 | EU-only hosting and the assurance pack of playbook 18 | M | R3 | pending | changed (SPEC 10) |
+| I18N-02 | UI in `en` and `sv` at R1, the others by R3, from message catalogs. `en` and `sv` are built for R1; `da`, `nb`, `fi`, `et`, `lv`, `lt`, `de` and `nl` come by R3 (D-145) | M | R1 | built | kept |
 
 > **Note — I18N-02 at R1.** `en` and `sv` are built. Every UI string is in both catalogs
 > (`check:messages`); a person switches their own interface language from the account menu
@@ -88,6 +88,7 @@ scenario ID.
 > requirement status cells are set by `r1-close-and-readiness`.
 
 ### NFR-S1 — A record of tenant A requested by tenant B answers 404 on every tenant route `@integration` (NFR-01, AC-NFR1)
+Not in the SEB edition: SPEC 2.
 ```gherkin
 Given every tenant-scoped GET, PATCH and DELETE route Ninja registered
 And a record in tenant A for each
@@ -97,6 +98,7 @@ And a new tenant route without this proof fails the tenant isolation guard
 ```
 
 ### NFR-S2 — The app refuses to boot on a role that can bypass row-level security `@integration` (NFR-01, AC-NFR2)
+SEB edition reads: There is no row-level security, and the role guard stays. The .NET API boots on cw_app and refuses to boot when DATABASE_URL points at a superuser, a BYPASSRLS role or a role that owns tables, naming what is wrong.
 ```gherkin
 Given DATABASE_URL points at a superuser, a BYPASSRLS role or the table owner
 When Django boots in a subprocess
@@ -106,6 +108,7 @@ Then it boots
 ```
 
 ### NFR-S3 — Every tenant table has row-level security enabled, forced and with a policy `@integration` (NFR-01)
+Not in the SEB edition: SPEC 2.
 ```gherkin
 Given every model with a tenant foreign key
 When pg_class and pg_policies are read
@@ -114,6 +117,7 @@ And a new tenant table without a policy fails the guard with the migration to ad
 ```
 
 ### NFR-S4 — An unset tenant matches no rows `@integration` (NFR-01)
+Not in the SEB edition: SPEC 2.
 ```gherkin
 Given a connection as cw_app without SET LOCAL app.tenant_id
 When it selects from a tenant table
@@ -123,6 +127,7 @@ Then only that tenant's rows come back
 ```
 
 ### NFR-S5 — Every tenant task is wrapped in @tenant_task and every beat entry exists `@integration` (NFR-01)
+Not in the SEB edition: SPEC 3.
 ```gherkin
 Given every Celery task module
 Then every task that touches tenant data is decorated with @tenant_task and takes the tenant id explicitly
@@ -140,6 +145,7 @@ And list endpoints refuse a limit above 100 and default to 20
 ```
 
 ### NFR-S7 — Every screen reaches real data within its budget `@e2e` (NFR-02)
+SEB edition reads: There is one set of destinations, with no separate console sign-in, and the seed is the .NET E2E seed. The 500 ms budget stays.
 ```gherkin
 Given the seeded backend and a production Next build
 When each registered destination is opened
@@ -209,6 +215,7 @@ Then pills are derivable from key, kind and counts only, and no response field h
 ```
 
 ### NFR-S11 — An unrecognised environment name is treated as production `@integration` (NFR-04)
+SEB edition reads: The variable is CW_ENVIRONMENT and it must be local, test or production. Any other name stops the boot, and there is no Railway variable.
 ```gherkin
 Given ENVIRONMENT set to "prod", "Production", "demo" and "dev" in turn, and RAILWAY_ENVIRONMENT_NAME set with ENVIRONMENT "local"
 When Django boots in a subprocess
@@ -218,6 +225,7 @@ Then the guards allow mock adapters and DEBUG
 ```
 
 ### NFR-S12 — The boot guards refuse an unsafe deployed configuration `@integration` (NFR-04)
+SEB edition reads: In production the .NET API refuses to boot with MOCK_ADAPTERS or E2E_MODE set, with an APP_BASE_URL that is not https, or with a required setting missing, and it names the setting. Local and test allow mock adapters.
 ```gherkin
 Given a deployed environment name
 When Django boots with DEBUG=True, or a missing or default SECRET_KEY, or E2E_MODE set, or a mock LLM, embedder, agent runner or mailer, or STORAGE_BACKEND=local
@@ -227,6 +235,7 @@ Then mock adapters are allowed and the API reports them so the UI can show its b
 ```
 
 ### NFR-S13 — Every route is permission-gated or ungated by design with a reason `@integration` (NFR-01)
+SEB edition reads: Every route the .NET API maps carries RequirePermission, RequireScope or a named reason to be open, and a route with none fails the test.
 ```gherkin
 Given every operation Ninja registered
 Then each is gated by @requires_permission or @requires_scope
@@ -235,6 +244,7 @@ And a new route with neither fails the guard
 ```
 
 ### NFR-S14 — /health/ names the failing component `@integration` (NFR-04)
+SEB edition reads: `/health/` checks the database and the pgvector extension and names the one that fails. There is no cache and no worker ping.
 ```gherkin
 Given the database, cache, worker and the pgvector extension are up
 When /health/ is called
@@ -244,6 +254,7 @@ Then it answers 503 with "worker" named and the ping bounded to one attempt
 ```
 
 ### NFR-S15 — Tenant content and personal data beyond name and id never reach logs or Sentry `@integration` (NFR-04)
+SEB edition reads: There is no Sentry; logs go to Cloud Logging. The organisation's content, and personal data beyond a name and an id, never reach a log line.
 ```gherkin
 Given the compliance lint runs over the whole tree
 Then it fails on a log call that passes a note, comment, assessment, evidence or question body
@@ -266,6 +277,7 @@ And a filtered list that matches nothing answers 200 with an empty collection
 ```
 
 ### NFR-S20 — A mail travels as plain text and HTML and loads nothing remote `@integration` (NFR-03, ID-01, COL-02, HOM-02)
+SEB edition reads: There is no invitation mail. A reminder and a weekly briefing are composed as written here.
 ```gherkin
 Given an invitation, a reminder and a weekly briefing whose bank, title and judgement are written as markup
 When each is composed
@@ -285,6 +297,7 @@ Then every screen renders in sv with vocabulary labels from their sv rows
 ```
 
 ### I18N-S4 — Dates, numbers and partial dates format per language and timezone `@e2e` (I18N-02)
+SEB edition reads: The timezone is the organisation's. The rest is unchanged.
 ```gherkin
 Given a user with language sv in a tenant in Europe/Stockholm
 When a deadline stored as UTC and an in-force date with quarter precision render

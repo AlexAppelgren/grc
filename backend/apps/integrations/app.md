@@ -33,13 +33,13 @@ counted against the tenant's monthly budget cap and stopped by its AI off switch
 
 Priority: MoSCoW (PRD §6). Status: `pending` | `in_progress` | `built` | `verified`.
 
-| ID | Requirement (condensed; full text in PRD) | Priority | Release | Status |
-|----|----|----|----|----|
-| INT-01 | Signed webhooks with a delivery log, from a transactional outbox | S | R3 | pending |
-| INT-02 | Ticket export for actions | C | R3 | pending |
-| INT-03 | Audit log stream to the customer's SIEM | S | R3 | pending |
-| ACC-05 | An MCP server over the same API: same authentication, same scope gates, same logic, same pagination, no read path of its own. Its tool list follows the credential, and every agent access credential is read-only through R2 | M | R2 | built |
-| ACC-09 | Limits: pagination as everywhere, a rate limit per credential, and model calls counted against the tenant's monthly budget cap and stopped by its AI off switch | M | R2 | built |
+| ID | Requirement (condensed; full text in PRD) | Priority | Release | Status | SEB edition |
+|----|----|----|----|----|----|
+| INT-01 | Signed webhooks with a delivery log, from a transactional outbox | S | R3 | pending | kept |
+| INT-02 | Ticket export for actions | C | R3 | pending | kept |
+| INT-03 | Audit log stream to the customer's SIEM | S | R3 | pending | kept |
+| ACC-05 | An MCP server over the same API: same authentication, same scope gates, same logic, same pagination, no read path of its own. Its tool list follows the credential, and every agent access credential is read-only through R2 | M | R2 | built | kept |
+| ACC-09 | Limits: pagination as everywhere, a rate limit per credential, and model calls counted against the tenant's monthly budget cap and stopped by its AI off switch | M | R2 | built | kept |
 
 ## 3. Acceptance criteria (from PRD, condensed)
 
@@ -93,6 +93,7 @@ Then the action status flows back
 ```
 
 ### INT-S4 — Audit events stream to the customer's SIEM `@integration` `@e2e` (INT-03)
+SEB edition reads: The organisation administrator configures SEB's own SIEM endpoint, and the audit stream goes there. The .NET backend does not hold this stream yet.
 ```gherkin
 Given a tenant configured a SIEM endpoint
 When audit events are written

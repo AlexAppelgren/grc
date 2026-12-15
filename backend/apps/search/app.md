@@ -35,13 +35,13 @@ searches wait for R3.
 
 Priority: MoSCoW (PRD §6). Status: `pending` | `in_progress` | `built` | `verified`.
 
-| ID | Requirement (condensed; full text in PRD) | Priority | Release | Status |
-|----|----|----|----|----|
-| SRC-01 | Hybrid search: exact identifiers by keyword, concepts by vector, fused by rank, reranked, per language | M | R1 | built |
-| SRC-02 | Filters from vocabularies, an "as of" date, and the match kind on every hit | M | R1 | built |
-| SRC-03 | Cited answers grounded only in the inventory, pending changes flagged, "no answer" instead of a guess | M | R1 | built |
-| SRC-04 | Saved searches with notification, and "what changed since my last visit" | S | R3 | pending |
-| SRC-05 | An evaluation set that gates releases. The mock and classification tracks gate releases; the retrieval track is wired and unrecorded until the D-09 embedding key (TODO_FOR_alex) | M | R1 | built |
+| ID | Requirement (condensed; full text in PRD) | Priority | Release | Status | SEB edition |
+|----|----|----|----|----|----|
+| SRC-01 | Hybrid search: exact identifiers by keyword, concepts by vector, fused by rank, reranked, per language | M | R1 | built | kept |
+| SRC-02 | Filters from vocabularies, an "as of" date, and the match kind on every hit | M | R1 | built | kept |
+| SRC-03 | Cited answers grounded only in the inventory, pending changes flagged, "no answer" instead of a guess | M | R1 | built | kept |
+| SRC-04 | Saved searches with notification, and "what changed since my last visit" | S | R3 | pending | kept |
+| SRC-05 | An evaluation set that gates releases. The mock and classification tracks gate releases; the retrieval track is wired and unrecorded until the D-09 embedding key (TODO_FOR_alex) | M | R1 | built | kept |
 
 ## 3. Acceptance criteria (from PRD, condensed)
 
@@ -168,6 +168,7 @@ And the evaluation set holds this question expecting no answer, and it gates the
 ```
 
 ### SRC-S13 — Nothing a tenant writes under a standard reaches the index or a model `@integration` (REG-08, SRC-01, AC-REG2)
+SEB edition reads: There is one organisation, so the step about tenant B goes. No search chunk, embedding input or model input holds text from the organisation's own rows under a standard.
 ```gherkin
 Given tenant A has the invented units "X.1" and "X.2" with its own titles for Example Bank AB under a standard
 And a status note, a gap, an assessment, an interpretation and an internal link on that conformance obligation

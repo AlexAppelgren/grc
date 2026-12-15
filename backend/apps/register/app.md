@@ -66,18 +66,18 @@ Alex's answer (D-91), so REG-S17's control half is written to the default.
 
 Priority: MoSCoW (PRD §6). Status: `pending` | `in_progress` | `built` | `verified`.
 
-| ID | Requirement (condensed; full text in PRD) | Priority | Release | Status |
-|----|----|----|----|----|
-| REG-01 | Applicability per obligation, per legal entity where it spans several, and per unit of a standard, with a reason, set by one person holding `applicability.approve` after a confirmation dialog, with an audit event and no second approver or step-up (D-75); many answers are set either in one confirmed call of at most `REGISTER_BULK_MAX` rows or by a Decide all run without a limit (D-128), each row with its own audit event | M | R2 | built |
-| REG-02 | Compliance status, status note, risk, owners, process, system, evidence location, next review, per legal entity where the obligation spans several | M | R2 | built |
-| REG-03 | Gaps with owner, severity, target date, remediation, and risk acceptance behind four eyes | M | R2 | built |
-| REG-04 | Assessment history and "how we read this rule" per obligation | S | R2 | built |
-| REG-05 | Linked internal items (policy, procedure, control, process, system) with external references | M | R2 | built |
-| REG-06 | Yearly attestation by the owner, and waivers | C | R3 | pending |
-| REG-07 | Recurring duties on the roadmap from recurrence rules | S | R2 | built |
-| REG-08 | Statement of Applicability: units per following legal entity, by reference and in the tenant's own words, entered one by one or pasted with a dry run, each with applicability, a reason, a status and gaps, fixed once it has history; nothing written under a standard is indexed, sent to a model or shown to another tenant | M | R2 | built |
-| ACC-04 | An agent access credential holding `tenant:read`, under an entry with tenant reach on, reads the register decisions on the obligations in its scope. Never gaps, cases, comments, evidence, the audit log or a private record | M | R2 | built |
-| OWN-05 | The bank's own agent may propose a private obligation's controls as linked internal items of the control kind (REG-05), approved in the bank's own queue (D-99) | S | R2 | built |
+| ID | Requirement (condensed; full text in PRD) | Priority | Release | Status | SEB edition |
+|----|----|----|----|----|----|
+| REG-01 | Applicability per obligation, per legal entity where it spans several, and per unit of a standard, with a reason, set by one person holding `applicability.approve` after a confirmation dialog, with an audit event and no second approver or step-up (D-75); many answers are set either in one confirmed call of at most `REGISTER_BULK_MAX` rows or by a Decide all run without a limit (D-128), each row with its own audit event | M | R2 | built | kept |
+| REG-02 | Compliance status, status note, risk, owners, process, system, evidence location, next review, per legal entity where the obligation spans several | M | R2 | built | kept |
+| REG-03 | Gaps with owner, severity, target date, remediation, and risk acceptance behind four eyes | M | R2 | built | kept |
+| REG-04 | Assessment history and "how we read this rule" per obligation | S | R2 | built | kept |
+| REG-05 | Linked internal items (policy, procedure, control, process, system) with external references | M | R2 | built | kept |
+| REG-06 | Yearly attestation by the owner, and waivers | C | R3 | pending | kept |
+| REG-07 | Recurring duties on the roadmap from recurrence rules | S | R2 | built | kept |
+| REG-08 | Statement of Applicability: units per following legal entity, by reference and in the tenant's own words, entered one by one or pasted with a dry run, each with applicability, a reason, a status and gaps, fixed once it has history; nothing written under a standard is indexed, sent to a model or shown to another tenant | M | R2 | built | kept |
+| ACC-04 | An agent access credential holding `tenant:read`, under an entry with tenant reach on, reads the register decisions on the obligations in its scope. Never gaps, cases, comments, evidence, the audit log or a private record | M | R2 | built | kept |
+| OWN-05 | The bank's own agent may propose a private obligation's controls as linked internal items of the control kind (REG-05), approved in the bank's own queue (D-99) | S | R2 | built | kept |
 
 REG-01's reason may be drafted by AI on the person's request (D-143, ADR 0069, Alex
 2026-11-13: "licence facts only"): `POST /applicability/reason-draft` sends a model the chosen
@@ -187,6 +187,7 @@ answer is "does not apply" is refused with 409 `does_not_apply`, and a gap on a 
 Applicability unit is `c8-units-paste-soa`'s (c8-reg-gaps-risk).
 
 ### REG-S6 — Risk acceptance is behind four eyes with step-up `@integration` `@e2e` (REG-03)
+SEB edition reads: A different holder of risk.accept.approve approves with a fresh Entra ID step-up, and the audit event records both people and the step-up event.
 ```gherkin
 Given an open gap
 When a compliance officer chooses "Accept the risk" with a reason key
@@ -271,6 +272,7 @@ Then the request answers 409 with code "stale_write" and nothing is merged
 ```
 
 ### REG-S12 — A legal entity follows a standard when its applicability is set to "Applies" `@integration` `@e2e` (REG-01, REG-02)
+SEB edition reads: The organisation follows the standard and the entities are its own legal entities. The rest is unchanged.
 ```gherkin
 Given tenant A follows a standard and has the entities "Example Bank AB", "Example Fonder AB" and "Example Liv Försäkring AB"
 Then the conformance obligation offers every legal entity, and reading it writes no scope row
@@ -328,6 +330,7 @@ deleted, and an entity that does not follow the standard has none (422
 conformance entry's own category, however many units sit under it.
 
 ### REG-S16 — J-10: a legal entity follows a standard from regulatory scope to Statement of Applicability `@e2e` (FP-02, TEN-02, REG-01, REG-08, J-10)
+SEB edition reads: The approver approves the regulatory scope item with a fresh Entra ID step-up. The rest of the journey is unchanged.
 ```gherkin
 Given the seeded compliance officer and approver of tenant A
 When the officer adds the standard to the regulatory scope and the approver approves it with a passkey step-up
@@ -340,6 +343,7 @@ And the roadmap shows the next audit as "Our deadline"
 ```
 
 ### REG-S17 — The register decides the bank's own obligations as it decides shared ones, and links their controls `@integration` (OWN-04, OWN-05, REG-01, REG-02, REG-05)
+SEB edition reads: The organisation's own agent proposed the obligation and a second person in the organisation approved it. An approver with private_records.approve approves each control with a fresh Entra ID step-up, and the step about tenant B goes.
 ```gherkin
 Given an obligation tenant A's own agent proposed and a second person in tenant A approved
 When an officer with applicability.approve sets "Applies" for a legal entity with a reason, after confirming it

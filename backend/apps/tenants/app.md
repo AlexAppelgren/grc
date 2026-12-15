@@ -39,18 +39,18 @@ members (D-21, D-34).
 
 Priority: MoSCoW (PRD §6). Status: `pending` | `in_progress` | `built` | `verified`.
 
-| ID | Requirement (condensed; full text in PRD) | Priority | Release | Status |
-|----|----|----|----|----|
-| TEN-01 | Tenant profile, timezone, default languages, onboarding checklist | M | R1 | built |
-| TEN-02 | Legal entities with licences and certificates (issuer, reference, scope, validity, next audit, owner), departments with a head and the teams in them, and products described the way obligations are scoped. A team is put in a department, moved or taken out on the team list's own create and edit (`extra.orgUnitId`) and in the admin's team form (`ten02-team-department`, TEN-S8) | M | R2 | built |
-| TEN-03 | Teams as owners and participants, so ownership survives a person leaving | M | R2 | built |
-| TEN-04 | Out-of-office with a delegate for approvals and reminders | S | R2 | built |
-| TEN-05 | Removing a member who owns open work offers bulk reassignment | M | R2 | built |
-| TEN-06 | Support access grants: requested by the platform, approved by a tenant admin with a passkey, read-only, visible to the tenant, time-boxed, revocable and logged in the bank (D-49) | M | R2 | built |
-| TEN-07 | Fill in the legal entities from public registers: an organisation number or LEI, the group from GLEIF, each Swedish company's business, licences and branches from Finansinspektionen; a person picks what to add; licences are shown from the register facts, never typed (`docs/plans/briefs/PUBLIC_REGISTERS.md`) | S | R3 | built |
-| TEN-08 | The register facts are re-read nightly, each change audited; a change edits neither the organisation nor the scope, it shows as a suggestion (FP-05) | S | R3 | built |
-| ADM-01 | Tenant admin: organisation with departments and teams, members and invitations with team membership, passkey re-enrolment, sessions, roles, footprint with markets, vocabularies, workflow policy, agents, integrations, security policy, data, audit log | M | R1 to R3 | in_progress |
-| ADM-03 | Admin duties are separate permissions | M | R1 | built |
+| ID | Requirement (condensed; full text in PRD) | Priority | Release | Status | SEB edition |
+|----|----|----|----|----|----|
+| TEN-01 | Tenant profile, timezone, default languages, onboarding checklist | M | R1 | built | kept |
+| TEN-02 | Legal entities with licences and certificates (issuer, reference, scope, validity, next audit, owner), departments with a head and the teams in them, and products described the way obligations are scoped. A team is put in a department, moved or taken out on the team list's own create and edit (`extra.orgUnitId`) and in the admin's team form (`ten02-team-department`, TEN-S8) | M | R2 | built | kept |
+| TEN-03 | Teams as owners and participants, so ownership survives a person leaving | M | R2 | built | kept |
+| TEN-04 | Out-of-office with a delegate for approvals and reminders | S | R2 | built | kept |
+| TEN-05 | Removing a member who owns open work offers bulk reassignment | M | R2 | built | kept |
+| TEN-06 | Support access grants: requested by the platform, approved by a tenant admin with a passkey, read-only, visible to the tenant, time-boxed, revocable and logged in the bank (D-49) | M | R2 | built | removed (SPEC 11) |
+| TEN-07 | Fill in the legal entities from public registers: an organisation number or LEI, the group from GLEIF, each Swedish company's business, licences and branches from Finansinspektionen; a person picks what to add; licences are shown from the register facts, never typed (`docs/plans/briefs/PUBLIC_REGISTERS.md`) | S | R3 | built | kept |
+| TEN-08 | The register facts are re-read nightly, each change audited; a change edits neither the organisation nor the scope, it shows as a suggestion (FP-05) | S | R3 | built | kept |
+| ADM-01 | Tenant admin: organisation with departments and teams, members and invitations with team membership, passkey re-enrolment, sessions, roles, footprint with markets, vocabularies, workflow policy, agents, integrations, security policy, data, audit log | M | R1 to R3 | in_progress | changed (SPEC 11) |
+| ADM-03 | Admin duties are separate permissions | M | R1 | built | kept |
 
 **TEN-05's backend is built; the dialog is not, which is why it is `in_progress`.** `GET
 /tenant/members/{userId}/open-work`, the refusal of a plain removal (422
@@ -118,6 +118,7 @@ Stubs stay skipped until the feature lands; never delete a scenario without
 updating this file.
 
 ### TEN-S1 — A tenant profile holds timezone, languages and the onboarding checklist `@integration` `@e2e` (TEN-01)
+SEB edition reads: The profile is the one organisation's. An administrator sets its name, timezone and language order, and the change is audited.
 ```gherkin
 Given a new tenant
 When an admin sets the name, timezone "Europe/Helsinki" and the language order fi, sv, en
@@ -149,6 +150,7 @@ And the register can hold a compliance status for "Bank AB" separately from anot
 > roadmap branches (AC-TEN1) with the roadmap, which is why TEN-02 stays `in_progress`.
 
 ### TEN-S3 — A team can own work and the ownership survives a member leaving `@integration` (TEN-03)
+SEB edition reads: A member of the team is removed from the organisation. The team still owns the obligation and the case.
 ```gherkin
 Given the team "Compliance operations" owns an obligation and a case
 When one of its members is removed from the tenant
@@ -190,6 +192,7 @@ Then every item is reassigned and the member removed in one transaction with one
 ```
 
 ### TEN-S6 — Support access is requested by the platform, approved by the bank and time-boxed `@integration` `@e2e` (TEN-06)
+Not in the SEB edition: SPEC 11.
 
 Which package makes each half green: the request, approve, decline and revoke halves are
 `c8-ten-support-grants`; entering, the logged reads, the 403 on a write and the 401 after a
@@ -216,6 +219,7 @@ Then nothing was ever granted and the request can no longer be approved
 ```
 
 ### TEN-S7 — J-8: tenant B cannot see tenant A `@e2e` (NFR-01, TEN-02, TEN-03, TEN-06, COL-01, COL-02, COL-04, AGT-04, ACC-01, ID-08, J-8)
+Not in the SEB edition: SPEC 2.
 ```gherkin
 Given seeded tenants A and B that both hold a case on one change and discuss and take part in the same obligations
 And tenant A alone holds a member, a custom role and tag, departments, products and teams, a comment on its case mentioning its administrator, a support request, one of its own agents, an agent access entry with a key and a session policy
@@ -243,6 +247,7 @@ And B's roles and tenant tags hold none of A's
 > Every 404 is declared where it is expected, so any other failure still fails the journey.
 
 ### ADM-S1 — Tenant admin surfaces are gated by their own permissions `@integration` `@e2e` (ADM-01, ADM-03)
+SEB edition reads: There is no "Invitations" page; "Members" is reachable. "What bleqq watches" is what SEB's library team's agents watch, read-only for a person without agents.manage.
 ```gherkin
 Given a member holding members.manage and nothing else
 When they open the admin area
@@ -256,6 +261,7 @@ And an admin holding agents.manage sees the same read-only watch above the bank'
 ```
 
 ### ADM-S2 — The members screen invites, assigns roles, re-issues enrolment and revokes sessions `@e2e` (ADM-01)
+SEB edition reads: There are no invitations and no re-issued enrolment, and system roles come from Entra ID. An administrator sets a member's custom roles and ends their sessions, each with an Entra ID step-up where the playbook requires one.
 ```gherkin
 Given an admin with members.manage
 When they invite a person with two roles, change the roles later, re-issue enrolment and revoke every session
@@ -273,6 +279,7 @@ And neither can call the other's endpoints
 ```
 
 ### TEN-S8 — A department has a head and teams, and team membership is set on the member row `@integration` `@e2e` (TEN-02, TEN-03)
+SEB edition reads: There is one organisation, so the steps about another tenant's department and another tenant's member go. A person who is not a member answers 422 `unknown_member`, and the rest is unchanged.
 ```gherkin
 Given an admin with vocab.manage
 When they add the department "Retail Banking" with Karin as head and the team "Retail compliance" in it
@@ -312,6 +319,7 @@ And the participations of his teams are unchanged
 ```
 
 ### TEN-S10 — A legal entity records a certificate it holds `@integration` `@e2e` (TEN-02, AC-TEN1)
+SEB edition reads: The legal entity is the organisation's own. The rest is unchanged.
 ```gherkin
 Given an admin with vocab.manage and the legal entity "Example Bank AB"
 When they record the licence "ISO/IEC 27001:2022 certificate, issued by Example Certification AB" with a certificate number, a scope statement, an issue date, a validity end date, a next audit date and an owner
@@ -340,6 +348,7 @@ Then the row reads as withdrawn and stays in the history
 > are journeys in `tenants.journey.spec.ts`.
 
 ### TEN-S11 — A support session reads and never writes, and never approves itself `@integration` (TEN-06)
+Not in the SEB edition: SPEC 11.
 ```gherkin
 Given an approved support grant and a support session opened under it
 When the session calls any write route, or downloads evidence or an export
@@ -351,6 +360,7 @@ Then the database refuses the row, because the approver is never the requester
 ```
 
 ### TEN-S12 — A closing tenant refuses writes and still lets people sign in and export `@integration` (REP-04)
+Not in the SEB edition: SPEC 11.
 ```gherkin
 Given a tenant whose exit request two different admins have requested and approved
 When any member calls a mutating route

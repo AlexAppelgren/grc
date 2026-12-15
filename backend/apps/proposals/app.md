@@ -210,13 +210,13 @@ constraint as the shared queue (ADR 0050). PRO-S12 moves from chunk 13 to R2 as 
 
 Priority: MoSCoW (PRD §6). Status: `pending` | `in_progress` | `built` | `verified`.
 
-| ID | Requirement (condensed; full text in PRD) | Priority | Release | Status |
-|----|----|----|----|----|
-| PRO-01 | The review queue is the only way into the library, for agents and people, with a source per changed field | M | R1 | built |
-| PRO-02 | Approval applies the payload, writes the version, the audit row and the re-index in one transaction; the reviewer can correct scope and wording first; never the proposer | M | R1 | built |
-| PRO-03 | The queue lives in the platform console; tenants see library updates and can report a problem, which stays inside their bank. A bank's private records are proposed and approved inside the bank and never reach the console (D-50, D-57). R1 builds the platform queue, library updates and the bank's own problem reports; a bank's private records (INV-07, PRO-S12) move to R2 with OWN-03 (PRD 0.7) | M | R1 | built |
-| PRO-04 | Batch proposals (re-tag, backfill) with a preview, approved whole or row by row | S | R2 | built |
-| OWN-03 | The bank's own queue: approve or reject under `private_records.approve` with a passkey, never the proposer, a reason on reject; platform staff never see it (D-57, D-89) | M | R2 | built |
+| ID | Requirement (condensed; full text in PRD) | Priority | Release | Status | SEB edition |
+|----|----|----|----|----|----|
+| PRO-01 | The review queue is the only way into the library, for agents and people, with a source per changed field | M | R1 | built | changed (SPEC 2) |
+| PRO-02 | Approval applies the payload, writes the version, the audit row and the re-index in one transaction; the reviewer can correct scope and wording first; never the proposer | M | R1 | built | changed (SPEC 2) |
+| PRO-03 | The queue lives in the platform console; tenants see library updates and can report a problem, which stays inside their bank. A bank's private records are proposed and approved inside the bank and never reach the console (D-50, D-57). R1 builds the platform queue, library updates and the bank's own problem reports; a bank's private records (INV-07, PRO-S12) move to R2 with OWN-03 (PRD 0.7) | M | R1 | built | kept |
+| PRO-04 | Batch proposals (re-tag, backfill) with a preview, approved whole or row by row | S | R2 | built | kept |
+| OWN-03 | The bank's own queue: approve or reject under `private_records.approve` with a passkey, never the proposer, a reason on reject; platform staff never see it (D-57, D-89) | M | R2 | built | changed (SPEC 2) |
 
 PRO-03 is `built` for R1 (R1 close, 2026-09-24). The console queue, the bank's "Library
 updates" screen (`/inventory/updates` over `GET /library-updates`) and "This looks wrong" on
@@ -318,6 +318,7 @@ Stubs stay skipped until the feature lands; never delete a scenario without
 updating this file.
 
 ### PRO-S1 — A proposal carries a source per changed field `@integration` (PRO-01)
+SEB edition reads: Read "an agent key" as an agent's machine principal that holds `proposals:write`, or a person who holds proposals.create.
 ```gherkin
 Given an agent key with proposals.write
 When it submits a proposal that changes an obligation's summary and scope terms
@@ -329,6 +330,7 @@ And the proposal is "Waiting for approval" in the queue
 ```
 
 ### PRO-S2 — No scope and no tenant role can change a library record directly `@integration` (PRO-01, AC-PRO1)
+SEB edition reads: A machine principal that holds every scope, and an organisation administrator who holds every organisation permission, write to a library route. Each request answers 403 or the route does not exist.
 ```gherkin
 Given an API key with every scope and a tenant admin holding every tenant permission
 When either writes to an instrument, provision, obligation, version or library vocabulary route
@@ -374,6 +376,7 @@ Then the request answers 409 with code "idempotency_conflict"
 ```
 
 ### PRO-S7 — The queue is in the console and tenants see updates and report problems `@integration` `@e2e` (PRO-03)
+SEB edition reads: There is one sign-in: a person without proposals.review gets 403 on the review routes, and an editor of SEB's library team reads the queue with the source beside the diff. SPEC does not settle who reads a problem report; AUD-S5 says what the .NET backend does today.
 ```gherkin
 Given a tenant compliance officer and a library editor
 When the officer opens the tenant app
@@ -386,6 +389,7 @@ And that report is readable inside the bank only: the console has no problem-rep
 ```
 
 ### PRO-S8 — A batch proposal previews and is approved whole or row by row `@integration` `@e2e` (PRO-04)
+SEB edition reads: An editor of SEB's library team decides the batch after a fresh Entra ID step-up. The rest is unchanged.
 ```gherkin
 Given a re-tag request that would add "Client money" to twelve obligations
 When the editor opens it
@@ -445,6 +449,7 @@ And a tenant whose regulatory scope names no standard still sees the obligation
 ```
 
 ### PRO-S12 — A private proposal is approved inside the bank and never reaches the console `@integration` (INV-07, PRO-03)
+SEB edition reads: The organisation's officer proposes a private instrument and the server marks the proposal private, so the shared queue never lists it and a person who holds only library team roles gets 404 on a fetch. A second person with private_records.approve approves it in the organisation's own queue with a fresh Entra ID step-up.
 ```gherkin
 Given a compliance officer in tenant A who proposed a private instrument
 Then the proposal carries owner_tenant_id A, set by the server and not by the request body
@@ -458,6 +463,7 @@ Then its owner stays empty and the console queue lists it as before
 ```
 
 ### PRO-S13 — An independent agent confirms a proposal from the same queue `@integration` `@e2e` (PRO-01, PRO-02, AUD-02)
+SEB edition reads: The filing agent and the confirming agent are machine principals bound to different definitions, and the confirming one holds `proposals:review`. The audit row names the confirming agent, its definition version, its machine principal and the run, and carries no step-up event.
 ```gherkin
 Given a proposal filed by the agent "watch-sweeper" through its own key
 And a second platform key bound to a different agent definition, holding the scope "proposals:review"
@@ -476,6 +482,7 @@ And no route under the review scope writes a library row except through apply
 ```
 
 ### PRO-S14 — The same principal can never both propose and approve `@integration` (PRO-02, AC-PRO2)
+SEB edition reads: Read "key" as machine principal: the same principal, a second principal of the same definition, and a principal of another definition registered by the same person each get 409 `four_eyes_violation`. A reviewing principal bound to no agent gets 403 `agent_not_bound`.
 ```gherkin
 Given a proposal filed by an agent key
 When the same key approves it
@@ -491,6 +498,7 @@ And such a key is refused before that, on every route of the queue, with 403 "ag
 And a key of a different agent definition approves it and the change applies
 ```
 ### PRO-S15 — The bank's own queue decides what its own agent filed `@integration` `@e2e` (OWN-03, INV-07, PRO-03, AC-OWN1)
+SEB edition reads: The organisation's own queue lists what its own agent filed, the shared queue never does, and an approver with private_records.approve approves with a fresh Entra ID step-up. The steps about tenant B and a platform session go (PRO-S12 covers a person who holds only library team roles), and no machine principal reaches the approve or reject route.
 ```gherkin
 Given proposals tenant A's own agent filed through runner events for an approved scope item
 Then tenant A's own queue lists them, the console queue never does, and a platform session's fetch answers 404
@@ -507,6 +515,7 @@ Then it is rejected, audited, and nothing is applied
 And tenant B's fetch of either proposal answers 404, and no API key of any scope reaches the approve or reject route
 ```
 ### PRO-S16 — The library baseline arrives through the queue, instruments first `@integration` (PRO-01, PRO-02, INV-01, INV-03, INV-05)
+SEB edition reads: "The platform" is SEB's library team, whose baseline agent files. A library editor approves the instrument with a fresh Entra ID step-up.
 ```gherkin
 Given the library baseline holds an instrument the library does not hold, with one duty under it
 When the platform files the baseline
@@ -519,6 +528,7 @@ Then the duty is proposed under the instrument, and approving it applies it
 And filing a third time proposes nothing, because the library holds both
 ```
 ### PRO-S17 — A library editor approves the baseline's new instruments from the queue, many at once `@e2e` (PRO-01, PRO-02, PRO-03, AC-PRO2)
+SEB edition reads: The editor of SEB's library team approves the selected rows with a fresh Entra ID step-up.
 ```gherkin
 Given the library baseline's agent filed two new instruments, each with duties that wait for it
 When a library editor filters the console queue to "New instrument"
@@ -531,6 +541,7 @@ And no duty of theirs waits in the queue yet: their duties are what the next fil
 ```
 
 ### PRO-S18 — A library editor approves everything waiting with one passkey, and the worker does the rest `@integration` (PRO-02, AC-PRO2, AUD-01)
+SEB edition reads: The editor confirms "Approve all" with one fresh Entra ID step-up, and the worker approves each proposal under that step-up. The run stops when the editor's session ends.
 ```gherkin
 Given the library baseline's agent filed two new instruments, each with a duty that waits for it
 And the editor filed a proposal of their own
@@ -542,6 +553,7 @@ And the queue reads the run as finished, with two approved and none refused
 ```
 
 ### PRO-S19 — A regulation's title and summary reach every content language as labelled machine translations `@integration` (PRO-01, PRO-02, INV-05, I18N-01)
+SEB edition reads: A library editor approves with a fresh Entra ID step-up. The .NET backend runs no translator yet, so no such proposal is filed there.
 ```gherkin
 Given a shared regulation whose title and summary the library holds in English only
 When the platform's translator runs
@@ -556,6 +568,7 @@ And a translation into a language the regulation already holds is refused with "
 ```
 
 ### PRO-S20 — The law's own words arrive through the queue, in the authority's language, tied to the duty that cites them `@integration` (PRO-01, PRO-02, INV-02, INV-05)
+SEB edition reads: A library editor approves with a fresh Entra ID step-up. "A bank" is the organisation.
 ```gherkin
 Given the library baseline holds a Swedish regulation with one duty
 And the text of the section that duty cites, in Swedish with a machine translation into English
@@ -573,6 +586,7 @@ And filing again proposes nothing, because the library holds the section
 ```
 
 ### PRO-S21 — The baseline corrects a duty's title, citation and cited provisions through the queue `@integration` (PRO-01, PRO-02, INV-02, INV-04)
+SEB edition reads: A library editor approves with a fresh Entra ID step-up.
 ```gherkin
 Given the library holds a duty under a Danish order citing its § 12, and the order's § 12 and § 13
 And the baseline's corrections give that duty a new title, the citation "§§ 12-13" and both sections, and say why

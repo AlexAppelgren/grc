@@ -83,18 +83,18 @@ instruments wait for R3.
 
 Priority: MoSCoW (PRD §6). Status: `pending` | `in_progress` | `built` | `verified`.
 
-| ID | Requirement (condensed; full text in PRD) | Priority | Release | Status |
-|----|----|----|----|----|
-| INV-01 | Instruments with level (a standard's level says so), binding force, official reference, ELI where available, jurisdiction (International for standards bodies), authority, a regime, in-force dates and lineage | M | R1 | built |
-| INV-02 | Provision tree with verbatim text versions, in-force dates and transitional notes; never for a standard, whose text is licensed | S | R1 | built |
-| INV-03 | Obligations: plain-language duty, duty type, scope facets, trigger, retention, sanction exposure, provenance, related obligations | M | R1 | built |
-| INV-04 | Versioned summaries with effective dates, "as of" reads and a sentence-level diff | M | R1 | built |
-| INV-05 | Text in the original language plus translations, machine translations labelled | M | R1 | built |
-| INV-06 | Source link and last-verified date on every record, and a "this looks wrong" report | M | R1 | built |
-| INV-07 | Tenant-private instruments and obligations, proposed by the bank's own agents or its compliance officers and approved inside that bank by a second person; never seen by platform staff, a model, the search index or another tenant (D-57). OWN's minimum; a bank's own private sources are WAT-06, R3 (D-89) | M | R2 | built |
-| INV-08 | Standards as instruments, one per edition: publisher, reference, dates, lifecycle, national adoptions as a note, a catalogue link and exactly one conformance duty in our own words carrying the standard's term; no standard text, clause or control title, or paraphrase, anywhere. Built for tests and E2E: the first standard is seeded by `seed_e2e` only until the publishers' terms are cleared (TODO_FOR_alex, legal) | M | R1 | built |
-| INV-09 | What a regulation is and what applies: a plain-language summary entered by the `new_instrument_summary` proposal kind (once, never rewritten, a person approves), filed for the baseline from `baseline/summaries/` (D-124); the card's `summary`, `implements` and `implementedBy` (by official number in `implementsNote`) and `obligationCounts` (held, in scope, waiting for review); the screen's short-name heading, level-specific wording and directive explanation | M | R1 | built |
-| OWN-04 | The bank's own records read "Private to us", only to that bank; never indexed, never a model input, never agent access (whose answer says how many it left out), never a support session; the register decides them as shared obligations; nothing changes automatically when the library later covers the item (D-89, D-91) | M | R2 | built |
+| ID | Requirement (condensed; full text in PRD) | Priority | Release | Status | SEB edition |
+|----|----|----|----|----|----|
+| INV-01 | Instruments with level (a standard's level says so), binding force, official reference, ELI where available, jurisdiction (International for standards bodies), authority, a regime, in-force dates and lineage | M | R1 | built | kept |
+| INV-02 | Provision tree with verbatim text versions, in-force dates and transitional notes; never for a standard, whose text is licensed | S | R1 | built | kept |
+| INV-03 | Obligations: plain-language duty, duty type, scope facets, trigger, retention, sanction exposure, provenance, related obligations | M | R1 | built | kept |
+| INV-04 | Versioned summaries with effective dates, "as of" reads and a sentence-level diff | M | R1 | built | kept |
+| INV-05 | Text in the original language plus translations, machine translations labelled | M | R1 | built | kept |
+| INV-06 | Source link and last-verified date on every record, and a "this looks wrong" report | M | R1 | built | kept |
+| INV-07 | Tenant-private instruments and obligations, proposed by the bank's own agents or its compliance officers and approved inside that bank by a second person; never seen by platform staff, a model, the search index or another tenant (D-57). OWN's minimum; a bank's own private sources are WAT-06, R3 (D-89) | M | R2 | built | kept |
+| INV-08 | Standards as instruments, one per edition: publisher, reference, dates, lifecycle, national adoptions as a note, a catalogue link and exactly one conformance duty in our own words carrying the standard's term; no standard text, clause or control title, or paraphrase, anywhere. Built for tests and E2E: the first standard is seeded by `seed_e2e` only until the publishers' terms are cleared (TODO_FOR_alex, legal) | M | R1 | built | kept |
+| INV-09 | What a regulation is and what applies: a plain-language summary entered by the `new_instrument_summary` proposal kind (once, never rewritten, a person approves), filed for the baseline from `baseline/summaries/` (D-124); the card's `summary`, `implements` and `implementedBy` (by official number in `implementsNote`) and `obligationCounts` (held, in scope, waiting for review); the screen's short-name heading, level-specific wording and directive explanation | M | R1 | built | kept |
+| OWN-04 | The bank's own records read "Private to us", only to that bank; never indexed, never a model input, never agent access (whose answer says how many it left out), never a support session; the register decides them as shared obligations; nothing changes automatically when the library later covers the item (D-89, D-91) | M | R2 | built | kept |
 
 > **Note — the bank's own records (d89-private-records, 2026-09-27).** INV-07 is built: a
 > bank's own instrument and obligation are applied from its own queue with the owner the
@@ -170,6 +170,7 @@ And the record carries no tenant_id and is readable by every tenant
 ```
 
 ### INV-S16 — A regulation says what it is and what applies `@integration` `@e2e` (INV-09)
+SEB edition reads: Read "bleqq" as SEB's library team: the summary is the library team's wording.
 ```gherkin
 Given the EU directive "Directive 2002/47/EC" with a summary, and the Swedish act "SFS 2004:46" whose implementsNote names Directive 2002/47/EC
 When a reader opens the directive's card
@@ -220,6 +221,7 @@ And the screen names the two effective dates being compared
 ```
 
 ### INV-S6 — Text exists in the original language with labelled translations `@integration` `@e2e` (INV-05)
+SEB edition reads: Read "bleqq" as SEB's library team: the summary is the library team's wording.
 ```gherkin
 Given an obligation whose summary bleqq wrote in sv, so its sv summary row is the one marked original
 When a user whose language order is en, sv reads it
@@ -229,6 +231,7 @@ And the rule's own words, in the language the authority published them in, are t
 ```
 
 ### INV-S7 — Every record has a source link, a last-verified date and a way to report it `@integration` `@e2e` (INV-06)
+SEB edition reads: The problem report is created inside SEB and the reader sees it acknowledged. SPEC does not yet say who in SEB may read it; AUD-S5 says what the .NET backend does today.
 ```gherkin
 Given any instrument, provision or obligation
 Then the screen shows the source link and "Verified <date>"
@@ -253,6 +256,7 @@ And the library fence guard fails on any other module that writes a LibraryModel
 ```
 
 ### INV-S9 — Tenant-private records are visible to their owner only `@integration` (INV-07)
+SEB edition reads: The organisation's own record is marked private and reads beside the shared library, and an agent access entry never reads it (404). The steps about tenant B, the console and a support grant go, and SPEC does not say whether SEB's library team may read these records.
 ```gherkin
 Given an obligation tenant A's own agent proposed and a second person in tenant A approved
 Then the obligation carries owner_tenant_id A
@@ -291,6 +295,7 @@ Then the apply answers 422 with code "not_a_regime" and nothing is written
 ```
 
 ### INV-S13 — A private record's text never reaches a model, the index or another bank `@integration` (INV-07)
+SEB edition reads: There is no other bank. No chunk, embedding or rerank call carries the text of the organisation's own records, find-similar returns shared records only, and a private change carries no AI-drafted "So what?".
 ```gherkin
 Given tenant A's private instrument, its obligation and their version rows
 When the indexer runs and the worker dispatches its outbox events
@@ -325,6 +330,7 @@ When a person later re-verifies the record against its source
 Then the stamp names that person and the machine-confirmed label gives way
 ```
 ### INV-S15 — The bank's own records read "Private to us", and nothing changes when the library catches up `@integration` `@e2e` (OWN-04, INV-07, AC-OWN1)
+SEB edition reads: The organisation's inventory lists its own record beside the shared library, labelled "Private to us", and an agent access entry's answer leaves it out. The steps about tenant B and a support session go, and nothing links or merges the record when the shared library catches up.
 ```gherkin
 Given an obligation tenant A's own agent proposed for an approved scope item and a second person in tenant A approved
 Then tenant A's inventory lists it beside the shared library, labelled "Private to us"
@@ -376,6 +382,7 @@ And the page never claims the laws listed are every law that implements the dire
 ```
 
 ### INV-S20 — An obligation shows the words of the rule it comes from, in the language they were published in `@integration` (INV-02, INV-05, AC-INV3)
+SEB edition reads: Read "bleqq" as SEB's library team: the summary is the library team's wording.
 ```gherkin
 Given a Swedish ordinance whose two sections were published in Swedish, each with an English machine translation
 And an obligation under it citing both sections, whose plain-words summary bleqq wrote in English
@@ -387,6 +394,7 @@ And an obligation citing no provision returns an empty list of provisions
 ```
 
 ### INV-S22 — A reader sees the rule's own words beside the summary, each labelled for what it is `@e2e` (INV-02, INV-05, AC-INV3)
+SEB edition reads: Read "bleqq" as SEB's library team: the summary is the library team's wording.
 ```gherkin
 Given an obligation whose plain-words summary bleqq wrote in sv, citing a section the authority published in sv with an en machine translation
 When a reader whose interface language is en opens the obligation

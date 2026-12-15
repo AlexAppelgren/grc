@@ -32,12 +32,12 @@ app is built yet, so REP-02 stays pending; REP-S3, which is exactly that mechani
 
 Priority: MoSCoW (PRD §6). Status: `pending` | `in_progress` | `built` | `verified`.
 
-| ID | Requirement (condensed; full text in PRD) | Priority | Release | Status |
-|----|----|----|----|----|
-| REP-01 | Dashboard: open changes by urgency, overdue actions, gaps, unconfirmed AI drafts, time to triage, regime by account heatmap, load per owner | S | R3 | pending |
-| REP-02 | Committee pack and exports of inventory (including a dated Statement of Applicability per standard and entity), changes, cases and the audit log | S | R3 | pending |
-| REP-03 | Spreadsheet register import: dry run, near-match mapping asked once per value, then commit | S | R3 | pending |
-| REP-04 | Full tenant export in open formats and verified deletion: requested and approved by two different people with a passkey each, a read-only period while the export is taken, then deletion of every tenant row, the audit trail included, leaving a tombstone report (D-56) | M | R3 | pending |
+| ID | Requirement (condensed; full text in PRD) | Priority | Release | Status | SEB edition |
+|----|----|----|----|----|----|
+| REP-01 | Dashboard: open changes by urgency, overdue actions, gaps, unconfirmed AI drafts, time to triage, regime by account heatmap, load per owner | S | R3 | pending | kept |
+| REP-02 | Committee pack and exports of inventory (including a dated Statement of Applicability per standard and entity), changes, cases and the audit log | S | R3 | pending | kept |
+| REP-03 | Spreadsheet register import: dry run, near-match mapping asked once per value, then commit | S | R3 | pending | kept |
+| REP-04 | Full tenant export in open formats and verified deletion: requested and approved by two different people with a passkey each, a read-only period while the export is taken, then deletion of every tenant row, the audit trail included, leaving a tombstone report (D-56) | M | R3 | pending | changed (SPEC 11) |
 
 ## 3. Acceptance criteria (from PRD, condensed)
 
@@ -80,6 +80,7 @@ And each download streams through the API with an audit event naming the file an
 ```
 
 ### REP-S3 — An export needs step-up and never runs inside the request `@integration` (REP-02)
+SEB edition reads: Without a fresh Entra ID step-up the export request answers 403 `step_up_required`. In the .NET backend no export kind is built yet, so the request after a step-up answers 501 `not_built` and stores no job.
 ```gherkin
 Given a user with exports.create but no fresh assertion
 When they request an export
@@ -100,6 +101,7 @@ Then the register rows exist and one audit event records the import with the map
 ```
 
 ### REP-S5 — A tenant can leave with everything and have deletion verified `@integration` `@e2e` (REP-04)
+Not in the SEB edition: SPEC 11.
 ```gherkin
 Given a tenant admin with a fresh step-up
 When they request the tenant's exit
@@ -122,6 +124,7 @@ And the request returns before the file is built
 ```
 
 ### REP-S7 — Tenant exit needs two different people, each with a passkey `@integration` (REP-04)
+Not in the SEB edition: SPEC 11.
 ```gherkin
 Given a holder of security.manage who requested the exit with a step-up
 When the same person approves their own request
@@ -133,6 +136,7 @@ Then nothing is deleted and the tenant is active again
 ```
 
 ### REP-S8 — Execution refuses until its conditions are met, and deletes nothing through the app role `@integration` (REP-04)
+Not in the SEB edition: SPEC 11.
 ```gherkin
 Given an approved exit whose delay has not passed, or whose final export was never downloaded
 When the operator runs the exit command
