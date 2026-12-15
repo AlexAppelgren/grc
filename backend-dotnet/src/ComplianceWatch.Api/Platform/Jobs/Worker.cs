@@ -121,22 +121,16 @@ public static class Worker
             // The host is stopping.
         }
     }
-
-    /// <summary>
-    /// Drops what a failed job left in the change tracker after its savepoint was rolled back,
-    /// so the next save cannot write it after all.
-    /// </summary>
-    internal static void Forget(AppDb db, IReadOnlyCollection<object> keep)
-    {
-        foreach (var entry in db.ChangeTracker.Entries().Where(e => !keep.Contains(e.Entity)).ToList())
-            entry.State = EntityState.Detached;
-    }
 }
 
 /// <summary>
-/// Runs each <see cref="IScheduledJob"/> when its interval has passed since its last run,
-/// recorded in outbox_cursor by name. A transaction-scoped advisory lock per job means one
-/// worker instance runs a job at a time however many are up.
+/// Runs each <see cref="IScheduledJob"/> when its interval has passed since its last run started.
+/// outbox_cursor holds one row per job by name: when its last run started, when it last
+/// succeeded and how it last failed. The scheduler holds a transaction-scoped advisory lock
+/// per job on a connection of its own, so one worker instance runs a job at a time however
+/// many are up. The job runs on another service scope with no transaction around it: it
+/// commits its own work as it goes, so what it has done (a mail sent and marked, a batch
+/// embedded) stays done when a later step fails.
 /// </summary>
 public sealed class Scheduler(IServiceScopeFactory scopes, TimeProvider clock, ILogger<Scheduler> log) : BackgroundService
 {
@@ -169,35 +163,43 @@ public sealed class Scheduler(IServiceScopeFactory scopes, TimeProvider clock, I
         }
     }
 
-    /// <summary>Runs one job if it is due. The job is resolved on the same scope, so it writes through this transaction.</summary>
+    /// <summary>Runs one job if it is due and no other instance holds it.</summary>
     public async Task RunIfDue(Type jobType, CancellationToken ct)
     {
-        using var scope = scopes.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDb>();
-        var job = scope.ServiceProvider.GetServices<IScheduledJob>().First(j => j.GetType() == jobType);
+        using var own = scopes.CreateScope();
+        var db = own.ServiceProvider.GetRequiredService<AppDb>();
+        using var work = scopes.CreateScope();
+        var job = work.ServiceProvider.GetServices<IScheduledJob>().First(j => j.GetType() == jobType);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var locked = await db.Database.SqlQuery<bool>($"SELECT pg_try_advisory_xact_lock(hashtext({job.Name})) AS \"Value\"").SingleAsync(ct);
         if (!locked) return;
-        var now = clock.GetUtcNow().UtcDateTime;
-        var cursor = await db.OutboxCursors.AsTracking().FirstOrDefaultAsync(c => c.Name == job.Name, ct);
-        if (cursor is not null && cursor.Updated + job.Every > now) return;
-        await tx.CreateSavepointAsync("scheduled_job", ct);
+        var started = clock.GetUtcNow().UtcDateTime;
+        var last = await db.OutboxCursors.Where(c => c.Name == job.Name).Select(c => (DateTime?)c.Updated).FirstOrDefaultAsync(ct);
+        if (last + job.Every > started) return;
+        using var logScope = log.BeginScope(new Dictionary<string, object?> { ["job"] = job.Name });
+        var error = "";
         try
         {
             await job.Run(ct);
-            await db.SaveChangesAsync(ct);
-            await tx.ReleaseSavepointAsync("scheduled_job", ct);
         }
         catch (Exception e) when (!ct.IsCancellationRequested)
         {
-            // A failed run writes nothing; it runs again at its next interval.
-            await tx.RollbackToSavepointAsync("scheduled_job", ct);
-            Worker.Forget(db, keep: cursor is null ? [] : [cursor]);
-            log.LogError(e, "Scheduled job {Job} failed with {Error}", job.Name, e.GetType().Name);
+            // What the job committed before it failed stays. It runs again at its next interval.
+            error = e.GetType().Name;
+            log.LogError(e, "Scheduled job {JobName} failed with {Error}", job.Name, error);
         }
-        if (cursor is null) db.OutboxCursors.Add(new OutboxCursor { Id = Guid.CreateVersion7(), Name = job.Name, Updated = now });
-        else cursor.Updated = now;
-        await db.SaveChangesAsync(ct);
+        var ended = clock.GetUtcNow().UtcDateTime;
+        DateTime? succeeded = error.Length == 0 ? ended : null, failed = error.Length == 0 ? null : ended;
+        // Written as a statement, not through a tracked row, so nothing a job does to a change tracker can lose it.
+        await db.Database.ExecuteSqlAsync($"""
+            INSERT INTO outbox_cursor (id, name, updated, last_ok_at, last_error, last_error_at)
+            VALUES ({Guid.CreateVersion7()}, {job.Name}, {started}, {succeeded}, {error}, {failed})
+            ON CONFLICT (name) DO UPDATE SET
+                updated = EXCLUDED.updated,
+                last_ok_at = COALESCE(EXCLUDED.last_ok_at, outbox_cursor.last_ok_at),
+                last_error = CASE WHEN EXCLUDED.last_error_at IS NULL THEN outbox_cursor.last_error ELSE EXCLUDED.last_error END,
+                last_error_at = COALESCE(EXCLUDED.last_error_at, outbox_cursor.last_error_at)
+            """, ct);
         await tx.CommitAsync(ct);
     }
 }

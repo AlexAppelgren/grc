@@ -32,9 +32,13 @@ public sealed class ReminderJob(AppDb db, Notifier notifier, MailDesk desk, Sett
         await SendReminders(ct);
     }
 
-    public async Task<List<Notification>> SendReminders(CancellationToken ct) => await db.InTransaction(async () =>
+    /// <summary>
+    /// Each entry's notifications, mails and sent marks commit together and apart from the
+    /// next entry's, so a failure further on never reminds an entry twice. The entry is checked
+    /// again under the lock, so two overlapping runs remind it once.
+    /// </summary>
+    public async Task<List<Notification>> SendReminders(CancellationToken ct)
     {
-        await db.Execute("SELECT pg_advisory_xact_lock(hashtext('collab-reminders'))", ct);
         var org = await db.Organisations.SingleAsync(ct);
         var zone = TimeZoneInfo.FindSystemTimeZoneById(org.Timezone);
         var today = Org.Today(zone, clock);
@@ -47,30 +51,29 @@ public sealed class ReminderJob(AppDb db, Notifier notifier, MailDesk desk, Sett
             SELECT s.tenant_obligation_id, e.obligation_id, s.next_review_date, s.owner_id, s.owner_team_id
             FROM tenant_obligation_scope s JOIN tenant_obligation e ON e.id = s.tenant_obligation_id WHERE s.next_review_date = ANY(@days)
             """, ("days", days)).ToListAsync(ct);
-        if (rows.Count == 0) return new List<Notification>();
-        var entries = rows.GroupBy(r => r.EntryId).OrderBy(g => g.Key).ToList();
-        var ids = entries.Select(e => e.Key).ToList();
         var from = Org.At(today, 0, zone);
-        var already = (await db.EmailMessages.Where(m => m.SentOn == today && m.Template == "review_due" && m.SubjectId != null && ids.Contains(m.SubjectId.Value))
-                .Select(m => m.SubjectId!.Value).ToListAsync(ct))
-            .Concat(await db.Notifications.Where(n => n.Kind == "review_due" && ids.Contains(n.SubjectId) && n.CreatedAt >= from).Select(n => n.SubjectId).ToListAsync(ct))
-            .ToHashSet();
         var teamIds = rows.Where(r => r.TeamId is not null).Select(r => r.TeamId!.Value).Distinct().ToList();
         var members = (await db.TeamMembers.Where(m => teamIds.Contains(m.TeamId)).Select(m => new { m.TeamId, m.UserId }).ToListAsync(ct))
             .ToLookup(m => m.TeamId, m => m.UserId);
         var sent = new List<Notification>();
-        foreach (var entry in entries)
+        foreach (var entry in rows.GroupBy(r => r.EntryId).OrderBy(g => g.Key))
         {
-            if (already.Contains(entry.Key)) continue;
-            var candidates = entry.Where(r => r.OwnerId is not null).Select(r => (r.OwnerId!.Value, "owner"))
-                .Concat(entry.Where(r => r.TeamId is not null).SelectMany(r => members[r.TeamId!.Value].Select(u => (u, "team"))));
-            var notified = await notifier.Notify("review_due", "tenant_obligation", entry.Key, candidates, null, ct);
-            var context = new MailContext(Date: entry.Min(r => r.Day), Link: $"{settings.AppBaseUrl.TrimEnd('/')}/inventory/obligations/{entry.First().ObligationId}");
-            await desk.MailNotified(notified, "review_due", context, today, settings, collab, ct);
-            sent.AddRange(notified);
+            sent.AddRange(await db.InTransaction(async () =>
+            {
+                await db.Execute("SELECT pg_advisory_xact_lock(hashtext('collab-reminders'))", ct);
+                if (await db.EmailMessages.AnyAsync(m => m.SentOn == today && m.Template == "review_due" && m.SubjectId == entry.Key, ct)
+                    || await db.Notifications.AnyAsync(n => n.Kind == "review_due" && n.SubjectId == entry.Key && n.CreatedAt >= from, ct))
+                    return [];
+                var candidates = entry.Where(r => r.OwnerId is not null).Select(r => (r.OwnerId!.Value, "owner"))
+                    .Concat(entry.Where(r => r.TeamId is not null).SelectMany(r => members[r.TeamId!.Value].Select(u => (u, "team"))));
+                var notified = await notifier.Notify("review_due", "tenant_obligation", entry.Key, candidates, null, ct);
+                var context = new MailContext(Date: entry.Min(r => r.Day), Link: $"{settings.AppBaseUrl.TrimEnd('/')}/inventory/obligations/{entry.First().ObligationId}");
+                await desk.MailNotified(notified, "review_due", context, today, settings, collab, ct);
+                return notified;
+            }, ct));
         }
         return sent;
-    }, ct);
+    }
 }
 
 /// <summary>
@@ -97,7 +100,8 @@ public sealed class DigestJob(AppDb db, MyWorkLogic work, MailDesk desk, Setting
 
     private string Url(string path) => $"{settings.AppBaseUrl.TrimEnd('/')}/{path}";
 
-    public async Task SendAll(CancellationToken ct) => await db.InTransaction(async () =>
+    /// <summary>Each member's mail and its sent mark commit together and apart from the next member's, so a failure further on never sends a digest twice.</summary>
+    public async Task SendAll(CancellationToken ct)
     {
         var today = await Org.Today(db, clock, ct);
         var members = await db.Memberships.Where(m => m.DeactivatedAt == null && m.User.Status == "active").OrderBy(m => m.UserId)
@@ -115,10 +119,10 @@ public sealed class DigestJob(AppDb db, MyWorkLogic work, MailDesk desk, Setting
                     .. page.Items.Where(i => i.Bucket == bucket).Select(i => ("weekly_digest.item", new MailContext(i.Subject.Title, Link: Link(i))))]);
             }
             if (page.Total > page.Items.Count) sections.Add([("weekly_digest.more", new MailContext(Count: page.Total - page.Items.Count))]);
-            await desk.SendCollab(m.UserId, CollabMail.WeeklyDigest, new MailContext(Date: today, Count: page.Total, Link: Url("work")), null, null,
-                WeekOf(today), settings, collab, ct, sections);
+            await db.InTransaction(() => desk.SendCollab(m.UserId, CollabMail.WeeklyDigest, new MailContext(Date: today, Count: page.Total, Link: Url("work")), null, null,
+                WeekOf(today), settings, collab, ct, sections), ct);
         }
-    }, ct);
+    }
 
     private string Link(HomeWorkItem item) =>
         item.Subject.ObligationId is { } o ? Url($"inventory/obligations/{o}") : item.Subject.ChangeId is { } c ? Url($"watch/{c}") : Url("work");

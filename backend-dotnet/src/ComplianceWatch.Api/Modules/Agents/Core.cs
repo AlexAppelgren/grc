@@ -406,10 +406,21 @@ public sealed class AgentsCore(AppDb db, Auditor auditor, AgentsSettings setting
             Before: before, After: after, Payload: payload, Actor: by is { } person ? UserActor(person) : Actor.System()), ct);
     }
 
-    /// <summary>A scheduled run that did not open: one audit row naming the reason, a key.</summary>
-    public Task Skipped(Agent agent, string reason, object? extra, CancellationToken ct) =>
-        auditor.Record(new AuditEntry("agent_run.skipped", "agent", agent.Id, agent.Key,
+    /// <summary>
+    /// A scheduled run that did not open: one audit row naming the reason, a key. A beat finds an
+    /// agent that stays refused again at every turn, so with <paramref name="since"/> (the start
+    /// of the agent's period or slot) the row is written once for that reason, not once a beat.
+    /// </summary>
+    public async Task Skipped(Agent agent, string reason, object? extra, CancellationToken ct, DateTime? since = null)
+    {
+        if (since is { } from && await db.Database.SqlQuery<bool>($"""
+                SELECT EXISTS (SELECT 1 FROM audit_event WHERE action = 'agent_run.skipped' AND subject_type = 'agent' AND subject_id = {agent.Id}
+                    AND created >= {from} AND after->>'reason' = {reason}) AS "Value"
+                """).SingleAsync(ct))
+            return;
+        await auditor.Record(new AuditEntry("agent_run.skipped", "agent", agent.Id, agent.Key,
             $"A scheduled run of {agent.Key} did not start: {reason}.", After: new { agent = agent.Key, reason, extra }, Actor: Scheduler), ct);
+    }
 
     // ------------------------------------------------------------------ the library team's agents
 

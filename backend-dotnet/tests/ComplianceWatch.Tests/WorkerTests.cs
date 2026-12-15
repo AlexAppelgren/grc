@@ -31,7 +31,13 @@ public sealed class WorkerTests
         public required AppDb Db { get; init; }
 
         public Task Handle(OutboxEvent evt, CancellationToken ct) => WriteThenThrow($"fails-{evt.Id}", ct);
-        public Task Run(CancellationToken ct) => WriteThenThrow("job-fails", ct);
+
+        /// <summary>Commits one piece of work, then fails inside the transaction of the next.</summary>
+        public async Task Run(CancellationToken ct)
+        {
+            await Db.InTransaction(() => Db.Database.ExecuteSqlAsync($"INSERT INTO outbox_cursor (id, name, updated) VALUES ({Guid.CreateVersion7()}, 'job-committed', now()) ON CONFLICT (name) DO NOTHING", ct), ct);
+            await Db.InTransaction(() => WriteThenThrow("job-fails", ct), ct);
+        }
 
         private async Task WriteThenThrow(string name, CancellationToken ct)
         {
@@ -49,6 +55,34 @@ public sealed class WorkerTests
         public Task Handle(OutboxEvent evt, CancellationToken ct)
         {
             db.OutboxCursors.Add(new OutboxCursor { Id = Guid.CreateVersion7(), Name = $"works-{evt.Id}", Updated = DateTime.UtcNow });
+            return Task.CompletedTask;
+        }
+    }
+
+    /// <summary>A job the scheduler cannot record: its name does not fit the cursor's column.</summary>
+    private sealed class Unrecordable : IScheduledJob
+    {
+        public string Name => new('x', 51);
+        public TimeSpan Every => TimeSpan.FromMinutes(1);
+        public Task Run(CancellationToken ct) => Task.CompletedTask;
+    }
+
+    private sealed class Runs
+    {
+        public int Count { get; set; }
+    }
+
+    /// <summary>Counts its runs and clears its change tracker, as a job does after a refusal.</summary>
+    private sealed class Counts(AppDb db, Runs runs) : IScheduledJob
+    {
+        public string Name => "test.counts";
+        public TimeSpan Every => TimeSpan.FromMinutes(1);
+
+        public Task Run(CancellationToken ct)
+        {
+            if (db.Database.CurrentTransaction is not null) throw new InvalidOperationException("a job runs with no transaction around it");
+            db.ChangeTracker.Clear();
+            runs.Count++;
             return Task.CompletedTask;
         }
     }
@@ -120,6 +154,9 @@ public sealed class WorkerTests
         services.AddScoped<IOutboxHandler>(sp => sp.GetRequiredService<Fails>());
         services.AddScoped<IScheduledJob>(sp => sp.GetRequiredService<Fails>());
         services.AddScoped<IOutboxHandler, Works>();
+        services.AddScoped<IScheduledJob, Unrecordable>();
+        services.AddSingleton<Runs>();
+        services.AddScoped<IScheduledJob, Counts>();
         services.AddSingleton<Slow>();
         services.AddSingleton<IOutboxHandler>(sp => sp.GetRequiredService<Slow>());
         services.AddSingleton(sp => new Flaky(sp.GetRequiredService<IServiceScopeFactory>()));
@@ -288,17 +325,84 @@ public sealed class WorkerTests
         }
     }
 
+    private sealed record Cursor(string Name, DateTime Updated, DateTime? LastOkAt, string LastError, DateTime? LastErrorAt);
+
+    private static Task<List<Cursor>> Cursors(ServiceProvider services) => On(services, db => db.Database.SqlQuery<Cursor>(
+        $"SELECT name AS \"Name\", updated AS \"Updated\", last_ok_at AS \"LastOkAt\", last_error AS \"LastError\", last_error_at AS \"LastErrorAt\" FROM outbox_cursor ORDER BY name").ToListAsync(Ct));
+
     [Fact]
-    public async Task A_failed_scheduled_job_writes_nothing_and_its_interval_still_starts()
+    public async Task A_failed_scheduled_job_keeps_what_it_committed_takes_back_its_open_transaction_and_its_interval_still_starts()
     {
         var (services, name) = await Worker();
         try
         {
-            await services.GetRequiredService<Scheduler>().RunIfDue(typeof(Fails), Ct);
+            var clock = services.GetRequiredService<Clock>();
+            var scheduler = services.GetRequiredService<Scheduler>();
 
-            using var scope = services.CreateScope();
-            var cursors = await scope.ServiceProvider.GetRequiredService<AppDb>().OutboxCursors.Select(c => c.Name).ToListAsync(Ct);
-            Assert.Equal(["test.fails"], cursors);
+            await scheduler.RunIfDue(typeof(Fails), Ct);
+
+            var cursors = await Cursors(services);
+            Assert.Equal(["job-committed", "test.fails"], cursors.Select(c => c.Name));
+            var cursor = cursors.Single(c => c.Name == "test.fails");
+            Assert.Equal(clock.Now.UtcDateTime, cursor.Updated, TimeSpan.FromMilliseconds(1));
+            Assert.Null(cursor.LastOkAt);
+            Assert.Equal(nameof(InvalidOperationException), cursor.LastError);
+            Assert.NotNull(cursor.LastErrorAt);
+            var line = Assert.Single(services.GetRequiredService<Lines>().Written, l => l.Level == LogLevel.Error);
+            Assert.Contains("test.fails", line.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain("content that must not be logged", line.Message, StringComparison.Ordinal);
+
+            // Its interval started with the failed run: it is not run again before a minute has passed.
+            await scheduler.RunIfDue(typeof(Fails), Ct);
+            Assert.Single(services.GetRequiredService<Lines>().Written, l => l.Level == LogLevel.Error);
+        }
+        finally
+        {
+            await services.DisposeAsync();
+            await TestApp.DropDatabase(name);
+        }
+    }
+
+    [Fact]
+    public async Task A_job_that_fails_and_a_job_the_scheduler_cannot_record_do_not_stop_the_next_and_its_cursor_moves()
+    {
+        var (services, name) = await Worker();
+        try
+        {
+            var clock = services.GetRequiredService<Clock>();
+            var scheduler = services.GetRequiredService<Scheduler>();
+            var runs = services.GetRequiredService<Runs>();
+            var start = clock.Now;
+
+            // One turn: the first job throws, the second cannot be recorded, the third runs all the same.
+            await scheduler.RunDueJobs(Ct);
+            Assert.Equal(1, runs.Count);
+            var errors = services.GetRequiredService<Lines>().Written.Where(l => l.Level == LogLevel.Error).Select(l => l.Message).ToList();
+            Assert.Single(errors, e => e.StartsWith("Scheduled job test.fails failed", StringComparison.Ordinal));
+            Assert.Single(errors, e => e.StartsWith("The scheduler could not run Unrecordable", StringComparison.Ordinal));
+            var first = (await Cursors(services)).Single(c => c.Name == "test.counts");
+            Assert.Equal(start.UtcDateTime, first.Updated, TimeSpan.FromMilliseconds(1));
+            Assert.NotNull(first.LastOkAt);
+            Assert.Equal(("", null), (first.LastError, first.LastErrorAt));
+
+            // Not due again within its minute.
+            clock.Now = start.AddSeconds(59);
+            await scheduler.RunDueJobs(Ct);
+            Assert.Equal(1, runs.Count);
+
+            // Due after it, and the cursor moves although the job cleared its change tracker, so the turn after finds it not due.
+            clock.Now = start.AddSeconds(60);
+            await scheduler.RunDueJobs(Ct);
+            Assert.Equal(2, runs.Count);
+            Assert.Equal(start.UtcDateTime.AddSeconds(60), (await Cursors(services)).Single(c => c.Name == "test.counts").Updated, TimeSpan.FromMilliseconds(1));
+            clock.Now = start.AddSeconds(90);
+            await scheduler.RunDueJobs(Ct);
+            Assert.Equal(2, runs.Count);
+
+            // The failing job keeps when it last failed; a job keeps its last error after a later success.
+            var failing = (await Cursors(services)).Single(c => c.Name == "test.fails");
+            Assert.Equal(nameof(InvalidOperationException), failing.LastError);
+            Assert.Null(failing.LastOkAt);
         }
         finally
         {

@@ -199,10 +199,8 @@ public sealed class OrgUnitsTests(TestApp app)
     {
         using var scope = app.Services.CreateScope();
         var settings = scope.ServiceProvider.GetRequiredService<RegistersSettings>() with { RecheckHour = DateTime.UtcNow.Hour };
-        var db = scope.ServiceProvider.GetRequiredService<AppDb>();
-        await using var tx = await db.Database.BeginTransactionAsync(Ct);
+        // As the scheduler runs it: with no transaction around it.
         await ActivatorUtilities.CreateInstance<RegisterRecheck>(scope.ServiceProvider, settings).Run(Ct);
-        await tx.CommitAsync(Ct);
     }
 
     [Fact]

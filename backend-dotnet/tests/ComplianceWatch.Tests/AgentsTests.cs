@@ -307,6 +307,28 @@ public sealed class AgentsTests(TestApp app)
     }
 
     [Fact]
+    public async Task AGT_S6_a_library_agent_that_stays_refused_is_audited_once_in_its_period_however_often_the_beat_runs()
+    {
+        const string key = "library-translator";
+        var id = await AgentId(key);
+        var cadence = await app.Db(db => db.Agents.Where(a => a.Id == id).Select(a => a.DefaultCadence).SingleAsync(Ct));
+        // Active, due every day and with nothing left of its budget: every beat finds it due and refuses it.
+        await Library("UPDATE agent SET active = true, default_cadence = 'daily', platform_monthly_budget = 0 WHERE key = $1", key);
+        try
+        {
+            var started = DateTime.UtcNow;
+            for (var beat = 0; beat < 3; beat++) await Beat<PlatformAgentsBeat>();
+
+            Assert.Contains("budget_cap_reached", Assert.Single(await After("agent_run.skipped", id, started)), StringComparison.Ordinal);
+            Assert.False(await app.Db(db => db.AgentRuns.AnyAsync(r => r.AgentId == id && r.StartedAt >= started, Ct)));
+        }
+        finally
+        {
+            await Library("UPDATE agent SET active = false, default_cadence = $2, platform_monthly_budget = NULL WHERE key = $1", key, cadence);
+        }
+    }
+
+    [Fact]
     public async Task AGT_S8_the_scheduler_opens_a_due_own_agent_with_its_version_trigger_and_limit_and_moves_its_slot()
     {
         var admin = await Person("admin");
