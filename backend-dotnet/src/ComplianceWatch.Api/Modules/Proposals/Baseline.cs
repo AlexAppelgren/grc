@@ -10,6 +10,7 @@ using ComplianceWatch.Modules.Watch;
 using ComplianceWatch.Platform.Audit;
 using ComplianceWatch.Platform.Db;
 using ComplianceWatch.Platform.Http;
+using ComplianceWatch.Platform.Jobs;
 using Microsoft.EntityFrameworkCore;
 
 namespace ComplianceWatch.Modules.Proposals;
@@ -384,6 +385,32 @@ internal sealed class LibraryBaseline(AppDb db, ProposalLogic logic, AgentsCore 
             registered++;
         }
         return registered;
+    }
+}
+
+/// <summary>
+/// The baseline's schedule, every LIBRARY_BASELINE_FILING_MINUTES (0 switches it off): registers the
+/// sources the baseline names, then files every entry now due, so the duties of an approved instrument
+/// and the law an approved duty cites reach the queue without an operator (D-118). It works in a scope
+/// of its own: each entry commits by itself, and nothing here waits inside the scheduler's transaction.
+/// An entry the door refuses stops nothing and is filed again only when its words change.
+/// </summary>
+internal sealed class LibraryBaselineFiling(IServiceScopeFactory scopes, ProposalsSettings settings, ILogger<LibraryBaselineFiling> log) : IScheduledJob
+{
+    public string Name => "proposals.library_baseline";
+    public TimeSpan Every => TimeSpan.FromMinutes(Math.Max(settings.BaselineFilingMinutes, 1));
+
+    public async Task Run(CancellationToken ct)
+    {
+        if (settings.BaselineFilingMinutes == 0) return;
+        await using var scope = scopes.CreateAsyncScope();
+        var baseline = scope.ServiceProvider.GetRequiredService<LibraryBaseline>();
+        await baseline.RegisterSources(settings.BaselineDir, ct);
+        var report = await baseline.File([], false, settings.BaselineDir, ct);
+        // Counts and codes only: an entry's text never reaches the log.
+        if (report.Runs > 0)
+            log.LogInformation("Library baseline filed {Filed} entries in {Runs} runs; refused {Refused} ({Codes})", report.Filed.Values.Sum(), report.Runs,
+                report.Refused.Count, string.Join(", ", report.Refused.Select(r => r.Code).Distinct().Order(StringComparer.Ordinal)));
     }
 }
 
