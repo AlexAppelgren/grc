@@ -9,7 +9,7 @@ account's Google ID token, so there is no API key and no shared secret.
 |---|---|---|---|
 | `watch_sweeper` | `backend/agents/watch-sweeper/` | `cw-agent-watch-sweeper` | Sweeps the regulator sources, registers changes, files proposals |
 | `library_confirmer` | `backend/agents/library-confirmer/` | `cw-agent-library-confirmer` | Decides proposals another definition filed, as filed; proposes nothing |
-| `scope_researcher` | `backend/agents/scope-researcher/` | `cw-agent-scope-researcher` | Researches a scope item and reports proposals as runner events; writes nothing |
+| `scope_researcher` | `backend/agents/scope-researcher/` | `cw-agent-scope-researcher` | Researches a scope item and reports proposals as runner events; files nothing itself |
 
 The proposer and the confirmer are different definitions, packages and service accounts.
 Their tool lists do not overlap at the door: the sweeper has `createProposal` and no
@@ -65,9 +65,9 @@ definition.
      also one stuck inside a step, is cut off and closed as `failed`. Keep it under the
      app's `AGENT_RUN_MAX_MINUTES` (default 360), after which the app closes the run
      itself.
-4. scope-researcher files nothing: the only thing it asks the app to write is a page
-   fetch. Its `proposeInstrument`, `proposeObligation` and `report` calls are collected,
-   and the last event of the stream is
+4. scope-researcher files nothing: the only things it asks the app to write are its page
+   fetches and the log of its model calls. Its `proposeInstrument`, `proposeObligation`
+   and `report` calls are collected, and the last event of the stream is
    `{"cwRunReport": {...}}`. The app validates that report, files it as proposals and
    closes the run from it.
 5. Sessions are held in memory for one query only. Agent Runtime's telemetry is off
@@ -229,9 +229,80 @@ python deploy.py scope-researcher --settings agent-deploy.json --ca-pem seb-inte
 - `--update <resource>` replaces a deployed agent.
 - The printed resource name goes in the app's `AGENT_RUNTIME_RESOURCES` setting, as
   `<agent key>=<resource name>` pairs separated by `;`. The worker starts each run there.
-- After the first deploy, a platform admin adds a `machine_principal` row for each agent,
-  with issuer `google` and subject the service account email from `agent_deploy`, holding
-  that definition's scopes.
+- "Releasing an agent" below has every step from a draft to a run, in order.
+
+## Releasing an agent
+
+Every definition is a draft today, so no agent runs on a schedule and `deploy.py` deploys
+none without `--allow-draft`. This is the way from a draft to an agent that runs. Each
+step names the code that enforces it. A step marked **SEB decides** needs a decision
+nobody has taken yet.
+
+1. **Record the evaluation against the approved Gemini model.**
+   - What exists: the labelled texts (`backend/eval/classification.jsonl`), each
+     definition's rows (`evals/cases.jsonl`, `eval.yaml`), and the gate
+     `backend/scripts/search_eval.py`. The gate scores a classifier named with
+     `--classifier module:Class`, and `--record` writes the result to
+     `backend/eval/baseline.json`. It refuses to record the mock. It fails for a
+     definition that says `status: active` while the classification baseline is not
+     recorded, and for one whose `evals:` block names nothing that measures it
+     (`released_without_evaluation`).
+   - What is missing: `baseline.json` says `recorded: false`. The one classifier
+     (`apps.agents.eval:Classifier`) calls the model of the shared platform's stack, not
+     Gemini. A classifier that asks the approved Gemini model on the EU endpoint with the
+     newest sweeper prompt has to be written before a baseline can be recorded.
+     library-confirmer has no labelled case at all (`evals/README.md` in its folder).
+     The gate runs in `ci.yml` and not in the SEB edition's `dotnet.yml`.
+   - **SEB decides:** which Gemini model is approved (O-03 in `docs/TODO_FOR_alex.md`),
+     how far each score may fall (`backend/eval/tolerance.json`), and who accepts the
+     recorded numbers.
+2. **Add a new version folder that says `status: active`.** A version folder never changes
+   after it ships (`backend/agents/README.md`), so the release is a new folder: a copy of
+   the evaluated draft with the next `version`, `status: active`, a `change_note`, and on
+   the `model` line the model it was evaluated on. A changed prompt is a new evaluation.
+3. **Publish every version up to it, in order, in the app.**
+   `POST /agent-definitions/{agentKey}/versions` with `versionNo` and `changeNote`, by a
+   person holding `agent_definitions.manage`, after a step-up (`DefinitionsLogic.Publish`).
+   - Only the next number is taken (`version_not_next`). The seed publishes watch-sweeper
+     1, library-confirmer 2 and scope-researcher 3, so the versions between those and the
+     release are published first, one by one.
+   - Publishing a version sets the agent's switch from that file's `status`. A draft
+     switches the agent off and the active one switches it on. The schedule starts runs
+     of active agents only (`Jobs.cs`).
+   - The build must ship the folder: the image carries `backend/agents/`.
+4. **Deploy that version.** `python deploy.py <agent> --settings agent-deploy.json` builds
+   from the newest folder, prints its version and status, and deploys it because it is
+   active. `--update <resource>` replaces an agent that is already deployed.
+   - The deployed agent and the app must be on the same version. The app pins a run to
+     the newest published version and sends that number. The agent refuses a start
+     message for any other version, before a model call (`run_of_start`). So publish and
+     deploy together: between the two, every run of that agent fails.
+   - The `model` in the settings file is the model the agent calls (`agent_model` in
+     Terraform). The app records `GEMINI_MODEL` on the run. Keep the two the same, and
+     the same as the model of the evaluation.
+5. **Put the resource name in `AGENT_RUNTIME_RESOURCES`.** The app reads it as
+   `key=resource` pairs separated by `;` (`AgentsSettings`). A run of an agent that has
+   no entry fails as not started. Terraform sets it nowhere yet. `settings_overrides`
+   in `infra/gcp` can carry it.
+6. **Register the agent's principal.** `POST /agent-principals` with the definition's id,
+   a name, issuer `google`, the service account email from `agent_deploy` as subject, and
+   the scopes, by a person holding `agents.manage`, after a step-up
+   (`PrincipalsLogic.RegisterForAgent`). No secret is created.
+   - The scopes are the ones the definition's tools name. watch-sweeper:
+     `agent-runs:write`, `library:read`, `search:read`, `sources:write`, `changes:write`,
+     `proposals:write`. library-confirmer: `agent-runs:write`, `library:read`,
+     `proposals:review`. scope-researcher: `library:read`, `search:read`, and
+     `agent-runs:write` for the log of its model calls.
+   - A review agent is refused a filing scope and every other agent
+     `proposals:review` (`scope_not_for_kind`).
+   - An agent that is switched off takes no principal unless its current version is a
+     draft (`agent_inactive`), so this step also works before the release.
+   - **SEB decides:** whether scope-researcher's account may hold `agent-runs:write`.
+     The route that logs a model call asks for it. With that scope the account could also
+     close its own run through the API, which no tool of the agent does.
+
+Not checked anywhere, so a person checks it: that the model deployed is the model
+evaluated, and that the folder deployed is the folder published.
 
 ## Limits
 
