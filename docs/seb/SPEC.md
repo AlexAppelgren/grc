@@ -645,15 +645,17 @@ says otherwise:
   `@integration` scenarios, 170 have a .NET test that carries the ID and 90 are named in
   `backend-dotnet/requirements-coverage.allow`, which can only shrink. Of the 154 applying
   `@e2e` scenarios, 10 have a `@seb` journey.
-- The frontend's unit tests: 2,350 tests in 218 files passed (`vitest run`). The workflow
-  "SEB edition" also runs lint, typecheck, the coverage floors, the message check and a
-  production build; this count does not come from a run of those.
+- The frontend's unit tests: 2,350 tests in 218 files passed (`vitest run`, at commit
+  `12ad41ff`; the later commits changed two descriptions in the generated types). The
+  workflow "SEB edition" also runs lint, typecheck, the coverage floors, the message
+  check and a production build; this count does not come from a run of those.
 - The `@seb` journeys are 10 tests in three files, each titled by the scenario it proves
   (ID-S42, ID-S43 twice, ID-S45, ID-S46 twice, ID-S49, ID-S52, ACC-S1, and FBK-S1 to
   FBK-S3 in one journey). They run against the real .NET API, a stand-in Entra ID server
   and a production Next build: `npm run test:e2e -- --grep @seb`. They were not run for
   this version of the spec.
-- The agents' offline tests: 121 passed (`pytest` in `agents-adk/`).
+- The agents' offline tests: 121 passed (`pytest` in `agents-adk/`, at commit `8e8c79fb`;
+  no later commit changed `agents-adk/`).
 - Terraform: `infra/gcp/tests/plan.tftest.hcl` holds 16 plan tests on mocked providers.
   The fix work reported `fmt`, `validate` and all 16 green; they were not run again for
   this version of the spec. They hold, among other rules, that the agents' subnet reaches
