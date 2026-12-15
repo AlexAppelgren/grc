@@ -20,6 +20,8 @@ public sealed class ProblemException(int status, string code, string detail) : E
     public string? RequiredPermission { get; init; }
     public string? StepUpUrl { get; init; }
     public IReadOnlyList<FieldError> Errors { get; init; } = [];
+    /// <summary>Members a refusal carries beside its code, such as a duplicate's `candidates` or a value's `usageCount`. Ids and keys only, never tenant content.</summary>
+    public IReadOnlyDictionary<string, object?>? Extra { get; init; }
 }
 
 public static class Problems
@@ -84,7 +86,10 @@ public static class Problems
         var body = new ProblemBody(
             ReasonPhrases.GetReasonPhrase(problem.Status), problem.Status, problem.Detail, problem.Code,
             problem.RequiredPermission, problem.StepUpUrl, problem.Errors.Count > 0 ? problem.Errors : null);
-        return http.Response.WriteAsync(JsonSerializer.Serialize(body, JsonOptions.Api), http.RequestAborted);
+        var node = JsonSerializer.SerializeToNode(body, JsonOptions.Api)!.AsObject();
+        foreach (var (name, value) in problem.Extra ?? new Dictionary<string, object?>())
+            node[name] = JsonSerializer.SerializeToNode(value, JsonOptions.Api);
+        return http.Response.WriteAsync(node.ToJsonString(JsonOptions.Api), http.RequestAborted);
     }
 
     /// <summary>Turns every exception into a problem. An unexpected one is logged by type and request id, never with tenant content.</summary>
