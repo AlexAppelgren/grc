@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './support/api-guard';
 import { SEEDED_OWN_INSTRUMENT, SEEDED_OWN_OBLIGATION } from './support/own-records';
-import { allowFreshContext, LOGINS, signInAs, signOut } from './support/passkeys';
+import { allowFreshContext, LOGINS, notInThisEdition, signInAs, signOut } from './support/sign-in';
 import { lockTenantAScope, unlockTenantAScope } from './support/tenant-scope';
 
 // library: the @e2e scenarios from backend/apps/library/app.md (playbook Appendix B).
@@ -417,7 +417,7 @@ test.describe('library journeys', () => {
     // The other bank reads the same shared duty with its own judgement and none of tenant
     // A's, and a duty it has no entry for shows empty columns: no applicability, no status
     // and no owner.
-    await signInAs(page, LOGINS.secondBankAdmin);
+    await signInAs(page, notInThisEdition('secondBankAdmin'));
     await page.goto(`/inventory?asOf=${AS_OF}&scope=all&complianceStatus=compliant`);
     const theirs = page.locator(`[data-obligation-rows] [data-obligation="${COSTS}"]`);
     await expect(theirs.locator('[data-pill="positive"]')).toHaveCount(2);
@@ -743,7 +743,7 @@ test.describe("the bank's own records", () => {
     // and are refused the same way.
     apiGuard.allow(/^\/api\/v1\/comments$/, 404, "tenant A's own record's comments are not found from tenant B");
     apiGuard.allow(/^\/api\/v1\/participants$/, 404, "tenant A's own record's participants are not found from tenant B");
-    await signInAs(page, LOGINS.secondBankAdmin);
+    await signInAs(page, notInThisEdition('secondBankAdmin'));
     await page.goto(address);
     await expect(page.locator('[data-not-found]')).toBeVisible();
   });

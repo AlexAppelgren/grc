@@ -1,11 +1,15 @@
 import type { Page } from '@playwright/test';
 
 import { expect, type ApiGuard } from './api-guard';
-import { allowFreshContext, BACKEND_URL, LOGINS, REFRESH_COOKIE, signInAs } from './passkeys';
+import { allowFreshContext, LOGINS, signInAs } from './sign-in';
 
+// NOT PORTED to the SEB edition, which has no agent keys: an agent calls as a workload
+// identity an administrator registers (seb-agent-identities.journey.spec.ts). The journeys
+// that still call this (J-4, PRO-S13, ID-S20) need that rewrite; README.md says how.
+//
 // Minting a platform agent key the way a platform administrator does it (ID-10,
-// AGT-01): signed in as agent-keys@bleqq.test, through /console/agent-keys, its
-// agent select and its passkey step-up. Journeys that need an agent to call the
+// AGT-01): signed in as the platform administrator, through /console/agent-keys, its
+// agent select and its step-up. Journeys that need an agent to call the
 // real API (J-4, PRO-S13) take their key from here rather than from the seed, so
 // the key they run on is one the console really made.
 //
@@ -35,11 +39,8 @@ const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export async function mintAgentKey(page: Page, apiGuard: ApiGuard, request: AgentKeyRequest): Promise<MintedAgentKey> {
   allowFreshContext(apiGuard);
   apiGuard.allow(/\/api\/v1\/agent-keys$/, 403, 'creating a key answers step_up_required first and opens the prompt');
-  // A second key on the same page (PRO-S13 mints two) must not sign in again:
-  // /sign-in sends a signed-in person home, and that redirect raced the click on
-  // "Sign in with a passkey" and hung the journey until its timeout.
-  const signedIn = (await page.context().cookies(`${BACKEND_URL}/api/v1/auth/refresh`)).some((cookie) => cookie.name === REFRESH_COOKIE);
-  if (!signedIn) await signInAs(page, LOGINS.agentKeys);
+  // A second key on the same page (PRO-S13 mints two) must not sign in again.
+  if (page.url() === 'about:blank') await signInAs(page, LOGINS.platform);
   await page.goto('/console/agent-keys');
   await page.getByRole('button', { name: 'Create a key' }).click();
 

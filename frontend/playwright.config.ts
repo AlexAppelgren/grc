@@ -4,62 +4,32 @@ import { defineConfig, devices } from '@playwright/test';
 
 import { ENTRA_TENANT_ID, STEP_UP_AUTH_CONTEXT } from './tests/e2e/support/entra-tenant';
 
-// One command runs it (playbook 8.3): webServer boots the real backend
-// (throwaway DB, migrate from zero, seed_e2e, Django with E2E_MODE) and a
-// PRODUCTION Next build. Never `next dev`: it hands specs un-hydrated HTML
-// (measured in the last repo: 3 to 6 minutes with retries under next dev,
-// 35 seconds and zero flakes under next start).
+// One command runs it (CLAUDE.md section 11, docs/seb/SPEC.md section 12 step 4): webServer
+// boots the real backend and a PRODUCTION Next build. The backend is the .NET API and its
+// worker on a throwaway database, migrated from zero and seeded by `seed-e2e`, with a mock
+// OpenID Connect server in Docker standing in for Entra ID (support/start-backend-seb.sh,
+// support/entra.ts). Never `next dev`: it hands specs un-hydrated HTML.
 //
-// E2E_SKIP_BACKEND=1 drops the backend entry. It exists for the Phase 0
-// window in which the backend does not exist yet and for the gallery and
-// spike specs that make no API call; api-guard prints a loud notice whenever
-// it is set. It is not a way to run journeys without the API.
+// Every journey runs on this stack. `--grep @seb` picks the journeys ported to it, which is
+// what the coverage gate counts and the workflow runs; `--grep @smoke` the golden paths.
 //
-// Cold start (docs/runbooks/FIRST_RUN_SETUP.md): `npm run test:e2e -- --grep
-// @coldstart` runs the one journey that walks a first deploy, so its stack is
-// booted the way a deploy boots — migrate, seed_reference, nothing else. It
-// gets its own database name and its own ports, five above the ordinary ones
-// and so still inside the worktree slot's band of ten (scripts/worktree.sh),
-// and it can never reuse or recreate the seeded run's stack. Every other run
-// filters the journey out, because a seeded database would prove nothing.
+// Ports and database: the web app on E2E_FRONTEND_PORT (3000), the API on E2E_BACKEND_PORT
+// (8000) with the identity provider one above it and the worker two above it, the database
+// E2E_DATABASE_NAME (compliance_watch_e2e). Give a run its own three values and it never
+// meets another run on the same machine (tests/e2e/README.md).
+//
+// E2E_SKIP_BACKEND=1 drops the backend entry. It exists for the specs that make no API call
+// (the pill gallery); api-guard prints a loud notice whenever it is set. It is not a way to
+// run journeys without the API.
 
-// The mode is chosen once, from the command line, and then travels in the
-// environment: a worker process loads this file again with its own argv, which
-// carries no `--grep`, and pointed the first cold-start run at the seeded
-// stack's ports. Everything the workers and the servers need is exported
-// below, and every derivation is written so that reading it back changes
-// nothing.
-const argv = process.argv.join(' ');
-const coldStart = process.env.E2E_COLD_START === '1' || /(^|[\s=])@coldstart([\s]|$)/.test(argv);
-// The SEB edition (backend-dotnet/PORTING.md): `npm run test:e2e -- --grep @seb` walks
-// Entra ID sign-in, step-up and feedback against the .NET API, seeded by its seed-e2e
-// command, and a mock OpenID Connect server standing in for Entra ID (support/entra.ts,
-// support/start-backend-seb.sh), behind the same production Next build. Its own database
-// and ports, two above the ordinary ones: the API, the identity provider one above it and
-// the worker two above it, all inside the slot's band of ten. Every other run filters the
-// journeys out, the way it filters the cold start.
-const sebStack = !coldStart && (process.env.E2E_SEB_STACK === '1' || /(^|[\s=])@seb([\s]|$)/.test(argv));
-// A stack of its own: its database suffix, its port offset and its worker log's name.
-const OWN_STACK = coldStart
-  ? { suffix: '_cold', offset: 5, name: 'coldstart' }
-  : sebStack
-    ? { suffix: '_seb', offset: 2, name: 'seb' }
-    : null;
-
-const configuredDatabase = process.env.E2E_DATABASE_NAME ?? 'compliance_watch_e2e';
-const FRONTEND_PORT = Number(process.env.E2E_FRONTEND_PORT ?? 3000) + (OWN_STACK?.offset ?? 0);
-const BACKEND_PORT = Number(process.env.E2E_BACKEND_PORT ?? 8000) + (OWN_STACK?.offset ?? 0);
-const DATABASE_NAME = OWN_STACK && !configuredDatabase.endsWith(OWN_STACK.suffix) ? `${configuredDatabase}${OWN_STACK.suffix}` : configuredDatabase;
-const API_URL = OWN_STACK ? `http://localhost:${BACKEND_PORT}` : (process.env.API_INTERNAL_URL ?? `http://localhost:${BACKEND_PORT}`);
+const FRONTEND_PORT = Number(process.env.E2E_FRONTEND_PORT ?? 3000);
+const BACKEND_PORT = Number(process.env.E2E_BACKEND_PORT ?? 8000);
+const DATABASE_NAME = process.env.E2E_DATABASE_NAME ?? 'compliance_watch_e2e';
+const API_URL = `http://localhost:${BACKEND_PORT}`;
 const WEB_URL = `http://localhost:${FRONTEND_PORT}`;
 
-// A worker that never saw the command line still resolves the same ports, the
-// same database and the same base URL. The port variables are deliberately left
-// alone: the offset is applied to them on every load.
-if (coldStart) process.env.E2E_COLD_START = '1';
-if (sebStack) process.env.E2E_SEB_STACK = '1';
-// support/passkeys.ts reads the mail outbox on E2E_BACKEND_URL, and the
-// cold-start journey runs its management command against E2E_DATABASE_NAME.
+// The helpers read these (support/sign-in.ts reads the API on E2E_BACKEND_URL, the scope lock
+// is named after E2E_DATABASE_NAME), in the workers too.
 process.env.E2E_BACKEND_URL = API_URL;
 process.env.E2E_DATABASE_NAME = DATABASE_NAME;
 
@@ -74,7 +44,6 @@ export default defineConfig({
   workers: isCI ? 2 : undefined,
   reporter: isCI ? [['list'], ['html', { open: 'never' }]] : [['list']],
   timeout: 30_000,
-  ...(coldStart ? { grep: /@coldstart/ } : sebStack ? { grep: /@seb/ } : { grepInvert: /@coldstart|@seb/ }),
   expect: {
     timeout: 5_000,
     toHaveScreenshot: { maxDiffPixelRatio: 0.01, animations: 'disabled' },
@@ -92,63 +61,37 @@ export default defineConfig({
   webServer: [
     ...(skipBackend
       ? []
-      : sebStack
-        ? [
-            {
-              command: 'bash tests/e2e/support/start-backend-seb.sh',
-              url: `http://127.0.0.1:${BACKEND_PORT}/health/`,
-              // Builds the .NET API, migrates from zero, seeds and pulls the identity provider's image.
-              timeout: 300_000,
-              reuseExistingServer: !isCI,
-              stdout: 'pipe' as const,
-              stderr: 'pipe' as const,
-              // The script stops the identity provider's container and the worker on its way out.
-              gracefulShutdown: { signal: 'SIGTERM' as const, timeout: 15_000 },
-              env: {
-                E2E_BACKEND_PORT: String(BACKEND_PORT),
-                E2E_DATABASE_NAME: DATABASE_NAME,
-                E2E_ENTRA_TENANT_ID: ENTRA_TENANT_ID,
-                E2E_STEP_UP_AUTH_CONTEXT: STEP_UP_AUTH_CONTEXT,
-                APP_BASE_URL: WEB_URL,
-                E2E_WORKER_LOG: fileURLToPath(new URL('./test-results/e2e-worker-seb.log', import.meta.url)),
-              },
+      : [
+          {
+            command: 'bash tests/e2e/support/start-backend-seb.sh',
+            url: `http://127.0.0.1:${BACKEND_PORT}/health/`,
+            // Builds the .NET API, migrates from zero, seeds and pulls the identity provider's image.
+            timeout: 300_000,
+            reuseExistingServer: !isCI,
+            stdout: 'pipe' as const,
+            stderr: 'pipe' as const,
+            // The script stops the identity provider's container and the worker on its way out.
+            gracefulShutdown: { signal: 'SIGTERM' as const, timeout: 15_000 },
+            env: {
+              E2E_BACKEND_PORT: String(BACKEND_PORT),
+              E2E_DATABASE_NAME: DATABASE_NAME,
+              E2E_ENTRA_TENANT_ID: ENTRA_TENANT_ID,
+              E2E_STEP_UP_AUTH_CONTEXT: STEP_UP_AUTH_CONTEXT,
+              APP_BASE_URL: WEB_URL,
+              E2E_WORKER_LOG: fileURLToPath(new URL('./test-results/e2e-worker.log', import.meta.url)),
             },
-          ]
-        : [
-            {
-              command: 'bash tests/e2e/support/start-backend.sh',
-              url: `http://127.0.0.1:${BACKEND_PORT}/health/`,
-              timeout: 240_000,
-              reuseExistingServer: !isCI,
-              stdout: 'pipe' as const,
-              stderr: 'pipe' as const,
-              env: {
-                E2E_BACKEND_PORT: String(BACKEND_PORT),
-                E2E_DATABASE_NAME: DATABASE_NAME,
-                CORS_ALLOWED_ORIGINS: WEB_URL,
-                WEBAUTHN_ORIGINS: WEB_URL,
-                ...(OWN_STACK
-                  ? {
-                      E2E_COLD_START: '1',
-                      // A stack of its own is on its own port, so its web app is its own origin.
-                      APP_BASE_URL: WEB_URL,
-                      E2E_WORKER_LOG: fileURLToPath(new URL(`./test-results/e2e-worker-${OWN_STACK.name}.log`, import.meta.url)),
-                    }
-                  : {}),
-              },
-            },
-          ]),
+          },
+        ]),
     {
-      // CI's E2E job builds the app earlier in the job, beside its other setup, and sets
-      // E2E_PREBUILT (D-90): the same production build with the same API_INTERNAL_URL.
+      // E2E_PREBUILT=1 serves a build made earlier with the same API_INTERNAL_URL.
       command: `${process.env.E2E_PREBUILT === '1' ? '' : 'npm run build && '}npm run start -- --port ${FRONTEND_PORT}`,
       url: `${WEB_URL}/`,
       timeout: 300_000,
       reuseExistingServer: !isCI,
       env: {
-        // Same site as the web app (localhost, docs/runbooks/DNS_DOMAINS.md): the
-        // refresh cookie is SameSite=Strict, and 127.0.0.1 would be another site.
-        // The API behind the web server's own /api (next.config.ts), fixed by the build.
+        // Same site as the web app (localhost): the session cookie is host-only, and 127.0.0.1
+        // would be another site. The API behind the web server's own /api (next.config.ts),
+        // fixed by the build.
         API_INTERNAL_URL: API_URL,
         NEXT_TELEMETRY_DISABLED: '1',
         // The /dev pages (pill gallery, Green spike) answer only with this set (src/app/dev/layout.tsx).

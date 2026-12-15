@@ -2,52 +2,30 @@ import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './support/api-guard';
 import { allowRegisterEntryPending, openObligation, signInElsewhere } from './support/obligation-page';
-import { LOGINS, allowFreshContext, signInAs } from './support/passkeys';
+import { seededDateText, seededDay, seededQuarterText } from './support/dates';
+import { LOGINS, allowStepUp, signInAs, stepUp } from './support/sign-in';
 
-// home: the @e2e scenarios from backend/apps/home/app.md (playbook Appendix B).
-// Each stays test.fixme until its chunk builds the journey; the scenario ID in
-// the title is what scripts/requirements_coverage.py looks for. Never delete a
-// stub: un-fixme it when the journey is real.
-
-// c6-e2e-seed anchors its dates to the tenant-local today (Europe/Stockholm)
-// plus fixed day offsets, never a literal date (CLAUDE.md §11): the "near"
-// item (the lead) is +20 days and the "far" one (the later date) is +120.
-// This journey derives the same days the same way, so it passes whatever
-// real day it runs on.
-function seededDay(offsetDays: number): Date {
-  const todayInStockholm = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-  const [year, month, day] = todayInStockholm.split('-').map(Number);
-  return new Date(Date.UTC(year ?? 1970, (month ?? 1) - 1, (day ?? 1) + offsetDays));
-}
-
-/** As the screen's own `formatDate` renders a plain date: "D MMM YYYY", UTC. */
-function seededDateText(offsetDays: number): string {
-  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(seededDay(offsetDays));
-}
-
-/** As the roadmap's own `quarter_of()` computes it: "Qn YYYY". */
-function seededQuarterText(offsetDays: number): string {
-  const day = seededDay(offsetDays);
-  return `Q${Math.floor(day.getUTCMonth() / 3) + 1} ${day.getUTCFullYear()}`;
-}
+// home: the @e2e scenarios from backend/apps/home/app.md, on the SEB edition's stack. The
+// "near" item (the lead) is 20 days after the organisation's today and the "far" one 120
+// (Seed/E2ESeed.Work.cs); support/dates.ts derives the same days.
 
 const NEAR_OFFSET = 20;
 const FAR_OFFSET = 120;
-// c8-seed-org-register and c8-ui-home-register: the remediating gap on the ESMA warnings,
-// its target 60 days ahead and Johan its owner, and the certificate of Example Bank AB, its
-// next audit 163 days ahead and its expiry 790, Sara its owner (apps/shared/e2e_seed.py).
+// The remediating gap on the ESMA warnings, its target 60 days ahead and Johan its owner, and
+// the certificate of Example Bank AB, its next audit 163 days ahead and its expiry 790, the
+// compliance officer its owner (Seed/E2ESeed.Register.cs, Seed/E2ESeed.Organisation.cs).
 const SEEDED_GAP = 'The warning can be dismissed with one tap and the choice is not logged';
 const GAP_TARGET_OFFSET = 60;
 const CERTIFICATE = 'ISO/IEC 27001';
 const AUDIT_OFFSET = 163;
 const EXPIRY_OFFSET = 790;
+const CERTIFICATE_OWNER = LOGINS.complianceOfficer.name;
 
-test.describe('home journeys', () => {
-  test("HOM-S1: Today shows the next dates, the lead item, what needs a decision and source health", async ({ page, apiGuard }) => {
+test.describe('home journeys @seb', () => {
+  test("HOM-S1: Today shows the next dates, the lead item, what needs a decision and source health", async ({ page }) => {
     // "A reader without watch.read gets no lead and no source panel", and one without
     // register.read no standing, are proved at the backend (apps/home/tests_home.py) and in
     // TodayScreen.test.tsx: every seeded system role holds both, so no E2E login can drive them.
-    allowFreshContext(apiGuard);
     await signInAs(page, LOGINS.complianceOfficer);
 
     await expect(page.getByRole('heading', { level: 1, name: 'What is coming, and where we stand' })).toBeVisible();
@@ -95,7 +73,6 @@ test.describe('home journeys', () => {
     // cases.signoff nor security.manage, so only the risk line is theirs.
     await expect(decide.getByRole('link', { name: /\d+ risk acceptances? to approve\./ })).toHaveAttribute('href', '/gaps');
     await expect(decide.getByText(/waiting for your sign-off/)).toHaveCount(0);
-    await expect(decide.getByText(/support access requests? to decide/)).toHaveCount(0);
     await expect(decide.getByText(/organisation reach requests? to decide/)).toHaveCount(0);
 
     const sources = page.locator('[data-source-health]');
@@ -132,29 +109,24 @@ test.describe('home journeys', () => {
   // What needs a decision is counted per person: each line is one the reader's permissions
   // unlock, and each leads to where that decision is made. A number, not the number: other
   // journeys add and decide these requests as they run.
-  test('HOM-S1: Decide now shows an approver the sign-offs and risk acceptances they may decide', async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
+  test('HOM-S1: Decide now shows an approver the sign-offs and risk acceptances they may decide', async ({ page }) => {
     await signInAs(page, LOGINS.approver);
 
     const decide = page.locator('[data-decide-now]');
     await expect(decide.getByRole('link', { name: /\d+ cases? waiting for your sign-off\./ })).toHaveAttribute('href', '/watch?tab=inProgress');
     await expect(decide.getByRole('link', { name: /\d+ risk acceptances? to approve\./ })).toHaveAttribute('href', '/gaps');
-    await expect(decide.getByText(/support access requests? to decide/)).toHaveCount(0);
     await expect(decide.getByText(/needs? triage/)).toHaveCount(0);
   });
 
-  test('HOM-S1: Decide now shows an admin the support access and tenant reach requests to decide', async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
+  test('HOM-S1: Decide now shows an admin the reach requests to decide', async ({ page }) => {
     await signInAs(page, LOGINS.admin);
 
     const decide = page.locator('[data-decide-now]');
-    await expect(decide.getByRole('link', { name: /\d+ support access requests? to decide\./ })).toHaveAttribute('href', '/admin/support-access');
     await expect(decide.getByRole('link', { name: /\d+ organisation reach requests? to decide\./ })).toHaveAttribute('href', '/admin/security');
     await expect(decide.getByText(/waiting for your sign-off/)).toHaveCount(0);
   });
 
-  test('HOM-S2: The same short list appears on a phone', async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
+  test('HOM-S2: The same short list appears on a phone', async ({ page }) => {
     await signInAs(page, LOGINS.complianceOfficer);
     const idsAt = async (width: number, height: number): Promise<(string | null)[]> => {
       await page.setViewportSize({ width, height });
@@ -174,14 +146,13 @@ test.describe('home journeys', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 
-  test('HOM-S3: The weekly briefing is reachable from home and snapshotted when emailed', async ({ page, apiGuard }) => {
+  test('HOM-S3: The weekly briefing is reachable from home and snapshotted when emailed', async ({ page }) => {
     // The weekly job already ran for last week when the seed was written
     // (c6-e2e-seed, ruling 17: it calls the real production task), so this
     // journey opens a snapshot without waiting for the beat. "A later change
     // does not alter the snapshot" is proved at the backend
     // (apps/home/tests_scenarios.py::test_hom_s3), which an E2E journey has
     // no way to drive: nothing here can register a new change mid-run.
-    allowFreshContext(apiGuard);
     await signInAs(page, LOGINS.complianceOfficer);
 
     const lead = page.locator('[data-lead-card]');
@@ -208,10 +179,9 @@ test.describe('home journeys', () => {
     await expect(page).toHaveURL(/\/briefing$/);
   });
 
-  test('HOM-S4: The roadmap shows the quarters ahead with their regulatory dates', async ({ page, apiGuard }) => {
+  test('HOM-S4: The roadmap shows the quarters ahead with their regulatory dates', async ({ page }) => {
     // The regulatory branch, then the bank's own deadlines beside it (c8-ui-home-register):
     // the seeded gap's target, named with what it is and its owner, opening its obligation.
-    allowFreshContext(apiGuard);
     await signInAs(page, LOGINS.complianceOfficer);
     await page.goto('/roadmap');
 
@@ -257,7 +227,8 @@ test.describe('home journeys', () => {
     // journey drives the half a person does: subscribe from the roadmap, prove
     // the address serves the roadmap as a calendar of public facts, revoke it,
     // and prove the same address is refused from the next fetch on.
-    allowFreshContext(apiGuard);
+    // A feed's address is a key to the roadmap, so making one asks for a fresh sign-in first.
+    allowStepUp(apiGuard, /\/api\/v1\/calendar-feeds$/);
     await signInAs(page, LOGINS.complianceOfficer);
     await page.goto('/roadmap');
     await page.getByRole('link', { name: 'Subscribe to calendar feed' }).click();
@@ -268,6 +239,7 @@ test.describe('home journeys', () => {
     // earlier attempt's row must not match (playbook 8.3 rule 4).
     const answered = page.waitForResponse((r) => r.url().endsWith('/api/v1/calendar-feeds') && r.request().method() === 'POST' && r.ok());
     await page.getByRole('button', { name: 'New feed' }).click();
+    await stepUp(page, LOGINS.complianceOfficer);
     const { feed } = (await (await answered).json()) as { feed: { id: string } };
     const row = page.locator(`[data-feed-id="${feed.id}"]`);
     const revokeRow = async () => {
@@ -323,8 +295,7 @@ test.describe('home journeys', () => {
     }
   });
 
-  test('HOM-S6: A regulatory date on the roadmap wears its urgency as a pill', async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
+  test('HOM-S6: A regulatory date on the roadmap wears its urgency as a pill', async ({ page }) => {
     await signInAs(page, LOGINS.complianceOfficer);
     await page.goto('/roadmap');
 
@@ -370,14 +341,13 @@ function workRow(page: Page, bucket: string, title: string): Locator {
 // PRD 0.3: My work (HOM-05, J-9) and a certificate's dates on the roadmap
 // (HOM-03, TEN-02). Each stays test.fixme until the task in
 // docs/plans/briefs/FEATURES_0_3_TASKS.md that builds it lands.
-test.describe('my work and certificate deadlines', () => {
+test.describe('my work and certificate deadlines @seb', () => {
   // c8-ui-mywork. The seed's people (apps/shared/e2e_seed.py, EXPECTED_ORG_REGISTER): the
   // scenarios' Anna is the owner login, Johan Berg (J9_OWNER); Karin is the head of Retail
   // Banking, Karin Ek; Erik is the J-9 contributor, Viktor Hedlund. Johan owns the overdue
   // research-payments review, the DORA register the confirmed change is linked to and the
   // internal item "Research procurement"; his team Retail compliance owns the suitability duty.
-  test("HOM-S7: My work lists what I'm responsible for or take part in, most urgent first", async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
+  test("HOM-S7: My work lists what I'm responsible for or take part in, most urgent first", async ({ page }) => {
     await signInAs(page, LOGINS.owner);
     // My work is in the rail, with no permission of its own.
     await page.getByRole('link', { name: 'My work', exact: true }).first().click();
@@ -401,7 +371,6 @@ test.describe('my work and certificate deadlines', () => {
   });
 
   test("HOM-S9: A department head sees the department's work, naming who is responsible", async ({ page, apiGuard, browser }, testInfo) => {
-    allowFreshContext(apiGuard);
     await signInAs(page, LOGINS.departmentHead);
     const read = page.waitForResponse((r) => r.url().includes('/api/v1/me/work') && r.url().includes('scope=unit'));
     await openMyWork(page);
@@ -428,7 +397,6 @@ test.describe('my work and certificate deadlines', () => {
   });
 
   test("HOM-S13 J-9 @smoke: Monday morning", async ({ page, apiGuard, browser }, testInfo) => {
-    allowFreshContext(apiGuard);
     allowRegisterEntryPending(apiGuard);
     await signInAs(page, LOGINS.owner);
     await openMyWork(page);
@@ -504,16 +472,16 @@ test.describe('my work and certificate deadlines', () => {
     // neither date appears" is proved at the backend (apps/home/tests_scenarios.py
     // ::test_hom_s15): no screen withdraws a certificate yet (the organisation screen's
     // licences are c8-ui-organisation's), and a journey never writes around the UI.
-    allowFreshContext(apiGuard);
+    allowStepUp(apiGuard, /\/api\/v1\/calendar-feeds$/);
     await signInAs(page, LOGINS.complianceOfficer);
     await page.goto('/roadmap?kind=internal');
 
     const audit = page.locator('[data-roadmap-card^="certificate_audit:"]').filter({ hasText: CERTIFICATE });
     const expiry = page.locator('[data-roadmap-card^="certificate_expiry:"]').filter({ hasText: CERTIFICATE });
-    await expect(audit).toContainText('Our deadline · Certificate audit · Sara Lindqvist');
+    await expect(audit).toContainText(`Our deadline · Certificate audit · ${CERTIFICATE_OWNER}`);
     await expect(audit).toContainText(seededDateText(AUDIT_OFFSET));
     await expect(page.getByRole('heading', { name: seededQuarterText(AUDIT_OFFSET), exact: true })).toBeVisible();
-    await expect(expiry).toContainText('Our deadline · Certificate expires · Sara Lindqvist');
+    await expect(expiry).toContainText(`Our deadline · Certificate expires · ${CERTIFICATE_OWNER}`);
     await expect(expiry).toContainText(seededDateText(EXPIRY_OFFSET));
     await expect(page.getByRole('heading', { name: seededQuarterText(EXPIRY_OFFSET), exact: true })).toBeVisible();
 
@@ -522,7 +490,7 @@ test.describe('my work and certificate deadlines', () => {
     await expect(detail.locator('[data-pill="brand"]')).toHaveText('Our deadline');
     const facts = detail.locator('[data-our-deadline]');
     await expect(facts).toContainText('Certificate audit');
-    await expect(facts).toContainText('Sara Lindqvist');
+    await expect(facts).toContainText(CERTIFICATE_OWNER);
     await expect(facts).toContainText('Example Bank AB');
 
     // Never in the calendar feed: a feed made now carries the regulatory dates and neither of these.
@@ -530,6 +498,7 @@ test.describe('my work and certificate deadlines', () => {
     await expect(page).toHaveURL(/\/me\/calendar-feeds$/);
     const answered = page.waitForResponse((r) => r.url().endsWith('/api/v1/calendar-feeds') && r.request().method() === 'POST' && r.ok());
     await page.getByRole('button', { name: 'New feed' }).click();
+    await stepUp(page, LOGINS.complianceOfficer);
     const { feed } = (await (await answered).json()) as { feed: { id: string } };
     const row = page.locator(`[data-feed-id="${feed.id}"]`);
     try {
@@ -540,7 +509,7 @@ test.describe('my work and certificate deadlines', () => {
       const ics = (await served.text()).replace(/\r\n[ \t]/g, '');
       expect(ics).toContain('SUMMARY:In force: FI adopts amended rules on paying for investment research\r\n');
       const compact = (offset: number) => seededDay(offset).toISOString().slice(0, 10).replaceAll('-', '');
-      for (const absent of [CERTIFICATE, 'Sara Lindqvist', compact(AUDIT_OFFSET), compact(EXPIRY_OFFSET)]) expect(ics).not.toContain(absent);
+      for (const absent of [CERTIFICATE, CERTIFICATE_OWNER, compact(AUDIT_OFFSET), compact(EXPIRY_OFFSET)]) expect(ics).not.toContain(absent);
       await shown.getByRole('button', { name: 'Done' }).click();
       await expect(shown).toBeHidden();
     } finally {

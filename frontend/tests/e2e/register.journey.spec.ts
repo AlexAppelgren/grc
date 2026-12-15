@@ -5,7 +5,7 @@ import type { Browser, Locator, Page, TestInfo } from '@playwright/test';
 
 import { expect, test, type ApiGuard } from './support/api-guard';
 import { allowRegisterEntryPending, openObligation as openPanelObligation, signInElsewhere } from './support/obligation-page';
-import { allowFreshContext, LOGINS, signInAs } from './support/passkeys';
+import { allowFreshContext, LOGINS, type Person, signInAs } from './support/sign-in';
 import { lockTenantAScope, unlockTenantAScope } from './support/tenant-scope';
 
 // register: the @e2e scenarios from backend/apps/register/app.md (playbook Appendix B).
@@ -86,7 +86,7 @@ async function saveStanding(page: Page, entity: string, fields: { status?: strin
 }
 
 /** A second person in their own browser, held to the same API guard. */
-async function secondPerson(browser: Browser, apiGuard: ApiGuard, testInfo: TestInfo, login: string): Promise<Page> {
+async function secondPerson(browser: Browser, apiGuard: ApiGuard, testInfo: TestInfo, login: Person): Promise<Page> {
   const context = await browser.newContext({ baseURL: testInfo.project.use.baseURL });
   const other = await context.newPage();
   apiGuard.watch(other);

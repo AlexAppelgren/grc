@@ -10,13 +10,17 @@ using Npgsql;
 
 namespace ComplianceWatch.Seed;
 
-/// <summary>One person of the E2E roster (Seed/e2e-logins.json).</summary>
+/// <summary>
+/// One person of the E2E roster (Seed/e2e-logins.json), under the name the journeys sign them in
+/// by. A person who is not seeded exists only at the identity provider.
+/// </summary>
 internal sealed record E2ELogin(
-    string Key, Guid Id, Guid Oid, string Email, string Name, string Title,
+    Guid Id, Guid Oid, string Email, string Name, string Title,
     IReadOnlyList<string> Roles, IReadOnlyList<string> PlatformRoles, string Locale,
-    bool Deactivated = false);
+    bool Deactivated = false, bool Seeded = true);
 
-internal sealed record E2ERoster(IReadOnlyList<E2ELogin> Logins);
+/// <summary>The roster, each person by their key: the one list the seed and the journeys both read.</summary>
+internal sealed record E2ERoster(IReadOnlyDictionary<string, E2ELogin> Logins);
 
 /// <summary>
 /// The E2E seed of the SEB edition (CLAUDE.md section 11, docs/seb/SPEC.md section 12 step 4),
@@ -65,13 +69,14 @@ public static partial class E2ESeed
         foreach (var (name, count) in await SeedLibrary(seed)) counts[name] = count;
         counts["changes"] = await SeedChanges(seed);
         counts["cases"] = await SeedCases(seed);
+        counts["watch_changes"] = await SeedWatch(seed);
         counts["register_entries"] = await SeedRegister(seed);
         counts["feedback"] = await SeedFeedback(seed);
         await tx.CommitAsync();
         return counts;
     }
 
-    /// <summary>The roster the identity provider's login page and the journeys read too.</summary>
+    /// <summary>The roster the journeys read too (frontend/tests/e2e/support/sign-in.ts).</summary>
     internal static E2ERoster Roster()
     {
         using var stream = typeof(E2ESeed).Assembly.GetManifestResourceStream("ComplianceWatch.Seed.e2e-logins.json")
@@ -95,7 +100,9 @@ public static partial class E2ESeed
         /// <summary>The organisation's local date today.</summary>
         public DateOnly Today { get; } = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(clock.GetUtcNow().UtcDateTime, zone));
 
-        public Guid Person(string key) => Roster.Logins.Single(l => l.Key == key).Id;
+        public Guid Person(string key) => Roster.Logins.TryGetValue(key, out var login) && login.Seeded
+            ? login.Id
+            : throw new InvalidOperationException($"seed-e2e: no seeded person \"{key}\" in Seed/e2e-logins.json");
 
         /// <summary>A plain date `days` from the local today.</summary>
         public DateOnly Day(int days) => Today.AddDays(days);

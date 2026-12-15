@@ -14,7 +14,7 @@ import { agentWith, allowAccessStepUps, enableEntryReach, entriesReachOff, issue
 import { mintAgentKey, revokeAgentKey } from './support/agent-key';
 import { askForRetag, askOurAgent } from './support/agent-requests';
 import { expect, test } from './support/api-guard';
-import { allowFreshContext, BACKEND_URL, LOGINS, restrictedScreen, signInAs, signOut } from './support/passkeys';
+import { allowFreshContext, BACKEND_URL, LOGINS, notInThisEdition, restrictedScreen, signInAs, signOut } from './support/sign-in';
 import { approveQueueProposal } from './support/watch';
 import { agentCard, changeSchedule, openAgents, restoreSeededAgent, SEEDED_CAP, setBankAi, setCap } from './support/agent-controls';
 
@@ -246,7 +246,7 @@ test.describe('agents journeys', () => {
       await signOut(page);
 
       // Tenant B switches all AI features off.
-      await signInAs(page, LOGINS.secondBankAdmin);
+      await signInAs(page, notInThisEdition('secondBankAdmin'));
       try {
         await setBankAi(page, false);
 
@@ -448,7 +448,7 @@ test.describe('agents journeys', () => {
 
       // A library editor, a different principal from the agent, approves it with a passkey.
       await signInAs(page, LOGINS.editor2);
-      await approveQueueProposal(page, new RegExp(escapeRegExp(title)));
+      await approveQueueProposal(page, LOGINS.editor2, new RegExp(escapeRegExp(title)));
       await signOut(page);
 
       // The bank's officer reads the new version on the duty's own card, with what changed.

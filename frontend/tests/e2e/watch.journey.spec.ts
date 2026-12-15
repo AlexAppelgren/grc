@@ -1,39 +1,23 @@
-import { execFileSync } from 'node:child_process';
-import path from 'node:path';
-
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 
 import { expect, test } from './support/api-guard';
-import { allowFreshContext, LOGINS, signInAs, signOut } from './support/passkeys';
-import { CHUNK5_WATCH, consoleSourceRow, openChangeByStableKey, openWatchFeed, signInAsSv } from './support/watch-coverage';
+import { seededDateText, seededMonthText, seededQuarterText } from './support/dates';
+import { allowStepUp, LOGINS, signInAs, signOut, stepUpIfAsked } from './support/sign-in';
+import { followStandard, lockTenantAScope, unlockTenantAScope } from './support/tenant-scope';
+import { CHUNK5_WATCH, consoleSourceRow, openChangeByStableKey, openWatchFeed } from './support/watch-coverage';
 import { openChangeFromFeed } from './support/watch-facts';
-import { lockTenantAScope, unlockTenantAScope } from './support/tenant-scope';
 
-/**
- * Answers the passkey prompt a person's first confirmation opens (playbook 4.2), or none
- * when their step-up is still fresh, and settles once `done` is on screen.
- */
-async function confirmWithPasskey(page: Page, done: Locator): Promise<void> {
-  const prompt = page.getByRole('dialog', { name: 'Confirm with your passkey' });
-  await expect(prompt.or(done).first()).toBeVisible();
-  if (await prompt.isVisible()) await prompt.getByRole('button', { name: 'Use passkey' }).click();
-  await expect(done).toBeVisible();
-}
-
-// watch: the @e2e scenarios from backend/apps/watch/app.md (playbook Appendix B).
-// Each stays test.fixme until its chunk builds the journey; the scenario ID in
-// the title is what scripts/requirements_coverage.py looks for. Never delete a
-// stub: un-fixme it when the journey is real.
+// watch: the @e2e scenarios from backend/apps/watch/app.md, on the SEB edition's stack. There is
+// one organisation, so the steps that read another bank's copy are gone: what a person
+// confirms for the library is read back by the organisation's own officer.
 //
-// Only WAT-S10 reads a date relative to today, and it derives it the way the
-// seed does (tenant A's today plus a fixed offset). The other dates asserted are
-// the source's own, seeded fixed (WAT-S2's March 2026, 15 June 2026 and Q1 2027),
-// and a confirmation's date is matched by its shape, so no answer changes as
-// the calendar moves past a seeded date such as 1 October 2026.
+// The dates are the seed's (Seed/E2ESeed.Watch.cs): the organisation's today plus a fixed
+// number of days, at the precision the source stated, and a confirmation's date is matched by
+// its shape, so no answer changes as the calendar moves.
+const TIMELINE = { consultationOffset: -280, adoptedOffset: -180, inForceOffset: 100 };
 
-test.describe('watch journeys', () => {
-  test('WAT-S1: The source registry and coverage log show what was checked and with what result', async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
+test.describe('watch journeys @seb', () => {
+  test('WAT-S1: The source registry and coverage log show what was checked and with what result', async ({ page }) => {
     await signInAs(page, LOGINS.complianceOfficer);
     await page.goto('/watch?tab=coverage');
     const coverage = page.locator('[data-source-coverage]');
@@ -60,26 +44,26 @@ test.describe('watch journeys', () => {
     await expect(failingRow.getByText(CHUNK5_WATCH.failingSourceError)).toBeVisible();
   });
 
-  test('WAT-S2: One record per reform carries a timeline with partial dates', async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
+  test('WAT-S2: One record per reform carries a timeline with partial dates', async ({ page }) => {
     await signInAs(page, LOGINS.complianceOfficer);
     await openChangeByStableKey(page, CHUNK5_WATCH.timelineChange);
 
+    // The consultation was stated to the month, the adoption to the day and the entry into
+    // force to the quarter, and each is shown at that precision and no finer.
     const timeline = page.locator('[data-change-timeline]');
-    await expect(timeline.getByText('March 2026', { exact: true })).toBeVisible();
-    await expect(timeline.getByText('15 Jun 2026', { exact: true })).toBeVisible();
-    await expect(timeline.getByText('Q1 2027', { exact: true })).toBeVisible();
+    await expect(timeline.getByText(seededMonthText(TIMELINE.consultationOffset), { exact: true })).toBeVisible();
+    await expect(timeline.getByText(seededDateText(TIMELINE.adoptedOffset), { exact: true })).toBeVisible();
+    await expect(timeline.getByText(seededQuarterText(TIMELINE.inForceOffset), { exact: true })).toBeVisible();
     await signOut(page);
 
-    // Again in sv: the same three dates, at the precision the source stated,
-    // in the reader's own language (LOGINS.readerSv is the one seeded login
-    // whose own `locale` is Swedish).
-    await signInAsSv(page, LOGINS.readerSv);
+    // Again in Swedish: the same three dates, at the precision the source stated, in the
+    // reader's own language (LOGINS.readerSv's own locale is Swedish).
+    await signInAs(page, LOGINS.readerSv);
     await openChangeByStableKey(page, CHUNK5_WATCH.timelineChange);
     const timelineSv = page.locator('[data-change-timeline]');
-    await expect(timelineSv.getByText('mars 2026', { exact: true })).toBeVisible();
-    await expect(timelineSv.getByText('15 juni 2026', { exact: true })).toBeVisible();
-    await expect(timelineSv.getByText('kv. 1 2027', { exact: true })).toBeVisible();
+    await expect(timelineSv.getByText(seededMonthText(TIMELINE.consultationOffset, 'sv'), { exact: true })).toBeVisible();
+    await expect(timelineSv.getByText(seededDateText(TIMELINE.adoptedOffset, 'sv'), { exact: true })).toBeVisible();
+    await expect(timelineSv.getByText(seededQuarterText(TIMELINE.inForceOffset, 'sv'), { exact: true })).toBeVisible();
   });
 
   // WAT-S4 spends the seeded state it drives: a confirmation is undone only by a person's
@@ -91,12 +75,11 @@ test.describe('watch journeys', () => {
     test.describe.configure({ retries: 0 });
 
     test("WAT-S4: Types, flags and scope come from vocabularies and stay suggestions until confirmed", async ({ page, apiGuard }) => {
-      allowFreshContext(apiGuard);
-      // The first confirmation answers 403 step_up_required, which is what opens the
-      // passkey prompt (playbook 4.2); confirmWithPasskey() answers it.
-      apiGuard.allow(/\/changes\/[^/]+\/confirmation$/, 403, 'confirming asks a person for a fresh passkey assertion first, which opens the step-up prompt');
+      // The first confirmation answers 403 step_up_required, which opens the prompt for a
+      // fresh Entra ID sign-in; stepUpIfAsked() answers it.
+      allowStepUp(apiGuard, /\/changes\/[^/]+\/confirmation$/);
 
-      // Given an agent classified a change: a bank reads the type as the agent's suggestion,
+      // Given an agent classified a change: the organisation reads the type as the agent's suggestion,
       // the flag and the scope as brand pills, and has no control that would confirm one,
       // because they are library facts.
       await signInAs(page, LOGINS.complianceOfficer);
@@ -117,10 +100,10 @@ test.describe('watch journeys', () => {
       await expect(typeFact.getByText(/^Suggested by watch-sweeper, confidence 0\.\d{2}$/)).toBeVisible();
       await expect(flagsFact.getByText(/^Suggested by watch-sweeper, confidence 0\.\d{2}$/)).toBeVisible();
 
-      // When a person holding proposals.review confirms the type, with a fresh passkey
+      // When a person holding proposals.review confirms the type, with a fresh Entra ID step-up
       const byAPerson = 'Confirmed by a person for the library';
       await typeFact.getByRole('button', { name: 'Confirm' }).click();
-      await confirmWithPasskey(page, typeFact.getByText(byAPerson, { exact: true }));
+      await stepUpIfAsked(page, LOGINS.editor, typeFact.getByText(byAPerson, { exact: true }));
       // Then it reads confirmed by a person, never machine-confirmed, and offers nothing more.
       await expect(typeFact.getByRole('button', { name: 'Confirm' })).toHaveCount(0);
       await expect(typeFact.getByText(/Machine-confirmed/)).toHaveCount(0);
@@ -128,25 +111,25 @@ test.describe('watch journeys', () => {
       // And the rest in one go: the flag and the scope term, the term named by its id.
       await expect(scopeFact.getByRole('button', { name: 'Confirm' })).toBeVisible();
       await page.getByRole('button', { name: 'Confirm the rest' }).click();
-      await confirmWithPasskey(page, scopeFact.getByText(byAPerson, { exact: true }));
+      await stepUpIfAsked(page, LOGINS.editor, scopeFact.getByText(byAPerson, { exact: true }));
       await expect(flagsFact.getByText(byAPerson, { exact: true })).toBeVisible();
       await expect(page.getByRole('button', { name: /^Confirm/ })).toHaveCount(0);
       await expect(page.locator('[data-pill="positive"]').filter({ hasText: 'Confirmed' })).toBeVisible();
       await signOut(page);
 
-      // Then every bank reads the classification without the agent's marker: another bank's
-      // feed row carries neither the suggestion nor a machine's label, and its change page
-      // no longer marks the type as suggested (the urgency stays that bank's own call).
-      await signInAs(page, LOGINS.secondBankAdmin);
+      // Then the organisation reads the classification without the agent's marker: its feed
+      // row carries neither the suggestion nor a machine's label, and its change page marks
+      // only the urgency as suggested, which stays the organisation's own call on its case.
+      await signInAs(page, LOGINS.complianceOfficer);
       await page.goto('/watch?scope=all');
       const row = page.locator(`a[data-change="${CHUNK5_WATCH.curationChange}"]`);
       await expect(row).toBeVisible();
       await expect(row.locator('[data-pill]').filter({ hasText: 'Suggested by the agent' })).toHaveCount(0);
       await expect(row.locator('[data-pill]').filter({ hasText: 'Machine-confirmed' })).toHaveCount(0);
       await page.goto(`/watch/${changeId}`);
-      const theirs = page.locator('[data-change-classification]');
-      await expect(theirs.getByText('suggested', { exact: true })).toHaveCount(1);
-      await expect(theirs.locator('[data-machine-confirmed]')).toHaveCount(0);
+      const confirmed = page.locator('[data-change-classification]');
+      await expect(confirmed.getByText('suggested', { exact: true })).toHaveCount(1);
+      await expect(confirmed.locator('[data-machine-confirmed]')).toHaveCount(0);
     });
   });
 
@@ -154,20 +137,18 @@ test.describe('watch journeys', () => {
   // decided link cannot be put back to undecided through any route, by design. A retry
   // would run against what the first attempt already decided and fail for that, not for the
   // real cause, so, like the member ADM-S2 spends, they never retry: the first failure is
-  // the real one. They share one change and touch different parts of this bank's case, so
-  // they may run side by side. What they write is tenant A's alone; tenant B only reads.
-  test.describe('what this bank decides on its own case', () => {
+  // the real one. They share one change and touch different parts of the organisation's
+  // case, so they may run side by side.
+  test.describe('what the organisation decides on its own case', () => {
     test.describe.configure({ retries: 0 });
 
-    test("WAT-S6: Links to affected obligations carry a confidence, and the library and the bank decide separately", async ({ page, apiGuard }) => {
-      // The library's half: an agent of another definition confirmed the first link for
-      // every bank. No screen drives an agent's key, so the seed made that confirmation
-      // through the library confirmer's own platform key (`c5-seed-watch`,
-      // backend/apps/shared/e2e_seed.py), and this journey reads it as each reader sees it.
-      // That both of the bank's decisions are audited is asserted by the @integration half
-      // (apps/watch/tests_scenarios.py::test_wat_s6): the audit log's record-kind filter
-      // offers no case kind yet, and an unfiltered log is shared with every parallel journey.
-      allowFreshContext(apiGuard);
+    test("WAT-S6: Links to affected obligations carry a confidence, and the library and the bank decide separately", async ({ page }) => {
+      // The library's half: an agent of another definition confirmed the first link for the
+      // shared library. No screen drives an agent's machine identity, so the seed made that
+      // confirmation as the library confirmer (Seed/E2ESeed.Watch.cs), and this journey reads
+      // it as each reader sees it. That both of the organisation's decisions are audited is
+      // asserted by the .NET suite's WAT-S6 test: the audit log's record-kind filter offers
+      // no case kind, and an unfiltered log is shared with every parallel journey.
       const machineConfirmed = 'Machine-confirmed';
       const bothAgents = /^Machine-confirmed: suggested by watch-sweeper, confirmed by library-confirmer$/;
 
@@ -197,17 +178,17 @@ test.describe('watch journeys', () => {
       const first = (await libraryConfirmed.getAttribute('data-obligation')) ?? '';
       const second = (await suggestion.getAttribute('data-obligation')) ?? '';
       const link = (obligationId: string) => panel.locator(`[data-obligation="${obligationId}"]`);
-      // Nothing is decided for this bank yet, so both offer the bank's own two answers.
+      // Nothing is decided for the organisation yet, so both offer the organisation's own two answers.
       await expect(link(first).getByRole('button', { name: 'Confirm link' })).toBeVisible();
       await expect(link(second).getByRole('button', { name: 'Not related' })).toBeVisible();
 
-      // When a compliance officer accepts the first on their own bank's case
+      // When a compliance officer accepts the first on the organisation's case
       await link(first).getByRole('button', { name: 'Confirm link' }).click();
       await expect(link(first)).toHaveAttribute('data-case-decision', 'accepted');
       await expect(link(first).getByText(/^Confirmed for us, .+ \d{4}$/)).toBeVisible();
       await expect(link(first).getByRole('button')).toHaveCount(0);
 
-      // And removes the second: it is hidden from this bank's change page
+      // And removes the second: it is hidden from the organisation's change page
       await link(second).getByRole('button', { name: 'Not related' }).click();
       await expect(link(second)).toHaveCount(0);
 
@@ -217,7 +198,7 @@ test.describe('watch journeys', () => {
       await expect(link(second)).toHaveCount(0);
 
       // And the obligation shows "1 open change": its card lists this change, with the
-      // machine's label on its classification, and counts this bank's open work on it.
+      // machine's label on its classification, and counts the organisation's open work on it.
       await link(first).getByRole('link').click();
       await expect(page).toHaveURL(new RegExp(`/inventory/obligations/${first}$`));
       const related = page.locator('[data-related-changes]');
@@ -225,23 +206,20 @@ test.describe('watch journeys', () => {
       const relatedRow = related.locator(`[data-related-change="${CHUNK5_WATCH.obligationsChange}"]`);
       await expect(relatedRow.locator('[data-pill="information"]').filter({ hasText: machineConfirmed })).toBeVisible();
 
-      // And no library row changed: another bank still sees both links, the first as the
-      // independent agent confirmed it, the second still a suggestion, and neither decided.
+      // And no library row changed: the console still reads the first link as the
+      // independent agent confirmed it and the second as a suggestion, whatever the
+      // organisation decided on its own case.
       await signOut(page);
-      await signInAs(page, LOGINS.secondBankAdmin);
-      await page.goto(`/watch/${changeId}`);
-      const theirs = page.locator('[data-change-obligations]');
-      await expect(theirs.locator(`[data-obligation="${first}"]`).getByText(bothAgents)).toBeVisible();
-      await expect(theirs.locator(`[data-obligation="${second}"]`).getByText(/^Suggested, \d+% match$/)).toBeVisible();
-      await expect(theirs.locator('[data-case-decision]')).toHaveCount(0);
-      // An administrator holds no cases.work, so the bank's two answers are not offered.
-      await expect(theirs.getByRole('button')).toHaveCount(0);
+      await signInAs(page, LOGINS.editor);
+      await page.goto(`/console/change-facts/${changeId}`);
+      const library = page.locator('[data-obligation-links]');
+      await expect(library.locator('[data-obligation-id]')).toHaveCount(2);
+      await expect(library.locator('[data-obligation-id]').filter({ has: page.getByText(bothAgents) })).toHaveCount(1);
     });
 
-    test("WAT-S7: The \"So what?\" is AI-drafted until a person confirms or rewrites it per tenant", async ({ page, apiGuard }) => {
-      allowFreshContext(apiGuard);
+    test("WAT-S7: The \"So what?\" is AI-drafted until a person confirms or rewrites it per tenant", async ({ page }) => {
       await signInAs(page, LOGINS.complianceOfficer);
-      const changeId = await openChangeFromFeed(page, CHUNK5_WATCH.obligationsChange);
+      await openChangeFromFeed(page, CHUNK5_WATCH.obligationsChange);
 
       // Given a change whose registering run filed a drafted "So what?" with it: this
       // bank's copy carries the AI label and names the agent that drafted it.
@@ -253,14 +231,14 @@ test.describe('watch journeys', () => {
 
       // When the compliance officer chooses "Confirm wording"
       await soWhat.getByRole('button', { name: 'Confirm wording' }).click();
-      // Then this bank's copy is confirmed with its time, and the words stay the draft's
+      // Then the organisation's copy is confirmed with its time, and the words stay the draft's
       await expect(soWhat).toHaveAttribute('data-so-what-confirmed', '');
       await expect(soWhat.getByText('Drafted by AI, not yet confirmed by a person')).toHaveCount(0);
       await expect(soWhat.getByText(/^Confirmed .+ \d{4}$/)).toBeVisible();
       await expect(soWhat.locator('[data-so-what-text]')).toHaveText(draft);
       await expect(soWhat.getByRole('button', { name: 'Confirm wording' })).toHaveCount(0);
 
-      // Or rewrites and chooses "Save and confirm": the bank's own words replace the draft
+      // Or rewrites and chooses "Save and confirm": the organisation's own words replace the draft
       const ours = 'Check the ICT register against every third-party arrangement before the standards apply.';
       await soWhat.getByRole('button', { name: 'Rewrite' }).click();
       const box = page.getByRole('textbox', { name: 'So what?' });
@@ -274,26 +252,14 @@ test.describe('watch journeys', () => {
       await page.reload();
       await expect(page.locator('[data-so-what] [data-so-what-text]')).toHaveText(ours);
       await expect(page.locator('[data-so-what]').getByText('Drafted by AI, not yet confirmed by a person')).toHaveCount(0);
-
-      // And another tenant's copy is still the draft, with its label, and never our words
-      await signOut(page);
-      await signInAs(page, LOGINS.secondBankAdmin);
-      await page.goto(`/watch/${changeId}`);
-      const theirs = page.locator('[data-so-what]');
-      await expect(theirs.getByText('Drafted by AI, not yet confirmed by a person')).toBeVisible();
-      await expect(theirs).not.toHaveAttribute('data-so-what-confirmed');
-      await expect(theirs.locator('[data-so-what-text]')).toHaveText(draft);
-      // An administrator holds no cases.work: the label and no buttons.
-      await expect(theirs.getByRole('button')).toHaveCount(0);
     });
   });
 
   test.fixme("WAT-S8: A tenant requests a source and private sources stay private", async () => {
-    // pending: WAT-S8 (WAT-06, chunk 13)
+    // not built on the .NET stack: the API holds no source requests yet (WAT-06; watch/app.md, WAT-S8).
   });
 
-  test('WAT-S9: The change row renders its pills in the fixed slot order', async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
+  test('WAT-S9: The change row renders its pills in the fixed slot order', async ({ page }) => {
     await signInAs(page, LOGINS.complianceOfficer);
     await openWatchFeed(page);
 
@@ -321,61 +287,53 @@ test.describe('watch journeys', () => {
   });
 });
 
-// WAT-S10 (watch-standards): a new edition of a standard reaches only the banks
-// that follow it (WAT-07, CAS-01, AC-FP3). Tenant A follows no standard as
-// seeded, because FP-S16 and INV-S11 start from that, so this journey switches
-// ISO/IEC 27001 on in tenant A's scope for its own run with the E2E-only
-// `manage.py e2e_follow_standard` (the seed's own footprint write and the
-// recompute an approval triggers; the E2E stack runs no beat to deliver it) and
-// back off afterwards, on failure too. Tenant B follows neither the standard nor
-// AI and ICT, so its half is weaker than the backend's WAT-S10 test, which holds
-// the regime in both banks. The dates are the seed's: tenant A's today plus 400
-// days for the end of the transition.
+// WAT-S10: a new edition of a standard reaches the organisation only while it follows the
+// standard (WAT-07, CAS-01, AC-FP3). The organisation follows no standard as seeded, so this
+// journey adds ISO/IEC 27001 to the regulatory scope the way people do, a request by the
+// compliance officer that the approver approves with a fresh Entra ID step-up, and takes it
+// out again through the same door, on failure too. The scope is one record every journey
+// shares, so it runs under the scope lock. The end of the transition is the seed's: the
+// organisation's today plus 400 days.
 const STANDARD_CHANGE = { stableKey: 'chg-e2e-iso-27001-amendment', title: 'ISO/IEC 27001 amendment', transitionOffsetDays: 400 };
 
-function followTheStandard(state: 'on' | 'off'): void {
-  // Forward slashes: bash opens the script by this path, and a Windows checkout hands path.join backslashes.
-  const script = path.join(test.info().project.testDir, 'support', 'start-backend.sh').split(path.sep).join('/');
-  execFileSync('bash', [script, 'manage', 'e2e_follow_standard', state], { encoding: 'utf8' });
-}
-
-/** A plain date the seed set as tenant A's today plus `offsetDays`, as the screen's `formatDate` renders it. */
-function seededDateText(offsetDays: number): string {
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-  const [year, month, day] = today.split('-').map(Number);
-  const date = new Date(Date.UTC(year ?? 1970, (month ?? 1) - 1, (day ?? 1) + offsetDays));
-  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(date);
-}
-
-test.describe('standards revisions', () => {
+test.describe('standards revisions @seb', () => {
   test.beforeEach(lockTenantAScope);
   test.afterEach(unlockTenantAScope);
-  test("WAT-S10: A new edition of a standard is one change, and only tenants that follow it see it", async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
+  test("WAT-S10: A new edition of a standard is one change, and only tenants that follow it see it", async ({ page, browser, apiGuard }, testInfo) => {
+    test.slow();
     const transitionEnds = seededDateText(STANDARD_CHANGE.transitionOffsetDays);
-    followTheStandard('on');
-    try {
-      // Tenant A follows ISO/IEC 27001: the change is in its feed, and the end
-      // of the transition is on its roadmap.
-      await signInAs(page, LOGINS.complianceOfficer);
-      await openFeed(page, '?tab=all');
-      await expect(page.locator(`[data-change="${STANDARD_CHANGE.stableKey}"]`)).toBeVisible();
-      await page.goto('/roadmap');
-      const card = page.locator('[data-roadmap-roster]').getByRole('button', { name: new RegExp(STANDARD_CHANGE.title) });
-      await expect(card).toBeVisible();
-      await expect(card.getByText(transitionEnds, { exact: true })).toBeVisible();
-      await signOut(page);
+    const standardRow = page.locator(`[data-change="${STANDARD_CHANGE.stableKey}"]`);
+    await signInAs(page, LOGINS.complianceOfficer);
 
-      // Tenant B follows no standard: neither its feed nor its roadmap has it.
-      await signInAs(page, LOGINS.secondBankAdmin);
+    // The organisation follows no standard: neither its feed nor its roadmap has the change.
+    await openFeed(page, '?tab=all');
+    await expect(standardRow).toHaveCount(0);
+    await page.goto('/roadmap');
+    await expect(page.locator('[data-roadmap-roster]').or(page.locator('[data-empty-state]')).first()).toBeVisible();
+    await expect(page.getByText(STANDARD_CHANGE.title)).toHaveCount(0);
+
+    const scope = await followStandard(page, browser, apiGuard, testInfo);
+    try {
+      // Now it follows ISO/IEC 27001: the one change is in its feed, and the end of the
+      // transition is on its roadmap.
+      await scope.follow();
       await openFeed(page, '?tab=all');
-      await expect(page.locator(`[data-change="${STANDARD_CHANGE.stableKey}"]`)).toHaveCount(0);
-      await page.goto('/roadmap');
-      await expect(page.locator('[data-roadmap-roster]').or(page.locator('[data-empty-state]')).first()).toBeVisible();
-      await expect(page.getByText(STANDARD_CHANGE.title)).toHaveCount(0);
+      await expect(standardRow).toHaveCount(1);
+      // The roadmap reads the verdict stored on the case, which the worker recomputes once
+      // the approval is delivered, so it is read again until the card is there.
+      const card = page.locator('[data-roadmap-roster]').getByRole('button', { name: new RegExp(STANDARD_CHANGE.title) });
+      await expect(async () => {
+        await page.goto('/roadmap');
+        await expect(card).toBeVisible({ timeout: 2_000 });
+      }).toPass({ timeout: 30_000 });
+      await expect(card.getByText(transitionEnds, { exact: true })).toBeVisible();
     } finally {
-      followTheStandard('off');
+      await scope.restore();
     }
+
+    // And once it no longer follows the standard, the change is gone from both again.
+    await openFeed(page, '?tab=all');
+    await expect(standardRow).toHaveCount(0);
   });
 });
 
@@ -399,9 +357,8 @@ async function noHorizontalScroll(page: Page): Promise<void> {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 }
 
-test.describe('the watch feed', () => {
-  test('a compliance officer opens Watch and finds the tabs, the filters and where the feed stands', async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
+test.describe('the watch feed @seb', () => {
+  test('a compliance officer opens Watch and finds the tabs, the filters and where the feed stands', async ({ page }) => {
     await signInAs(page, LOGINS.complianceOfficer);
     await openFeed(page);
 
@@ -427,8 +384,7 @@ test.describe('the watch feed', () => {
     await expect(filters.getByRole('combobox', { name: 'Regime' }).getByRole('option')).not.toHaveCount(1);
   });
 
-  test('the footprint filter holds one value, and the scope the reader chose travels in the address', async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
+  test('the footprint filter holds one value, and the scope the reader chose travels in the address', async ({ page }) => {
     await signInAs(page, LOGINS.complianceOfficer);
     await openFeed(page);
 
@@ -446,8 +402,7 @@ test.describe('the watch feed', () => {
     await expect(page.locator('[data-change-rows]').or(page.locator('[data-empty-state]')).first()).toBeVisible();
   });
 
-  test('a phrase the reader types is sent to the feed and never written into the address', async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
+  test('a phrase the reader types is sent to the feed and never written into the address', async ({ page }) => {
     await signInAs(page, LOGINS.complianceOfficer);
     await openFeed(page);
 
@@ -455,7 +410,7 @@ test.describe('the watch feed', () => {
     await page.getByRole('searchbox', { name: 'Search these changes' }).fill('reconciliation');
     await page.getByRole('button', { name: 'Search' }).click();
     await asked;
-    // What someone typed is this bank's own words: it reaches the read and
+    // What someone typed is the organisation's own words: it reaches the read and
     // stops there, never the browser's history (playbook 4.7).
     await expect(page).toHaveURL(/\/watch$/);
     await expect(page.getByText('Nothing matches these filters')).toBeVisible();
@@ -463,18 +418,17 @@ test.describe('the watch feed', () => {
     await expect(page.getByRole('searchbox', { name: 'Search these changes' })).toHaveValue('');
   });
 
-  test('each tab answers for itself, and an empty one says so rather than looking broken', async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
-    // Tenant B, whose seeded cases all still need triage: tenant A's seed
-    // carries a case in every category for the case journeys (c9-e2e-seed).
-    await signInAs(page, LOGINS.secondBankAdmin);
+  test('each tab answers for itself, and an empty one says so rather than looking broken', async ({ page }) => {
+    // No seeded case is closed and no journey of this edition closes one yet. When the case
+    // journeys bring a closed case to the seed, move this to a tab that stays empty.
+    await signInAs(page, LOGINS.complianceOfficer);
     await openFeed(page);
 
     await tab(page, /^Closed/).click();
     await expect(page).toHaveURL(/tab=closed/);
     await expect(tab(page, /^Closed/)).toHaveAttribute('aria-selected', 'true');
-    // Nothing of tenant B's has been worked, so this tab is honestly empty; the
-    // triage tab has its own words and its own next step.
+    // Nothing has been closed, so this tab is honestly empty; the triage tab has its own
+    // words and its own next step.
     await expect(page.getByText('Nothing in this tab')).toBeVisible();
 
     await tab(page, /^Needs triage/).click();
@@ -482,12 +436,10 @@ test.describe('the watch feed', () => {
     await expect(page.getByText('Nothing needs triage').or(page.locator('[data-change-rows]')).first()).toBeVisible();
   });
 
-  test('a reader arriving at a scope with nothing in it is shown the way back', async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
-    // Tenant B watches no market (tenant A watches Denmark, whose seeded change
-    // FP-S15 reads), so its "Markets we watch" is empty rather than quietly
-    // showing the ordinary feed under another name.
-    await signInAs(page, LOGINS.secondBankAdmin);
+  test('a reader arriving at a scope with nothing in it is shown the way back', async ({ page }) => {
+    // The organisation watches no market as seeded, so its "Markets we watch" is empty
+    // rather than quietly showing the ordinary feed under another name.
+    await signInAs(page, LOGINS.complianceOfficer);
     await openFeed(page, '?scope=watched');
 
     await expect(page.getByText('Nothing matches these filters')).toBeVisible();
@@ -496,11 +448,8 @@ test.describe('the watch feed', () => {
     await expect(page.getByRole('group', { name: 'Scope' }).getByRole('button', { name: 'In our scope' })).toHaveAttribute('aria-pressed', 'true');
   });
 
-  // One sign-in for all six views. A passkey ceremony is the most expensive
-  // thing a journey does, and six of them for a layout check crowded the
-  // shared stack enough to time out journeys in other specs (2026-09-21).
-  test('the feed holds its shape at every width, in both themes', async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
+  // One sign-in for all six views: a sign-in is the most expensive thing a journey does.
+  test('the feed holds its shape at every width, in both themes', async ({ page }) => {
     await signInAs(page, LOGINS.complianceOfficer);
 
     for (const [width, height] of [
@@ -529,34 +478,31 @@ test.describe('the watch feed', () => {
   // tab against the real registry (the healthy source checked, the failing one stale with
   // its error named), so a second journey would only repeat it at the cost of a sign-in.
 
-  test('a change row carries its pills, its So what and its key date', async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
+  test('a change row carries its pills, its So what and its key date', async ({ page }) => {
     await signInAs(page, LOGINS.complianceOfficer);
     await openFeed(page);
 
-    // The timeline change: this bank confirmed its "So what?" in the seed and no journey
+    // The timeline change: the organisation confirmed its "So what?" in the seed and no journey
     // writes it, so the row carries the bank's settled wording without the AI label.
     const row = page.locator(`[data-change="${CHUNK5_WATCH.timelineChange}"]`);
     await expect(row.locator('[data-pill]').first()).toHaveAttribute('data-pill', 'notice');
     await expect(row.getByText('So what?', { exact: true })).toBeVisible();
     await expect(row.getByText('Drafted by AI, not yet confirmed by a person')).toHaveCount(0);
-    // The key date at the precision the source stated, a quarter and never a day. The
-    // label and the quarter are seeded data, so they are matched by pattern.
-    await expect(row.getByText(/^In force Q1 2027$/)).toBeVisible();
+    // The key date at the precision the source stated, a quarter and never a day.
+    await expect(row.getByText(`In force ${seededQuarterText(TIMELINE.inForceOffset)}`, { exact: true })).toBeVisible();
   });
 });
 
 // ---------------------------------------------------------------------------
 // The change page (chunk 5, /watch/[changeId]): the address itself, and the
 // page whole against `c5-seed-watch`'s timeline change, which no journey
-// writes. What a bank decides on its own case is WAT-S6 and WAT-S7 above.
+// writes. What the organisation decides on its own case is WAT-S6 and WAT-S7 above.
 // ---------------------------------------------------------------------------
 
-test.describe('the change page', () => {
+test.describe('the change page @seb', () => {
   test('an address with no change behind it says so, and offers the way back', async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
     // The read really answers 404: a change nobody registered and a change
-    // another bank owns are the same answer, so no id can be probed for.
+    // one that is not theirs to read are the same answer, so no id can be probed for.
     apiGuard.allow(/\/api\/v1\/changes\//, 404, 'no change has this id, which is what this journey drives');
     await signInAs(page, LOGINS.complianceOfficer);
 
@@ -569,8 +515,7 @@ test.describe('the change page', () => {
     await expect(page.locator('[data-change-rows]').or(page.locator('[data-empty-state]')).first()).toBeVisible();
   });
 
-  test('a change page carries its header, timeline, documents and obligations', async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
+  test('a change page carries its header, timeline, documents and obligations', async ({ page }) => {
     await signInAs(page, LOGINS.complianceOfficer);
     await openChangeFromFeed(page, CHUNK5_WATCH.timelineChange);
 
@@ -579,7 +524,7 @@ test.describe('the change page', () => {
     await expect(page.locator('[data-pill]').first()).toHaveAttribute('data-pill', 'notice');
     await expect(page.getByText('Needs triage', { exact: true })).toHaveAttribute('data-pill', 'information');
 
-    // This bank confirmed the wording, so it carries no AI label; a person with
+    // The organisation confirmed the wording, so it carries no AI label; a person with
     // cases.work may still rewrite it, and is never asked to confirm it twice.
     const soWhat = page.locator('[data-so-what]');
     await expect(soWhat).toHaveAttribute('data-so-what-confirmed', '');
@@ -596,25 +541,7 @@ test.describe('the change page', () => {
     await expect(page.locator('code', { hasText: CHUNK5_WATCH.timelineChange })).toBeVisible();
   });
 
-  // "The So what reads as a draft until this bank confirms it" was retired here on
+  // "The So what reads as a draft until the organisation confirms it" was retired here on
   // 2026-09-23 rather than un-fixme'd: WAT-S7 above drives that path end to end, a draft
-  // with its label, confirmed and rewritten by one bank, and still the draft for the other.
+  // with its label, confirmed and then rewritten by the organisation.
 });
-
-// ---------------------------------------------------------------------------
-// J-5's footprint half ("an approved footprint change flips a case, and the feed reflects
-// it without a notification or a triage") was a fixme block here until 2026-09-23, and was
-// retired rather than un-fixme'd, for three reasons:
-// - The recompute it waited for landed (`apps/cases/matching.py`, 6fe3929) and is proved
-//   where it runs: `apps/cases/tests_matching.py` approves a footprint change and asserts
-//   that only the cases it should flip do, that nothing else on them moves and that each
-//   bank gets one audit row; `apps/taxonomy/tests_scenarios.py::test_fp_s4` proves the
-//   roadmap and the briefing, the two surfaces that read the cached verdict, follow it.
-// - The feed cannot show the recompute: it decides the footprint per request from the
-//   change's scope terms (`apps/watch/reading.py`, `taxonomy_in_footprint`) and never reads
-//   the cached `footprint_match`, so a feed walk would pass with or without it.
-// - Driving it here would switch tenant A's footprint while every journey in this file
-//   reads that footprint in parallel, so it would race them.
-// The screen walk across the surfaces after a footprint change is FP-S4's own journey in
-// taxonomy.journey.spec.ts, which is live and owned there.
-// ---------------------------------------------------------------------------

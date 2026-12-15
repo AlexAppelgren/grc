@@ -1,7 +1,7 @@
 import type { Download, Locator, Page } from '@playwright/test';
 
 import { expect, type ApiGuard } from './api-guard';
-import { BACKEND_URL } from './passkeys';
+import { BACKEND_URL } from './sign-in';
 
 // Helpers for the sign-off journeys and J-3 (c9-e2e-signoff-j3; CAS-S8 to CAS-S11,
 // CAS-S15). Each journey spends a case of its own from apps/shared/e2e_seed.py

@@ -100,9 +100,10 @@ describe('SessionGate', () => {
     server.answer();
     await waitFor(() => expect(nav.leave).toHaveBeenCalledWith('/sign-in'));
     expect(nav.replace).not.toHaveBeenCalled();
-    // Nothing but the sign-out is sent while the screens are down; the gate's own session read may follow it.
-    expect(server.paths[0]).toBe('/api/v1/auth/sign-out');
-    expect(server.paths.slice(1).every((path) => path === '/api/v1/me')).toBe(true);
+    // Nothing but the sign-out is sent: the gate stays down once it went through and never asks who is
+    // signed in again, which would answer 401 and send the person to sign in with the page they left.
+    expect(server.paths).toEqual(['/api/v1/auth/sign-out']);
+    expect(screen.getByRole('status')).toHaveTextContent(t('shell.loading'));
     expect(screen.queryByRole('button', { name: t('shell.signOut') })).not.toBeInTheDocument();
   });
 

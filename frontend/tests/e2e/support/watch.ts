@@ -1,10 +1,11 @@
 import type { Page } from '@playwright/test';
 
 import { expect } from './api-guard';
+import { type Person, stepUpIfAsked } from './sign-in';
 
-// Helpers for c5-e2e-vocab-footprint-feed (VOC-S15's watch steps, the footprint
-// recompute block). Kept apart from support/watch-coverage.ts and
-// support/watch-facts.ts so no helper file has two owners (chunk 5 plan rule 5).
+// Helpers for the journeys that approve a vocabulary proposal in the console queue (VOC-S15's
+// watch steps). Kept apart from support/watch-coverage.ts and support/watch-facts.ts so no
+// helper file has two owners.
 
 /** The console queue has settled when its rows or its empty state is on screen. */
 export async function queueSettled(page: Page): Promise<void> {
@@ -12,12 +13,13 @@ export async function queueSettled(page: Page): Promise<void> {
 }
 
 /**
- * Approves a vocabulary proposal from the console queue by its auto-generated title
- * (`apps/taxonomy/library_lists_logic.py`: "Add X to flag", "Change x on flag", "Merge x
- * into y on flag"), through the global step-up dialog. A vocabulary kind offers a plain
- * Approve, never the obligation-version correction form (`ProposalDetailScreen.tsx`).
+ * Approves a vocabulary proposal from the console queue by its generated title ("Add X to
+ * flag", "Change x on flag", "Merge x into y on flag") as `approver`, the person signed in on
+ * `page`, with a fresh Entra ID step-up when the API asks for one. The journey declares that
+ * first 403 with allowStepUp(). A vocabulary kind offers a plain Approve, never the
+ * obligation-version correction form.
  */
-export async function approveQueueProposal(page: Page, titleFragment: RegExp): Promise<void> {
+export async function approveQueueProposal(page: Page, approver: Person, titleFragment: RegExp): Promise<void> {
   await page.goto('/console/queue');
   await queueSettled(page);
   await page.getByRole('link', { name: titleFragment }).click();
@@ -28,9 +30,7 @@ export async function approveQueueProposal(page: Page, titleFragment: RegExp): P
   await expect(applied.or(approve).first()).toBeVisible();
   if (await approve.isVisible()) {
     await approve.click();
-    const prompt = page.getByRole('dialog', { name: 'Confirm with your passkey' });
-    await expect(prompt.or(applied).first()).toBeVisible();
-    if (await prompt.isVisible()) await prompt.getByRole('button', { name: 'Use passkey' }).click();
+    await stepUpIfAsked(page, approver, applied);
   }
   await expect(applied).toBeVisible();
 }

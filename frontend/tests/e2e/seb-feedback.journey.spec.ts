@@ -1,5 +1,5 @@
 import { expect, test } from './support/api-guard';
-import { allowNoSession, chooseFromAccountMenu, SEB_PEOPLE, signInWithEntra } from './support/entra';
+import { chooseFromAccountMenu, LOGINS, signInAs } from './support/sign-in';
 
 // SEB edition: the feedback button. A person sends feedback from the account
 // menu, sees it under My feedback, an administrator answers and closes it on
@@ -11,12 +11,11 @@ import { allowNoSession, chooseFromAccountMenu, SEB_PEOPLE, signInWithEntra } fr
 
 test.describe('SEB feedback @seb', () => {
   test('FBK-S1, FBK-S2, FBK-S3 a person sends feedback, an administrator answers it, and the sender reads the answer', async ({ page, browser, apiGuard }) => {
-    allowNoSession(apiGuard);
     const title = `The briefing date reads in the wrong order ${Date.now()}`;
     const answer = 'Thank you. Dates now follow your language setting.';
 
     // The sender.
-    await signInWithEntra(page, SEB_PEOPLE.officer, '/watch');
+    await signInAs(page, LOGINS.complianceOfficer, '/watch');
     await chooseFromAccountMenu(page, 'Send feedback');
     const dialog = page.getByRole('dialog', { name: 'Send feedback' });
     await dialog.getByLabel('What is it about').selectOption({ label: 'Something looks wrong' });
@@ -41,11 +40,11 @@ test.describe('SEB feedback @seb', () => {
     try {
       const admin = await adminContext.newPage();
       apiGuard.watch(admin);
-      await signInWithEntra(admin, SEB_PEOPLE.admin, '/admin/feedback');
+      await signInAs(admin, LOGINS.admin, '/admin/feedback');
       await expect(admin.getByRole('heading', { level: 1, name: 'Feedback' })).toBeVisible();
       const row = admin.locator(`[data-feedback-id="${id}"]`);
       await expect(row).toContainText(title);
-      await expect(row).toContainText(SEB_PEOPLE.officer.name);
+      await expect(row).toContainText(LOGINS.complianceOfficer.name);
       await row.getByRole('button', { name: 'Decide' }).click();
       const decide = admin.getByRole('dialog', { name: /^Decide on feedback \d+$/ });
       await decide.getByLabel('Status').selectOption({ label: 'Done' });
@@ -67,6 +66,6 @@ test.describe('SEB feedback @seb', () => {
     await expect(mine).toHaveAttribute('data-feedback-kind', 'closed');
     await expect(mine.getByText('Done', { exact: true })).toBeVisible();
     await expect(mine.locator('[data-feedback-response]')).toContainText(answer);
-    await expect(mine.locator('[data-feedback-response]')).toContainText(SEB_PEOPLE.admin.name);
+    await expect(mine.locator('[data-feedback-response]')).toContainText(LOGINS.admin.name);
   });
 });

@@ -34,14 +34,14 @@ public static partial class E2ESeed
             "owner", "Digital trading onboarding", "Order flow", "Order flow release notes", 19,
             "The warning can be dismissed with one tap and the choice is not logged."),
         new("obl-costs-charges", "applies", "Applies to all securities services to retail clients.", "partly_compliant", "medium",
-            "compliance_officer", "Order flow and annual statements", "Cost engine", "Ex ante and ex post statements", 19,
+            "complianceOfficer", "Order flow and annual statements", "Cost engine", "Ex ante and ex post statements", 19,
             "Currency exchange cost is missing from the ex ante view for foreign shares."),
         new(ResearchObligation, "applies", "External research is bought for house view and model portfolios.", "not_assessed", "medium",
             "owner", "Research procurement", "", "Research budget decisions", -5, "New version not yet assessed."),
         new(SpanningObligation, "applies", "We both manufacture and distribute instruments.", "partly_compliant", "medium",
-            "compliance_officer", "Product approval", "Product register", "Target market decisions and reviews", 127),
+            "complianceOfficer", "Product approval", "Product register", "Target market decisions and reviews", 127),
         new("obl-client-assets", "applies", "Custody is part of every account.", "compliant", "high",
-            "compliance_officer", "Custody operations", "Securities ledger", "Reconciliation reports", 50),
+            "complianceOfficer", "Custody operations", "Securities ledger", "Reconciliation reports", 50),
         new("obl-isk-approved-assets", "applies", "Every ISK holds only instruments the eligibility flag allows.", "compliant", "medium",
             "leaver", "Instrument set-up", "Instrument master data", "Eligibility flag per instrument", 156),
         new("obl-isk-control-statements", "applies", "We report standard income for every ISK we keep.", "compliant", "medium",
@@ -55,12 +55,12 @@ public static partial class E2ESeed
             "AI coding tools and model providers are not yet in the register."),
         new(NotApplyingObligation, "does_not_apply",
             "A person reviews every appropriateness outcome before it takes effect, so no decision is solely automated.",
-            "partly_compliant", "medium", "compliance_officer", "Digital trading onboarding", "Knowledge test service", "Review log", 6),
+            "partly_compliant", "medium", "complianceOfficer", "Digital trading onboarding", "Knowledge test service", "Review log", 6),
     ];
 
     private static readonly EntityScope[] EntityScopes =
     [
-        new(SpanningObligation, "Example Bank AB", "compliant", "medium", "compliance_officer", "Product approval", "Product register", "Target market decisions and reviews", 127),
+        new(SpanningObligation, "Example Bank AB", "compliant", "medium", "complianceOfficer", "Product approval", "Product register", "Target market decisions and reviews", 127),
         new(SpanningObligation, "Example Fonder AB", "partly_compliant", "medium", "owner", "Fund launch approval", "Fund register", "Fund target market decisions", 35,
             "Negative target markets are not yet set for the two newest funds."),
     ];
@@ -70,43 +70,43 @@ public static partial class E2ESeed
         new(HistoryObligation, 330, "self_assessment", "partly_compliant", "high",
             "The knowledge test covers most complex instruments, but warrants and certificates are not yet in it.", "owner"),
         new(HistoryObligation, 30, "second_line_review", "compliant", "high",
-            "Every complex instrument now triggers the knowledge test, and the sampled orders all show a stored result.", "compliance_officer"),
+            "Every complex instrument now triggers the knowledge test, and the sampled orders all show a stored result.", "complianceOfficer"),
         new(NotApplyingObligation, 200, "self_assessment", "partly_compliant", "medium",
-            "Safeguards exist, but the right to a human review is not described to the client.", "compliance_officer"),
+            "Safeguards exist, but the right to a human review is not described to the client.", "complianceOfficer"),
     ];
 
     private static readonly Reading[] Readings =
     [
         new(HistoryObligation, 1, 330, "Complex instruments are those ESMA lists; we read warrants as outside the list until FI says otherwise.", "owner"),
-        new(HistoryObligation, 2, 30, "Every instrument outside the non-complex list in FFFS 2017:2 is complex for us, warrants and certificates included.", "compliance_officer"),
+        new(HistoryObligation, 2, 30, "Every instrument outside the non-complex list in FFFS 2017:2 is complex for us, warrants and certificates included.", "complianceOfficer"),
     ];
 
     private static readonly GapSpec[] Gaps =
     [
         new("obl-esma-warnings", "The warning can be dismissed with one tap and the choice is not logged",
             "ESMA expects warnings to be prominent and the client's choice to be recorded. Today the order flow lets the client tap past the warning, and nothing is stored.",
-            "medium", "assessment", "remediating", "owner", "compliance_officer", 36, 60,
+            "medium", "assessment", "remediating", "owner", "complianceOfficer", 36, 60,
             "Add a confirmation step to the order flow and store the client's choice with the order."),
         new(ResearchObligation, "No documented research budget per strategy",
             "The new rules allow joint payment for research and execution only with a documented budget and a yearly quality assessment. Neither exists yet.",
-            "medium", "change_case", "open", "owner", "compliance_officer", 15, 35),
+            "medium", "change_case", "open", "owner", "complianceOfficer", 15, 35),
         new("obl-costs-charges", "Currency exchange cost is missing from the ex ante view",
             "The ex ante cost view for foreign shares leaves out the currency exchange cost the client pays on every order.",
-            "high", "assessment", "open", "compliance_officer", "compliance_officer", 20, 45),
+            "high", "assessment", "open", "complianceOfficer", "complianceOfficer", 20, 45),
         new("obl-isk-control-statements", "Corrections after the filing date are sent by hand",
             "A corrected control statement after the filing date is keyed in by hand, and the corrections are not logged.",
-            "low", "audit", "open", "leaver", "compliance_officer", 40, 120),
+            "low", "audit", "open", "leaver", "complianceOfficer", 40, 120),
     ];
 
     private static readonly Item[] Items =
     [
         new("procedure", "Knowledge test in digital onboarding", "PRO-031", "owner", [HistoryObligation]),
-        new("policy", "Investment advice", "POL-007", "compliance_officer", ["obl-suitability"]),
+        new("policy", "Investment advice", "POL-007", "complianceOfficer", ["obl-suitability"]),
         new("procedure", "Research procurement", "PRO-044", "owner", [ResearchObligation]),
         new("control", "Switch documentation sample test", "CTL-112", "owner", ["obl-switch-documentation"]),
         // REG-S8 links these two itself, so they wait here unlinked.
-        new("policy", "Client asset policy", "POL-014", "compliance_officer", []),
-        new("control", "Daily reconciliation", "CTL-203", "compliance_officer", []),
+        new("policy", "Client asset policy", "POL-014", "complianceOfficer", []),
+        new("control", "Daily reconciliation", "CTL-203", "complianceOfficer", []),
     ];
 
     /// <summary>
@@ -273,7 +273,7 @@ public static partial class E2ESeed
             "I would like to take the register to the quarterly risk meeting as a spreadsheet, filtered on my legal entity.", "/applies", 4),
         new("due-dates-sorting", "contributor", "bug", "under_review", "Actions are not sorted by due date",
             "On a case with many actions the overdue ones end up in the middle of the list.", "/work", 9),
-        new("weekly-briefing", "compliance_officer", "improvement", "done", "Show the changes I own first in the briefing",
+        new("weekly-briefing", "complianceOfficer", "improvement", "done", "Show the changes I own first in the briefing",
             "The weekly briefing lists every change; the ones I own get lost among the others.", "/briefing", 30,
             "The briefing now opens with the changes you own. Thank you for the suggestion.", "admin"),
     ];

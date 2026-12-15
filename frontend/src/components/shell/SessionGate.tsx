@@ -1,12 +1,11 @@
 'use client';
 
-import { useIsMutating } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
 
 import { Button, ButtonBar } from '@/components/ui/Button';
 import { Notice } from '@/components/ui/Notice';
 import { ErrorState } from '@/components/ui/States';
-import { signOutKey, useFailedSignOut, userLocaleOf, useSession, useSignOut } from '@/features/identity/hooks';
+import { useFailedSignOut, userLocaleOf, useSession, useSigningOut, useSignOut } from '@/features/identity/hooks';
 import type { Locale } from '@/shared/i18n';
 import { LocaleProvider, useAdoptLocale, useT } from '@/shared/i18n/LocaleProvider';
 import { PermissionsProvider } from '@/shared/navigation/require-permission';
@@ -19,15 +18,30 @@ import { goToSignIn, SIGN_IN } from '@/shared/navigation/sign-in';
 // 401 (shared/navigation/sign-in.ts), and the gate does the same for the
 // session read itself. A signed-in person gets the permission list for the
 // client gate and the catalog in their own language. While a sign-out is
-// pending the screens are taken down first, so none of them asks the server
-// for anything once the session has ended. A sign-out the server did not
-// carry out brings the screens back with a notice over them: the person is
-// still signed in and must know it.
+// pending, and once it has gone through, the screens and the gate's own
+// session read are taken down, so nothing asks the server for anything once
+// the session has ended. A sign-out the server did not carry out brings the
+// screens back with a notice over them: the person is still signed in and
+// must know it.
 
 export function SessionGate({ children }: { children: ReactNode }) {
+  const signingOut = useSigningOut();
+  if (signingOut) return <SessionLoading />;
+  return <SignedIn>{children}</SignedIn>;
+}
+
+function SessionLoading() {
+  const t = useT();
+  return (
+    <div role="status" aria-busy="true" className="grid min-h-screen place-items-center text-muted" data-session-loading="">
+      {t('shell.loading')}
+    </div>
+  );
+}
+
+function SignedIn({ children }: { children: ReactNode }) {
   const t = useT();
   const session = useSession();
-  const signingOut = useIsMutating({ mutationKey: signOutKey }) > 0;
 
   useEffect(() => {
     if (session.status === 'anonymous') goToSignIn();
@@ -40,13 +54,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
       </div>
     );
   }
-  if (signingOut || session.status !== 'signed-in' || session.me === null) {
-    return (
-      <div role="status" aria-busy="true" className="grid min-h-screen place-items-center text-muted" data-session-loading="">
-        {t('shell.loading')}
-      </div>
-    );
-  }
+  if (session.status !== 'signed-in' || session.me === null) return <SessionLoading />;
   return (
     <LocaleProvider locale={userLocaleOf(session.me)}>
       <AdoptLocale locale={userLocaleOf(session.me)} />

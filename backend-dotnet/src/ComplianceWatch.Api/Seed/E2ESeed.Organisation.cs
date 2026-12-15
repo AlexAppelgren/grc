@@ -21,9 +21,9 @@ public static partial class E2ESeed
         new("Example Bank AB", "legal_entity", "Example Group", "556000-0001", "legal_entity:bank"),
         new("Example Liv Försäkring AB", "legal_entity", "Example Group", "516000-0002", "legal_entity:insurer"),
         new("Example Fonder AB", "legal_entity", "Example Group", "556000-0003", "legal_entity:fund_company"),
-        new(RetailDepartment, "business_area", "Example Bank AB", Head: "head"),
-        new("Cards and payments", "business_unit", RetailDepartment, Head: "owner_approver"),
-        new("Risk control", "function", "Example Group", Head: "compliance_officer"),
+        new(RetailDepartment, "business_area", "Example Bank AB", Head: "departmentHead"),
+        new("Cards and payments", "business_unit", RetailDepartment, Head: "ownerApprover"),
+        new("Risk control", "function", "Example Group", Head: "complianceOfficer"),
     ];
 
     private static readonly LicenceSpec[] Licences =
@@ -35,7 +35,7 @@ public static partial class E2ESeed
         new("Example Fonder AB", "legal_entity:fund_company", "Fund operations, LVF", ["service_type:portfolio_management"]),
         // HOM-S15, AC-TEN1: the certificate whose next audit and expiry are deadlines on the roadmap.
         new("Example Bank AB", "standard:iso_iec_27001", "Information security management, ISO/IEC 27001:2022 certificate", [],
-            "Example Certification AB", "compliance_officer", 163, 790),
+            "Example Certification AB", "complianceOfficer", 163, 790),
     ];
 
     private static readonly Product[] Products =
@@ -43,13 +43,13 @@ public static partial class E2ESeed
         new("Self-directed trading", "Example Bank AB", "live", "owner", ["account_type:isk", "account_type:af", "account_type:depa", "service_type:non_advised", "service_type:execution_only", "service_type:custody"]),
         new("Guided investing", "Example Bank AB", "planned", "owner", ["account_type:isk", "service_type:advice", "service_type:portfolio_management"]),
         new("Kapitalförsäkring", "Example Liv Försäkring AB", "live", "owner", ["account_type:kf", "service_type:insurance_distribution", "service_type:advice"]),
-        new("Pension insurance", "Example Liv Försäkring AB", "live", "compliance_officer", ["account_type:pension", "service_type:insurance_distribution", "service_type:advice"]),
+        new("Pension insurance", "Example Liv Försäkring AB", "live", "complianceOfficer", ["account_type:pension", "service_type:insurance_distribution", "service_type:advice"]),
     ];
 
     private static readonly TeamSpec[] Teams =
     [
-        new(RetailTeam, "Retail compliance", "Compliance privatmarknad", RetailDepartment, ["owner", "contributor", "sv_member", "compliance_officer"]),
-        new("cards", "Cards", "Kort", "Cards and payments", ["owner_approver", "admin", "contributor"]),
+        new(RetailTeam, "Retail compliance", "Compliance privatmarknad", RetailDepartment, ["owner", "contributor", "svMember", "complianceOfficer"]),
+        new("cards", "Cards", "Kort", "Cards and payments", ["ownerApprover", "admin", "contributor"]),
         new("legal", "Legal", "Juridik", "Risk control", ["reader", "approver"]),
     ];
 

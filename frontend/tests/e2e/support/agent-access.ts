@@ -4,7 +4,7 @@ import path from 'node:path';
 import type { APIRequestContext, Page, PlaywrightWorkerArgs, Response } from '@playwright/test';
 
 import { expect, test, type ApiGuard } from './api-guard';
-import { BACKEND_URL } from './passkeys';
+import { BACKEND_URL } from './sign-in';
 
 // Agent access as a tenant admin works it (ACC-01, ACC-03, ACC-08, J-11), through
 // /admin/agents/access and /admin/security and their passkey step-ups, and the

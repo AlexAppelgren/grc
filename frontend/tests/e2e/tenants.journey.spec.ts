@@ -7,7 +7,7 @@ import { confirmWithPasskey } from './support/agent-access-screens';
 import { expect, test, type ApiGuard } from './support/api-guard';
 import { openCase } from './support/cases-signoff';
 import { allowRegisterEntryPending } from './support/obligation-page';
-import { adminSection, allowFreshContext, BACKEND_URL, LOGINS, mailOutbox, mailsTo, openAdminSection, restrictedScreen, signInAs, signOut } from './support/passkeys';
+import { adminSection, allowFreshContext, BACKEND_URL, LOGINS, mailOutbox, mailsTo, notInThisEdition, openAdminSection, restrictedScreen, signInAs, signOut } from './support/sign-in';
 
 // tenants: the @e2e scenarios from backend/apps/tenants/app.md (playbook Appendix B).
 // Each stays test.fixme until its chunk builds the journey; the scenario ID in
@@ -441,7 +441,7 @@ test.describe('tenants journeys', () => {
     try {
       await signInAs(page, LOGINS.admin);
       await page.goto('/admin/members');
-      await page.locator('[data-member-id]', { hasText: LOGINS.leaver }).click();
+      await page.locator('[data-member-id]', { hasText: LOGINS.leaver.email }).click();
       await expect(page.getByRole('heading', { level: 1, name: 'Gustav Sjöberg' })).toBeVisible();
       await page.getByRole('button', { name: 'Deactivate' }).click();
       const dialog = page.getByRole('dialog', { name: 'Deactivate Gustav Sjöberg' });
@@ -470,7 +470,7 @@ test.describe('tenants journeys', () => {
       await expect(prompt.or(page.getByRole('heading', { level: 1, name: 'Members' })).first()).toBeVisible();
       if (await prompt.isVisible()) await prompt.getByRole('button', { name: 'Use passkey' }).click();
       await expect(page.getByRole('heading', { level: 1, name: 'Members' })).toBeVisible();
-      await expect(page.locator('[data-member-id]', { hasText: LOGINS.leaver })).toContainText('Deactivated');
+      await expect(page.locator('[data-member-id]', { hasText: LOGINS.leaver.email })).toContainText('Deactivated');
     } finally {
       restoreLeaver();
     }
@@ -607,7 +607,7 @@ test.describe('tenants journeys', () => {
     // absence in B is not vacuous. Ids B cannot learn from its own screens are read here.
     await signInAs(page, LOGINS.admin);
     await page.goto('/admin/members');
-    const memberOfA = page.locator('[data-member-id]', { hasText: LOGINS.reader });
+    const memberOfA = page.locator('[data-member-id]', { hasText: LOGINS.reader.email });
     await expect(memberOfA).toBeVisible();
     const memberUrl = await memberOfA.getAttribute('href');
     expect(memberUrl).toMatch(/^\/admin\/members\/.+/);
@@ -641,7 +641,7 @@ test.describe('tenants journeys', () => {
 
     // Tenant B's compliance officer: B's own case on the change both banks work on, the
     // obligations both discuss and take part in, and B's inbox.
-    await signInAs(page, LOGINS.secondBankComplianceOfficer);
+    await signInAs(page, notInThisEdition('secondBankComplianceOfficer'));
     await expect(page.locator('[data-who-panel]')).toContainText('Second Bank A/S');
     const commentsRead = page.waitForResponse((r) => r.url().includes('/api/v1/comments?') && r.request().method() === 'GET');
     await openCase(page, A_ONLY.sharedCase);
@@ -678,7 +678,7 @@ test.describe('tenants journeys', () => {
 
     // Tenant B's administrator: A's member, agent access entry and configuration by URL, and
     // B's own lists.
-    await signInAs(page, LOGINS.secondBankAdmin);
+    await signInAs(page, notInThisEdition('secondBankAdmin'));
     await expect(page.locator('[data-who-panel]')).toContainText('Second Bank A/S');
     await page.goto(memberUrl ?? '/admin/members/none');
     await expect(page.getByRole('heading', { level: 1, name: 'Not found' })).toBeVisible();
@@ -867,7 +867,7 @@ test.describe('tenants journeys', () => {
       // re-issue retires their passkeys and the UI cannot undo it, so it is never spent on
       // a login another journey signs in as (playbook 8.3 rule 4).
       await page.getByRole('tab', { name: 'Members' }).click();
-      await page.locator('[data-member-id]', { hasText: LOGINS.reissue }).click();
+      await page.locator('[data-member-id]', { hasText: notInThisEdition('reissue') }).click();
       await page.locator('label', { hasText: /^Reader/ }).getByRole('checkbox').check();
       await page.getByRole('button', { name: 'Save', exact: true }).click();
       await confirmWithPasskey(page, page.getByText('Saved.'));
@@ -882,7 +882,7 @@ test.describe('tenants journeys', () => {
 
       // The member list shows the resulting state.
       await page.goto('/admin/members');
-      const row = page.locator('[data-member-id]', { hasText: LOGINS.reissue });
+      const row = page.locator('[data-member-id]', { hasText: notInThisEdition('reissue') });
       await expect(row).toContainText('Awaiting enrolment');
       await expect(row).toContainText('Reader');
       await expect(row).toContainText('No passkey');
@@ -926,7 +926,7 @@ test.describe('departments, teams and certificates', () => {
     const memberTeams = page.locator('fieldset', { hasText: 'Teams' });
     const saveTeams = async (checked: boolean) => {
       await page.goto('/admin/members');
-      await page.locator('[data-member-id]', { hasText: LOGINS.teamMember }).click();
+      await page.locator('[data-member-id]', { hasText: LOGINS.teamMember.email }).click();
       await expect(page.getByRole('heading', { level: 1, name: 'Linnea Forsberg' })).toBeVisible();
       // The member's team row names the department the team now sits in.
       await memberTeams.getByRole('checkbox', { name: `${team} Retail Banking`, exact: true }).setChecked(checked);

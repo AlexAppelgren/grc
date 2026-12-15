@@ -1,8 +1,7 @@
 {
-  "_about": "The people seed-e2e writes, each under a fixed id and Entra object id (frontend/tests/e2e/support/start-backend-seb.sh). One per system role, the two library editors and the platform admin, the people the seeded work names, and a deactivated member. The people of the SEB journeys (frontend/tests/e2e/support/entra.ts, SEB_PEOPLE) sign in with the same object ids, so their work is waiting for them; a person with no app role or from another tenant is never seeded.",
-  "logins": [
-    {
-      "key": "admin",
+  "_about": "The people of the E2E journeys, one list for the seed and the journeys: seed-e2e (E2ESeed.People.cs) writes each one under the fixed id and Entra object id given here, and frontend/tests/e2e/support/sign-in.ts signs each one in at the test identity provider with the same object id, name, address and roles (as Entra app roles, ComplianceWatch.<role>). A person marked \"seeded\": false exists only at the identity provider. Add a person here and nowhere else; frontend/tests/e2e/README.md says who is reserved for which journey.",
+  "logins": {
+    "admin": {
       "id": "5eb0e2e0-0000-4000-8000-000000000101",
       "oid": "0b1c7a52-5d0e-4f43-9a0e-1f6a3c2b9d01",
       "email": "sara.lindqvist@seb.test",
@@ -14,8 +13,7 @@
       "platformRoles": [],
       "locale": "en"
     },
-    {
-      "key": "compliance_officer",
+    "complianceOfficer": {
       "id": "5eb0e2e0-0000-4000-8000-000000000102",
       "oid": "0b1c7a52-5d0e-4f43-9a0e-1f6a3c2b9d02",
       "email": "erik.johansson@seb.test",
@@ -27,8 +25,7 @@
       "platformRoles": [],
       "locale": "en"
     },
-    {
-      "key": "owner",
+    "owner": {
       "id": "5eb0e2e0-0000-4000-8000-000000000103",
       "oid": "5eb0e2e0-0000-4000-8000-000000000203",
       "email": "owner@seb.test",
@@ -40,8 +37,7 @@
       "platformRoles": [],
       "locale": "en"
     },
-    {
-      "key": "approver",
+    "approver": {
       "id": "5eb0e2e0-0000-4000-8000-000000000104",
       "oid": "5eb0e2e0-0000-4000-8000-000000000204",
       "email": "approver@seb.test",
@@ -53,8 +49,7 @@
       "platformRoles": [],
       "locale": "en"
     },
-    {
-      "key": "contributor",
+    "contributor": {
       "id": "5eb0e2e0-0000-4000-8000-000000000105",
       "oid": "5eb0e2e0-0000-4000-8000-000000000205",
       "email": "contributor@seb.test",
@@ -66,8 +61,7 @@
       "platformRoles": [],
       "locale": "en"
     },
-    {
-      "key": "reader",
+    "reader": {
       "id": "5eb0e2e0-0000-4000-8000-000000000106",
       "oid": "0b1c7a52-5d0e-4f43-9a0e-1f6a3c2b9d03",
       "email": "oskar.lund@seb.test",
@@ -79,8 +73,7 @@
       "platformRoles": [],
       "locale": "en"
     },
-    {
-      "key": "auditor",
+    "auditor": {
       "id": "5eb0e2e0-0000-4000-8000-000000000107",
       "oid": "5eb0e2e0-0000-4000-8000-000000000207",
       "email": "auditor@seb.test",
@@ -92,8 +85,7 @@
       "platformRoles": [],
       "locale": "en"
     },
-    {
-      "key": "editor",
+    "editor": {
       "id": "5eb0e2e0-0000-4000-8000-00000000010a",
       "oid": "5eb0e2e0-0000-4000-8000-00000000020a",
       "email": "editor@seb.test",
@@ -105,21 +97,7 @@
       ],
       "locale": "en"
     },
-    {
-      "key": "platform",
-      "id": "5eb0e2e0-0000-4000-8000-00000000010b",
-      "oid": "5eb0e2e0-0000-4000-8000-00000000020b",
-      "email": "platform@seb.test",
-      "name": "Per Ström",
-      "title": "Platform administrator",
-      "roles": [],
-      "platformRoles": [
-        "platform_admin"
-      ],
-      "locale": "en"
-    },
-    {
-      "key": "editor2",
+    "editor2": {
       "id": "5eb0e2e0-0000-4000-8000-00000000010d",
       "oid": "5eb0e2e0-0000-4000-8000-00000000020d",
       "email": "editor2@seb.test",
@@ -131,8 +109,19 @@
       ],
       "locale": "en"
     },
-    {
-      "key": "reader_sv",
+    "platform": {
+      "id": "5eb0e2e0-0000-4000-8000-00000000010b",
+      "oid": "5eb0e2e0-0000-4000-8000-00000000020b",
+      "email": "platform@seb.test",
+      "name": "Per Ström",
+      "title": "Platform administrator",
+      "roles": [],
+      "platformRoles": [
+        "platform_admin"
+      ],
+      "locale": "en"
+    },
+    "readerSv": {
       "id": "5eb0e2e0-0000-4000-8000-00000000010f",
       "oid": "5eb0e2e0-0000-4000-8000-00000000020f",
       "email": "reader-sv@seb.test",
@@ -144,8 +133,19 @@
       "platformRoles": [],
       "locale": "sv"
     },
-    {
-      "key": "head",
+    "language": {
+      "id": "5eb0e2e0-0000-4000-8000-000000000110",
+      "oid": "5eb0e2e0-0000-4000-8000-000000000210",
+      "email": "language@seb.test",
+      "name": "Nils Åberg",
+      "title": "Product specialist, cards",
+      "roles": [
+        "contributor"
+      ],
+      "platformRoles": [],
+      "locale": "en"
+    },
+    "departmentHead": {
       "id": "5eb0e2e0-0000-4000-8000-000000000112",
       "oid": "5eb0e2e0-0000-4000-8000-000000000212",
       "email": "head@seb.test",
@@ -157,8 +157,19 @@
       "platformRoles": [],
       "locale": "en"
     },
-    {
-      "key": "leaver",
+    "participant": {
+      "id": "5eb0e2e0-0000-4000-8000-000000000113",
+      "oid": "5eb0e2e0-0000-4000-8000-000000000213",
+      "email": "participant@seb.test",
+      "name": "Viktor Hedlund",
+      "title": "Product specialist, savings",
+      "roles": [
+        "contributor"
+      ],
+      "platformRoles": [],
+      "locale": "en"
+    },
+    "leaver": {
       "id": "5eb0e2e0-0000-4000-8000-000000000114",
       "oid": "5eb0e2e0-0000-4000-8000-000000000214",
       "email": "leaver@seb.test",
@@ -170,8 +181,31 @@
       "platformRoles": [],
       "locale": "en"
     },
-    {
-      "key": "owner_approver",
+    "teamMember": {
+      "id": "5eb0e2e0-0000-4000-8000-000000000115",
+      "oid": "5eb0e2e0-0000-4000-8000-000000000215",
+      "email": "teams@seb.test",
+      "name": "Linnea Forsberg",
+      "title": "Product specialist, lending",
+      "roles": [
+        "contributor"
+      ],
+      "platformRoles": [],
+      "locale": "en"
+    },
+    "awayApprover": {
+      "id": "5eb0e2e0-0000-4000-8000-000000000116",
+      "oid": "5eb0e2e0-0000-4000-8000-000000000216",
+      "email": "away@seb.test",
+      "name": "Henrik Wallin",
+      "title": "Approver, deputy head of compliance",
+      "roles": [
+        "approver"
+      ],
+      "platformRoles": [],
+      "locale": "en"
+    },
+    "ownerApprover": {
       "id": "5eb0e2e0-0000-4000-8000-000000000117",
       "oid": "5eb0e2e0-0000-4000-8000-000000000217",
       "email": "owner-approver@seb.test",
@@ -184,8 +218,7 @@
       "platformRoles": [],
       "locale": "en"
     },
-    {
-      "key": "sv_member",
+    "svMember": {
       "id": "5eb0e2e0-0000-4000-8000-000000000118",
       "oid": "5eb0e2e0-0000-4000-8000-000000000218",
       "email": "sv-member@seb.test",
@@ -197,8 +230,19 @@
       "platformRoles": [],
       "locale": "sv"
     },
-    {
-      "key": "deactivated",
+    "securityAdmin": {
+      "id": "5eb0e2e0-0000-4000-8000-000000000119",
+      "oid": "5eb0e2e0-0000-4000-8000-000000000219",
+      "email": "security@seb.test",
+      "name": "Magnus Öberg",
+      "title": "Administrator, information security",
+      "roles": [
+        "admin"
+      ],
+      "platformRoles": [],
+      "locale": "en"
+    },
+    "deactivated": {
       "id": "5eb0e2e0-0000-4000-8000-00000000012a",
       "oid": "0b1c7a52-5d0e-4f43-9a0e-1f6a3c2b9d05",
       "email": "lars.wikstrom@seb.test",
@@ -210,6 +254,17 @@
       "platformRoles": [],
       "locale": "en",
       "deactivated": true
+    },
+    "noRole": {
+      "id": "5eb0e2e0-0000-4000-8000-00000000012b",
+      "oid": "0b1c7a52-5d0e-4f43-9a0e-1f6a3c2b9d04",
+      "email": "maja.berg@seb.test",
+      "name": "Maja Berg",
+      "title": "",
+      "roles": [],
+      "platformRoles": [],
+      "locale": "en",
+      "seeded": false
     }
-  ]
+  }
 }

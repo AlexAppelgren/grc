@@ -5,8 +5,7 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test';
 
 import { expect, test } from './support/api-guard';
 import { allowRegisterEntryPending, openObligation, signInElsewhere } from './support/obligation-page';
-import { allowFreshContext, LOGINS, mailOutbox, mailsTo, signInAs, signOut } from './support/passkeys';
-import { signInAsSv } from './support/watch-coverage';
+import { allowFreshContext, LOGINS, mailOutbox, mailsTo, notInThisEdition, type Person, signInAs, signOut } from './support/sign-in';
 
 // collab: the @e2e scenarios from backend/apps/collab/app.md (playbook Appendix B).
 // Each stays test.fixme until its chunk builds the journey; the scenario ID in
@@ -38,7 +37,7 @@ function runCollabJobs(): void {
   execFileSync('bash', [script, 'manage', 'e2e_collab_jobs'], { encoding: 'utf8' });
 }
 
-async function subjectsTo(request: APIRequestContext, address: string): Promise<string[]> {
+async function subjectsTo(request: APIRequestContext, address: Person): Promise<string[]> {
   return mailsTo(await mailOutbox(request), address).map((m) => m.subject);
 }
 
@@ -101,7 +100,7 @@ test.describe('collab journeys', () => {
     }
 
     // And her own inbox, in Swedish, lists the reminder and the escalation on the case
-    await signInAsSv(page, LOGINS.svMember);
+    await signInAs(page, LOGINS.svMember);
     await page.goto('/notifications');
     await expect(page.getByRole('heading', { level: 1, name: 'Aviseringar' })).toBeVisible();
     const rows = page.locator('[data-notification-id]').filter({ hasText: COL_S2.title });
@@ -323,7 +322,7 @@ test.describe('participants, comments and mentions', () => {
       await reader.context().close();
 
       // Tenant B's page for the same change shows none of tenant A's people.
-      const other = await signInElsewhere(browser, testInfo.project.use.baseURL, apiGuard, LOGINS.secondBankAdmin);
+      const other = await signInElsewhere(browser, testInfo.project.use.baseURL, apiGuard, notInThisEdition('secondBankAdmin'));
       apiGuard.allow(new RegExp(`/api/v1/changes/${changeId}$`), 404, 'tenant B cannot open a change outside its own scope');
       await other.goto(`/watch/${changeId}`);
       await expect(other.locator('[data-change-classification]').or(other.locator('[data-empty-state]')).or(other.getByRole('alert')).first()).toBeVisible();
@@ -384,7 +383,7 @@ test.describe('participants, comments and mentions', () => {
     await johan.context().close();
 
     // A role without cases.read gets no case comment, and is told cases are held back.
-    const axel = await signInElsewhere(browser, testInfo.project.use.baseURL, apiGuard, LOGINS.libraryOnly);
+    const axel = await signInElsewhere(browser, testInfo.project.use.baseURL, apiGuard, notInThisEdition('libraryOnly'));
     await axel.goto('/work');
     const limited = axel.locator('[data-my-comments-panel]');
     await expect(limited.getByText('Cases are not shown here, because your role cannot open them')).toBeVisible();
