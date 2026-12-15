@@ -236,6 +236,49 @@ public sealed class PlatformTests(TestApp app)
         Assert.False(await Accepted("api://another-api"));
     }
 
+    [Fact]
+    public async Task A_JSON_body_over_the_limit_is_refused_before_anybody_is_asked_who_they_are()
+    {
+        static StringContent Json(int bytes) => new("{\"description\":\"" + new string('x', bytes) + "\"}", Encoding.UTF8, "application/json");
+        var anonymous = app.CreateClient();
+        var refused = await anonymous.PostAsync("/api/v1/feedback", Json(2 * 1024 * 1024), Ct);
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, refused.StatusCode);
+        Assert.Equal("application/problem+json", refused.Content.Headers.ContentType?.MediaType);
+        Assert.Equal("payload_too_large", (await refused.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("code").GetString());
+        // Under the limit the request goes on to the next question: who is asking.
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.PostAsync("/api/v1/feedback", Json(1024 * 1024), Ct)).StatusCode);
+        var reader = await app.Person("reader");
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, (await reader.Client.PostAsync("/api/v1/feedback", Json(2 * 1024 * 1024), Ct)).StatusCode);
+        // A form carries a file and keeps the limit of its own route.
+        using var form = new MultipartFormDataContent { { new ByteArrayContent(new byte[3 * 1024 * 1024]), "file", "evidence.pdf" } };
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.PostAsync($"/api/v1/changes/{Guid.NewGuid()}/evidence", form, Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_body_sent_without_a_length_is_cut_off_at_the_limit_by_the_server()
+    {
+        using var host = app.WithWebHostBuilder(_ => { });
+        host.UseKestrel(0);
+        host.StartServer();
+        using var client = host.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/feedback") { Content = new StreamContent(new MemoryStream(Encoding.ASCII.GetBytes("{\"description\":\"" + new string('x', 3 * 1024 * 1024) + "\"}"))) };
+        request.Content.Headers.ContentType = new("application/json");
+        request.Headers.TransferEncodingChunked = true;
+        var reader = await app.Person("reader");
+        request.Headers.Add(TestSignIn.UserHeader, reader.Id.ToString());
+        var refused = await client.SendAsync(request, Ct);
+        Assert.Equal(HttpStatusCode.RequestEntityTooLarge, refused.StatusCode);
+        Assert.Equal("payload_too_large", (await refused.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public void The_body_limit_is_a_setting()
+    {
+        Assert.Equal(2 * 1024 * 1024, Load().RequestBodyMaxBytes);
+        Assert.Equal(65536, Load(("REQUEST_BODY_MAX_BYTES", "65536")).RequestBodyMaxBytes);
+        Assert.Throws<InvalidOperationException>(() => Load(("REQUEST_BODY_MAX_BYTES", "1")));
+    }
+
     private static Settings Load(params (string Key, string Value)[] values) => Settings.Load(new ConfigurationBuilder()
         .AddInMemoryCollection(values.Append((Key: "CW_ENVIRONMENT", Value: "test")).ToDictionary(v => v.Key, v => (string?)v.Value)).Build());
 

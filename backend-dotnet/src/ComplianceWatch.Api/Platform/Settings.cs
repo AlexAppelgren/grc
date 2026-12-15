@@ -63,6 +63,8 @@ public sealed record Settings
     /// does not document.
     /// </summary>
     public IReadOnlyList<System.Net.IPNetwork> ForwardedTrustedNetworks { get; init; } = [];
+    /// <summary>The largest request body a route that takes JSON reads. A file upload has its own limit.</summary>
+    public int RequestBodyMaxBytes { get; init; } = 2 * 1024 * 1024;
 
     public int ApiBudgetMs { get; init; } = 250;
     public int PageSizeDefault { get; init; } = 20;
@@ -125,6 +127,7 @@ public sealed record Settings
             EntraApiAudience = Str("ENTRA_API_AUDIENCE"),
             ForwardedTrustedNetworks = Str("FORWARDED_TRUSTED_NETWORKS")
                 .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(System.Net.IPNetwork.Parse).ToList(),
+            RequestBodyMaxBytes = Int("REQUEST_BODY_MAX_BYTES", 2 * 1024 * 1024, 64 * 1024, 30_000_000),
             ApiBudgetMs = Int("API_BUDGET_MS", 250, 50, 5000),
             PageSizeDefault = Int("PAGE_SIZE_DEFAULT", 20, 1, 100),
             PageSizeMax = Int("PAGE_SIZE_MAX", 100, 1, 500),

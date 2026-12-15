@@ -96,6 +96,7 @@ if (command == Baseline)
 app.UseForwardedHeaders();
 app.UseRequestIdAndTiming(settings);
 app.UseProblems();
+app.UseRequestBodyLimit();
 app.UseSameOriginWrites(settings);
 app.UseAuthentication();
 app.UseCallers();
