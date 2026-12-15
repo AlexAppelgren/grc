@@ -6,7 +6,7 @@ using ComplianceWatch.Platform.Db;
 using ComplianceWatch.Platform.Http;
 using ComplianceWatch.Platform.Jobs;
 using Microsoft.EntityFrameworkCore;
-using ComplianceWatch.Modules.Watch;
+using ComplianceWatch.Platform;
 
 namespace ComplianceWatch.Modules.Agents;
 

@@ -7,7 +7,7 @@
 Run from agents-adk/ with application default credentials of a person (or pipeline) allowed
 to deploy agents and to act as the agent's service account. It reads the definition's newest
 version from backend/agents/<key>/, builds the agent with that prompt and those budgets, and
-prints the deployed resource name, which the app's agent row records so the worker can start
+prints the deployed resource name, which goes in the app's AGENT_RUNTIME_RESOURCES setting so the worker can start
 runs on it. Nothing here creates a credential: the agent signs in to the API with its
 service account's Google ID token.
 """

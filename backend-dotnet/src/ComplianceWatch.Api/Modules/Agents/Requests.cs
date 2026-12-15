@@ -7,7 +7,7 @@ using ComplianceWatch.Platform.Audit;
 using ComplianceWatch.Platform.Auth;
 using ComplianceWatch.Platform.Http;
 using Microsoft.EntityFrameworkCore;
-using ComplianceWatch.Modules.Watch;
+using ComplianceWatch.Platform;
 
 namespace ComplianceWatch.Modules.Agents;
 

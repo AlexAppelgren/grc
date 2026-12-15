@@ -94,7 +94,8 @@ python deploy.py scope-researcher --settings agent-deploy.json --ca-pem seb-inte
 
 - `--dry-run` prints the configuration and deploys nothing.
 - `--update <resource>` replaces a deployed agent.
-- The printed resource name is what the app's agent row records.
+- The printed resource name goes in the app's `AGENT_RUNTIME_RESOURCES` setting, as
+  `<agent key>=<resource name>` pairs separated by `;`. The worker starts each run there.
 - After the first deploy, a platform admin adds a `machine_principal` row for each agent,
   with issuer `google` and subject the service account email from `agent_deploy`, holding
   that definition's scopes.

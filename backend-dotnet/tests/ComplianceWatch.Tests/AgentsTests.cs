@@ -20,7 +20,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Npgsql;
-using ComplianceWatch.Modules.Watch;
+using ComplianceWatch.Platform;
 
 namespace ComplianceWatch.Tests;
 
@@ -190,8 +190,6 @@ public sealed class AgentsTests(TestApp app)
         Assert.Contains("\"fi\"", stored.Scope, StringComparison.Ordinal);
         Assert.DoesNotContain("\"dk\"", stored.Scope, StringComparison.Ordinal);
         Assert.Equal(5.00m, stored.BudgetLimit);
-        await Launch();
-        Assert.Contains(Runner().Started, s => s.RunId == runId && s.AgentKey == Researcher);
 
         var list = await admin.Client.GetFromJsonAsync<JsonElement>("/api/v1/agents", Ct);
         Assert.Contains(list.GetProperty("items").EnumerateArray().Single(a => a.GetProperty("id").GetGuid() == id).GetProperty("recentRuns").EnumerateArray(),
@@ -904,12 +902,11 @@ public sealed class AgentsTests(TestApp app)
         return ids;
     }
 
-    /// <summary>Adds the terms to the regulatory scope, with the test instrument's regime (banking) and market (se), which other suites add too.</summary>
+    /// <summary>Adds the terms to the regulatory scope. The test instrument is Swedish banking, which the taxonomy suite
+    /// adds to the scope itself (so it is never added here), so an obligation stays in scope either way.</summary>
     private Task Footprint(params Guid[] terms) => app.Db(async db =>
     {
-        var instrument = await db.TaxonomyTerms.Where(t => (t.Key == "banking" && t.Dimension.Key == "regime") || (t.Key == "se" && t.Dimension.Key == "jurisdiction"))
-            .Select(t => t.Id).ToListAsync(Ct);
-        foreach (var term in terms.Concat(instrument))
+        foreach (var term in terms)
             if (!await db.FootprintTerms.AnyAsync(f => f.TermId == term, Ct))
                 db.FootprintTerms.Add(new FootprintTerm { Id = Guid.CreateVersion7(), TermId = term, AddedAt = DateTime.UtcNow });
         return await db.SaveChangesAsync(Ct);

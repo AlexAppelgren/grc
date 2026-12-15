@@ -2,7 +2,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using ComplianceWatch.Data;
 using ComplianceWatch.Data.Entities;
-using ComplianceWatch.Modules.Watch;
+using ComplianceWatch.Platform;
 using ComplianceWatch.Platform.Adapters;
 using ComplianceWatch.Platform.Audit;
 using ComplianceWatch.Platform.Db;
@@ -41,7 +41,7 @@ public sealed class AgentRunDrives
     }
 }
 
-public sealed class AgentRunLauncher(AppDb db, Auditor auditor, AgentsCore core, AgentsSettings settings, IAgentRunner runner,
+public sealed class AgentRunLauncher(AppDb db, Auditor auditor, AgentsCore core, AgentsSettings settings,
     IServiceScopeFactory scopes, AgentRunDrives drives, IHostApplicationLifetime lifetime, ILogger<AgentRunLauncher> log) : IScheduledJob
 {
     public string Name => "agents.launch";
@@ -75,10 +75,12 @@ public sealed class AgentRunLauncher(AppDb db, Auditor auditor, AgentsCore core,
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(stopping);
         limit.CancelAfter(TimeSpan.FromMinutes(settings.RunMaxMinutes));
+        if (!await Committed(start.RunId, stopping)) return; // rolled back: the next launch hands it over
         JsonElement? report;
         try
         {
-            report = await runner.Run(start, limit.Token);
+            using var scope = scopes.CreateScope(); // the drive outlives the scheduler's scope
+            report = await scope.ServiceProvider.GetRequiredService<IAgentRunner>().Run(start, limit.Token);
         }
         catch (OperationCanceledException) when (stopping.IsCancellationRequested)
         {
@@ -96,6 +98,20 @@ public sealed class AgentRunLauncher(AppDb db, Auditor auditor, AgentsCore core,
             return;
         }
         await Close(start.RunId, reports => reports.Apply(start.RunId, report, stopping), stopping);
+    }
+
+    /// <summary>Waits until the hand-over is committed, so the agent finds its run when it calls back.
+    /// The launcher writes through the scheduler's transaction, which commits after it returns.</summary>
+    private async Task<bool> Committed(Guid runId, CancellationToken ct)
+    {
+        for (var attempt = 0; attempt < 600; attempt++)
+        {
+            using (var scope = scopes.CreateScope())
+                if (await scope.ServiceProvider.GetRequiredService<AppDb>().AgentRuns.AnyAsync(r => r.Id == runId && r.ExternalSessionId != "", ct))
+                    return true;
+            await Task.Delay(TimeSpan.FromMilliseconds(100), ct);
+        }
+        return false;
     }
 
     private async Task Close(Guid runId, Func<RunReports, Task> work, CancellationToken ct)

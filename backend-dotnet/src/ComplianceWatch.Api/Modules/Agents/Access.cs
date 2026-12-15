@@ -336,7 +336,7 @@ public sealed class AccessLogic(AppDb db, Caller caller, Auditor auditor, Agents
         var teamIds = rows.Select(r => r.OwnerTeamId).Distinct().ToList();
         var labels = (await db.TeamLabels.Where(l => teamIds.Contains(l.VocabularyId)).Select(l => new { l.VocabularyId, l.Language, l.Text, l.IsOriginal }).ToListAsync(ct))
             .ToLookup(l => l.VocabularyId);
-        var order = await Labels.Order(db, ct);
+        var order = await LabelOrder.Order(db, ct);
         var departments = (await db.AgentAccessDepartments.Where(d => ids.Contains(d.AgentAccessId))
             .Select(d => new { d.AgentAccessId, Ref = new NamedRef(d.DepartmentId, d.Department.Name) }).ToListAsync(ct))
             .OrderBy(d => d.Ref.Name, StringComparer.Ordinal).ThenBy(d => d.Ref.Id).ToLookup(d => d.AgentAccessId, d => d.Ref);
@@ -356,7 +356,7 @@ public sealed class AccessLogic(AppDb db, Caller caller, Auditor auditor, Agents
         return ids.Where(byId.ContainsKey).Select(id =>
         {
             var r = byId[id];
-            var label = Labels.Pick(labels[r.OwnerTeamId].Select(l => (l.Language, l.Text, l.IsOriginal)), order) ?? r.TeamKey;
+            var label = LabelOrder.Pick(labels[r.OwnerTeamId].Select(l => (l.Language, l.Text, l.IsOriginal)), order) ?? r.TeamKey;
             return new AgentAccessOut(r.Id, r.Name, r.Purpose, new AgentAccessTeamRef(r.TeamKey, label), departments[id].ToList(), products[id].ToList(),
                 r.TenantReach, r.Active, r.RevokedAt, r.RevokedBy, r.CreatedBy, r.CreatedAt, r.Version, bound[id].ToList());
         }).ToList();
@@ -364,7 +364,7 @@ public sealed class AccessLogic(AppDb db, Caller caller, Auditor auditor, Agents
 }
 
 /// <summary>Labels in the reader's language: the organisation's default language, then English, then the original, then the key.</summary>
-public static class Labels
+internal static class LabelOrder
 {
     public static async Task<IReadOnlyList<string>> Order(AppDb db, CancellationToken ct)
     {
@@ -434,7 +434,7 @@ public sealed partial class WhatAppliesLogic(AppDb db, Caller caller, AgentsCore
         var asked = Words(described);
         var org = await core.Organisation(ct);
         var on = core.Today(org);
-        var order = await Labels.Order(db, ct);
+        var order = await LabelOrder.Order(db, ct);
         var ranked = await Ranked(await InScope(entryId, ct), asked, on, ct);
         return new WhatAppliesAnswer(
             await Statement(entryId, on, ct),
@@ -571,8 +571,8 @@ public sealed partial class WhatAppliesLogic(AppDb db, Caller caller, AgentsCore
             var byNote = Words(row.UsageNote).Count(asked.Contains) >= settings.NoteMatchWords;
             if (!byLabel && !byNote) continue;
             touched.Add(new WhatAppliesOutsideTerm(
-                new VocabRef(row.DimensionKey, row.DimensionKind, Labels.Pick(dimensionLabels[row.DimensionId], order) ?? row.DimensionKey),
-                new VocabRef(row.TermKey, null, Labels.Pick(termLabels[row.TermId], order) ?? row.TermKey)));
+                new VocabRef(row.DimensionKey, row.DimensionKind, LabelOrder.Pick(dimensionLabels[row.DimensionId], order) ?? row.DimensionKey),
+                new VocabRef(row.TermKey, null, LabelOrder.Pick(termLabels[row.TermId], order) ?? row.TermKey)));
         }
         return new WhatAppliesOutsideScope(touched, touched.Count > 0 ? "ask_compliance" : null);
     }
