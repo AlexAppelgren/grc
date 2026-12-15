@@ -12,13 +12,14 @@ is sourced in `VERIFICATION.md`.
 ```
 people (SEB network) --Interconnect / VPN--> internal Application Load Balancer (app_host, TLS)
     /api/*  -> Cloud Run api      ingress internal, Direct VPC egress (all traffic)
-    /*      -> Cloud Run web      ingress internal, Direct VPC egress
+    /*      -> Cloud Run web      ingress internal, Direct VPC egress (its own subnet, no private address)
 Cloud Run worker (min 1, CPU always on, its own subnet) with a ClamAV sidecar      Cloud Run jobs migrate, file-library-baseline, reindex-library
 Cloud SQL PostgreSQL 16: private IP only, IAM auth, CMEK, PITR     GCS evidence bucket (CMEK, versioned)
 Agents on Agent Runtime (agent_region) --PSC interface--> this VPC
     the API through the internal load balancer, and nothing else: no internet
 Internet egress: Secure Web Proxy (explicit, host allowlists) and its own Cloud NAT, nothing else
     regulator sites for the worker alone (it fetches pages for the agents), platform hosts for the API and the worker
+Google's own APIs and services: direct, through Private Google Access, with no allowlist (see "Known gaps")
 ```
 
 ## Files
@@ -26,15 +27,15 @@ Internet egress: Secure Web Proxy (explicit, host allowlists) and its own Cloud 
 | File | What |
 |---|---|
 | `versions.tf`, `variables.tf`, `main.tf` | Providers (pinned), inputs, the APIs the project needs |
-| `network.tf` | VPC, private subnets (the worker has its own), Private Google Access, private services access for Cloud SQL, the agents' network attachment, firewall, private DNS zone for `app_host` |
+| `network.tf` | VPC, private subnets (the worker and the web server each have their own), Private Google Access, private services access for Cloud SQL, the agents' network attachment, firewall, private DNS zone for `app_host` |
 | `egress.tf` | Secure Web Proxy and its two allowlists: regulator sites for the worker alone, platform hosts for the API and the worker |
 | `kms.tf` | Key rings and keys, one per purpose: `cloud-sql`, `storage`, `registry`, `secrets`, `data-protection` (`DATA_PROTECTION_KMS_KEY`), and `agent-staging` in the agents' region |
-| `logging.tf` | Data Access audit logs, the audit log bucket in the EU with its key `logs`, the sink to it and the optional sink to SEB's SIEM |
-| `monitoring.tf` | Alerts on error logs and on the database, and the private uptime check of the load balancer |
+| `logging.tf` | Data Access audit logs, the audit log bucket in the EU with its key `logs`, the sink to it and the optional sink to SEB's SIEM, and the exclusion that keeps the calendar feed's token out of the request logs |
+| `monitoring.tf` | Alerts on error logs, on the API's failed requests, on refusals at the egress proxy and at the agents' firewall, and on the database, and the private uptime check of the load balancer |
 | `database.tf` | Cloud SQL, the database, the IAM database users, and the migrator's connection secret (a person adds its versions) |
 | `storage.tf` | Evidence bucket, the agents' staging bucket, Artifact Registry (app images and a Docker Hub remote for ClamAV) |
 | `iam.tf` | One service account per service, per agent and for the deploy, each least-privilege; workload identity federation for GitHub |
-| `run.tf` | Services `api`, `worker` (with the `clamav` sidecar) and `web`, the jobs `migrate`, `file-library-baseline` and `reindex-library`, and every `Settings.cs` variable |
+| `run.tf` | Services `api`, `worker` (with the `clamav` sidecar) and `web`, the jobs `migrate`, `file-library-baseline` and `reindex-library`, and every variable `Platform/Settings.cs` reads (a plan test holds the list to that file) |
 | `lb.tf` | Internal Application Load Balancer, HTTPS only, TLS 1.2+ |
 | `outputs.tf` | What the steps below and the deploy workflow read |
 | `db/roles.sql` | The one-time database role setup |
@@ -56,7 +57,9 @@ Internet egress: Secure Web Proxy (explicit, host allowlists) and its own Cloud 
 - **Egress is Secure Web Proxy, not Cloud NGFW FQDN rules.** It matches the host a client
   asks for rather than addresses resolved from a name, it does the DNS lookup itself, and
   Cloud Run Direct VPC egress works with it. The only Cloud NAT is the one the proxy
-  creates for itself, so nothing bypasses it.
+  creates for itself, so no request to a host that is not Google's bypasses it. Google's
+  own APIs and services are another matter: Private Google Access serves them direct, and
+  only a service perimeter limits that path (see "Known gaps").
 - **The agents reach the app and nothing else (D-157, ADR 0077).** The firewall lets the
   agents' subnet reach the load balancer on 443 and denies the rest, the proxy included,
   so an agent has no path to the internet. An agent asks the app for a page
@@ -76,18 +79,36 @@ Internet egress: Secure Web Proxy (explicit, host allowlists) and its own Cloud 
   - The worker's register lookups (GLEIF, Finansinspektionen's company register, the
     EBA's register) are a second list, `register_hosts`, on a rule of their own for the
     worker's subnet. The source gateway does not hold that list, so an agent cannot ask
-    for those hosts. The calls reach the proxy because .NET's `HttpClient` reads
-    `HTTPS_PROXY`; the app should name `EGRESS_PROXY_URL` on that client outright, as the
-    fetcher does (see "Known gaps").
-- **The Cloud Run subnets reach three things on private addresses.** A firewall rule
-  denies the API's and the worker's subnets every private range (10.0.0.0/8,
-  172.16.0.0/12, 192.168.0.0/16, and what `private_ranges_extra` adds). Rules above it
-  allow the egress proxy's address on its port, the database's range on 5432 and, for the
+    for those hosts. The registers' client is bound to the proxy by name
+    (`EGRESS_PROXY_URL`), as the fetcher is.
+- **The Cloud Run subnets reach three things on private addresses, and the web server
+  none.** A firewall rule denies the API's, the worker's and the web server's subnets
+  every private range (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, and what
+  `private_ranges_extra` adds). Rules above it allow the API's and the worker's subnets
+  the egress proxy's address on its port and the database's range on 5432 and, for the
   worker's subnet only, SEB's mail relay (`smtp_relay_cidrs`, `smtp_port`). Mail is not
-  sent until SEB names the relay's addresses there. The deny does not name 0.0.0.0/0:
-  Private Google Access uses Google's public addresses, and no other public address can
-  be reached without the proxy. Firewall rule logging does not work for Direct VPC
-  egress, so the subnets' flow logs are the record.
+  sent until SEB names the relay's addresses there, and the worker sends nothing to a
+  relay that does not offer STARTTLS. The deny does not name 0.0.0.0/0: Private Google
+  Access uses Google's public addresses, and no other public address can be reached
+  without the proxy. Firewall rule logging does not work for Direct VPC egress, so the
+  subnets' flow logs are the record.
+- **The web server has a subnet of its own (`web_subnet_cidr`).** It calls the API on the
+  API's run.app address, which Private Google Access serves, and nothing else. No allow
+  rule and no rule of the egress proxy names its subnet, so a web server that was taken
+  over reaches neither the database nor the proxy. The jobs stay on the API's subnet:
+  each needs the database.
+- **Database TLS.** The connection is encrypted (`ssl_mode = ENCRYPTED_ONLY`) and verified:
+  `DB_SERVER_CA` carries the instance's server CA certificates from the
+  `google_sql_ca_certs` data source, and the backend connects with `VerifyCA` (the
+  per-instance CA names no address to check on a private IP, so not `VerifyFull`).
+  Production refuses to start without it. To rotate the server CA, add the new CA, apply
+  Terraform so every service trusts both, redeploy, then complete the rotation.
+- **`settings_overrides` changes tunable settings only.** Terraform sets every variable
+  `Platform/Settings.cs` reads. The ones it derives from a variable or a resource (the
+  environment, the database, Entra ID, the proxy, the host lists, the keys, the
+  production switches) are refused in `settings_overrides` and merged last; the rest
+  (session lengths, page sizes, the outbox, the database pool) take a value there. The
+  modules' own settings run on the defaults in the code unless named there.
 - **The agents run in `agent_region`** (default europe-west4) because Agent Runtime is not
   offered in europe-north1 or europe-north2. Their model calls go to the EU multi-region
   Gemini endpoint.
@@ -114,7 +135,10 @@ Steps marked **(SEB)** need a decision or an access only SEB has.
    terraform plan -out plan.tfplan && terraform apply plan.tfplan
    ```
    - The services start on `bootstrap_image`, a placeholder. Deploys change only the
-     images; Terraform ignores image drift.
+     images and the traffic; Terraform ignores image drift and does not declare the
+     traffic split.
+   - `smtp_host` and `mail_from` are required when `cw_environment` is `production`:
+     the worker refuses to start without them, so the plan is refused first.
    - If `entra_client_secret_mode` is false (the default), no Entra secret exists anywhere.
 3. **(SEB) Entra ID.** Follow `ENTRA.md`. The federated credential's subject is
    `terraform output api_service_account_unique_id`.
@@ -149,11 +173,22 @@ Steps marked **(SEB)** need a decision or an access only SEB has.
    - No keys are created.
 6. **Deploy.** Run the workflow **Deploy to GCP (SEB)** (`.github/workflows/deploy-gcp.yml`).
    - It deploys only a commit that passed the edition's checks: the workflow **SEB edition**
-     must have a successful run on that exact commit. A commit that changed none of the
-     edition's files has no such run; start **SEB edition** by hand on the branch first.
+     must have a successful run on that exact commit, started by a push or by hand (a run
+     for a pull request tests the merge, not the commit, and does not count). A commit that
+     changed none of the edition's files has no such run; start **SEB edition** by hand on
+     the branch first.
    - It builds and pushes both images once, reads each image's digest from the registry,
-     runs `migrate` and waits for it, then moves `api`, `worker` and `web`. The job and the
-     services are given the digest, never the tag.
+     and runs `migrate` and waits for it. The job and the services are given the digest,
+     never the tag.
+   - It then gives `api`, `worker` and `web` each a new revision without traffic. Cloud Run
+     starts one instance of each and waits for its startup check, so a revision that does
+     not boot fails the deploy while all three services still serve the old revisions.
+     Only when all three are up does it move the traffic, in one step.
+   - If a deploy stops half way, the old revisions keep serving. Run the workflow again on
+     the same commit to finish it. Until it has finished, a service's traffic is pinned to
+     its old revision, so a Terraform change to that service makes a revision that takes
+     no traffic either. `gcloud run services update-traffic <service> --region <region>
+     --to-latest` moves one service by hand.
    - It gives the jobs `file-library-baseline` and `reindex-library` the new image too, but
      never runs them (step 8 and "Rebuilding the search index").
 7. **Agents.** Follow `agents-adk/README.md`:
@@ -235,6 +270,13 @@ and step-up are Entra ID's, with SEB's Conditional Access in front.
   a Pub/Sub topic that the SIEM reads. Then grant the identity in
   `terraform output siem_sink_writer` the right to write there (for a topic, Pub/Sub
   Publisher). Without a destination there is no sink.
+- **The calendar feed is not in the request logs.** Its address carries the reader's
+  token in the query string, and a request log entry holds the whole URL. A log exclusion
+  (`cw-calendar-feed-requests`) drops the entries of `/api/v1/calendar/feed.ics` from the
+  load balancer's and Cloud Run's request logs before they are stored, so no log shows
+  who fetched the feed or how often. **(SEB)** The exclusion acts on the project's
+  `_Default` sink only. A sink of SEB's organisation or folder that takes this project's
+  request logs needs the same filter, or it stores the tokens.
 
 ## Alerts
 
@@ -243,6 +285,9 @@ and step-up are Entra ID's, with SEB's Conditional Access in front.
 | Alert | Opens when |
 |---|---|
 | The api logged an error, the worker logged an error | A log entry of severity ERROR or above. At most one notification every `alert_error_log_minutes` |
+| The API fails its requests | The load balancer answered more than `alert_api_error_ratio` (a tenth) of the requests to the API with a 5xx status for `alert_window_minutes`. With no request there is no ratio and no alert |
+| The egress proxy refused a request | A proxy log entry with the action DENIED: a site moved to a host the lists do not name, or a process asked for a host it should not. At most one notification every `alert_error_log_minutes` |
+| The agents' firewall denied a connection | A firewall log entry of the rule `cw-agents-deny-all`: an agent tried to reach something other than the app. Same limit |
 | The database's CPU, disk, connections | Above `alert_sql_cpu_utilization`, `alert_sql_disk_utilization` or `alert_sql_connections` for `alert_window_minutes` |
 | The app does not answer | The uptime check fails from more than one location for `alert_window_minutes` |
 
@@ -251,7 +296,11 @@ and step-up are Entra ID's, with SEB's Conditional Access in front.
   channel an alert opens an incident that nobody is told about.
 - **The uptime check is a private one.** The load balancer has no public address, so
   Google's checkers reach it through Service Directory, from `35.199.192.0/19`, on 443.
-  The check asks for `/robots.txt`, which the web server answers without the API.
+  The check asks for `/robots.txt`, which the web server answers without the API. It
+  therefore stays green while the API is down; the alert on the API's failed requests is
+  what sees that, and only while requests arrive. `/health/` and `/live/` are at the
+  root of the API, which the load balancer does not route, so no uptime check asks the
+  API itself (see "Known gaps").
 - **If creating the uptime check fails on the first apply.** The first private check of a
   project makes Cloud Monitoring create a service account and give it two roles. An
   organisation that forbids that grant makes the creation fail once. Grant the roles and
@@ -312,24 +361,51 @@ agent can pull. To close that:
 - **The ClamAV image is not SEB's.** It is named by digest (`clamav_image`), so it cannot
   change unseen, but it is Docker Hub's build and carries no signature of SEB's. The
   policy needs an exception for it, or SEB copies and signs it after review.
-- **Migrations before code.** The deploy migrates the database and then moves the
-  services. A migration that the old code cannot live with breaks the app between the
-  two steps, and there is no canary. Until there is one, migrations must stay compatible
-  with the release before.
+- **Migrations before code.** The deploy migrates the database, starts the new revisions
+  without traffic and then moves the traffic. The old code runs on the new schema from
+  the migration until the traffic moves, and for as long as a failed deploy leaves it
+  there, and nothing rolls a migration back. Migrations must therefore stay compatible
+  with the release before. There is no canary: the traffic moves all at once.
 
 ### Other gaps
 
-- **VPC Service Controls.** Private Google Access lets the services call every Google
-  API, not only the ones the app uses, and their IAM roles are the only limit. A service
-  perimeter around the project, with the APIs the app uses as its restricted services,
-  closes that. It is not built here: a perimeter belongs to SEB's organisation and its
-  access policy, it needs an ingress rule for the deploy workflow's identity and for
-  Agent Runtime, and it cannot be tried without the organisation.
-- **Database connections.** Each API and worker instance keeps a pool of up to 100
-  connections (Npgsql's default; the app has no setting for it). With `api_max_instances`
-  at 10 and two workers that is up to 1,200, and the default `sql_tier` allows 400. The
-  connections alert opens at `alert_sql_connections`. The app needs a pool size setting;
-  Terraform should then set it and check instances times pool against the tier's limit.
+- **VPC Service Controls (SEB's decision).** The egress proxy is the only way to a host
+  that is not Google's. It is not the only way out. Private Google Access with the
+  default domains serves most Google APIs and services, whether the app uses them or
+  not, and Google's web applications, and `NO_PROXY` sends the Google APIs the app uses
+  direct. A process that was taken over can therefore write to a bucket or call a
+  run.app service in a project that is not SEB's. That needs credentials for the other
+  project, which an attacker brings, and no role in SEB's. The services' IAM roles limit
+  what they can do inside SEB's project and nothing beyond it.
+  - A service perimeter around the project, with the APIs the app uses as its restricted
+    services, closes that path. It is not built here: a perimeter belongs to SEB's
+    organisation and its access policy, it needs an ingress rule for the deploy
+    workflow's identity and for Agent Runtime, and it cannot be tried without the
+    organisation.
+  - `restricted.googleapis.com` without a perimeter was considered and not built. It
+    limits Private Google Access to the services a perimeter can cover and drops
+    Google's web applications. It costs private DNS zones for `googleapis.com`,
+    `run.app` (the web server calls the API there) and every other Google domain in
+    use, and a route and a firewall rule for its range. Cloud Storage and Cloud Run are
+    services a perimeter covers, so another project's bucket or service stays reachable
+    until the perimeter exists (VERIFICATION.md).
+  - What is closed today: `NO_PROXY` names no run.app address, so a client that honours
+    the proxy setting is refused there by the proxy. A process that was taken over does
+    not have to honour it.
+- **No uptime check asks the API.** The private uptime check gets `/robots.txt` from the
+  web server. The API's `/health/` and `/live/` are at its root, and the load balancer
+  routes only `/api` to it. An uptime check of the API needs a health route under `/api`
+  in the app, and a check that names `app_host` (a private check sends no Host header
+  of ours). Until then a dead API is seen by the alert on failed requests, and only
+  while requests arrive.
+- **Database connections.** Each API and worker process keeps a pool of up to
+  `DB_POOL_MAX_SIZE` connections, which `run.tf` sets to 30, the app's default. With
+  `api_max_instances` at 10 and two workers that is up to 360, and the default
+  `sql_tier` allows 400; a running job adds its own pool. Nothing checks the sum:
+  Terraform does not hold the instance's connection limit, which Google derives from the
+  tier. Whoever raises `api_max_instances` or `DB_POOL_MAX_SIZE` (in
+  `settings_overrides`), or lowers `sql_tier`, does the sum by hand. The connections
+  alert opens at `alert_sql_connections`.
 - **One grant to start every agent.** The worker's role lets it start any agent of the
   project. A grant on each agent can only be made once the agent exists, so it belongs to
   `agents-adk/deploy.py`.
@@ -340,14 +416,30 @@ agent can pull. To close that:
   `region` under SEB's key. The application's own logs stay in the project's `_Default`
   bucket, whose location and key are an organisation setting (the default resource
   location), not this module's.
-- **Mail in transit.** The app uses STARTTLS when the relay offers it and sends in the
-  clear when it does not. It should refuse to send without it in production.
-- **The registers' client.** The worker's register lookups reach the egress proxy because
-  .NET reads `HTTPS_PROXY`. The app should name `EGRESS_PROXY_URL` on that client, as the
-  fetcher does.
-- **Database TLS.** The connection is encrypted (`ssl_mode = ENCRYPTED_ONLY`) and verified:
-  `DB_SERVER_CA` carries the instance's server CA certificates from the
-  `google_sql_ca_certs` data source, and the backend connects with `VerifyCA` (the
-  per-instance CA names no address to check on a private IP, so not `VerifyFull`).
-  Production refuses to start without it. To rotate the server CA, add the new CA, apply
-  Terraform so every service trusts both, redeploy, then complete the rotation.
+
+## Checks on the first deploy
+
+What only a deployed stack can show. `VERIFICATION.md` marks each as not confirmed and
+says what proves it.
+
+- **The agents' role.** Each agent's service account holds one Vertex AI permission,
+  `aiplatform.endpoints.predict` (the custom role `cwModelCaller`). Google's setup page
+  says a custom service account "typically needs the Agent Platform User role". The role
+  is not widened on that sentence. Deploy one agent and start a run. If it fails for a
+  missing permission, add the permission the error names to `cwModelCaller` and nothing
+  more.
+- **The alerts.** After the first apply, open each alert policy in Cloud Monitoring and
+  see that it took its filter. Two things about the new ones are shown only by a test:
+  that the load balancer counts its own 5xx answers under the API's backend service
+  (stop the API's traffic for a minute and read the metric), and that an agent's denied
+  connection reaches the firewall log (ask a test agent for an address outside the app).
+- **A deploy that fails half way.** The deploy gives each service its new revision
+  without traffic and moves the traffic at the end (step 6). In the test environment,
+  make one deploy fail on purpose (for example an image that does not start) and see
+  that all three services still serve the old revisions. See also how long the instance
+  that Cloud Run starts to check the worker's new revision stays up: it runs the worker's
+  loops beside the old revision's for that time. Two workers at once is a state the
+  service already allows (`max_instance_count = 2` on the worker).
+- **The image scan.** The workflow **SEB edition** scans the images that run. Read its
+  first run: the base image of the API and the ClamAV image each carry findings that
+  have to be fixed by a newer digest or accepted, with an expiry, in `.trivyignore.yaml`.

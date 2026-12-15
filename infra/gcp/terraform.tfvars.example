@@ -25,7 +25,8 @@ migrator_secret_version     = "1"
 entra_client_secret_version = "1" # read only when entra_client_secret_mode is true
 step_up_auth_context     = "c1"
 
-# SEB's mail relay, reachable from the VPC.
+# SEB's mail relay, reachable from the VPC. smtp_host and mail_from are required in
+# production: the worker does not start without them, so the plan refuses to go without.
 smtp_host = "smtp.example.internal" # placeholder
 smtp_port = 25
 # The relay's addresses: the firewall lets the worker reach these on smtp_port.
@@ -33,7 +34,8 @@ smtp_relay_cidrs = ["10.1.2.3/32"] # placeholder
 mail_from = "compliance-watch@example.com" # placeholder
 
 # Models. gemini-2.5-pro is served from the EU multi-region; newer models may be global
-# only, which would send prompts outside the EU (README.md, decisions).
+# only, which would send prompts outside the EU (README.md, decisions). gemini_location
+# takes eu and nothing else: the egress proxy allows the EU endpoint only.
 gemini_location = "eu"
 gemini_model    = "gemini-2.5-pro"
 agent_model     = "gemini-2.5-pro"
@@ -49,6 +51,7 @@ agent_runtime_resources = {
 # Address plan. Must not overlap SEB's ranges routed over Interconnect or VPN.
 run_subnet_cidr        = "10.20.0.0/24"
 worker_subnet_cidr     = "10.20.1.0/26"
+web_subnet_cidr        = "10.20.1.64/26"
 frontend_subnet_cidr   = "10.20.2.0/28"
 agent_attachment_cidr  = "10.20.3.0/28"
 proxy_only_subnet_cidr = "10.20.4.0/23"
@@ -82,6 +85,7 @@ alert_window_minutes        = 5
 alert_sql_cpu_utilization   = 0.8
 alert_sql_disk_utilization  = 0.8
 alert_sql_connections       = 320 # 80 percent of the 400 the default sql_tier allows
+alert_api_error_ratio       = 0.1 # the share of the API's requests the load balancer answered with a 5xx
 uptime_check_period_seconds = 60
 
 # How long a deleted or replaced evidence file can still be brought back.

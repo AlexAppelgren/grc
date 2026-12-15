@@ -9,13 +9,15 @@
 #   dotnet      build with warnings as errors (TreatWarningsAsErrors is also set in
 #               Directory.Build.props), the test suite on a real pgvector database with
 #               infra/db/init.sql's roles, the NuGet audit, the requirements coverage of
-#               the edition, then both images build
+#               the edition, then both images build, the API image is started and asked
+#               /live/ and /health/, and Trivy scans the images that run (the API's, the
+#               web server's and the ClamAV sidecar's) for vulnerable packages
 #   terraform   fmt -check, validate and the mocked plan tests in infra/gcp/tests
 #   config-scan Trivy's misconfiguration scan of infra/gcp and of both Dockerfiles, with
 #               the accepted findings in .trivyignore.yaml
-#   agents      ruff, the offline run tests, a byte-compile of every module and a dry-run
-#               deploy of every agent
-#   cve         osv-scanner on the frontend's lockfile and the agents' requirements
+#   agents      the hashed lock installs as it stands, then ruff, the offline run tests, a
+#               byte-compile of every module and a dry-run deploy of every agent
+#   cve         osv-scanner on the frontend's lockfile and the agents' two locks
 #   codeql      C# (backend-dotnet) and Python (agents-adk only), suite security-extended,
 #               gated by .github/scripts/codeql_gate.py with the accepted findings in
 #               .github/codeql-accepted.json under the languages csharp-seb and python-seb.
@@ -150,6 +152,71 @@ jobs:
         working-directory: frontend
         run: docker build --build-arg API_INTERNAL_URL=https://api.invalid --build-arg APP_VERSION=ci -t cw-web:ci .
 
+      # The image is started with the argument Cloud Run gives it, on the settings a
+      # developer's machine has (Platform/Settings.cs: the local environment, and the
+      # database on localhost:5432 with init.sql's roles, which is this job's service).
+      # /live/ proves the process answers and carries the version it was built with;
+      # /health/ proves it reaches the database and pgvector, which Cloud Run's startup
+      # check asks before a revision takes traffic.
+      - name: The API image starts and answers
+        working-directory: .
+        run: |
+          set -euo pipefail
+          docker run --detach --name cw-api-smoke --network host --env ASPNETCORE_HTTP_PORTS=18080 cw-api:ci api > /dev/null
+          trap 'docker rm --force cw-api-smoke > /dev/null' EXIT
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --max-time 5 --output "$RUNNER_TEMP/live.json" http://127.0.0.1:18080/live/; then break; fi
+            if [ "$attempt" = 30 ] || [ "$(docker inspect --format '{{.State.Running}}' cw-api-smoke)" != true ]; then
+              echo "::error::The API image did not answer /live/"
+              docker logs --tail 50 cw-api-smoke
+              exit 1
+            fi
+            sleep 2
+          done
+          curl --fail --silent --show-error --max-time 10 --output "$RUNNER_TEMP/health.json" http://127.0.0.1:18080/health/
+          python3 -c '
+          import json, sys
+          live, health = (json.load(open(path)) for path in sys.argv[1:])
+          assert live == {"status": "ok", "version": "ci"}, live
+          assert health["status"] == "ok" and health["components"] == {"database": "ok", "pgvector": "ok"}, health
+          ' "$RUNNER_TEMP/live.json" "$RUNNER_TEMP/health.json"
+
+      # The same binary, checksum and download as the `config-scan` job.
+      - name: Fetch Trivy
+        working-directory: .
+        env:
+          TRIVY_URL: https://github.com/aquasecurity/trivy/releases/download/v0.70.0/trivy_0.70.0_Linux-64bit.tar.gz
+          TRIVY_SHA256: 8b4376d5d6befe5c24d503f10ff136d9e0c49f9127a4279fd110b727929a5aa9
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/trivy.tar.gz"
+          curl --fail --location --silent --show-error --retry 10 --retry-all-errors --retry-max-time 300 \
+            --output "$archive" "$TRIVY_URL"
+          echo "$TRIVY_SHA256  $archive" | sha256sum --check --strict
+          mkdir -p "$RUNNER_TEMP/trivy"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/trivy"
+
+      # The images that run: the two just built and the ClamAV sidecar, by the digest
+      # Terraform deploys (infra/gcp/variables.tf, clamav_image), which no Dockerfile names
+      # and no entry of dependabot.yml covers. The rule is ci.yml's `container-scan`: operating
+      # system and library packages, MEDIUM and above, unfixed ones included. A finding
+      # that is accepted is an entry under `vulnerabilities` in .trivyignore.yaml, with a
+      # statement and an expiry. All three are scanned before the step fails, so one run
+      # shows every finding.
+      - name: Trivy on the images that run (MEDIUM and above)
+        working-directory: .
+        run: |
+          set -euo pipefail
+          clamav="$(grep -oE 'clamav/clamav@sha256:[0-9a-f]{64}' infra/gcp/variables.tf)"
+          [ "$(wc -l <<< "$clamav")" = 1 ]
+          failed=0
+          for image in cw-api:ci cw-web:ci "$clamav"; do
+            echo "==> $image"
+            "$RUNNER_TEMP/trivy/trivy" image --scanners vuln --pkg-types os,library --severity MEDIUM,HIGH,CRITICAL \
+              --ignore-unfixed=false --exit-code 1 --format table --ignorefile .trivyignore.yaml "$image" || failed=1
+          done
+          exit "$failed"
+
   terraform:
     name: Terraform (infra/gcp)
     runs-on: ubuntu-24.04
@@ -231,8 +298,11 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install the pinned requirements
-        run: python -m pip install -r requirements-dev.txt
+      # The whole tree, every package pinned and hashed (requirements-dev-lock.txt holds
+      # requirements-lock.txt and the test tools). pip refuses a package the lock does not
+      # name or whose archive does not match its hash, so nothing resolves at install time.
+      - name: Install the locked requirements
+        run: python -m pip install --require-hashes -r requirements-dev-lock.txt
 
       - name: Lint and format
         run: |
@@ -255,8 +325,10 @@ jobs:
           done
 
   # ci.yml's `cve` job scans the Django edition's lockfile and the frontend's. This one adds
-  # the agents' requirements, which nothing else scans. The .NET packages are audited in
-  # the `dotnet` job, by NuGet's own advisory data.
+  # the agents' locks, which nothing else scans: every package the agents run on and are
+  # tested with, the transitive ones included. A test holds requirements.txt to the lock
+  # (agents-adk/tests/test_deploy.py). The .NET packages are audited in the `dotnet` job,
+  # by NuGet's own advisory data.
   cve:
     name: Dependency CVEs (frontend and agents)
     runs-on: ubuntu-24.04
@@ -270,13 +342,13 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for lockfile in frontend/package-lock.json agents-adk/requirements.txt agents-adk/requirements-dev.txt; do
+          for lockfile in frontend/package-lock.json agents-adk/requirements-lock.txt agents-adk/requirements-dev-lock.txt; do
             if [ ! -s "$lockfile" ]; then
               echo "::error file=$lockfile::$lockfile is missing or empty; the scan would pass on nothing"
               exit 1
             fi
           done
-          git ls-files --error-unmatch frontend/package-lock.json agents-adk/requirements.txt agents-adk/requirements-dev.txt
+          git ls-files --error-unmatch frontend/package-lock.json agents-adk/requirements-lock.txt agents-adk/requirements-dev-lock.txt
 
       - name: Every accepted advisory has an expiry
         shell: bash
@@ -285,13 +357,13 @@ jobs:
           python3 .github/scripts/osv_ignores_gate.py self-test
           python3 .github/scripts/osv_ignores_gate.py
 
-      - name: osv-scanner on the frontend's lockfile and the agents' requirements
+      - name: osv-scanner on the frontend's lockfile and the agents' locks
         uses: google/osv-scanner-action/osv-scanner-action@a345acffa64b0eaede81a3d9aae6141214d9c8fc # v2.6.0
         with:
           scan-args: |-
             --lockfile=frontend/package-lock.json
-            --lockfile=requirements.txt:agents-adk/requirements.txt
-            --lockfile=requirements.txt:agents-adk/requirements-dev.txt
+            --lockfile=requirements.txt:agents-adk/requirements-lock.txt
+            --lockfile=requirements.txt:agents-adk/requirements-dev-lock.txt
 
   # The same action, bundle, suite and gate as codeql.yml, on the two folders it does not
   # analyse. Each language has its own label in .github/codeql-accepted.json (csharp-seb,

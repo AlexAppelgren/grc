@@ -101,10 +101,17 @@ variable "step_up_auth_context" {
 
 # --------------------------------------------------------------------- mail and models
 
+# In production the worker refuses to start without SMTP_HOST and MAIL_FROM
+# (Platform/Settings.cs, GuardProcess). A plan that leaves either empty is refused here, so
+# the gap is found before a deploy and not by the worker's first revision failing.
 variable "smtp_host" {
-  description = "SEB's SMTP relay, reached over the private connection. Empty until SEB names it; the app then cannot send mail."
+  description = "SEB's SMTP relay, reached over the private connection. Required when cw_environment is production: the worker does not start without it."
   type        = string
   default     = ""
+  validation {
+    condition     = var.cw_environment != "production" || var.smtp_host != ""
+    error_message = "Set smtp_host: in production the worker refuses to start without SMTP_HOST, and a deploy would fail on it."
+  }
 }
 
 variable "smtp_relay_cidrs" {
@@ -124,15 +131,23 @@ variable "smtp_port" {
 }
 
 variable "mail_from" {
-  description = "The sender address of the app's mail."
+  description = "The sender address of the app's mail. Required when cw_environment is production: the worker does not start without it."
   type        = string
   default     = ""
+  validation {
+    condition     = var.cw_environment != "production" || var.mail_from != ""
+    error_message = "Set mail_from: in production the worker refuses to start without MAIL_FROM, and a deploy would fail on it."
+  }
 }
 
 variable "gemini_location" {
-  description = "Where Gemini is called. eu is the EU multi-region: processing stays in the EU."
+  description = "Where Gemini is called. eu is the EU multi-region: processing stays in the EU. No other value is taken: the egress proxy's list names the EU endpoint's host (egress.tf), and a model call to any other host would be refused."
   type        = string
   default     = "eu"
+  validation {
+    condition     = var.gemini_location == "eu"
+    error_message = "gemini_location is eu: the egress proxy allows the EU multi-region endpoint and no other."
+  }
 }
 
 variable "gemini_model" {
@@ -168,15 +183,19 @@ variable "agent_runtime_resources" {
 }
 
 variable "settings_overrides" {
-  description = "Values for the app's tunable settings (Platform/Settings.cs), merged over the defaults in locals.tf, for example { SESSION_IDLE_MINUTES = \"20\" }."
+  description = "Values for the app's tunable settings (Platform/Settings.cs and the modules' own settings), merged over the defaults in run.tf, for example { SESSION_IDLE_MINUTES = \"20\" }. A setting Terraform derives from a variable or a resource (run.tf, derived_settings) is refused here: change its variable instead."
   type        = map(string)
   default     = {}
+  validation {
+    condition     = length(setintersection([for k in keys(var.settings_overrides) : upper(k)], local.settings_not_overridable)) == 0
+    error_message = "settings_overrides names a setting Terraform derives (the environment, the database, Entra ID, the proxy, the hosts, the keys, the production switches). Change the variable it comes from; these are never overridden."
+  }
 }
 
 # ----------------------------------------------------------------------------- network
 
 variable "run_subnet_cidr" {
-  description = "The subnet the API's, the web app's and the jobs' Direct VPC egress takes its addresses from."
+  description = "The subnet the API's and the jobs' Direct VPC egress takes its addresses from."
   type        = string
   default     = "10.20.0.0/24"
 }
@@ -188,6 +207,16 @@ variable "worker_subnet_cidr" {
   validation {
     condition     = can(cidrhost(var.worker_subnet_cidr, 0)) && tonumber(split("/", var.worker_subnet_cidr)[1]) <= 26
     error_message = "worker_subnet_cidr must be an IPv4 range of /26 or larger: Cloud Run reserves addresses in blocks of 16."
+  }
+}
+
+variable "web_subnet_cidr" {
+  description = "The subnet the web server's Direct VPC egress takes its addresses from, apart from the API's so the firewall can deny it every private address: it calls the API on its run.app address and needs neither the database nor the egress proxy. /26 or larger."
+  type        = string
+  default     = "10.20.1.64/26"
+  validation {
+    condition     = can(cidrhost(var.web_subnet_cidr, 0)) && tonumber(split("/", var.web_subnet_cidr)[1]) <= 26
+    error_message = "web_subnet_cidr must be an IPv4 range of /26 or larger (VERIFICATION.md, Direct VPC egress)."
   }
 }
 
@@ -300,7 +329,7 @@ variable "alert_notification_channels" {
 }
 
 variable "alert_error_log_minutes" {
-  description = "The least number of minutes between two notifications of an error-log alert."
+  description = "The least number of minutes between two notifications of an alert that matches log entries: an error in the API's or the worker's log, a request the egress proxy refused, a connection the agents' firewall denied."
   type        = number
   default     = 5
   validation {
@@ -310,7 +339,7 @@ variable "alert_error_log_minutes" {
 }
 
 variable "alert_window_minutes" {
-  description = "How many minutes a database threshold must stay crossed, or the uptime check must keep failing, before the alert opens."
+  description = "How many minutes a database threshold or the API's share of failed requests must stay crossed, or the uptime check must keep failing, before the alert opens."
   type        = number
   default     = 5
   validation {
@@ -336,6 +365,16 @@ variable "alert_sql_disk_utilization" {
   validation {
     condition     = var.alert_sql_disk_utilization > 0 && var.alert_sql_disk_utilization < 1
     error_message = "alert_sql_disk_utilization is a share between 0 and 1, for example 0.8."
+  }
+}
+
+variable "alert_api_error_ratio" {
+  description = "The share of the requests to the API, 0 to 1, that the load balancer answered with a 5xx status, above which the API alert opens."
+  type        = number
+  default     = 0.1
+  validation {
+    condition     = var.alert_api_error_ratio > 0 && var.alert_api_error_ratio < 1
+    error_message = "alert_api_error_ratio is a share between 0 and 1, for example 0.1."
   }
 }
 
