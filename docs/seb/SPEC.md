@@ -4,6 +4,7 @@
 |---|---|---|---|
 | 1.0 | 2026-12-15 | First SEB edition spec. Compliance Watch serves SEB only, runs inside SEB's own Google Cloud environment, signs people in with Entra ID, runs its agents on Gemini Enterprise Agent Platform, stores data in PostgreSQL with pgvector, has a feedback button on every screen, and has a .NET 11 backend in place of Django | Alex, in chat, 2026-12-15 |
 | 1.1 | 2026-12-15 | The source gateway: agents never reach the internet. They ask the app for a page, and the worker's fetcher, deterministic code with no model in it, is the only code that fetches one for them (sections 2, 3, 6, 7, 8 and 10; D-157, ADR 0077) | Alex, in chat, 2026-12-15 |
+| 1.2 | 2026-12-15 | Corrections after the review of the edition (`docs/reviews/SEB_EDITION_REVIEW_2026-12-15.md`), so that the spec states what the code does. Changed: how sign-in names a person and what happens when Entra ID holds no role for them, the organisation's own session limits, and one session for both kinds of role (4.1); what a person's bearer token may do, the audiences, who registers a principal, the body limit and the forwarded headers (4.2); the migrations and the columns that kept their names (6); the new operations (7); which agents run where, how a run starts, logs its model calls and is limited, and how an agent is released (8); the feedback rows as the PRD now has them (9); alerts, audit logs, probes, mail, the calendar feed and the deploy by digest (10); the registers' own proxy list and the parts not built (11, 12, 13); the counts of section 15, each taken from a tool, and the full list of what is not done. New: the reading rule below and questions O-19 to O-22 | The review of 2026-12-15. The decisions it leaves to Alex and SEB are in `docs/TODO_FOR_alex.md` |
 
 This spec amends `PRD.md` (0.12) for the SEB edition. Where the two disagree on the
 SEB edition, this spec wins; everywhere else the PRD and `docs/DECISIONS.md` stay in
@@ -11,6 +12,15 @@ force. `PRD.md` row 0.13 records the change. The architecture with its diagrams 
 `docs/seb/ARCHITECTURE.md`. The decisions are ADRs 0071 to 0077 and
 `docs/DECISIONS.md` rows D-150 to D-157. Requirement IDs refer to the PRD unless this
 spec defines them (FBK).
+
+The PRD and each `app.md` were written for a product that several banks share, so read
+their words for this edition as follows. "bleqq", "the platform", "platform staff" and
+"outside the bank" mean SEB's library team, the people who hold the role
+`library_editor` or `platform_admin`; no vendor and no other company takes part. "The
+console" means the library team's screens, which are part of the same app. "The bank"
+and "the tenant" mean SEB. One session holds every permission of its person, from the
+organisation's roles and from the library team's roles together, and there is no switch
+between the two (section 4.1; ADR 0072 amends ADR 0067 and D-122 for this edition).
 
 ## 1. What the SEB edition is
 
@@ -52,14 +62,14 @@ What changes is who uses it and where it runs:
 | Proposals are the only door into the library | Unchanged. A database trigger still refuses every library write that does not come through an approved proposal or the re-verification stamp |
 | Four eyes with a passkey step-up | Four eyes unchanged, enforced by the same check constraints. The step-up is a fresh Entra ID sign-in under a Conditional Access authentication context (`STEP_UP_AUTH_CONTEXT`, default `c1`), not older than `STEP_UP_FRESHNESS_MINUTES` (default 5). Each one is a row in `step_up_event`, and the audit row names it (D-151, ADR 0072). D-125 stays |
 | No passwords, emailed code for enrolment only | No passwords. Entra ID is the only way in. The emailed code, enrolment and recovery are gone because Entra ID owns them (D-151) |
-| Nothing overwritten, audit and outbox through `record()` | Unchanged. In .NET it is `Auditor.Record`, which refuses to run outside a transaction. The retention purge stays. Tenant exit is gone (there is no other bank) |
-| AI output labelled, every model call logged | Unchanged. Model calls go to Gemini through Vertex AI in the EU multi-region endpoint, with the model named per call (D-153, ADR 0073) |
+| Nothing overwritten, audit and outbox through `record()` | Unchanged. In .NET it is `Auditor.Record`, which refuses to run outside a transaction. The retention purge (AUD-04) stays a requirement and is not built in .NET yet (section 15). Tenant exit is gone (there is no other bank) |
+| AI output labelled, every model call logged | Unchanged. Model calls go to Gemini through Vertex AI in the EU multi-region endpoint, with the model named per call (D-153, ADR 0073). An agent on Agent Runtime logs each of its model calls through the API and stops when the app refuses the log row (section 8) |
 | Enums for kinds only, vocabularies are rows | Unchanged, and the feedback category and status are vocabularies |
 | Six pill tones through `Pill` | Unchanged |
 | Tenant content never reaches logs, analytics or an unapproved model | Unchanged; "tenant content" now reads "SEB's content". Logs go to Cloud Logging inside SEB's project. Sentry is gone |
 | PostgreSQL with pgvector everywhere | Unchanged: Cloud SQL for PostgreSQL 16 with pgvector |
-| Never lower a gate or mock an API in E2E | Unchanged. E2E signs in through a test OpenID Connect provider that plays Entra ID, through the UI (section 11) |
-| Fetched content is untrusted | Unchanged, and stricter: agents never reach the internet. An agent asks the app for a page; the worker's fetcher is the only code that fetches a page for an agent, and it has no model in it. The agents' subnet reaches the load balancer and nothing else. The fetcher takes no instruction from a page: it checks the address against an allowlist, goes out only through the egress proxy, keeps the visible text and screens it before a model sees it (D-157, ADR 0077) |
+| Never lower a gate or mock an API in E2E | Unchanged. E2E signs in through a test OpenID Connect provider that plays Entra ID, through the UI (section 12) |
+| Fetched content is untrusted | Unchanged, and stricter: agents never reach the internet. An agent asks the app for a page; the worker's fetcher is the only code that fetches a page for an agent, and it has no model in it. The agents' subnet reaches the load balancer and nothing else. The fetcher takes no instruction from a page: it checks the address against an allowlist, goes out only through the egress proxy, keeps the visible text and screens it before a model sees it (D-157, ADR 0077). The API fetches nothing itself: the address of a "check this address" request must pass the gateway's rule before a run opens, and the agent asks the gateway for the page under that run. The worker's register lookups about SEB's own companies are the app's only other outside reads; they leave through the same proxy, on a host list of their own |
 | API keys reach no library row | There are no API keys. Agents and tools call with Google or Entra ID workload tokens that map to machine principals with scopes; no scope reaches a library row (D-152, ADR 0074) |
 
 ## 3. Architecture in short
@@ -74,29 +84,43 @@ What changes is who uses it and where it runs:
   `__Host-cw-session`. It also accepts bearer tokens from agents (Google ID tokens)
   and from tools (Entra ID tokens).
 - **worker** (the same image) dispatches the outbox and runs the scheduled jobs:
-  agent schedules, reminders, the digest, the nightly register re-check and the
-  retention purge. It replaces Celery and Redis. It also hosts the source fetcher:
-  the one piece of code that fetches a regulator's page for an agent, through the
-  egress proxy, with no model in it (section 8).
+  the agent schedules and the launcher, reminders, the digest and the briefing, the
+  library translator and the baseline filing, the nightly register re-check, and the
+  deletion of expired exports and of old source fetches. The retention purge (AUD-04)
+  is not among them yet (section 15). It replaces Celery and Redis. It also hosts the
+  source fetcher: the one piece of code that fetches a regulator's page for an agent,
+  through the egress proxy, with no model in it (section 8). It scans each evidence
+  file with ClamAV, which runs as a sidecar container of the worker, and it does the
+  register lookups (GLEIF, Finansinspektionen and the EBA register) through the egress
+  proxy.
 - **migrate** (the same image, a Cloud Run job) applies the SQL migrations in
   `backend-dotnet/db/migrations/` under an advisory lock.
-- **Cloud SQL** for PostgreSQL 16 with pgvector, private IP only, IAM database
-  authentication, CMEK, backups and point-in-time recovery.
-- **Cloud Storage** for evidence and exports (CMEK), scanned by a ClamAV service
-  before they are kept.
+- **Cloud SQL** for PostgreSQL 16 with pgvector, private IP only, CMEK, backups and
+  point-in-time recovery. The API and the worker sign in with IAM database
+  authentication. The migrator `cw_migrator` signs in with a password, because the
+  triggers check `session_user` (O-16).
+- **Cloud Storage** for evidence and exports (CMEK). The API stores an uploaded file
+  as pending. The worker scans it, and only a clean file downloads or counts as
+  evidence; the worker deletes the bytes of an infected one.
 - **Agents** on Agent Runtime, one service account each, call the API with Google ID
   tokens and use Gemini through Vertex AI in the EU. They never reach the internet:
   their network reaches the load balancer and nothing else, and they ask the API for
   the pages they read (the source gateway, D-157).
-- **Egress** is one Secure Web Proxy with host allowlists. Only the worker's subnet
-  may ask it for a regulator's site; the API and the worker may ask it for the
-  platform's own hosts (Entra ID, Google sign-in, the EU Gemini endpoint, ClamAV's
-  signatures).
+- **Egress** is one Secure Web Proxy with host allowlists, and the proxy's own Cloud
+  NAT, which nothing else uses, is the only way out. Only the worker's subnet may ask
+  it for a regulator's site (`regulator_hosts`) or for a register about SEB's own
+  companies (`register_hosts`, a list of its own that the source gateway's allowlist
+  does not hold). The API and the worker may ask it for the platform's own hosts
+  (Entra ID, Google sign-in, the EU Gemini endpoint, ClamAV's signatures). A firewall
+  lets the two Cloud Run subnets reach the proxy, the database and, for the worker,
+  the mail relay's ranges, and denies them every other private address.
 - **Vertex AI** serves Gemini for Ask, drafts and translations, and the embedding
   model for search.
-- **Cloud KMS** holds the keys for the database, the bucket and the ASP.NET Core
-  data-protection key ring. **Secret Manager** holds the Entra ID client secret only
-  if workload identity federation is not used.
+- **Cloud KMS** holds the keys for the database, the buckets, the image registry, the
+  secrets, the audit log bucket, the agents' staging bucket and the ASP.NET Core
+  data-protection key ring. **Secret Manager** holds the migrator's connection string,
+  and the Entra ID client secret only if workload identity federation is not used.
+  Cloud Run reads each secret at a version that Terraform names, never `latest`.
 - **Entra ID** signs people in and holds their roles. The API signs in to Entra ID as
   itself without a secret through workload identity federation with its Google
   service account.
@@ -108,30 +132,55 @@ What changes is who uses it and where it runs:
 - **Sign-in.** `GET /api/v1/auth/sign-in?returnTo=<local path>` starts the Entra ID
   code flow with PKCE. Entra ID returns to `/api/v1/auth/callback`. The API checks
   the token's tenant (`tid` equals `ENTRA_TENANT_ID`), finds the person by object id
-  (`oid`) or creates them on the first sign-in (just in time), sets their system
-  roles from the token's app roles, writes a `login_event` and opens a session.
-  `returnTo` must be a local path.
+  (`oid`) and by nothing else, or creates them on the first sign-in (just in time),
+  sets their system roles from the token's app roles, writes a `login_event` and opens
+  a session. A token without an object id or without an address (`email`, or else
+  `preferred_username`) is refused. An address that another person's row already holds
+  is never linked to the new object id: the sign-in is refused, so a person whose
+  Entra ID account was made again cannot sign in, and no screen repairs that yet
+  (section 15). `returnTo` must be a local path. A refused sign-in sends the browser
+  to `/sign-in?error=signin_failed` or `/sign-in?error=no_access`, never to an error
+  body.
 - **Roles from Entra ID.** Each system role row carries `entra_app_role`
   (`ComplianceWatch.<role key>`, for example `ComplianceWatch.compliance_officer`).
   At each sign-in the person's system roles become exactly the app roles in the
-  token; each change writes an audit row with the actor "Entra ID". A person whose
-  token holds no app role of the app is refused with 403 `no_access`. Custom roles
-  and teams that an admin set in the app stay as the admin set them.
+  token; each change writes an audit row with the actor "Entra ID". When the token
+  holds no app role of the app, the API deletes the person's Entra-mapped roles, ends
+  every open session of theirs, writes the audit rows and sends the browser to
+  `/sign-in?error=no_access`. A deactivated person or membership gets the same answer.
+  Custom roles and teams that an admin set in the app stay as the admin set them.
+  Nobody changes their own roles or the permissions of a role they hold (422
+  `own_roles`). A change in the app that leaves no active member with
+  `members.manage` is refused (409 `last_admin`); a sign-in that takes the role from
+  the last such member is not refused (section 15).
+- **One session, both kinds of role.** A session holds every permission of its person:
+  those of their organisation roles and those of their library team roles. The
+  multi-bank product kept the two apart, one per session, with a switch behind a
+  passkey (ADR 0067, D-122); this edition has no switch, and ADR 0072 says why.
 - **Sessions.** The session lives in `user_session` with an idle limit
   (`SESSION_IDLE_MINUTES`, default 30) and an absolute limit
-  (`SESSION_ABSOLUTE_HOURS`, default 10). The cookie is HttpOnly, Secure, SameSite
-  Lax and host-only. A person lists and ends their own sessions
+  (`SESSION_ABSOLUTE_HOURS`, default 10). An admin may set the organisation's own two
+  limits in the security policy, and they then replace the defaults: the idle limit
+  between `SESSION_IDLE_MINUTES_MIN` (15) and `SESSION_IDLE_MINUTES_MAX` (480), the
+  absolute limit at most `SESSION_ABSOLUTE_HOURS_MAX` (24). The cookie is HttpOnly,
+  Secure, SameSite Lax and host-only. A person lists and ends their own sessions
   (`GET /api/v1/auth/sessions`, `DELETE /api/v1/auth/sessions/{id}`). Every request
   reloads the person and their permissions from the database, so a deactivated person
-  or a removed role stops working at the next request. A write from a browser must
-  come from the app's own origin (403 `origin_refused`).
+  or a role removed in the app stops working at the next request. A role removed in
+  Entra ID stops at the person's next sign-in or step-up; until then an open session
+  keeps the stored roles, for the idle or the absolute limit at most (O-05). A write
+  from a browser must come from the app's own origin (403 `origin_refused`).
 - **Step-up.** A route that needs a step-up answers 403 `step_up_required` with
   `stepUpUrl` `/api/v1/auth/step-up`. The screen opens it in a popup; the API sends
   the person to Entra ID with `prompt=login`, `max_age=0` and a claims request for the
   authentication context; on return it checks `acrs` holds the context and
-  `auth_time` is fresh, writes `step_up_event`, and the popup tells the screen to
-  retry. SEB's Conditional Access policy for that context decides what the person
-  does (for example phishing-resistant MFA).
+  `auth_time` is fresh, sets the person's roles from the token again, writes
+  `step_up_event`, and the popup tells the screen to retry. A step-up whose token
+  names no app role ends everything as a sign-in does and returns
+  `/step-up-done?error=no_access`; a step-up that Entra ID refuses returns
+  `/step-up-done?error=step_up_failed`. An audit row names a step-up only when the
+  route's gate proved it fresh for that request. SEB's Conditional Access policy for
+  that context decides what the person does (for example phishing-resistant MFA).
 - **Sign-out.** `POST /api/v1/auth/sign-out` ends the session and removes the cookie.
 
 ### 4.2 Machines
@@ -141,18 +190,36 @@ What changes is who uses it and where it runs:
   `email_verified`, and finds the `machine_principal` row with issuer `google` and
   the service account email as subject.
 - **Integrations and SEB's own agents** (agent access, ACC) call with an Entra ID
-  application token for the API's audience (`ENTRA_API_AUDIENCE`); the subject is the
-  calling application's id.
+  application token for the API's audience; the subject is the calling application's
+  id (`azp`, or else `appid`). The API accepts `ENTRA_API_AUDIENCE` and, when that has
+  the form `api://<id>`, the id inside it. The sign-in client's id alone is not an
+  audience. A bearer token from an issuer the API is not set up for names nobody (401).
 - **A person's own token** from a tool (for example a developer's assistant) is an
-  Entra ID delegated token for the API's scope. It acts as that person with their
-  permissions, can only read, and can never step up. It replaces personal access
-  tokens (ACC-03 as amended).
+  Entra ID delegated token for the API's scope, known by its `scp` claim. It acts as
+  that person with their permissions, counts an Entra-mapped role only while the
+  token's `roles` claim names it, and is refused when the claim names no role of the
+  app. It can only read: every method but GET and HEAD answers 403
+  `read_only_credential`. It can never step up. It replaces personal access tokens
+  (ACC-03 as amended).
 - A machine principal holds scopes (`agent-runs:write`, `sources:write`,
   `changes:write`, `proposals:write`, `proposals:review`, `library:read`,
   `search:read`, `tenant:read`, `upcoming:read`). An agent access principal holds
   read scopes only, and a check constraint holds the same rule. Registering or
-  revoking a principal needs `agents.manage` or `agent_access.manage`, a step-up and
-  an audit row. There is no key to show, hash, rotate or leak.
+  revoking an agent's principal needs `agents.manage` and a step-up, and for an agent
+  of the library team (its scope is not `tenant`) also `agent_definitions.manage`.
+  Registering or revoking an agent access principal needs `agent_access.manage` and a
+  step-up. Each writes an audit row. A person never approves or rejects a proposal
+  that a principal they registered filed, so the person who registers the library
+  agents' principals is not their reviewer. There is no key to show, hash, rotate or
+  leak.
+- **Every request, from a person or a machine.** A JSON body larger than
+  `REQUEST_BODY_MAX_BYTES` (default 2 MiB, between 64 KiB and 30,000,000 bytes) is
+  refused with 413 `payload_too_large` before the caller is known; a form that carries
+  a file keeps the limit of its own route. The API reads the client's address and the
+  scheme from the forwarded headers. `FORWARDED_TRUSTED_NETWORKS` names the proxy
+  ranges it believes; while it is unset the API believes one hop from any peer, and
+  Terraform does not set it yet (section 10). Every answer under `/api` carries
+  `Cache-Control: no-store` unless its route sets another value.
 
 ### 4.3 Requirements ID as amended
 
@@ -164,11 +231,11 @@ What changes is who uses it and where it runs:
 | ID-05 | Removed: recovery is Entra ID's |
 | ID-06 | Changed: step-up is a fresh Entra ID sign-in under the authentication context, recorded on the audit event |
 | ID-07 | Replaced by SEB's Conditional Access policies |
-| ID-08 | Kept: idle and absolute session limits as settings |
+| ID-08 | Kept: idle and absolute session limits as settings, and the organisation's own limits inside the bounds of section 4.1 |
 | ID-09 | Kept: permissions are code, roles are rows; system roles come from Entra ID app roles; the organisation always keeps one admin |
 | ID-10 | Replaced: machine principals with scopes and workload tokens, revocable, with last use; no keys |
 | ID-11 | Kept: the security log of sign-ins, refusals, role changes from Entra ID, step-ups and machine calls |
-| ID-12 | Replaced: Entra ID is the identity provider; SCIM is not needed because sign-in provisions just in time and app roles are read at every sign-in. Deprovisioning: a person removed from the app's assignment in Entra ID can no longer sign in, and an admin deactivates them in the app; open sessions end at their idle limit (O-05) |
+| ID-12 | Replaced: Entra ID is the identity provider; SCIM is not needed because sign-in provisions just in time and app roles are read at every sign-in. Deprovisioning: a person removed from the app's assignment in Entra ID can no longer sign in, and an admin deactivates them in the app at once. A sign-in or step-up whose token names no app role removes the person's roles and ends all their sessions. A session that nobody touches ends at its idle or absolute limit (O-05) |
 | ID-13 | Replaced: the internal load balancer and Conditional Access limit where people sign in from |
 
 ## 5. Permissions and roles
@@ -178,7 +245,8 @@ PRD section 6 stays, with these changes (D-154):
 - The seven system roles are active again, each mapped to an Entra ID app role. The
   single-role mode of D-136 ends. Reader is the default role.
 - Removed: `tokens.create`, `tenants.manage`, `support_access.grant`.
-- New: `feedback.create` (every system role) and `feedback.manage` (admin).
+- New: `feedback.create` (every system role and both library team roles) and
+  `feedback.manage` (admin).
 - The platform roles `library_editor` and `platform_admin` are SEB's library team and
   are Entra ID app roles too (`ComplianceWatch.library_editor`,
   `ComplianceWatch.platform_admin`).
@@ -194,14 +262,20 @@ seed row carries over (ADR 0071). The migrations are plain SQL:
 | `0001_baseline.sql` | 155 tables with their constraints, indexes, triggers and functions, without tenants |
 | `0002_reference_data.sql` | Vocabularies, roles, agents, authorities, jurisdictions, languages and the other reference rows |
 | `0003_seb_edition.sql` | Entra ID object ids and app-role mapping, `user_session`, `step_up_event`, `machine_principal`, feedback and its two vocabularies, the organisation row, the role matrix, the data-protection key table |
-| `01x0_*.sql` | Changes a module port needs, one range per module. `0160_source_fetch.sql` adds `source_fetch`, the source gateway's queue and cache |
+| `0100_*.sql` to `0221_*.sql` | Changes a module port or a fix needs, each in a file of its own: `0100_footprint_one_pending.sql`, `0120_proposal_approve_all_run.sql`, `0140_register_decide_all_run.sql`, `0160_source_fetch.sql` (it adds `source_fetch`, the source gateway's queue and cache), `0200_feedback_for_library_roles.sql`, `0220_outbox_next_attempt.sql` and `0221_scheduled_job_outcome.sql` |
 
 Table disposition:
 
 - **Renamed:** `tenant` to `organisation` (one row), `tenant_content_language` to
   `content_language`. `owner_tenant_id` on library-zone rows becomes `private`.
-  `step_up_assertion_id` becomes `step_up_event_id`; `api_key_id` becomes
-  `machine_principal_id`.
+  `step_up_assertion_id` becomes `step_up_event_id` on `audit_event` and
+  `footprint_history`. `api_key_id` becomes `machine_principal_id` on `agent_run`,
+  `agent_access_call` and `login_event`.
+- **Kept with the old word in the name:** `proposed_by_api_key_id` and
+  `reviewed_by_api_key_id` on `proposal`, `confirmed_by_api_key_id` and
+  `suggested_by_api_key_id` on `change_obligation` and `change_term`, and the two
+  `change_type_..._by_api_key_id` columns on `regulatory_change`. Each now holds the id
+  of a machine principal; there is no API key.
 - **Removed:** `invitation`, `invitation_role`, `otp_code`, `webauthn_credential`,
   `auth_challenge`, `device_link`, `step_up_assertion`, `support_access`, `api_key`,
   `proposal_tenant`, the Django session table and `django_migrations`.
@@ -227,10 +301,19 @@ Table disposition:
   `/tenant/api-keys`, `/agent-keys`, `/tenant/support-access`, `/console/tenants`,
   `/console/support-access`, billing and tenant exit, and `POST /tenant/members`
   (people come from Entra ID).
-- New: `/auth/sign-in`, `/auth/callback`, `/auth/step-up`, `/auth/sign-out`,
-  `/auth/sessions`, the machine principal routes of the Agents module,
-  `/feedback` (section 9), and the source gateway's `POST /source-fetches` and
-  `GET /source-fetches/{id}` for agents (section 8).
+- New: `GET /auth/sign-in`, `GET /auth/step-up`, `POST /auth/sign-out`,
+  `GET /auth/sessions` and `DELETE /auth/sessions/{id}`; the machine principal routes
+  (`/agent-principals` and `/agent-access/{entryId}/principals`, each with a `revoke`
+  route); `/feedback` (section 9); the source gateway's `POST /source-fetches` and
+  `GET /source-fetches/{id}` for agents, and `POST /agent-runs/{runId}/model-calls`,
+  where an agent logs a model call (section 8); `GET /tenant/members/{userId}`; and
+  the system health routes under `/console/system-health` (section 10).
+  `/auth/callback` is where Entra ID returns to. The sign-in handler answers it, and
+  it is not a published operation.
+- The watch and agent-run writes accept an `Idempotency-Key` header and do not read
+  it. They are idempotent by their data (a stable key, a document's address, an
+  event's label), and `contract-parity.allow` says so. The model-call route is not:
+  it takes no key, and a retried call can be logged twice (section 15).
 - `/me` returns `organisation` (`id`, `name`, `timezone`) where it returned the
   tenant, and no list of tenants.
 - The OpenAPI document is served at `/api/v1/openapi.json` and exported in CI;
@@ -243,17 +326,51 @@ Table disposition:
   (`agents-adk/`). Each runs as its own service account, so the proposer and the
   confirmer are different principals and four eyes holds (PRO-02).
 - **Who starts them.** The .NET worker stays the scheduler of record (AGT-06). It
-  opens a run, applies budgets and schedules, and starts the agent on Agent Runtime
-  through `IAgentRunner`. The agent calls back into the agent API (AGT-01) with its
-  Google ID token: source checks, changes, proposals and the run's close.
-- **Which agents.** `watch-sweeper`, `library-confirmer`, `library-translator`,
-  `library-baseline` and `scope-researcher` (D-149). `tenant-source-watch` stays
-  retired.
+  opens every run, applies budgets and schedules, and starts the agent on Agent
+  Runtime through `IAgentRunner` with one start message that holds exactly `runId`,
+  `agent`, `agentVersion`, `trigger`, `model`, `scope` and `request`. The agent opens
+  no run of its own and refuses every other message before any model call.
+  `agentVersion` must equal the definition version the agent was built from, so what
+  runs is the version the app pinned and published. The agent calls back into the
+  agent API (AGT-01) with its Google ID token: source checks, changes, proposals, the
+  log of its model calls and the run's close. A principal works only under a run it
+  owns. The API still publishes `POST /agent-runs` for the principal of a library
+  team agent; the agents in `agents-adk` do not call it.
+- **Which agents.** Three run on Agent Runtime: `watch-sweeper`, `library-confirmer`
+  and `scope-researcher`. `library-translator` and `library-baseline` (D-149) are
+  jobs of the .NET worker and are not deployed as agents: the translator calls the
+  model through the app's own adapter every `LIBRARY_TRANSLATION_MINUTES` (10), for at
+  most `LIBRARY_TRANSLATION_RUN_MAX` (100) records a run, and the baseline filing
+  files what is due every `LIBRARY_BASELINE_FILING_MINUTES` (60).
+  `tenant-source-watch` stays retired.
+- **Model calls.** An agent logs every model call through
+  `POST /agent-runs/{runId}/model-calls` (scope `agent-runs:write`): the model, the
+  tokens, the cost and the prompt's hash. The API writes the row to `ai_generation`,
+  adds the cost to the run and holds SEB's own agents to the monthly cap. The agent
+  tries a lost log call again, `CW_MODEL_CALL_LOG_ATTEMPTS` (3) times in all, and
+  then fails the run, so no answer is used that the log does not hold.
+- **Limits of a run.** The agent counts its model calls, fetches, changes, proposals,
+  decisions and re-checks against the definition's budgets. A budget key that is
+  missing stops the run and never means "no limit". A run ends after
+  `CW_RUN_MAX_SECONDS` (10,800). The app holds its own limits as well: the fetch
+  budget of the pinned version, `WATCH_RUN_MAX_CHANGES`, `WATCH_RUN_MAX_PROPOSALS`,
+  `WATCH_RUN_MAX_RECHECKS`, and `AGENT_RUN_MAX_MINUTES` (360), after which the app
+  closes the run itself.
+- **Releasing an agent.** The newest definitions are watch-sweeper v4,
+  library-confirmer v6 and scope-researcher v4, all with `status: draft`.
+  `deploy.py` refuses a draft unless `--allow-draft` is given, and never deploys a
+  retired version. The reference data publishes older versions, and the app
+  publishes in order only, so a deployed agent refuses every run until an admin has
+  published up to the version it was built from. `agents-adk/README.md`, "Releasing
+  an agent", has the steps.
 - **Models.** Gemini through Vertex AI, through the EU multi-region endpoint so that
   machine-learning processing stays in the EU. The model is a setting
   (`GEMINI_MODEL`), which production requires, because which Gemini version the EU
   endpoint serves changes by model (O-03). D-148 (a model per agent) stays, with the
-  models SEB allows on Vertex AI in the EU. The embedding model is
+  models SEB allows on Vertex AI in the EU. The model line of the newest definitions
+  and the default of the two Terraform variables are placeholders until SEB approves
+  a model, and the seeded `agent_version` rows of the older versions still name
+  another provider's model (section 15). The embedding model is
   `gemini-embedding-001` truncated to 1024 dimensions (`search_chunk.embedding` is
   `vector(1024)`); changing it re-indexes the library.
 - **What they may reach.** The API and Vertex AI, and nothing else. An agent never
@@ -272,6 +389,15 @@ Table disposition:
     limit and a size limit. It keeps the visible text, drops scripts, comments and
     hidden elements, reads a PDF as text, and screens the result for instructions
     aimed at a model before any model sees it (AGT-07).
+  - The agent gets a flagged page as untrusted text with its flags. Its runner names
+    the flags with what the agent then files, and refuses an approval that cites a
+    flagged page (`risk_flagged`) before it is sent. The app does not yet derive a
+    proposal's flags from the fetched pages itself (section 15).
+  - A person's "check this address" request fetches nothing in the API. The address
+    must pass the same rule before the run opens, and never names a standards
+    publisher's site (`url_not_allowed`). It is stored as the gateway will fetch it,
+    and the organisation's agent asks the gateway for it under that run and its fetch
+    budget.
   - A page fetched less than `FETCH_CACHE_MINUTES` (15) ago answers without going
     out. Each request and each outcome has an audit row that names the address and
     never the page's text.
@@ -279,7 +405,8 @@ Table disposition:
     and legislators' hosts only, and a blocked page is a refused fetch that nothing
     works around.
 - **Budgets.** The monthly budget per agent stays (D-147), counted from the logged
-  model calls.
+  model calls. A scheduled run that the cap pauses tells the people who manage
+  agents.
 
 ## 9. Feedback (new group FBK)
 
@@ -291,10 +418,10 @@ The app spec with the scenarios in full is `backend/apps/feedback/app.md`.
 
 | ID | Requirement | P | R |
 |---|---|---|---|
-| FBK-01 | Every signed-in screen has a feedback button. It opens a dialog to send an idea, an improvement or something that looks wrong: a category, a title (1 to 200 characters) and a description (1 to 5000). The app adds the page's path (without query or fragment), the app version and the browser. No screenshots | M | SEB 1 |
-| FBK-02 | A person sees what they sent, its status and the team's answer, on "My feedback", and is notified when the status or the answer changes | M | SEB 1 |
+| FBK-01 | Every signed-in screen offers "Send feedback" in the account menu. It opens a dialog to send an idea, an improvement or something that looks wrong: a category, a title (1 to 200 characters) and a description (1 to 5000). The app adds the page's path (without query or fragment), the app version and the browser. No screenshots | M | SEB 1 |
+| FBK-02 | A person sees what they sent, its status and the team's answer, on "My feedback", and is notified when the team sets its status or answers it | M | SEB 1 |
 | FBK-03 | A person holding `feedback.manage` lists all feedback, filters it by status, category and open or closed, and sets the status and an answer. A closed status needs an answer. Concurrent changes are refused (`If-Match`) | M | SEB 1 |
-| FBK-04 | Categories and statuses are vocabularies (`feedback_category`: idea, improvement, bug; `feedback_status`: new, under review, planned of kind open, done and declined of kind closed) that an admin extends. Feedback text never reaches a log, analytics or a model; the audit row names the feedback and its category only. A person sends at most `FEEDBACK_PER_HOUR` (default 20) in an hour | M | SEB 1 |
+| FBK-04 | Categories and statuses are vocabularies (`feedback_category`: idea, improvement, bug; `feedback_status`: new, under review, planned of kind open, done and declined of kind closed) that an admin extends. Feedback text never reaches a log, analytics or a model; the audit row names the feedback, its category and its status, never what the person wrote. A person sends at most `FEEDBACK_PER_HOUR` (default 20) in an hour | M | SEB 1 |
 
 ### 9.2 Acceptance criteria
 
@@ -325,7 +452,7 @@ The app spec with the scenarios in full is `backend/apps/feedback/app.md`.
 | NFR-01 | Replaced: one organisation; every route has a permission, scope or named reason to be open, proven by a test over all routes; the database role separation stays |
 | NFR-02 | Kept: API under 250 ms server time (`Server-Timing: app`, a warning above `API_BUDGET_MS`), screens under 500 ms, hybrid search under 800 ms, Ask's first token under 2 s |
 | NFR-03 | Kept |
-| NFR-04 | Changed: SEB's own Google Cloud project in an EU region (europe-north1 by default, europe-north2 possible), internal ingress only, CMEK on the database, files and key ring, Vertex AI through the EU endpoint. The assurance pack becomes SEB's internal security review (O-07) |
+| NFR-04 | Changed: SEB's own Google Cloud project in an EU region (europe-north1 by default, europe-north2 possible), internal ingress only, CMEK on the database, the files, the image registry, the secrets, the audit log bucket and the key ring, Vertex AI through the EU endpoint. The assurance pack becomes SEB's internal security review (O-07) |
 | NFR-05 | Removed: no billing |
 
 Operations:
@@ -333,23 +460,62 @@ Operations:
 - **Deploy.** GitHub Actions builds the two images and pushes them to Artifact
   Registry with Workload Identity Federation (no service account keys), runs the
   `migrate` job, then deploys `api`, `worker` and `web`. Deploys start by hand
-  (O-08). Railway stays for the multi-bank product and is not used by this edition.
-- **Logs and errors.** JSON logs to Cloud Logging with the request id; errors to
-  Error Reporting. A log holds a person's name and id at most, and of a fetched page
-  the host and the outcome at most.
+  (O-08), in the GitHub environment `gcp-production`. The workflow refuses a commit
+  that has no successful run of the workflow "SEB edition", and it names each image
+  by its digest, never by its tag. Railway stays for the multi-bank product and is
+  not used by this edition.
+- **Logs and errors.** JSON logs to Cloud Logging with the request id, and for the
+  worker the job or the outbox event. An error line holds the exception's type and
+  its stack frames, never its message. Error Reporting is not used. A log holds a
+  person's name and id at most, and of a fetched page the host and the outcome at
+  most.
+- **Alerts.** Alert policies match log lines of severity ERROR or above from the API
+  and the worker, the database's processor, disk and connections, and a private
+  uptime check of the app's own address. SEB names the notification channels
+  (`alert_notification_channels`). There are no
+  service level objectives, no budget alert and no runbooks for GCP yet (section 15).
+- **Audit logs of the project.** Data Access audit logs are on. They go to the log
+  bucket `cw-audit` in the region, under its own key, for `audit_log_retention_days`
+  (400). The variable `siem_sink_destination` adds a sink to SEB's SIEM. That is the
+  project's audit log, not the app's own audit trail: the stream of INT-03 is not
+  built (section 11).
+- **Probes.** Cloud Run starts the API and the worker on `/health/` and restarts them
+  on `/live/`, which does not touch the database. The web service answers its probes
+  on `/robots.txt`.
+- **Worker.** A failed outbox delivery waits `OUTBOX_RETRY_BACKOFF_S` (60) and then
+  twice as long each time, up to `OUTBOX_MAX_ATTEMPTS` (10); `OUTBOX_CONCURRENCY` (4)
+  deliveries run at once. A person holding `system.health` reads the state of the
+  jobs and the dead events and sends a dead event again
+  (`/console/system-health`). `DB_POOL_MAX_SIZE` (30 for each process) limits the
+  database connections; Terraform does not set it.
+- **Client address.** The security log and a person's list of sessions record the
+  address the forwarded headers give. Google's load balancer adds two addresses, the client's and
+  then its own, so with one hop believed the API most probably records the load
+  balancer's address. Measure the peer and the header on the first deploy, then set
+  `FORWARDED_TRUSTED_NETWORKS` (O-22).
 - **Egress allowlist.** One Terraform variable, `regulator_hosts`, feeds the app's
   `FETCH_ALLOWED_HOSTS` and the proxy's URL list. The proxy matches a listed host
   exactly; the app also accepts its subdomains, so a subdomain has to be listed to
-  get through. The fetch limits are settings with bounds checked at boot:
+  get through. A second variable, `register_hosts` (`api.gleif.org`, `www.fi.se` and
+  `euclid.eba.europa.eu` by default), feeds a proxy rule for the worker's subnet
+  only; an agent cannot ask for those hosts. The fetch limits are settings with
+  bounds checked at boot:
   `FETCH_MAX_BYTES`, `FETCH_MAX_CHARS`, `FETCH_TIMEOUT_SECONDS`,
   `FETCH_PARSE_SECONDS`, `FETCH_MAX_REDIRECTS`, `FETCH_MAX_LINKS`,
   `FETCH_CACHE_MINUTES`, `FETCH_RETENTION_DAYS`, `FETCH_STUCK_MINUTES` and
   `FETCH_CONCURRENCY`.
 - **Mail.** An SMTP relay inside SEB (`SMTP_HOST`) sends notifications and the
-  digest.
-- **Calendar feed.** Outlook cannot reach an internal-only address, so the roadmap
-  calendar is a download of the `.ics` file rather than a subscription (HOM-04 as
-  amended) unless SEB publishes the feed through its own gateway (O-06).
+  digest. The worker refuses to start in production without `SMTP_HOST` and
+  `MAIL_FROM`, and in production it sends only over STARTTLS. The firewall lets the
+  worker reach only the ranges in `smtp_relay_cidrs`, which is empty by default, so
+  no mail leaves until SEB sets it (O-14).
+- **Calendar feed.** The API keeps the roadmap calendar as a subscription by a
+  token address (`/calendar-feeds`, `GET /calendar/feed.ics?token=`); making a feed
+  needs a step-up, and the screen copies the address. Outlook cannot reach an
+  internal-only address, so the subscription works only for a calendar client inside
+  SEB's network unless SEB publishes the feed through its own gateway. Whether the
+  edition keeps the token address or offers a download of the `.ics` file is open
+  (O-06).
 - **Backups.** Cloud SQL automated backups and point-in-time recovery; the bucket has
   object versioning.
 
@@ -360,13 +526,13 @@ Everything not listed here is kept as the PRD states it, read with "the bank" as
 | Group | SEB edition |
 |---|---|
 | ID | Section 4.3 |
-| TEN | TEN-01 kept as the organisation's profile. TEN-02, TEN-03, TEN-04, TEN-05 kept. TEN-06 removed (no vendor support access). TEN-07, TEN-08 kept; GLEIF and Finansinspektionen are on the egress allowlist |
+| TEN | TEN-01 kept as the organisation's profile. TEN-02, TEN-03, TEN-04, TEN-05 kept. TEN-06 removed (no vendor support access). TEN-07, TEN-08 kept; GLEIF, Finansinspektionen and the EBA register are on the worker's own proxy list `register_hosts`, not on the source gateway's allowlist |
 | VOC, FP, INV, PRO, WAT, REG, CAS, SRC, HOM, COL | Kept. WAT-06 kept as SEB's own sources. HOM-04 calendar feed as section 10 says. COL-02 also notifies a feedback sender (FBK-02) |
 | AGT | Kept, on Agent Platform (section 8). AGT-03 and AGT-04 apply to SEB's library team and SEB's own agents alike |
-| ACC | Kept, except ACC-03: credentials are machine principals and a person's own Entra ID token (section 4.2). ACC-08 tenant reach stays as SEB's switch for letting its own agents read the register |
+| ACC | Kept, except ACC-03: credentials are machine principals and a person's own Entra ID token (section 4.2). ACC-08 tenant reach stays as SEB's switch for letting its own agents read the register; `backend/apps/agents/app.md` marks it `changed (SPEC 2)` because the other half of it, row-level security between banks, is gone |
 | OWN | Kept: SEB's private records stay private, never indexed and never a model input |
-| REP, INT | Kept. REP-04 tenant export and exit removed; a full export for SEB's own archive stays. INT-03 sends the audit stream to SEB's SIEM |
-| AUD | Kept |
+| REP, INT | Kept as requirements. Built in .NET: the export job with its status, and the case file export. Every other export kind answers 501 `not_built`, and the dashboard (REP-01) is not built. REP-04 tenant export and exit removed; a full export for SEB's own archive stays as a requirement that no scenario describes yet. INT-03, the stream of the app's audit trail to SEB's SIEM, is not built |
+| AUD | Kept. The purge of AUD-04 is not built in .NET |
 | ADM | ADM-01 kept without invitations, passkey re-enrolment and billing. ADM-02 kept without tenants, plans and support access |
 | I18N | Kept |
 | NFR | Section 10 |
@@ -390,9 +556,10 @@ Everything not listed here is kept as the PRD states it, read with "the bank" as
    The image carries the baseline (`backend/apps/library/baseline`). The command
    `file-library-baseline`, run as the Cloud Run job of that name (`infra/gcp/README.md`),
    files it as proposals of `library-baseline`, exactly as Django's `file_library_baseline`
-   does. People approve them, and a rerun files what those approvals made due. Unlike
-   Django, no schedule refiles it and an approval does not queue the next filing: a person
-   reruns the job.
+   does. People approve them, and a later filing files what those approvals made due.
+   The worker files what is due every `LIBRARY_BASELINE_FILING_MINUTES` (60; 0 switches
+   it off), so no person reruns the job. Unlike Django, an approval does not queue the
+   next filing or the translations at once: both wait for their schedule.
    If SEB has used the multi-bank product, a one-off export of its tenant zone and the
    library is loaded by a migration script (O-09).
 6. When the .NET backend passes the whole suite, the Django backend is removed from
@@ -406,20 +573,24 @@ Everything not listed here is kept as the PRD states it, read with "the bank" as
 | O-02 | The Entra ID tenant, the app registration and who assigns the app roles | Section 4.1, `infra/gcp/ENTRA.md` |
 | O-03 | Which Gemini model the EU endpoint serves that SEB approves, per use (Ask, drafts, translation, agents) | Production refuses to start without `GEMINI_MODEL` |
 | O-04 | The Conditional Access policy behind the step-up authentication context | Context `c1`, phishing-resistant MFA |
-| O-05 | Whether a person removed in Entra ID must lose open sessions at once (needs a Graph lookup or an event) | Ends at the idle limit; an admin can deactivate at once |
-| O-06 | Whether SEB publishes the calendar feed through a gateway Outlook can reach | `.ics` download |
+| O-05 | Whether a person removed in Entra ID must lose open sessions at once (needs a Graph lookup or an event) | The next sign-in or step-up that names no role ends every session; an untouched session ends at its idle or absolute limit; an admin can deactivate at once |
+| O-06 | Whether SEB publishes the calendar feed through a gateway Outlook can reach, or the edition offers a download of the `.ics` file | The code keeps the subscription by token address; there is no download |
 | O-07 | Which SEB security review replaces the assurance pack | The assurance pack's content as input |
-| O-08 | Whether deploys to production need an approval in GitHub environments | Manual dispatch only |
+| O-08 | Whether deploys to production need an approval in GitHub environments | Manual dispatch only, of a commit whose "SEB edition" run succeeded, with each image named by its digest, in the environment `gcp-production` |
 | O-09 | Whether data from the multi-bank product moves to the SEB edition | Start from reference data |
-| O-10 | Which regulator and register sites the egress allowlist holds at go-live | Terraform's `regulator_hosts`: every host the library baseline's registered sources name. The app's own register calls (GLEIF, Finansinspektionen) are not on a proxy list yet |
+| O-10 | Which regulator and register sites the egress allowlist holds at go-live | Terraform's `regulator_hosts`: every host the library baseline's registered sources name. The app's own register calls have a list of their own for the worker, `register_hosts`: `api.gleif.org`, `www.fi.se` and `euclid.eba.europa.eu` |
 | O-11 | Which region hosts the agents, since Agent Runtime is not offered in europe-north1 or europe-north2 | `agent_region = europe-west4` |
 | O-12 | Whether the Entra app signs in with a federated credential or a client secret | Federated credential, no secret |
 | O-13 | The internal host name, its certificate from SEB's CA and the DNS records SEB's clients use | Variables `app_host` and `certificate_manager_certificate` |
-| O-14 | The SMTP relay host for the briefing and notifications | Variable `smtp_host` |
+| O-14 | The SMTP relay host for the briefing and notifications, the address ranges it answers on and the sender address | Variables `smtp_host`, `smtp_relay_cidrs` (empty, so no mail leaves) and `mail_from` |
 | O-15 | One GCP project per environment, the Terraform state bucket and the reviewers of the `gcp-production` GitHub environment | `infra/gcp/README.md` |
 | O-16 | Whether the migrator keeps a password or moves to IAM, which means changing the triggers' `session_user` check | Password in Secret Manager |
 | O-17 | Whether ClamAV may run as a sidecar of the worker, since Cloud Run services take no raw TCP | Sidecar |
 | O-18 | Customer-managed keys for the agents, which Agent Runtime supports only with a key in the agent's region | Not set; sessions in memory, telemetry off |
+| O-19 | Whether the edition needs a second region for the database, the files and the services | Not built; `infra/gcp/README.md`, "Known gaps", says what it needs |
+| O-20 | Whether images must be signed and Cloud Run must refuse an unsigned one (Binary Authorization) | Not built; deploy by digest of a commit that passed the checks |
+| O-21 | Whether the project sits inside a VPC Service Controls perimeter | Not built; the firewall and the proxy are the limits |
+| O-22 | Which peer address and which forwarded addresses the API sees behind SEB's load balancer | `FORWARDED_TRUSTED_NETWORKS` unset: one hop believed from any peer (section 10) |
 
 ## 14. Verified facts this spec relies on
 
@@ -432,41 +603,99 @@ supports pgvector, private connectivity and IAM database authentication; Vertex 
 has an EU multi-region endpoint for Gemini whose model list changes by model;
 Gemini Enterprise Agent Platform (formerly Vertex AI) offers Agent Runtime and the
 Agent Development Kit; `gemini-embedding-001` returns 3072 dimensions by default and
-truncates to a smaller `output_dimensionality`.
+truncates to a smaller `output_dimensionality`. The facts the review's fixes rely on
+are in the same log under "SEB edition review fixes" and, for the infrastructure, in
+`infra/gcp/VERIFICATION.md`.
 
 ## 15. State of the build (2026-12-15)
 
-The .NET API in `backend-dotnet/` serves 260 operations. Every module of the Django app is
-ported, and `ContractParityTests` holds the published contract to Django's `/openapi.json`
-except for the differences `backend-dotnet/contract-parity.allow` names with a reason. The
-frontend's types are generated from the .NET contract (`generate-types-seb.sh`).
+The .NET API in `backend-dotnet/` publishes 264 operations on 220 paths, counted from
+`backend-dotnet/openapi.json`; 259 carry an operation id and the five `/auth` routes carry
+none. 22 of them exist only in this edition (section 7), and 48 operations of Django's
+contract are removed. `ContractParityTests` holds the published contract to Django's
+`/openapi.json` except for the differences `backend-dotnet/contract-parity.allow` names
+with a reason. The frontend's types are generated from the .NET contract
+(`generate-types-seb.sh`). Not every part of the Django app is ported: the list at the end
+of this section names what is missing.
 
-Gates that pass on this branch:
+Each count below comes from a tool, run at commit `12ad41ff` on 2026-12-15 unless the line
+says otherwise:
 
-- `dotnet build` with warnings as errors, and `dotnet test`: 319 tests against PostgreSQL
-  with pgvector. 96 of them are the source gateway's (`SourceGatewayTests`), with a stub in
-  place of the outside world.
-- Frontend: lint, typecheck, 2,315 unit tests with the coverage floors, the message and
-  copy checks, and a production build.
-- The `@seb` journeys, each titled by the scenario it proves (ID-S42, ID-S43, ID-S45, ID-S46,
-  ID-S49, ACC-S1, and FBK-S1 to FBK-S3 in one journey), against the real .NET API, a stand-in
-  Entra ID server and a production Next build: `npm run test:e2e -- --grep @seb`.
-- Terraform `fmt`, `validate` and the mocked plan test, which also holds that the agents'
-  subnet reaches only the load balancer and that only the worker's subnet reaches a
-  regulator's site; the agents' 29 offline tests.
+- `dotnet build` with warnings as errors gave 0 warnings and 0 errors. `dotnet test` ran
+  407 tests against PostgreSQL with pgvector: 407 passed, 0 failed, 0 skipped. 96 of them
+  are the source gateway's (`SourceGatewayTests`), with a stub in place of the outside
+  world.
+- `backend-dotnet/scripts/requirements_coverage_seb.py` reported 133 requirements, 5 of
+  them removed, and 335 scenarios, 48 of them not in the edition. Of the 260 applying
+  `@integration` scenarios, 170 have a .NET test that carries the ID and 90 are named in
+  `backend-dotnet/requirements-coverage.allow`, which can only shrink. Of the 154 applying
+  `@e2e` scenarios, 10 have a `@seb` journey.
+- The frontend's unit tests: 2,350 tests in 218 files passed (`vitest run`). The workflow
+  "SEB edition" also runs lint, typecheck, the coverage floors, the message check and a
+  production build; this count does not come from a run of those.
+- The `@seb` journeys are 10 tests in three files, each titled by the scenario it proves
+  (ID-S42, ID-S43 twice, ID-S45, ID-S46 twice, ID-S49, ID-S52, ACC-S1, and FBK-S1 to
+  FBK-S3 in one journey). They run against the real .NET API, a stand-in Entra ID server
+  and a production Next build: `npm run test:e2e -- --grep @seb`. They were not run for
+  this version of the spec.
+- The agents' offline tests: 121 passed (`pytest` in `agents-adk/`).
+- Terraform: `infra/gcp/tests/plan.tftest.hcl` holds 16 plan tests on mocked providers.
+  The fix work reported `fmt`, `validate` and all 16 green; they were not run again for
+  this version of the spec. They hold, among other rules, that the agents' subnet reaches
+  only the load balancer and that only the worker's subnet reaches a regulator's site or
+  a register.
 
 Not yet done or not yet proven:
 
-- Nothing has run in a real GCP project or against SEB's Entra ID tenant (section 13).
-- The Django-stack journeys that use passkeys, invitations, keys or the tenant console are
-  not ported to the SEB stack; the `@seb` journeys cover sign-in, step-up, feedback and
-  agent identities only.
-- The source gateway has fetched no real page: its tests use a stub transport, and the
-  proxy's behaviour (it resolves the name, it matches a listed host exactly) is read from
-  Google's documentation, not observed.
-- The app's two older outside calls of its own, the nightly register re-check and the
-  address check of a research request, do not go through the source fetcher (D-157).
-- No reranker; Ask's log rows carry no token counts; rate limits count per process; a
-  retried job can send a mail twice; the live register readers ran only against their
-  stand-in.
-- Some first reads in the journeys exceed the 250 ms budget on a cold process.
+- **Nothing has run for real.** No part has run in a real GCP project, against SEB's
+  Entra ID tenant, on Agent Runtime or against a real Gemini model (section 13). The
+  sign-in tests give the API the claims of a token that is already checked, so the
+  framework's own checks of signature, issuer and nonce are not exercised. The source
+  gateway has fetched no real page, and the proxy's behaviour is read from Google's
+  documentation, not observed. The live register readers ran only against their stand-in.
+- **Before the first deploy.** `FORWARDED_TRUSTED_NETWORKS` is unset, so the API most
+  probably records the load balancer's address as the client's (O-22). No mail leaves
+  until `smtp_relay_cidrs` is set (O-14). The liveness probes need the image that answers
+  `/live/`, so the image and the Terraform go out together. `GEMINI_MODEL` and the
+  agents' model line are placeholders (O-03).
+- **Agents.** The newest definitions are drafts, and the reference data publishes older
+  versions whose rows name another provider's model; a deployed agent refuses every run
+  until an admin publishes up to its version (section 8). scope-researcher's principal
+  needs the scope `agent-runs:write` to log its model calls, which also lets it change
+  its own run. The model-call route takes no idempotency key, so a retried call can be
+  logged twice. A model call that fails is counted and not logged. The app does not
+  derive a proposal's risk flags from the pages the run fetched, and it does not refuse
+  an agent's approval that cites a flagged page; only the agent's own runner does. The
+  start message is not signed: IAM on the deployed agent is the only guard. No
+  evaluation has run against Gemini, and library-confirmer has no labelled cases.
+- **Not built in .NET.** The retention purge (AUD-04). The stream of the app's audit
+  trail to SEB's SIEM (INT-03). Every export but the case file (the kinds `cases`,
+  `committee_pack`, `inventory`, `changes`, `audit_log`, `configuration` and
+  `tenant_export` answer 501 `not_built`) and the dashboard (REP-01). A notice to the
+  reviewers when a person reports a problem with a library record. The filing of a
+  console re-tag's batch. A reranker for search.
+- **Access.** A session keeps the stored roles of a person whose roles Entra ID removed
+  until their next sign-in or step-up, or the session's limit (O-05). A sign-in that
+  takes the last administrator's role is not refused. A person whose Entra ID account
+  was made again with the same address cannot sign in, and no screen repairs it. The
+  `step_up_event` row is written without an audit row. A session that ends while a
+  person writes loses the write: there is no sign-in in place. The content security
+  policy has no nonce for each request.
+- **Tests and journeys.** 90 applying `@integration` scenarios have no .NET test that
+  carries their ID, and 144 of the 154 applying `@e2e` scenarios have no journey on the
+  SEB stack: the Django-stack journeys are being ported. Under load, three tests have
+  failed once each and passed when run again (`LibraryTests.INV_S16_INV_S19_...`,
+  `WatchTests.HOM_S3_...`, `WatchTests.HOM_S4_...`); `AgentsTests.ACC_S5_...` fails when
+  it runs alone.
+- **Infrastructure.** No second region (O-19), no image signing or Binary Authorization
+  (O-20), no VPC Service Controls (O-21), no customer-managed key for the agents (O-18),
+  no service level objectives, budget alert or runbooks for GCP. The `reindex-library`
+  command has no Cloud Run job. The end-to-end seed and its data are compiled into the
+  production image. Terraform cannot set the agents' limits and prices, and
+  `gemini_model` and `agent_model` are two variables that can drift apart.
+- **Other limits known today.** Ask's log rows carry no token counts. Rate limits count
+  in each API process. A mail can go twice when the worker stops between the relay's
+  answer and the saved row. A NUL character in a text field answers 500. Search timing is
+  measured with a stand-in embedder on invented data (98 to 201 ms for 100,000 chunks
+  inside the scope), not with the real model. Some first reads in the journeys exceed the
+  250 ms budget on a cold process.
