@@ -23,13 +23,6 @@ import { ENTRA_TENANT_ID, STEP_UP_AUTH_CONTEXT } from './tests/e2e/support/entra
 // and it can never reuse or recreate the seeded run's stack. Every other run
 // filters the journey out, because a seeded database would prove nothing.
 
-// The public page's demo (design/public/README.md "The demo"): `npm run test:e2e --
-// --grep @demo`, and `npm run demo:record`, walk the demo person's screens on a stack of
-// their own, seeded the way the demo's data is made — migrate, then seed_public_demo: the
-// real library baseline through the proposal door and a made-up bank on top. Its own
-// database and ports, seven above the ordinary ones and inside the slot's band of ten, so
-// it never shares the seeded run's data and the recordings never hold a fixture.
-//
 // The mode is chosen once, from the command line, and then travels in the
 // environment: a worker process loads this file again with its own argv, which
 // carries no `--grep`, and pointed the first cold-start run at the seeded
@@ -38,23 +31,20 @@ import { ENTRA_TENANT_ID, STEP_UP_AUTH_CONTEXT } from './tests/e2e/support/entra
 // nothing.
 const argv = process.argv.join(' ');
 const coldStart = process.env.E2E_COLD_START === '1' || /(^|[\s=])@coldstart([\s]|$)/.test(argv);
-const demoStack = !coldStart && (process.env.E2E_DEMO_STACK === '1' || /(^|[\s=])@demo([\s]|$)/.test(argv));
 // The SEB edition (backend-dotnet/PORTING.md): `npm run test:e2e -- --grep @seb` walks
 // Entra ID sign-in, step-up and feedback against the .NET API, seeded by its seed-e2e
 // command, and a mock OpenID Connect server standing in for Entra ID (support/entra.ts,
 // support/start-backend-seb.sh), behind the same production Next build. Its own database
 // and ports, two above the ordinary ones: the API, the identity provider one above it and
 // the worker two above it, all inside the slot's band of ten. Every other run filters the
-// journeys out, the way it filters the cold start and the demo.
-const sebStack = !coldStart && !demoStack && (process.env.E2E_SEB_STACK === '1' || /(^|[\s=])@seb([\s]|$)/.test(argv));
+// journeys out, the way it filters the cold start.
+const sebStack = !coldStart && (process.env.E2E_SEB_STACK === '1' || /(^|[\s=])@seb([\s]|$)/.test(argv));
 // A stack of its own: its database suffix, its port offset and its worker log's name.
 const OWN_STACK = coldStart
   ? { suffix: '_cold', offset: 5, name: 'coldstart' }
-  : demoStack
-    ? { suffix: '_demo', offset: 7, name: 'demo' }
-    : sebStack
-      ? { suffix: '_seb', offset: 2, name: 'seb' }
-      : null;
+  : sebStack
+    ? { suffix: '_seb', offset: 2, name: 'seb' }
+    : null;
 
 const configuredDatabase = process.env.E2E_DATABASE_NAME ?? 'compliance_watch_e2e';
 const FRONTEND_PORT = Number(process.env.E2E_FRONTEND_PORT ?? 3000) + (OWN_STACK?.offset ?? 0);
@@ -67,7 +57,6 @@ const WEB_URL = `http://localhost:${FRONTEND_PORT}`;
 // same database and the same base URL. The port variables are deliberately left
 // alone: the offset is applied to them on every load.
 if (coldStart) process.env.E2E_COLD_START = '1';
-if (demoStack) process.env.E2E_DEMO_STACK = '1';
 if (sebStack) process.env.E2E_SEB_STACK = '1';
 // support/passkeys.ts reads the mail outbox on E2E_BACKEND_URL, and the
 // cold-start journey runs its management command against E2E_DATABASE_NAME.
@@ -85,7 +74,7 @@ export default defineConfig({
   workers: isCI ? 2 : undefined,
   reporter: isCI ? [['list'], ['html', { open: 'never' }]] : [['list']],
   timeout: 30_000,
-  ...(coldStart ? { grep: /@coldstart/ } : demoStack ? { grep: /@demo/ } : sebStack ? { grep: /@seb/ } : { grepInvert: /@coldstart|@demo|@seb/ }),
+  ...(coldStart ? { grep: /@coldstart/ } : sebStack ? { grep: /@seb/ } : { grepInvert: /@coldstart|@seb/ }),
   expect: {
     timeout: 5_000,
     toHaveScreenshot: { maxDiffPixelRatio: 0.01, animations: 'disabled' },
@@ -129,9 +118,7 @@ export default defineConfig({
             {
               command: 'bash tests/e2e/support/start-backend.sh',
               url: `http://127.0.0.1:${BACKEND_PORT}/health/`,
-              // The demo's seed files and approves the whole library baseline, about four
-              // minutes on a CI runner, before the server starts.
-              timeout: demoStack ? 900_000 : 240_000,
+              timeout: 240_000,
               reuseExistingServer: !isCI,
               stdout: 'pipe' as const,
               stderr: 'pipe' as const,
@@ -142,7 +129,7 @@ export default defineConfig({
                 WEBAUTHN_ORIGINS: WEB_URL,
                 ...(OWN_STACK
                   ? {
-                      ...(coldStart ? { E2E_COLD_START: '1' } : { E2E_DEMO_STACK: '1' }),
+                      E2E_COLD_START: '1',
                       // A stack of its own is on its own port, so its web app is its own origin.
                       APP_BASE_URL: WEB_URL,
                       E2E_WORKER_LOG: fileURLToPath(new URL(`./test-results/e2e-worker-${OWN_STACK.name}.log`, import.meta.url)),
