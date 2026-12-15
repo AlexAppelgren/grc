@@ -1,5 +1,6 @@
 using ComplianceWatch.Data;
 using ComplianceWatch.Data.Entities;
+using ComplianceWatch.Modules.Me;
 using ComplianceWatch.Platform.Audit;
 using ComplianceWatch.Platform.Auth;
 using ComplianceWatch.Platform.Http;
@@ -300,4 +301,21 @@ public sealed class GapsLogic(AppDb db, Caller caller, Auditor auditor, Register
         await auditor.Record(new AuditEntry(GapReopened, "gap", gap.Id, gap.Title, "Gap reopened.", Before: before, After: await Facts(gap.Id, ct)), ct);
         return await Answer(gap.Id, ct);
     }
+}
+
+/// <summary>
+/// The risk acceptances behind Today's "Decide now" panel (identity/me_logic.py): what
+/// <see cref="GapsLogic.ApproveAcceptance"/> would take from this person. Asked for, not yet
+/// accepted, on an open or remediating gap, and never the person's own request. 0 without
+/// risk.accept.approve.
+/// </summary>
+public sealed class RiskAcceptanceCounter(AppDb db) : IMeCounter
+{
+    public async Task<IReadOnlyDictionary<string, int>> Count(Caller caller, CancellationToken ct) => new Dictionary<string, int>
+    {
+        ["riskAcceptances"] = caller.Has(Permissions.RiskAcceptApprove)
+            ? await db.Gaps.CountAsync(g => g.AcceptanceRequestedById != null && g.AcceptanceRequestedById != caller.UserId && g.AcceptedById == null
+                && (g.Status.Kind == "open" || g.Status.Kind == "remediating"), ct)
+            : 0,
+    };
 }

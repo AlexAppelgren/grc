@@ -3,6 +3,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using ComplianceWatch.Data;
+using ComplianceWatch.Modules.Agents;
 using ComplianceWatch.Modules.Register;
 using ComplianceWatch.Platform.Auth;
 using ComplianceWatch.Platform.Db;
@@ -283,6 +284,45 @@ public sealed class RegisterTests(TestApp app) : IAsyncLifetime
         Assert.Equal(JsonValueKind.Null, reopened.GetProperty("riskAcceptance").ValueKind);
         var listed = await Get(owner, $"/gaps?owner={owner.Id}");
         Assert.Contains(listed.GetProperty("items").EnumerateArray(), g => g.GetProperty("id").GetGuid() == id);
+    }
+
+    [Fact]
+    public async Task REG_S6_a_requested_risk_acceptance_is_counted_for_and_told_to_those_who_can_approve_and_never_the_requester()
+    {
+        await Company("Example Bank AB", "bank");
+        var (instrument, _) = await Instrument();
+        var duty = await Obligation(instrument);
+        var officer = await app.Person("compliance_officer");
+        var owner = await app.Person("owner");
+        var approver = await app.Person("approver");
+        static async Task<int> Waiting(Person p) => (await Get(p, "/me")).GetProperty("counts").GetProperty("riskAcceptances").GetInt32();
+        var (approverBefore, officerBefore) = (await Waiting(approver), await Waiting(officer));
+
+        var gap = await Ok(await Send(owner, HttpMethod.Post, $"/obligations/{duty}/gaps", new { title = "No daily reconciliation", severity = "high", source = "audit" }), HttpStatusCode.Created);
+        var id = gap.GetProperty("id").GetGuid();
+        Assert.Equal(approverBefore, await Waiting(approver)); // a gap nobody asked to accept waits for nobody
+        await Ok(await Send(officer, HttpMethod.Post, $"/gaps/{id}/accept-risk", new { reason = "compensating_control", note = "Manual check." }));
+
+        Assert.Equal(approverBefore + 1, await Waiting(approver));
+        Assert.Equal(officerBefore, await Waiting(officer)); // the requester can never approve it, so it is not theirs to decide
+        Assert.Equal(0, await Waiting(owner)); // no risk.accept.approve
+
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+            var evt = await db.OutboxEvents.SingleAsync(o => o.Topic == GapsLogic.RiskAcceptanceRequested && o.AuditEvent.SubjectId == id, Ct);
+            var handler = scope.ServiceProvider.GetServices<Platform.Jobs.IOutboxHandler>().OfType<Modules.Collab.RiskAcceptanceRequested>().Single();
+            await db.InTransaction(() => handler.Handle(evt, Ct), Ct);
+        }
+        var entry = await EntryId(duty);
+        var told = await app.Db(db => db.Notifications.Where(n => n.SubjectId == entry).ToListAsync(Ct));
+        var notice = Assert.Single(told, n => n.UserId == approver.Id);
+        Assert.Equal(("approval_requested", "tenant_obligation", "Know your customer"), (notice.Kind, notice.SubjectType, notice.Title));
+        Assert.DoesNotContain(told, n => n.UserId == officer.Id || n.UserId == owner.Id);
+
+        await approver.StepUp();
+        await Ok(await Send(approver, HttpMethod.Post, $"/gaps/{id}/accept-risk/approve"));
+        Assert.Equal(approverBefore, await Waiting(approver));
     }
 
     // --- REG-S7, REG-S8 ---
@@ -625,9 +665,19 @@ public sealed class RegisterTests(TestApp app) : IAsyncLifetime
         using var scope = app.Services.CreateScope();
         AgentRead As(Guid? access) => ActivatorUtilities.CreateInstance<AgentRead>(scope.ServiceProvider,
             new Caller { Kind = CallerKind.Machine, AgentAccessId = access, Scopes = new HashSet<string> { "tenant:read" } });
+        // What applies to a description, asked by the same entry (ACC-06): the list, and the decisions when it reads the register.
+        async Task<WhatAppliesAnswer> Applies(params string[] scopes)
+        {
+            var asking = new Caller { Kind = CallerKind.Machine, MachineId = Guid.NewGuid(), AgentAccessId = entry, Scopes = scopes.ToHashSet() };
+            return await ActivatorUtilities.CreateInstance<WhatAppliesLogic>(scope.ServiceProvider, asking,
+                ActivatorUtilities.CreateInstance<AgentRead>(scope.ServiceProvider, asking)).Answer(new WhatAppliesInput("Decided or undecided"), (100, 0), Ct);
+        }
         Assert.Equal("permission_denied", (await Assert.ThrowsAsync<ProblemException>(() => As(null).List((20, 0), Ct))).Code);
         await app.Sql("UPDATE tenant_reach SET enabled = false");
         Assert.Equal("tenant_reach_off", (await Assert.ThrowsAsync<ProblemException>(() => As(entry).List((100, 0), Ct))).Code);
+        var reachOff = await Applies("library:read", "tenant:read");
+        Assert.Equal("tenant_reach_off", reachOff.RegisterRead);
+        Assert.Null(reachOff.Items.Single(i => i.ObligationId == decided).Decision);
         await app.Sql("UPDATE tenant_reach SET enabled = true");
         try
         {
@@ -647,6 +697,16 @@ public sealed class RegisterTests(TestApp app) : IAsyncLifetime
             Assert.DoesNotContain("\"gap", json, StringComparison.OrdinalIgnoreCase);
             Assert.Equal("under_assessment", (await As(entry).Read(undecided, Ct)).Applicability);
             Assert.Equal("not_found", (await Assert.ThrowsAsync<ProblemException>(() => As(entry).Read(own, Ct))).Code);
+
+            var applies = await Applies("library:read", "tenant:read");
+            Assert.Equal("included", applies.RegisterRead);
+            var carried = applies.Items.Single(i => i.ObligationId == decided).Decision;
+            Assert.Equal(JsonSerializer.Serialize(one, JsonOptions.Api), JsonSerializer.Serialize(carried, JsonOptions.Api));
+            Assert.Null(applies.Items.Single(i => i.ObligationId == undecided).Decision);
+            Assert.DoesNotContain(applies.Items, i => i.ObligationId == own);
+            var libraryOnly = await Applies("library:read");
+            Assert.Equal("not_granted", libraryOnly.RegisterRead);
+            Assert.All(libraryOnly.Items, i => Assert.Null(i.Decision));
         }
         finally
         {

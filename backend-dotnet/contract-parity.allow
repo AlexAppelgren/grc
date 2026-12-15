@@ -81,10 +81,6 @@ schema PlatformAgentSettings.model: enum: * # the models are the Gemini models A
 schema PlatformAgentSettings.models[]: enum: * # the models are the Gemini models AGENT_MODELS names, a setting
 schema PlatformAgentSettingsInput.model: enum: * # the models are the Gemini models AGENT_MODELS names, a setting
 
-# What applies for an agent access entry (ACC-06): the answer does not carry the register's decisions.
-schema WhatAppliesItem.decision: only in Django # the answer leaves out the organisation's register decisions; an agent with tenant:read reads them from the register itself
-schema WhatAppliesAnswer.registerRead: enum: * # `not_included` replaces `included`, since the answer never carries the decisions (see WhatAppliesItem.decision)
-
 # The Ask stream (SRC-06).
 operation ask response 200 text/event-stream: type: * # the stream names its four event kinds as a union of their components; Django published a bare object and the same four components
 

@@ -14,9 +14,12 @@ internal static class Taxonomy
     public static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     /// <summary>Runs one statement as the app role, with the named library door open when it writes a library table.</summary>
-    public static async Task Sql(this TestApp app, string sql, string? door = null, params object?[] args)
+    public static Task Sql(this TestApp app, string sql, string? door = null, params object?[] args) => SqlIn(app.AppUrl, sql, door, args);
+
+    /// <summary>The same in the database at the URL, for a test that works in a database of its own.</summary>
+    public static async Task SqlIn(string url, string sql, string? door = null, params object?[] args)
     {
-        await using var connection = new NpgsqlConnection(Database.ToConnectionString(app.AppUrl));
+        await using var connection = new NpgsqlConnection(Database.ToConnectionString(url));
         await connection.OpenAsync(Ct);
         await using var tx = await connection.BeginTransactionAsync(Ct);
         if (door is not null)

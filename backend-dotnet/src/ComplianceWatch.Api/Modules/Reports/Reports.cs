@@ -54,8 +54,8 @@ public sealed record ExportJobPage(
 /// <summary>
 /// The builder of one export kind, registered by the module whose records it exports. A kind
 /// nobody registered answers 501 not_built. <see cref="Check"/> runs on create and on every
-/// download; <see cref="Build"/> runs in the worker and throws a ProblemException with
-/// user-facing text when it cannot build, which fails the job with that text.
+/// download; <see cref="Build"/> runs in the worker, where there is no caller, and throws a
+/// ProblemException with user-facing text when it cannot build, which fails the job with that text.
 /// </summary>
 public interface IExporter
 {
@@ -154,24 +154,31 @@ public sealed class ExportLogic(AppDb db, Caller caller, Auditor auditor, IEnume
 }
 
 /// <summary>
-/// The export runner: builds a queued job in the outbox's transaction, so the file's key, hash
-/// and audit row land together. Only a queued job is built, under a row lock. A builder's
-/// ProblemException fails the job with its text; anything else leaves it queued for a retry.
+/// The export runner: builds a queued job in one transaction, so the file's key, hash and audit
+/// row land together. Only a queued job is built, under a row lock. Whatever stops the build
+/// fails the job with a reason the asker reads: a builder's ProblemException with its own text,
+/// anything else with a plain sentence, and the log names the error's type only. A job never
+/// stays queued, so the screen that polls it always gets an answer. A worker that is stopping
+/// leaves the job queued for the redelivery.
 /// </summary>
 public sealed class ExportRunner(AppDb db, Auditor auditor, IEnumerable<IExporter> exporters, IObjectStorage storage, ExportSettings settings,
-    TimeProvider clock) : IOutboxHandler
+    TimeProvider clock, ILogger<ExportRunner> log) : IOutboxHandler
 {
+    public const string Unbuilt = "The export could not be built. Ask for it again.";
     private static readonly Actor Runner = Actor.System("export runner");
 
     public IReadOnlyCollection<string> Topics { get; } = [ExportLogic.Topic];
 
-    public async Task Handle(OutboxEvent evt, CancellationToken ct)
+    public Task Handle(OutboxEvent evt, CancellationToken ct) => db.InTransaction(async () =>
     {
         var id = JsonElement.Parse(evt.Payload).GetProperty("jobId").GetGuid();
         var job = await db.ExportJobs.FromSql($"SELECT * FROM export_job WHERE id = {id} FOR UPDATE").AsTracking().FirstOrDefaultAsync(ct);
         if (job is null || job.Status != "queued") return;
         var now = clock.GetUtcNow().UtcDateTime;
         string action, summary;
+        // A read that fails aborts the transaction; the savepoint lets the failure be written all the same.
+        var tx = db.Database.CurrentTransaction!;
+        await tx.CreateSavepointAsync("export_build", ct);
         try
         {
             var exporter = exporters.FirstOrDefault(e => e.Kind == job.Kind)
@@ -186,16 +193,63 @@ public sealed class ExportRunner(AppDb db, Auditor auditor, IEnumerable<IExporte
             job.ExpiresAt = now.AddDays(settings.RetentionDays);
             (action, summary) = ("export.succeeded", $"A {ExportLogic.Title(job)} was built, {data.Length} bytes.");
         }
-        catch (ProblemException problem)
+        catch (Exception e) when (!ct.IsCancellationRequested)
         {
+            await tx.RollbackToSavepointAsync("export_build", ct);
+            if (e is not ProblemException)
+                log.LogError("Export job {Job} of kind {Kind} failed with {Error}", job.Id, job.Kind, e.GetType().Name);
             job.Status = "failed";
-            job.Error = problem.Detail;
+            job.Error = e is ProblemException problem ? problem.Detail : Unbuilt;
             job.CompletedAt = now;
             (action, summary) = ("export.failed", $"A {ExportLogic.Title(job)} could not be built.");
         }
         await db.SaveChangesAsync(ct);
         await auditor.Record(new AuditEntry(action, "export_job", job.Id, ExportLogic.Title(job), summary,
             After: new { status = job.Status, contentHash = job.ContentHash }, Actor: Runner), ct);
+    }, ct);
+}
+
+/// <summary>
+/// Deletes the file of every export whose time is up (EXPORT_RETENTION_DAYS after it was
+/// built), so nothing a person exported stays in storage once it can no longer be downloaded.
+/// The job row and its checksum stay. The `export.file_deleted` audit row is the once key, as
+/// the reminders use theirs: an export with that row is never visited again. Each file goes in
+/// its own transaction, and a file that is already gone counts as deleted.
+/// </summary>
+public sealed class ExpiredExports(AppDb db, Auditor auditor, IObjectStorage storage, TimeProvider clock) : IScheduledJob
+{
+    public const string Deleted = "export.file_deleted";
+    private static readonly Actor Sweep = Actor.System("export expiry");
+
+    public string Name => "reports.expired_exports";
+    public TimeSpan Every => TimeSpan.FromHours(1);
+
+    public async Task Run(CancellationToken ct)
+    {
+        var now = clock.GetUtcNow().UtcDateTime;
+        var gone = db.AuditEvents.Where(a => a.Action == Deleted && a.SubjectType == "export_job" && a.SubjectId != null).Select(a => a.SubjectId!.Value);
+        var due = await db.ExportJobs.Where(j => j.StorageKey != null && j.ExpiresAt <= now && !gone.Contains(j.Id))
+            .OrderBy(j => j.ExpiresAt).ThenBy(j => j.Id).ToListAsync(ct);
+        foreach (var job in due)
+        {
+            await db.InTransaction(async () =>
+            {
+                // The lock makes two workers take turns; the second finds the audit row and stops.
+                await db.Database.ExecuteSqlAsync($"SELECT 1 FROM export_job WHERE id = {job.Id} FOR UPDATE", ct);
+                if (await gone.ContainsAsync(job.Id, ct)) return;
+                try
+                {
+                    await storage.Delete(job.StorageKey!, ct);
+                }
+                catch (Google.GoogleApiException e) when (e.HttpStatusCode == System.Net.HttpStatusCode.NotFound)
+                {
+                    // Already gone: an earlier run deleted the file and stopped before its audit row was kept.
+                }
+                await auditor.Record(new AuditEntry(Deleted, "export_job", job.Id, ExportLogic.Title(job),
+                    $"The file of an expired {ExportLogic.Title(job)} was deleted.",
+                    After: new { expiresAt = job.ExpiresAt, contentHash = job.ContentHash }, Actor: Sweep), ct);
+            }, ct);
+        }
     }
 }
 
@@ -206,6 +260,7 @@ public sealed class ReportsModule : IModule
         services.AddSingleton(sp => ExportSettings.Load(sp.GetRequiredService<IConfiguration>()));
         services.AddScoped<ExportLogic>();
         services.AddScoped<IOutboxHandler, ExportRunner>();
+        services.AddScoped<IScheduledJob, ExpiredExports>();
     }
 
     public static void MapEndpoints(RouteGroupBuilder api)

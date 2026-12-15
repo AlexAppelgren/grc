@@ -15,6 +15,10 @@ internal sealed class ProposalsSettings
     public int UpdatesDefaultDays { get; init; } = 30;
     public int RunMaxProposals { get; init; } = 50;
     public int TranslationTextMaxChars { get; init; } = 8000;
+    /// <summary>How often the translator looks for records that lack a content language. 0 switches it off, the default in E2E mode.</summary>
+    public int TranslationMinutes { get; init; } = 10;
+    public int TranslationRunMax { get; init; } = 100;
+    public int TranslationMaxFailures { get; init; } = 3;
     public int ApproveAllKeepSeconds { get; init; } = 86_400;
     public int ApproveAllStaleSeconds { get; init; } = 300;
     public int AiOutputMaxChars { get; init; } = 20_000;
@@ -23,8 +27,10 @@ internal sealed class ProposalsSettings
     public int ShortNameMaxWords { get; init; } = 3;
     /// <summary>The library baseline's folder (backend/apps/library/baseline), which the image carries beside the app.</summary>
     public string BaselineDir { get; init; } = "";
+    /// <summary>How often the worker files what the baseline now owes. 0 switches it off, the default in E2E mode.</summary>
+    public int BaselineFilingMinutes { get; init; } = 60;
 
-    public static ProposalsSettings Load(IConfiguration config)
+    public static ProposalsSettings Load(IConfiguration config, Platform.Settings platform)
     {
         int Int(string key, int fallback, int min, int max)
         {
@@ -46,12 +52,16 @@ internal sealed class ProposalsSettings
             UpdatesDefaultDays = Int("LIBRARY_UPDATES_DEFAULT_DAYS", 30, 1, 3650),
             RunMaxProposals = Int("WATCH_RUN_MAX_PROPOSALS", 50, 1, 10_000),
             TranslationTextMaxChars = Int("LIBRARY_TRANSLATION_TEXT_MAX_CHARS", 8000, 1, text),
+            TranslationMinutes = Int("LIBRARY_TRANSLATION_MINUTES", platform.E2EMode ? 0 : 10, 0, 10_080),
+            TranslationRunMax = Int("LIBRARY_TRANSLATION_RUN_MAX", 100, 1, 10_000),
+            TranslationMaxFailures = Int("LIBRARY_TRANSLATION_MAX_FAILURES", 3, 1, 100),
             ApproveAllKeepSeconds = Int("PROPOSALS_APPROVE_ALL_KEEP_S", 86_400, 60, 30 * 86_400),
             ApproveAllStaleSeconds = Int("PROPOSALS_APPROVE_ALL_STALE_S", 300, 30, 86_400),
             AiOutputMaxChars = Int("AI_GENERATION_OUTPUT_MAX_CHARS", 20_000, 1, 1_000_000),
             DiffMaxSentences = Int("LIBRARY_DIFF_MAX_SENTENCES", 50, 1, 200),
             LibraryTextMaxChars = Int("LIBRARY_TEXT_MAX_CHARS", 20_000, 1, 1_000_000),
             ShortNameMaxWords = Int("INSTRUMENT_SHORT_NAME_MAX_WORDS", 3, 1, 20),
+            BaselineFilingMinutes = Int("LIBRARY_BASELINE_FILING_MINUTES", platform.E2EMode ? 0 : 60, 0, 10_080),
             BaselineDir = config["LIBRARY_BASELINE_DIR"] is { Length: > 0 } dir ? dir : Path.Combine(AppContext.BaseDirectory, "baseline"),
         };
     }

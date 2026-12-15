@@ -203,6 +203,42 @@ public sealed class BaselineTests(TestApp app)
     }
 
     [Fact]
+    public async Task The_schedule_registers_the_sources_and_files_what_is_due_without_an_operator_and_zero_switches_it_off()
+    {
+        var tag = Tag();
+        var folder = Folder(tag, [Instrument($"{tag}-reg", Duty($"obl-{tag}", tag))],
+            sources: [new { name = $"Invented feed {tag}", url = "https://eur-lex.europa.eu/oj/direct-access.html", kind = "legal_database", authority = "esma" }]);
+        WebApplicationFactory<Program> Every(string minutes) => Host.WithWebHostBuilder(b => b.ConfigureAppConfiguration((_, c) =>
+            c.AddInMemoryCollection(new Dictionary<string, string?> { ["LIBRARY_BASELINE_DIR"] = folder, ["LIBRARY_BASELINE_FILING_MINUTES"] = minutes })));
+        static async Task<TimeSpan> Beat(WebApplicationFactory<Program> on)
+        {
+            using var scope = on.Services.CreateScope();
+            var job = scope.ServiceProvider.GetServices<IScheduledJob>().OfType<LibraryBaselineFiling>().Single();
+            await job.Run(Ct);
+            return job.Every;
+        }
+        Task<bool> Registered() => app.Db(db => db.Sources.AnyAsync(s => s.Name == $"Invented feed {tag}", Ct));
+
+        await using var off = Every("0");
+        await Beat(off);
+        Assert.Empty(await Proposals(tag));
+        Assert.False(await Registered());
+
+        await using var hourly = Every("60");
+        Assert.Equal(TimeSpan.FromHours(1), await Beat(hourly));
+        Assert.True(await Registered());
+        Assert.Equal("new_instrument", Assert.Single(await Proposals(tag)).Kind);
+        // Nothing is filed twice while it waits; once a person approved the instrument, its duty follows by itself.
+        await Beat(hourly);
+        Assert.Single(await Proposals(tag));
+        Assert.Equal(1, await ApproveOpen(tag));
+        await Beat(hourly);
+        Assert.Equal(["new_instrument", "new_obligation"], (await Proposals(tag)).Select(p => p.Kind));
+        var run = await app.Db(db => db.AgentRuns.SingleAsync(r => r.Id == db.Proposals.Where(p => p.IdempotencyKey!.Contains(tag) && p.Kind == "new_obligation").Select(p => p.AgentRunId).Single(), Ct));
+        Assert.Equal(("succeeded", AgentsCore.InApp), (run.Status, run.ExternalSessionId));
+    }
+
+    [Fact]
     public async Task The_retry_key_and_the_sources_are_the_ones_Python_computes()
     {
         // Computed by backend/apps/proposals/baseline.py, load(folder=Fixtures/baseline), whose files hold quotes,

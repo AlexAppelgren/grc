@@ -562,6 +562,60 @@ public sealed class CasesTests(TestApp app)
     }
 
     [Fact]
+    public async Task CAS_S11_the_case_file_exports_as_the_same_text_and_its_download_is_permission_checked()
+    {
+        var cast = await People();
+        var change = await Assigned(cast);
+        var caseId = await app.Db(db => db.ChangeCases.Where(c => c.ChangeId == change).Select(c => c.Id).SingleAsync(Ct));
+        // The file is in the asker's language, also in the worker, where nobody is signed in.
+        await app.Db(db => db.Database.ExecuteSqlAsync($"UPDATE app_user SET locale_id = (SELECT id FROM language WHERE key = 'sv') WHERE id = {cast.Officer.Id}", Ct));
+        await cast.Officer.StepUp();
+
+        await Problem(await Call(cast.Officer, HttpMethod.Post, "/exports", new { kind = "case_file", subjectId = caseId, format = "pdf" }), HttpStatusCode.UnprocessableEntity, "format_not_offered");
+        await Problem(await Call(cast.Officer, HttpMethod.Post, "/exports", new { kind = "case_file", subjectId = Guid.NewGuid(), format = "txt" }), HttpStatusCode.NotFound, "not_found");
+        await Problem(await Call(cast.Officer, HttpMethod.Post, "/exports", new { kind = "case_file", format = "txt" }), HttpStatusCode.UnprocessableEntity, "validation_error");
+        Assert.False(await app.Db(db => db.ExportJobs.AnyAsync(j => j.RequestedById == cast.Officer.Id, Ct)));
+
+        var job = await Ok(cast.Officer, HttpMethod.Post, "/exports", new { kind = "case_file", subjectId = caseId, format = "txt" });
+        var id = job.GetProperty("id").GetGuid();
+        var requested = await app.Db(db => db.AuditEvents.SingleAsync(a => a.SubjectId == id && a.Action == "export.requested", Ct));
+        Assert.NotNull(requested.StepUpEventId);
+        using (var scope = app.Services.CreateScope()) // no transaction is open: the runner opens its own
+        {
+            var evt = await scope.ServiceProvider.GetRequiredService<AppDb>().OutboxEvents.SingleAsync(o => o.AuditEventId == requested.Id, Ct);
+            await scope.ServiceProvider.GetServices<IOutboxHandler>().OfType<Modules.Reports.ExportRunner>().Single().Handle(evt, Ct);
+        }
+        Assert.Equal("succeeded", (await Ok(cast.Officer, HttpMethod.Get, $"/exports/{id}")).GetProperty("status").GetString());
+
+        var download = await Call(cast.Officer, HttpMethod.Get, $"/exports/{id}/download");
+        Assert.Equal(HttpStatusCode.OK, download.StatusCode);
+        Assert.Equal("text/plain; charset=utf-8", download.Content.Headers.ContentType!.ToString());
+        Assert.EndsWith(".txt", download.Content.Headers.ContentDisposition!.FileName!.Trim('"'), StringComparison.Ordinal);
+        var onScreen = await cast.Officer.Client.GetByteArrayAsync($"/api/v1/changes/{change}/case-file", Ct);
+        Assert.Equal(onScreen, await download.Content.ReadAsByteArrayAsync(Ct));
+        Assert.StartsWith("Ärendeakt: ", Encoding.UTF8.GetString(onScreen), StringComparison.Ordinal);
+
+        // Someone who may export but not read cases neither asks for the file nor downloads it, and nothing is written.
+        var roleKey = $"exports-only-{Guid.NewGuid():N}";
+        await app.Db(async db =>
+        {
+            db.TenantRoles.Add(new Data.Entities.TenantRole { Id = Guid.CreateVersion7(), Key = roleKey, UsageNote = "", Active = true, Created = DateTime.UtcNow, Permissions = ["exports.create"] });
+            return await db.SaveChangesAsync(Ct);
+        });
+        var exporter = await app.Person(roleKey);
+        await exporter.StepUp();
+        var auditBefore = await app.Db(db => db.AuditEvents.CountAsync(a => a.ActorId == exporter.Id, Ct));
+        foreach (var refused in new[]
+                 {
+                     await Call(exporter, HttpMethod.Post, "/exports", new { kind = "case_file", subjectId = caseId, format = "txt" }),
+                     await Call(exporter, HttpMethod.Get, $"/exports/{id}/download"),
+                 })
+            Assert.Equal("cases.read", (await Problem(refused, HttpStatusCode.Forbidden, "permission_denied")).GetProperty("requiredPermission").GetString());
+        Assert.Equal(auditBefore, await app.Db(db => db.AuditEvents.CountAsync(a => a.ActorId == exporter.Id, Ct)));
+        Assert.False(await app.Db(db => db.ExportJobs.AnyAsync(j => j.RequestedById == exporter.Id, Ct)));
+    }
+
+    [Fact]
     public async Task CAS_S11_the_case_file_stands_alone_as_text()
     {
         var cast = await People();

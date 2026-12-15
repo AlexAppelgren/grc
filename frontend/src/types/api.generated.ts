@@ -63,7 +63,7 @@ export interface paths {
         put?: never;
         /**
          * Ask what applies to what your agent is building, buying or reviewing
-         * @description A read that takes a body, for a principal of an agent access entry holding `library:read` (checked in the logic, since the scope gate refuses a write method from a read-only principal). Answers every shared obligation in the footprint and the entry's scope, ranked by how many of the description's words its library text holds and then by stable key, with the version in force today; the scope it was answered in; the footprint terms outside the scope the description touches (`outsideScope`, by label, no model); and a short AI-drafted summary on the first page, labelled, logged and counted against the monthly cap, or the reason there is none. The description is never stored, logged or audited. Errors: `description_required` (422); `description_too_long` (422); `permission_denied` (403) for any caller but an agent access principal with `library:read`; `validation_error` (422) when `limit` is outside 1 to 100 or `offset` above 100000; `unauthenticated` (401).
+         * @description A read that takes a body, for a principal of an agent access entry holding `library:read` (checked in the logic, since the scope gate refuses a write method from a read-only principal). Answers every shared obligation in the footprint and the entry's scope, ranked by how many of the description's words its library text holds and then by stable key, with the version in force today; the scope it was answered in; the footprint terms outside the scope the description touches (`outsideScope`, by label, no model); and a short AI-drafted summary on the first page, labelled, logged and counted against the monthly cap, or the reason there is none. With `tenant:read` and tenant reach on, each obligation also carries the organisation's own decision on it (`registerRead` says whether). The description is never stored, logged or audited. Errors: `description_required` (422); `description_too_long` (422); `permission_denied` (403) for any caller but an agent access principal with `library:read`; `validation_error` (422) when `limit` is outside 1 to 100 or `offset` above 100000; `unauthenticated` (401).
          */
         post: operations["whatApplies"];
         delete?: never;
@@ -13596,10 +13596,10 @@ export interface components {
              */
             ownRecordsLeftOut: number;
             /**
-             * @description Whether the register could be read: `not_granted` (the principal holds no `tenant:read`), `tenant_reach_off` (tenant reach is off for the organisation or the entry) or `not_included` (it may read the register, which this answer does not carry: read the decisions from the register itself).
+             * @description Whether `decision` carries the organisation's register: `included` when it does; `tenant_reach_off` when the principal holds `tenant:read` but tenant reach is off for the organisation or the entry; `not_granted` when the principal does not hold `tenant:read`.
              * @enum {string}
              */
-            registerRead: "not_included" | "tenant_reach_off" | "not_granted";
+            registerRead: "included" | "tenant_reach_off" | "not_granted";
             /** @description The scope it was answered in. */
             scope: components["schemas"]["AgentAccessScopeStatement"];
             /** @description The summary slot. */
@@ -13617,6 +13617,7 @@ export interface components {
         };
         /** @description One obligation in scope. */
         WhatAppliesItem: {
+            decision: null | components["schemas"]["RegisterDecision"];
             /** @description Its instrument. */
             instrument: components["schemas"]["ObligationInstrumentRef"];
             /**

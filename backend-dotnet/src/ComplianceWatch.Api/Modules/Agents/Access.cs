@@ -8,6 +8,7 @@ using ComplianceWatch.Platform.Adapters;
 using ComplianceWatch.Platform.Audit;
 using ComplianceWatch.Platform.Auth;
 using ComplianceWatch.Modules.Library;
+using ComplianceWatch.Modules.Register;
 using ComplianceWatch.Platform.Http;
 using Microsoft.EntityFrameworkCore;
 
@@ -405,7 +406,7 @@ internal static class LabelOrder
 // outside that scope, and a labelled AI summary or the reason there is none. The description is
 // compared and dropped: never stored, logged or audited. Nothing writes but the summary's AI log
 // row. The organisation's register decisions are not part of this answer (`registerRead`).
-public sealed partial class WhatAppliesLogic(AppDb db, Caller caller, AgentsCore core, AgentsSettings settings, ILlm llm)
+public sealed partial class WhatAppliesLogic(AppDb db, Caller caller, AgentsCore core, AgentsSettings settings, ILlm llm, AgentRead register)
 {
     public const string Notice = "AI-drafted guidance only: your organisation's own confirmed applicability is the decision.";
     public const string PromptTemplate = "agent-access/what-applies/v1";
@@ -453,12 +454,14 @@ public sealed partial class WhatAppliesLogic(AppDb db, Caller caller, AgentsCore
         var on = core.Today(org);
         var order = await LabelOrder.Order(db, ct);
         var ranked = await Ranked(await InScope(entryId, ct), asked, on, ct);
+        var shown = ranked.Skip(page.Offset).Take(page.Limit).ToList();
+        var (registerRead, decisions) = await Decisions(shown, ct);
         return new WhatAppliesAnswer(
             await Statement(entryId, on, ct),
             page.Offset == 0 ? await Summary(described, ranked, order, ct) : NotDrafted("later_page"),
-            await Items(ranked.Skip(page.Offset).Take(page.Limit).ToList(), order, on, ct),
+            await Items(shown, order, on, decisions, ct),
             ranked.Count,
-            await RegisterRead(entryId, ct),
+            registerRead,
             await db.Obligations.CountAsync(o => o.Private, ct),
             await Outside(entryId, asked, order, ct));
     }
@@ -507,7 +510,7 @@ public sealed partial class WhatAppliesLogic(AppDb db, Caller caller, AgentsCore
     }
 
     /// <summary>The page's rows in the ranked order, each as the library cites it on `on`.</summary>
-    private async Task<List<WhatAppliesItem>> Items(List<Guid> ids, IReadOnlyList<string> order, DateOnly on, CancellationToken ct)
+    private async Task<List<WhatAppliesItem>> Items(List<Guid> ids, IReadOnlyList<string> order, DateOnly on, Dictionary<Guid, RegisterDecision> decisions, CancellationToken ct)
     {
         var rows = await db.Obligations.Where(o => ids.Contains(o.Id))
             .Select(o => new { o.Id, o.StableKey, o.RefLabel, Instrument = new ObligationInstrumentRef(o.Instrument.Id, o.Instrument.StableKey, o.Instrument.ShortName) })
@@ -528,7 +531,8 @@ public sealed partial class WhatAppliesLogic(AppDb db, Caller caller, AgentsCore
             return new WhatAppliesItem(row.Id, row.StableKey, row.RefLabel, Localized(titles[id], order), row.Instrument,
                 version is null ? null : new ObligationVersionRef(version.VersionNumber,
                     version.EffectiveFrom is { } from ? new PartialDate(from, version.EffectiveFromPrecision) : null,
-                    version.ApprovedAt, version.VerifiedOrigin, version.Confirmed, version.Proposed));
+                    version.ApprovedAt, version.VerifiedOrigin, version.Confirmed, version.Proposed),
+                decisions.GetValueOrDefault(id));
         }).ToList();
     }
 
@@ -552,11 +556,18 @@ public sealed partial class WhatAppliesLogic(AppDb db, Caller caller, AgentsCore
         return new AgentAccessScopeStatement(entry, departments, products, departments.Count > 0 || products.Count > 0, on);
     }
 
-    private async Task<string> RegisterRead(Guid entryId, CancellationToken ct)
+    /// <summary>Whether the register is read, and its decisions on the page's obligations when it is (what_applies._decisions).</summary>
+    private async Task<(string Read, Dictionary<Guid, RegisterDecision> Decisions)> Decisions(List<Guid> obligationIds, CancellationToken ct)
     {
-        if (!caller.HasScope(Permissions.Scopes.TenantRead)) return "not_granted";
-        var on = await db.TenantReaches.AnyAsync(r => r.Enabled, ct) && await db.AgentAccesses.AnyAsync(e => e.Id == entryId && e.Active && e.TenantReach, ct);
-        return on ? "not_included" : "tenant_reach_off";
+        if (!caller.HasScope(Permissions.Scopes.TenantRead)) return ("not_granted", []);
+        try
+        {
+            return ("included", await register.For(obligationIds, ct));
+        }
+        catch (ProblemException refused) when (refused.Code == "tenant_reach_off")
+        {
+            return ("tenant_reach_off", []);
+        }
     }
 
     /// <summary>The footprint terms outside a narrowed entry's scope the description touches, by label, in the footprint's order:

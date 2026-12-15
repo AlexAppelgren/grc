@@ -174,31 +174,54 @@ internal sealed class ProposalChecks(AppDb db, ProposalsSettings settings, TimeP
         throw Problems.Of("unknown_key", $"'{key}' is not a taxonomy dimension. Valid dimensions: {string.Join(", ", valid)}.");
     }
 
-    /// <summary>One active shared instrument or obligation with its texts, or 422 `unknown_key`.</summary>
-    public async Task<RecordTexts?> FindRecordTexts(string target, string? key, Guid? id, CancellationToken ct)
+    /// <summary>One active shared instrument or obligation with its texts, or null: a retired record, the
+    /// organisation's own and one nobody holds are not translated.</summary>
+    public async Task<RecordTexts?> FindRecordTexts(string target, string? key, Guid? id, CancellationToken ct) =>
+        (await TranslatableRecords(target, key, id, ct)).FirstOrDefault();
+
+    /// <summary>Every active shared instrument and obligation with its texts, instruments first, in a few
+    /// queries per kind; or the one `target` named by `key` or `id`. The organisation's own record is never
+    /// one: it is never a model input (INV-07, D-57).</summary>
+    public async Task<List<RecordTexts>> TranslatableRecords(string? target, string? key, Guid? id, CancellationToken ct)
     {
-        if (target == "instrument")
+        static (Dictionary<string, string> Texts, string Original) Read<T>(IEnumerable<T> rows, Func<T, string> language, Func<T, string> text, Func<T, bool> original)
         {
-            var instrument = await db.Instruments.Where(i => !i.Private && i.Status == "active")
-                .Where(i => key == null || i.StableKey == key).Where(i => id == null || i.Id == id).FirstOrDefaultAsync(ct);
-            if (instrument is null) return null;
-            var titles = await db.InstrumentTitles.Where(t => t.InstrumentId == instrument.Id).ToListAsync(ct);
-            var summaries = await db.InstrumentSummaries.Where(t => t.InstrumentId == instrument.Id).ToListAsync(ct);
-            return new RecordTexts("instrument", instrument.Id, instrument.StableKey, instrument.ShortName, instrument.SourceUrl, null,
-                titles.ToDictionary(t => t.LanguageId, t => t.Text), titles.FirstOrDefault(t => t.IsOriginal)?.LanguageId ?? "",
-                summaries.ToDictionary(t => t.LanguageId, t => t.Text), summaries.FirstOrDefault(t => t.IsOriginal)?.LanguageId ?? "");
+            var list = rows.ToList();
+            return (list.ToDictionary(language, text), list.Where(original).Select(language).FirstOrDefault() ?? "");
         }
-        var obligation = await db.Obligations.Include(o => o.Instrument)
-            .Where(o => !o.Private && !o.Instrument.Private && o.Status == "active")
-            .Where(o => key == null || o.StableKey == key).Where(o => id == null || o.Id == id).FirstOrDefaultAsync(ct);
-        if (obligation is null) return null;
-        var obligationTitles = await db.ObligationTitles.Where(t => t.ObligationId == obligation.Id).ToListAsync(ct);
-        var current = InForce(await db.ObligationVersions.Where(v => v.ObligationId == obligation.Id).ToListAsync(ct), await Today(ct));
-        var texts = current is null ? [] : await db.ObligationSummaries.Where(s => s.VersionId == current.Id).ToListAsync(ct);
-        return new RecordTexts("obligation", obligation.Id, obligation.StableKey, obligation.Instrument.ShortName, obligation.SourceUrl,
-            current?.VersionNumber, obligationTitles.ToDictionary(t => t.LanguageId, t => t.Text),
-            obligationTitles.FirstOrDefault(t => t.IsOriginal)?.LanguageId ?? "",
-            texts.ToDictionary(t => t.LanguageId, t => t.Text), texts.FirstOrDefault(t => t.IsOriginal)?.LanguageId ?? "");
+        var found = new List<RecordTexts>();
+        if (target is null or "instrument")
+        {
+            var instruments = db.Instruments.Where(i => !i.Private && i.Status == "active")
+                .Where(i => key == null || i.StableKey == key).Where(i => id == null || i.Id == id);
+            var titles = (await db.InstrumentTitles.Where(t => instruments.Any(i => i.Id == t.InstrumentId)).ToListAsync(ct)).ToLookup(t => t.InstrumentId);
+            var summaries = (await db.InstrumentSummaries.Where(t => instruments.Any(i => i.Id == t.InstrumentId)).ToListAsync(ct)).ToLookup(t => t.InstrumentId);
+            foreach (var i in await instruments.OrderBy(i => i.StableKey).Select(i => new { i.Id, i.StableKey, i.ShortName, i.SourceUrl }).ToListAsync(ct))
+            {
+                var (titled, titleOriginal) = Read(titles[i.Id], t => t.LanguageId, t => t.Text, t => t.IsOriginal);
+                var (summarised, summaryOriginal) = Read(summaries[i.Id], t => t.LanguageId, t => t.Text, t => t.IsOriginal);
+                found.Add(new RecordTexts("instrument", i.Id, i.StableKey, i.ShortName, i.SourceUrl, null, titled, titleOriginal, summarised, summaryOriginal));
+            }
+        }
+        if (target is null or "obligation")
+        {
+            var obligations = db.Obligations.Where(o => !o.Private && !o.Instrument.Private && o.Status == "active")
+                .Where(o => key == null || o.StableKey == key).Where(o => id == null || o.Id == id);
+            var titles = (await db.ObligationTitles.Where(t => obligations.Any(o => o.Id == t.ObligationId)).ToListAsync(ct)).ToLookup(t => t.ObligationId);
+            var today = await Today(ct);
+            var current = (await db.ObligationVersions.Where(v => obligations.Any(o => o.Id == v.ObligationId)).ToListAsync(ct))
+                .GroupBy(v => v.ObligationId).ToDictionary(g => g.Key, g => InForce(g, today));
+            var versionIds = current.Values.Where(v => v is not null).Select(v => v!.Id).ToList();
+            var summaries = (await db.ObligationSummaries.Where(s => versionIds.Contains(s.VersionId)).ToListAsync(ct)).ToLookup(s => s.VersionId);
+            foreach (var o in await obligations.OrderBy(o => o.StableKey).Select(o => new { o.Id, o.StableKey, o.Instrument.ShortName, o.SourceUrl }).ToListAsync(ct))
+            {
+                var version = current.GetValueOrDefault(o.Id);
+                var (titled, titleOriginal) = Read(titles[o.Id], t => t.LanguageId, t => t.Text, t => t.IsOriginal);
+                var (summarised, summaryOriginal) = Read(version is null ? [] : summaries[version.Id], s => s.LanguageId, s => s.Text, s => s.IsOriginal);
+                found.Add(new RecordTexts("obligation", o.Id, o.StableKey, o.ShortName, o.SourceUrl, version?.VersionNumber, titled, titleOriginal, summarised, summaryOriginal));
+            }
+        }
+        return found;
     }
 
     /// <summary>The version in force on a date: the latest `effective_from` on or before it, a null meaning since always, the later number winning a tie.</summary>

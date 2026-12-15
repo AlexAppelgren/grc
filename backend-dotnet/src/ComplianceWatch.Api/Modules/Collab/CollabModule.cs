@@ -33,6 +33,8 @@ public sealed class CollabModule : IModule
         services.AddScoped<IOutboxHandler, InvolvedItemChanged>();
         services.AddScoped<IOutboxHandler, FeedbackTriaged>();
         services.AddScoped<IOutboxHandler, CaseNotices>();
+        services.AddScoped<IOutboxHandler, RiskAcceptanceRequested>();
+        services.AddScoped<IOutboxHandler, AgentPaused>();
         services.AddScoped<ReminderJob>();
         services.AddScoped<DigestJob>();
         services.AddScoped<IScheduledJob>(sp => sp.GetRequiredService<ReminderJob>());
