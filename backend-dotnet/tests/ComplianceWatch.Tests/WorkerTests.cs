@@ -412,20 +412,39 @@ public sealed class WorkerTests
     }
 
     [Fact]
-    public void A_log_line_carries_Cloud_Loggings_severity_and_never_an_exceptions_message()
+    public void A_log_line_carries_Cloud_Loggings_severity_where_it_was_written_and_an_exceptions_frames_but_never_its_message()
     {
         var writer = new StringWriter();
         var state = new List<KeyValuePair<string, object?>> { new("Topic", "case.moved"), new("{OriginalFormat}", "Event on {Topic} failed") };
+        Exception thrown;
+        try { throw new InvalidOperationException("Board minutes for Q3", Thrown("duplicate key (title)=(Board minutes)")); }
+        catch (InvalidOperationException e) { thrown = e; }
         var entry = new LogEntry<List<KeyValuePair<string, object?>>>(
-            LogLevel.Error, "ComplianceWatch.Worker", new EventId(0), state, new InvalidOperationException("Board minutes for Q3"), (_, _) => "Event on case.moved failed");
+            LogLevel.Error, "ComplianceWatch.Worker", new EventId(0), state, thrown, (_, _) => "Event on case.moved failed");
+        var scopes = new LoggerExternalScopeProvider();
+        using var request = scopes.Push(new Dictionary<string, object?> { ["requestId"] = "req-1", ["RequestPath"] = "/api/v1/cases/Board minutes" });
+        using var job = scopes.Push(new Dictionary<string, object?> { ["job"] = "collab.reminders", ["Topic"] = "a scope never replaces the entry's own value" });
+        using var words = scopes.Push("Board minutes");
 
-        new CloudLogFormatter().Write(entry, null, writer);
+        new CloudLogFormatter().Write(entry, scopes, writer);
 
         var line = JsonElement.Parse(writer.ToString());
         Assert.Equal("ERROR", line.GetProperty("severity").GetString());
         Assert.Equal("Event on case.moved failed", line.GetProperty("message").GetString());
         Assert.Equal("case.moved", line.GetProperty("Topic").GetString());
+        Assert.Equal("req-1", line.GetProperty("requestId").GetString());
+        Assert.Equal("collab.reminders", line.GetProperty("job").GetString());
         Assert.Equal(nameof(InvalidOperationException), line.GetProperty("error").GetString());
+        var frames = line.GetProperty("stack_trace").GetString()!;
+        Assert.StartsWith("System.InvalidOperationException\n   at ComplianceWatch.Tests.WorkerTests.", frames, StringComparison.Ordinal);
+        Assert.Contains("System.FormatException\n   at ComplianceWatch.Tests.WorkerTests.Thrown", frames, StringComparison.Ordinal);
         Assert.DoesNotContain("Board minutes", writer.ToString(), StringComparison.Ordinal);
+        Assert.False(line.TryGetProperty("RequestPath", out _));
+    }
+
+    private static FormatException Thrown(string message)
+    {
+        try { throw new FormatException(message); }
+        catch (FormatException e) { return e; }
     }
 }

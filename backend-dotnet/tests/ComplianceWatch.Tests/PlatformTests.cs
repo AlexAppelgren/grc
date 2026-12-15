@@ -9,7 +9,10 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 
 namespace ComplianceWatch.Tests;
@@ -36,6 +39,58 @@ public sealed class PlatformTests(TestApp app)
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
         Assert.Equal("unauthenticated", body.GetProperty("code").GetString());
+    }
+
+    private sealed class Throws : ComplianceWatch.Modules.Me.IMeCounter
+    {
+        public Task<IReadOnlyDictionary<string, int>> Count(Caller caller, CancellationToken ct) =>
+            throw new InvalidOperationException("duplicate key (title)=(Board minutes for Q3)");
+    }
+
+    /// <summary>Writes each log line as production does, with the scopes around it.</summary>
+    private sealed class CloudLines : ILoggerProvider, ISupportExternalScope, ILogger
+    {
+        private IExternalScopeProvider? scopes;
+        public System.Collections.Concurrent.ConcurrentQueue<string> Written { get; } = new();
+        public void SetScopeProvider(IExternalScopeProvider scopeProvider) => scopes = scopeProvider;
+        public ILogger CreateLogger(string categoryName) => this;
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => scopes?.Push(state);
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Dispose() { }
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            var line = new StringWriter();
+            new CloudLogFormatter().Write(new LogEntry<TState>(logLevel, "test", eventId, state, exception, formatter), scopes, line);
+            Written.Enqueue(line.ToString());
+        }
+    }
+
+    /// <summary>Quality finding 15: an unexpected error can be found by its request and its frames, and says nothing of the row it failed on.</summary>
+    [Fact]
+    public async Task An_unexpected_error_is_logged_with_its_request_id_and_stack_frames_and_never_its_message()
+    {
+        var lines = new CloudLines();
+        await using var api = app.WithWebHostBuilder(host => host.ConfigureTestServices(services =>
+        {
+            services.AddScoped<ComplianceWatch.Modules.Me.IMeCounter, Throws>();
+            services.AddLogging(logging => logging.AddProvider(lines));
+        }));
+        var person = await app.Person("reader");
+        using var client = api.CreateClient();
+        client.DefaultRequestHeaders.Add(TestSignIn.UserHeader, person.Id.ToString());
+        var requestId = $"req-{Guid.NewGuid():N}";
+        client.DefaultRequestHeaders.Add("X-Request-ID", requestId);
+
+        var response = await client.GetAsync("/api/v1/me", Ct);
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync(Ct);
+        Assert.Equal("internal_error", JsonElement.Parse(body).GetProperty("code").GetString());
+        var line = Assert.Single(lines.Written.Select(l => JsonElement.Parse(l)), l => l.GetProperty("severity").GetString() == "ERROR");
+        Assert.Equal(requestId, line.GetProperty("requestId").GetString());
+        Assert.Contains("PlatformTests.Throws.Count", line.GetProperty("stack_trace").GetString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("Board minutes", string.Concat(lines.Written) + body, StringComparison.Ordinal);
     }
 
     [Fact]

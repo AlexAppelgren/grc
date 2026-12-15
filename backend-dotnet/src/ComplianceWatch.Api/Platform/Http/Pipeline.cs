@@ -32,7 +32,9 @@ public static partial class Pipeline
                         LogSafe.OneLine(http.Request.Method), http.GetEndpoint()?.DisplayName, ms, settings.ApiBudgetMs);
                 return Task.CompletedTask;
             });
-            await next(http);
+            // Every log line written while the request runs names it.
+            using (log.BeginScope(new Dictionary<string, object?> { ["requestId"] = http.TraceIdentifier }))
+                await next(http);
         });
     }
 

@@ -92,7 +92,7 @@ public static class Problems
         return http.Response.WriteAsync(node.ToJsonString(JsonOptions.Api), http.RequestAborted);
     }
 
-    /// <summary>Turns every exception into a problem. An unexpected one is logged by type and request id, never with tenant content.</summary>
+    /// <summary>Turns every exception into a problem. An unexpected one is logged by type, stack frames and request id, never with its message, which can hold tenant content.</summary>
     public static void UseProblems(this WebApplication app)
     {
         app.UseExceptionHandler(handler => handler.Run(async http =>
@@ -108,7 +108,7 @@ public static class Problems
             if (problem.Status >= 500)
             {
                 http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("ComplianceWatch.Errors")
-                    .LogError("Unhandled {ExceptionType} on {Method} {Route}, request {RequestId}",
+                    .LogError(error, "Unhandled {ExceptionType} on {Method} {Route}, request {RequestId}",
                         error?.GetType().FullName, LogSafe.OneLine(http.Request.Method), http.GetEndpoint()?.DisplayName, LogSafe.OneLine(http.TraceIdentifier));
             }
             await Write(http, problem);
