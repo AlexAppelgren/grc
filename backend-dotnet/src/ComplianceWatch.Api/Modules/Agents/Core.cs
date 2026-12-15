@@ -211,7 +211,8 @@ public sealed class AgentsCore(AppDb db, Auditor auditor, AgentsSettings setting
         foreach (var run in overdue)
         {
             try { await runner.Interrupt(run.Id, settings.Resources.GetValueOrDefault(run.Agent.Key, ""), ct); }
-            catch (Exception e) when (e is not OperationCanceledException)
+            // A runner that timed out must not keep the run open: the run is closed here all the same.
+            catch (Exception e) when (!ct.IsCancellationRequested)
             {
                 log.LogWarning("Overdue agent run {RunId} not stopped by the runner: {Error}", run.Id, e.GetType().Name);
             }

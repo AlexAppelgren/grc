@@ -269,7 +269,8 @@ public sealed class DecideAllRunner(IServiceScopeFactory scopes, ILogger<DecideA
                 left = await db.InTransaction(() => logic.Chunk(run.UserId, run.RunId, left, ct), ct);
                 if (left == 0) return;
             }
-            catch (Exception e) when (e is not OperationCanceledException)
+            // A timeout is a failure of the run like any other. Only the host stopping leaves it for the next delivery.
+            catch (Exception e) when (!ct.IsCancellationRequested)
             {
                 log.LogWarning("Decide all run {RunId} failed with {Error}", run.RunId, e.GetType().Name);
                 using var scope = scopes.CreateScope();
