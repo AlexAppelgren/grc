@@ -141,7 +141,7 @@ function LicenceForm({ entity, licence, onClose }: { entity: OrgUnit; licence: L
   });
   const set = <K extends keyof typeof draft>(key: K, value: (typeof draft)[K]) => setDraft((current) => ({ ...current, [key]: value }));
   // An unknown term is the services' when any are chosen, else the type's.
-  const errors = fieldErrorsOf(write.error, LICENCE_FIELDS, { unknown_member: 'ownerUserId', unknown_key: draft.serviceTerms.length > 0 ? 'serviceTerms' : 'licenceType' });
+  const errors = fieldErrorsOf(write.error, LICENCE_FIELDS, t, { unknown_member: 'ownerUserId', unknown_key: draft.serviceTerms.length > 0 ? 'serviceTerms' : 'licenceType' });
 
   const submit = () => {
     // Only the fields of the chosen kind are sent: the other kind's are blank.

@@ -12,6 +12,7 @@ import type {
   ProductPatch,
   RegisterApply,
   RegisterLookup } from '@/features/tenant-admin/organisation/types';
+import { everyPage } from '@/features/shared/pages';
 import type { Page } from '@/features/tenant-admin/types';
 import { api, segment } from '@/shared/utils/api-client';
 
@@ -20,12 +21,12 @@ import { api, segment } from '@/shared/utils/api-client';
 // a row someone else changed in between is refused with stale_write.
 
 const TENANT = '/api/v1/tenant';
-// One page at the server's maximum: a bank's units, each legal entity with its
-// licences, and its products are short lists.
-const ALL = { limit: 100 };
+// The organisation's units, each legal entity with its licences, and its products are
+// shown whole: as a tree, and as the choices of every picker. So each read goes through
+// every page of its route.
 
 export async function listOrgUnits(): Promise<OrgUnitRow[]> {
-  return (await api.get<Page<OrgUnitRow>>(`${TENANT}/org-units`, { params: ALL })).data.items;
+  return (await everyPage(async (page) => (await api.get<Page<OrgUnitRow>>(`${TENANT}/org-units`, { params: page })).data)).items;
 }
 
 export async function createOrgUnit(body: OrgUnitBody): Promise<OrgUnit> {
@@ -45,7 +46,7 @@ export async function updateLicence(licenceId: string, body: LicencePatch, versi
 }
 
 export async function listProducts(): Promise<Product[]> {
-  return (await api.get<Page<Product>>(`${TENANT}/products`, { params: ALL })).data.items;
+  return (await everyPage(async (page) => (await api.get<Page<Product>>(`${TENANT}/products`, { params: page })).data)).items;
 }
 
 export async function createProduct(body: ProductBody): Promise<Product> {

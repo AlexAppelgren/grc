@@ -114,7 +114,7 @@ function DepartmentForm({ unit, units, onClose }: { unit: OrgUnit | null; units:
     active: unit?.active ?? true,
   });
   const set = <K extends keyof typeof draft>(key: K, value: (typeof draft)[K]) => setDraft((current) => ({ ...current, [key]: value }));
-  const errors = fieldErrorsOf(write.error, FIELDS, { unknown_member: 'headUserId' });
+  const errors = fieldErrorsOf(write.error, FIELDS, t, { unknown_member: 'headUserId' });
   // A department sits under any other active unit, never under itself.
   const parents = units.filter((u) => u.id !== unit?.id && (u.active || u.id === unit?.parentId));
 

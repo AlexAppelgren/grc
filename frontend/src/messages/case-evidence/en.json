@@ -31,7 +31,6 @@
   "caseEvidence.uploading": "Uploading… {percent}%",
   "caseEvidence.attachedFile": "Attached. It can be opened once it has been checked for malware.",
   "caseEvidence.attached": "Attached.",
-  "caseEvidence.scannerUnavailable": "Files can't be checked for malware right now, so nothing was attached. Try again later.",
   "caseEvidence.scanPending": "This file is still being checked for malware. Try again in a minute.",
   "caseEvidence.scanFailed": "This file can't be opened because it did not pass the malware check."
 }

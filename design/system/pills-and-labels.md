@@ -193,6 +193,17 @@ callout (foundations.md), not a pill, and it stays until a person decides.
 |---|---|---|
 | Feedback status: "New", "Under review", "Planned", "Done", "Declined" (My feedback, Admin › Feedback) | `notice` while open, `information` once closed | Kind (`feedback_status`): the status kind decides the tone, never the status. Open is being worked on, as a running agent is; closed is a decision made on purpose, a neutral fact, whether done or declined. The label is the vocabulary row's |
 
+## System health (SEB edition)
+
+Computed from the facts the API sends, never chosen by a person. Drawn on
+`design/screens/console-system-health.html`.
+
+| Pill | Tone | Slot or kind, and why |
+|---|---|---|
+| The worker's queue: "4 events waiting", "Nothing waiting" | `notice`, `positive` | Computed. A count is `notice`, as "2 open changes" is; an empty queue is the good end of the scale |
+| "2 given up" | `negative` | Computed: events the worker stopped trying. Nothing delivers them until someone hands them back |
+| Job state: "Working", "Failing" | `positive`, `negative` | Computed from the job's own dates: failing while it has failed and not worked since. A job that recovered is working, whatever its last error was |
+
 ## The gallery covers R2 (r2-gallery-coldstart-demo)
 
 `/dev/pills` and `pills-and-labels.html` draw every R2 record type beside the R1 sections,

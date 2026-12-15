@@ -61,6 +61,7 @@ function serve(write: Answer = { status: 200, data: { assessment: { ...SAVED, ve
     if (sent.method !== 'get') return write;
     const list = sent.path.replace('/api/v1/vocab/', '');
     if (list in LISTS) return { status: 200, data: { items: LISTS[list], total: LISTS[list]!.length } };
+    if (sent.path === '/api/v1/participants') return { status: 200, data: { items: [], total: 0 } };
     return { status: 200, data: { user: { locale: 'en' }, tenant: { timezone: 'Europe/Stockholm' }, permissions: [] } };
   });
 }

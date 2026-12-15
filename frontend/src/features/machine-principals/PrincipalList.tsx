@@ -107,7 +107,7 @@ export function PrincipalList({
           danger
           busy={revoke.isPending}
           error={revoke.isError ? revoke.error : undefined}
-          codes={principalRefusals(t)}
+          codes={principalRefusals(t, revoke.error)}
           onConfirm={() => revoke.mutate(confirming.id, { onSuccess: () => setConfirming(null) })}
           onClose={() => setConfirming(null)}
         >
@@ -167,7 +167,7 @@ export function RegisterPrincipalDialog<S extends string>({
       submitLabel={t('principal.register.submit')}
       pending={pending}
       error={error ?? undefined}
-      codes={principalRefusals(t)}
+      codes={principalRefusals(t, error)}
       onSubmit={submit}
       onClose={onClose}
       formProps={{ 'data-principal-form': '' }}

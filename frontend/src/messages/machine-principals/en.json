@@ -34,6 +34,7 @@
   "principal.refusal.nameRequired": "Give the identity a name.",
   "principal.refusal.agentInactive": "That agent is retired or switched off, so nothing can run as it.",
   "principal.refusal.invalidTransition": "This agent access entry is revoked, so it takes no new identity.",
+  "principal.refusal.libraryTeamAgent": "This agent is run by the library team, and only the people who look after the library team’s agents register or revoke its identities. Ask one of them to do this.",
   "console.agentIdentities.title": "Agent identities",
   "console.agentIdentities.lede": "The Google service accounts and Entra ID applications our agents call with. None can change the library, and nothing secret is kept here.",
   "console.agentIdentities.register": "Register an identity",

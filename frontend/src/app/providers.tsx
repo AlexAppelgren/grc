@@ -14,9 +14,11 @@ import { retryQuery } from '@/shared/utils/query-retry';
 // 6.3). TanStack Query for server state; no global store (playbook 6.1).
 // Permissions are `null` here; the tenant layout's SessionGate provides the
 // signed-in person's list. The step-up prompt sits above everything so any
-// screen's 403 step_up_required can open it.
+// screen's 403 step_up_required can open it. next-themes writes one inline
+// script, which sets the theme before the first paint; it carries the page's
+// nonce, without which the content policy would not run it.
 
-export function Providers({ locale, children }: { locale: Locale; children: ReactNode }) {
+export function Providers({ locale, nonce, children }: { locale: Locale; nonce?: string; children: ReactNode }) {
   const [queryClient] = useState(
     () =>
       new QueryClient({
@@ -24,7 +26,7 @@ export function Providers({ locale, children }: { locale: Locale; children: Reac
       }),
   );
   return (
-    <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+    <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange nonce={nonce}>
       <QueryClientProvider client={queryClient}>
         <LocaleProvider locale={locale} adoptable>
           <StepUpProvider>

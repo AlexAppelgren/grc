@@ -1,9 +1,11 @@
 import type { Metadata, Viewport } from 'next';
+import { headers } from 'next/headers';
 import type { ReactNode } from 'react';
 
 import { Providers } from '@/app/providers';
 import { productName } from '@/shared/brand';
 import { defaultLocale } from '@/shared/i18n';
+import { NONCE_HEADER } from '@/shared/navigation/response-headers';
 
 import '@/styles/globals.css';
 
@@ -22,12 +24,17 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1, view
 
 // `lang` comes from the UI language (I18N-02). Phase 0 has no session, so it
 // is the configured default; Phase 1 reads the user's language.
-export default function RootLayout({ children }: { children: ReactNode }) {
+//
+// The nonce is the page's own, made by the web server for this request
+// (src/proxy.ts). Reading it here is also what makes every page render per
+// request, which a nonce needs (shared/navigation/response-headers.ts).
+export default async function RootLayout({ children }: { children: ReactNode }) {
   const locale = defaultLocale;
+  const nonce = (await headers()).get(NONCE_HEADER) ?? undefined;
   return (
     <html lang={locale} suppressHydrationWarning>
       <body>
-        <Providers locale={locale}>{children}</Providers>
+        <Providers locale={locale} nonce={nonce}>{children}</Providers>
       </body>
     </html>
   );

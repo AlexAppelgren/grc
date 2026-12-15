@@ -6,10 +6,10 @@ import { STEP_UP_MESSAGE, type StepUpMessage } from '@/components/auth/StepUpDon
 import { Button, ButtonBar } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
 import { StatusLine } from '@/components/ui/States';
-import { useCheckStepUp } from '@/features/identity/hooks';
+import { useCheckSignedInAgain, useCheckStepUp } from '@/features/identity/hooks';
 import { useT } from '@/shared/i18n/LocaleProvider';
-import { STEP_UP_DONE } from '@/shared/navigation/sign-in';
-import { setStepUpHandler } from '@/shared/utils/api-client';
+import { entraSignInHref, isSigningInAgain, setSigningInAgain, STEP_UP_DONE } from '@/shared/navigation/sign-in';
+import { setSessionEndedHandler, setStepUpHandler } from '@/shared/utils/api-client';
 
 // The step-up prompt (design/screens/auth-step-up.html, playbook 4.2; SEB
 // edition). The api client calls `request(stepUpUrl)` on a 403
@@ -24,9 +24,18 @@ import { setStepUpHandler } from '@/shared/utils/api-client';
 // The promise resolves true once the API holds the fresh sign-in, false when
 // the person cancels, and the client retries the call once or gives up.
 // Concurrent requests share one prompt.
+//
+// The same prompt asks for a plain sign-in when a write found the session
+// ended (SPEC 4.1): the popup opens at the API's sign-in route and lands on the
+// same page. The write is never sent again from here; the person sends it
+// again from the page, which kept what they typed. Before the page goes on,
+// GET /me must name the person the page was showing: when someone else signed
+// in, the page is loaded afresh, so nobody works in another person's screens.
+// While this prompt is open nothing sends the page to the sign-in screen.
 
 type Resolver = (confirmed: boolean) => void;
 type Phase = 'ask' | 'waiting' | 'checking' | 'refused' | 'blocked';
+type Kind = 'step-up' | 'sign-in';
 
 const POPUP_NAME = 'cw-step-up';
 const POPUP_FEATURES = 'popup,width=520,height=680';
@@ -45,52 +54,85 @@ function isStepUpMessage(data: unknown): data is StepUpMessage {
 export function StepUpProvider({ children }: { children: ReactNode }) {
   const t = useT();
   const checkStepUp = useCheckStepUp();
+  const checkSignedInAgain = useCheckSignedInAgain();
   const resolvers = useRef<Resolver[]>([]);
   const url = useRef<string | null>(null);
   const popup = useRef<Window | null>(null);
   const [open, setOpen] = useState(false);
   const [phase, setPhase] = useState<Phase>('ask');
+  const [kind, setKind] = useState<Kind>('step-up');
+
+  const finish = useCallback((confirmed: boolean) => {
+    const waiting = resolvers.current;
+    resolvers.current = [];
+    popup.current = null;
+    setSigningInAgain(false);
+    setOpen(false);
+    setPhase('ask');
+    for (const resolve of waiting) resolve(confirmed);
+  }, []);
 
   const request = useCallback(
     (stepUpUrl: string) =>
       new Promise<boolean>((resolve) => {
+        // No step-up goes through on a session that has ended: the call fails as it is.
+        if (isSigningInAgain()) return resolve(false);
         resolvers.current.push(resolve);
         url.current = stepUpUrl;
+        setKind('step-up');
         setPhase('ask');
         setOpen(true);
       }),
     [],
   );
 
+  const askToSignInAgain = useCallback(() => {
+    if (isSigningInAgain()) return;
+    // A step-up that was waiting gives way: its session is gone.
+    popup.current?.close();
+    finish(false);
+    setSigningInAgain(true);
+    setKind('sign-in');
+    setOpen(true);
+  }, [finish]);
+
   useEffect(() => {
     setStepUpHandler(request);
-    return () => setStepUpHandler(null);
-  }, [request]);
-
-  const finish = useCallback((confirmed: boolean) => {
-    const waiting = resolvers.current;
-    resolvers.current = [];
-    popup.current = null;
-    setOpen(false);
-    setPhase('ask');
-    for (const resolve of waiting) resolve(confirmed);
-  }, []);
+    setSessionEndedHandler(askToSignInAgain);
+    return () => {
+      setStepUpHandler(null);
+      setSessionEndedHandler(null);
+    };
+  }, [request, askToSignInAgain]);
 
   // While the popup is open: its message, or its closing without one.
   useEffect(() => {
     if (phase !== 'waiting') return undefined;
+    // A sign-in after the session ended: go on for the same person, start afresh for another, ask again for nobody.
+    const signedInAgain = () => {
+      popup.current = null;
+      setPhase('checking');
+      void checkSignedInAgain().then((who) => {
+        if (who === 'same') finish(true);
+        else if (who === 'other') window.location.reload();
+        else setPhase('ask');
+      });
+    };
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== window.location.origin || event.source !== popup.current || !isStepUpMessage(event.data)) return;
-      if (event.data.ok) {
-        setPhase('checking');
-        void checkStepUp().finally(() => finish(true));
-      } else {
+      if (!event.data.ok) {
         popup.current = null;
         setPhase('refused');
+      } else if (kind === 'sign-in') {
+        signedInAgain();
+      } else {
+        setPhase('checking');
+        void checkStepUp().finally(() => finish(true));
       }
     };
     const timer = window.setInterval(() => {
       if (popup.current?.closed !== true) return;
+      if (kind === 'sign-in') return signedInAgain();
       popup.current = null;
       setPhase('checking');
       void checkStepUp()
@@ -102,10 +144,11 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('message', onMessage);
       window.clearInterval(timer);
     };
-  }, [phase, finish, checkStepUp]);
+  }, [phase, kind, finish, checkStepUp, checkSignedInAgain]);
 
   const confirm = () => {
-    const opened = window.open(stepUpPopupUrl(url.current ?? ''), POPUP_NAME, POPUP_FEATURES);
+    const address = kind === 'sign-in' ? entraSignInHref(STEP_UP_DONE) : stepUpPopupUrl(url.current ?? '');
+    const opened = window.open(address, POPUP_NAME, POPUP_FEATURES);
     if (opened === null) {
       setPhase('blocked');
       return;
@@ -127,13 +170,13 @@ export function StepUpProvider({ children }: { children: ReactNode }) {
         onOpenChange={(next) => {
           if (!next) cancel();
         }}
-        title={t('stepUp.title')}
-        description={t('stepUp.body')}
+        title={t(kind === 'sign-in' ? 'signInAgain.title' : 'stepUp.title')}
+        description={t(kind === 'sign-in' ? 'signInAgain.body' : 'stepUp.body')}
       >
         {phase === 'waiting' || phase === 'checking' ? <StatusLine>{t('stepUp.waiting')}</StatusLine> : null}
         {phase === 'refused' ? (
           <p role="alert" className="mt-2.5 text-meta text-negative">
-            {t('stepUp.refused')}
+            {t(kind === 'sign-in' ? 'signInAgain.refused' : 'stepUp.refused')}
           </p>
         ) : null}
         {phase === 'blocked' ? (

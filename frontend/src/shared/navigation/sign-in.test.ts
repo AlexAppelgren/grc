@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { entraSignInHref, goToSignIn, localPath, resetSignInForTests, signInScreenHref } from './sign-in';
+import { entraSignInHref, goToSignIn, isSigningInAgain, localPath, resetSignInForTests, setSigningInAgain, signInScreenHref } from './sign-in';
 
 describe('sign-in addresses', () => {
   it('keeps a path of the app and turns anything else into the home page', () => {
@@ -38,5 +38,17 @@ describe('goToSignIn', () => {
       goToSignIn();
     }
     expect(assign).not.toHaveBeenCalled();
+  });
+
+  it('stays on the page while the person is asked to sign in again there, and leaves again once that is over', () => {
+    const assign = vi.fn();
+    vi.stubGlobal('location', { pathname: '/inventory', assign });
+    setSigningInAgain(true);
+    expect(isSigningInAgain()).toBe(true);
+    goToSignIn();
+    expect(assign).not.toHaveBeenCalled();
+    setSigningInAgain(false);
+    goToSignIn();
+    expect(assign).toHaveBeenCalledExactlyOnceWith('/sign-in?returnTo=%2Finventory');
   });
 });

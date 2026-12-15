@@ -109,7 +109,7 @@ function ProductForm({ product, entities, onClose }: { product: Product | null; 
     terms: product?.terms.map((term) => term.key) ?? [],
   });
   const set = <K extends keyof typeof draft>(key: K, value: (typeof draft)[K]) => setDraft((current) => ({ ...current, [key]: value }));
-  const errors = fieldErrorsOf(write.error, PRODUCT_FIELDS, { unknown_member: 'ownerUserId', unknown_key: 'terms' });
+  const errors = fieldErrorsOf(write.error, PRODUCT_FIELDS, t, { unknown_member: 'ownerUserId', unknown_key: 'terms' });
 
   const submit = () => {
     const values = { ...draft, name: draft.name.trim() };

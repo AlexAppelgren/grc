@@ -1,54 +1,104 @@
 import type { PresentedPill } from '@/features/shared/presentation-types';
-import type { Translate } from '@/shared/i18n';
+import { localeTags, type Locale, type MessageKey, type Translate } from '@/shared/i18n';
+import { catalogs } from '@/shared/i18n/messages';
 import { humaniseKey } from '@/shared/utils/format';
 
 import type { AuditEvent, AuditSnapshot } from './types';
 
 // Pills and derived facts for the audit log (AUD-01). The log is a ledger of
-// machine facts, so nothing here invents a phrase: the record kind and the
-// action are the row's own keys with their separators opened up, exactly as
-// permissions and key scopes are shown, and the sentence a row carries is the
-// server's `summary`. Tone comes from the slot: a record kind is a neutral
-// fact (`information`); a completed step-up is the strong end of the
-// assurance scale the row records, so it is `positive`.
+// machine facts: the action is the row's own key with its separators opened
+// up, and the sentence a row carries is the server's `summary`. The record
+// kind is a fixed list the API writes, so each has a name in the catalogs.
+// Tone comes from the slot: a record kind is a neutral fact (`information`);
+// a completed step-up is the strong end of the assurance scale the row
+// records, so it is `positive`.
 
 const ORDER = { subjectType: 0, steppedUp: 1 };
 
 /**
- * The record kinds the filter offers, in reading order: what a tenant's log
- * can hold (its own rows) plus the library records a change by an agent, the
- * system or platform staff brings in. A kind the backend adds later still
- * appears in the rows; it joins this list when its screen lands.
+ * Every record kind the API writes an audit row under: each subject type handed to
+ * `AuditEntry` in backend-dotnet/src/ComplianceWatch.Api. There is one organisation, so
+ * its log holds them all (SPEC section 2). audit-presentation.test.ts reads that code
+ * and fails when the two lists differ, so a kind the API starts or stops writing is
+ * noticed here.
  */
 export const AUDIT_SUBJECT_TYPES: readonly string[] = [
-  'api_key',
-  'authority',
-  'auth_challenge',
+  'action',
+  'agent',
+  'agent_access',
+  'agent_run',
+  'agent_version',
+  'ai_generation',
+  'app_user',
+  'briefing',
+  'calendar_feed',
+  'case_obligation_link',
+  'change',
   'change_case',
+  'duty_occurrence',
+  'email_message',
+  'eval_question',
   'evidence',
+  'export_job',
+  'feedback',
   'footprint',
   'footprint_change_request',
+  'gap',
   'instrument',
-  'invitation',
+  'internal_item',
+  'internal_link',
+  'interpretation',
+  'licence',
+  'machine_principal',
   'membership',
+  'notification',
   'obligation',
+  'org_unit',
+  'outbox_event',
+  'participant',
+  'problem_report',
+  'product',
   'proposal',
   'provision',
-  'step_up_assertion',
-  'support_access',
+  'recurring_duty',
+  'register_entry',
+  'register_lookup',
+  'regulatory_change',
+  'research_request',
+  'scope_item',
+  'search_index',
+  'security_policy',
+  'soa_unit',
+  'source',
+  'source_check',
+  'source_fetch',
   'taxonomy_term',
+  'team',
   'tenant',
+  'tenant_agent',
+  'tenant_agent_budget',
+  'tenant_obligation',
+  'tenant_obligation_scope',
+  'tenant_reach',
+  'tenant_reach_request',
   'tenant_role',
+  'tenant_tag',
   'user',
   'user_session',
   'vocabulary',
   'vocabulary_suggestion',
   'watched_market',
-  'webauthn_credential',
 ];
 
-export function subjectTypeLabel(subjectType: string): string {
-  return humaniseKey(subjectType);
+/** A record kind in the reader's language. A kind the catalogs do not name yet reads as its key, so its rows still show. */
+export function subjectTypeLabel(subjectType: string, t: Translate): string {
+  const key = `admin.auditLog.subjectType.${subjectType}`;
+  return Object.hasOwn(catalogs.en, key) ? t(key as MessageKey) : humaniseKey(subjectType);
+}
+
+/** The filter's choices, by name in the reader's language. */
+export function subjectTypeOptions(t: Translate, locale: Locale): { value: string; label: string }[] {
+  return AUDIT_SUBJECT_TYPES.map((value) => ({ value, label: subjectTypeLabel(value, t) })).sort((a, b) => a.label.localeCompare(b.label, localeTags[locale]));
 }
 
 export function actionLabel(action: string): string {
@@ -57,7 +107,7 @@ export function actionLabel(action: string): string {
 
 export function presentAuditEvent(event: Pick<AuditEvent, 'subjectType' | 'steppedUp'>, t: Translate): PresentedPill[] {
   const pills: PresentedPill[] = [
-    { key: `subject:${event.subjectType}`, label: subjectTypeLabel(event.subjectType), tone: 'information', order: ORDER.subjectType },
+    { key: `subject:${event.subjectType}`, label: subjectTypeLabel(event.subjectType, t), tone: 'information', order: ORDER.subjectType },
   ];
   if (event.steppedUp) {
     pills.push({ key: 'stepped-up', label: t('admin.auditLog.steppedUp'), tone: 'positive', order: ORDER.steppedUp });
