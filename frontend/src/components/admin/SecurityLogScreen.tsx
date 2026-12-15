@@ -12,7 +12,7 @@ import { Pager } from '@/components/ui/Pager';
 import { useFormatContext } from '@/features/identity/hooks';
 import { describeDevice } from '@/features/identity/identity-presentation';
 import { SECURITY_LOG_PAGE, useSecurityLog } from '@/features/tenant-admin/hooks';
-import { loginMethodText, presentLoginEvent } from '@/features/tenant-admin/members-presentation';
+import { loginMethodText, loginReasonText, presentLoginEvent } from '@/features/tenant-admin/members-presentation';
 import { useT } from '@/shared/i18n/LocaleProvider';
 import { formatDateTime } from '@/shared/utils/format';
 
@@ -38,7 +38,7 @@ export function SecurityLogScreen() {
             <>
               <Panel className="px-4 py-1" data-security-log="">
                 {data.items.map((event) => (
-                  <div key={event.id} className="grid gap-1 border-b border-line py-3 last:border-b-0 md:grid-cols-[170px_1fr] md:gap-x-4" data-event={event.event}>
+                  <div key={event.id} className="grid gap-1 border-b border-line py-3 last:border-b-0 md:grid-cols-[170px_1fr] md:gap-x-4" data-event={event.event} data-success={event.success}>
                     <time dateTime={event.occurredAt} className="block text-meta text-muted">
                       {formatDateTime(event.occurredAt, ctx)}
                     </time>
@@ -51,7 +51,7 @@ export function SecurityLogScreen() {
                         <span>{loginMethodText(event.method, t)}</span>
                         {event.ip !== null ? <code className="font-mono">{event.ip}</code> : null}
                         {event.userAgent.length > 0 ? <span>{describeDevice(event.userAgent, t)}</span> : null}
-                        {event.failureReason.length > 0 ? <span>{event.failureReason}</span> : null}
+                        {event.failureReason.length > 0 ? <span>{loginReasonText(event.failureReason, t)}</span> : null}
                       </Meta>
                     </div>
                   </div>

@@ -106,7 +106,7 @@ describe('calendar feeds', () => {
     expect(writes(sent)).toEqual([expect.objectContaining({ method: 'post', path: FEEDS_PATH, body: {} })]);
     expect(within(dialog).getByText(ADDRESS)).toBeInTheDocument();
     expect(dialog).toHaveTextContent('It is shown once and never again.');
-    expect(dialog).toHaveTextContent('which regulatory changes your bank has open work on');
+    expect(dialog).toHaveTextContent('which regulatory changes SEB has open work on');
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Copy address' }));
     expect(await within(dialog).findByText('Copied.')).toBeInTheDocument();
@@ -225,7 +225,7 @@ describe('calendar feeds', () => {
     fireEvent.click(within(rowOf('f1')).getByRole('button', { name: REVOKE_F1 }));
     const dialog = await screen.findByRole('dialog', { name: REVOKE_F1_DIALOG });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Revoke' }));
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent('No such calendar feed.');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('That is not here, or it is not yours to see.');
   });
 
   it('says there are no feeds yet and names the next step', async () => {

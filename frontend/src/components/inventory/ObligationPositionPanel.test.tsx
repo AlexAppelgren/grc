@@ -416,7 +416,7 @@ describe('ObligationPositionPanel', () => {
     await screen.findByRole('heading', { level: 3, name: 'Example Bank AB' });
     fireEvent.click(within(answerOf('Example Bank AB')).getByRole('button', { name: 'Change' }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Set to Applies' }));
-    expect(await screen.findByText('That legal entity is not one this obligation spans.')).toBeInTheDocument();
+    expect(await screen.findByText('That is not here, or it is not yours to see.')).toBeInTheDocument();
   });
 
   it("saves one company's status, basis and team owner, and only those, with its own route", async () => {

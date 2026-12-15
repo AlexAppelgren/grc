@@ -13,6 +13,7 @@ import type {
   TenantRole,
   TenantUpdate,
 } from '@/features/tenant-admin/types';
+import { everyPage } from '@/features/shared/pages';
 import { api, segment } from '@/shared/utils/api-client';
 
 // Thin typed wrappers returning `.data` (playbook 6.1). Paths are the tenant
@@ -36,6 +37,14 @@ export async function setTenantAi(enabled: boolean): Promise<Tenant> {
 
 export async function listMembers(query: PageQuery): Promise<Page<Member>> {
   return (await api.get<Page<Member>>(`${TENANT}/members`, { params: query })).data;
+}
+
+/**
+ * One member by id, or null when nobody has that id. The API has no route for one
+ * member, so this looks through every page of the list.
+ */
+export async function findMember(userId: string): Promise<Member | null> {
+  return (await everyPage(listMembers)).items.find((member) => member.userId === userId) ?? null;
 }
 
 export async function updateMember(userId: string, body: MemberUpdate): Promise<Member> {

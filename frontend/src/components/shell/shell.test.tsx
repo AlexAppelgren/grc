@@ -190,6 +190,28 @@ describe('the rail on desktop', () => {
     expect(within(mainNav()).queryAllByRole('separator')).toHaveLength(0);
   });
 
+  it('ends with the way to the library console for a person who can open a console page, and for nobody else', () => {
+    const first = renderShell({ permissions: [...PERMISSIONS, 'agents.manage'] });
+    const groups = [...mainNav().querySelectorAll('[data-nav-group]')];
+    expect(groups.map((g) => g.getAttribute('data-nav-group'))).toEqual(['primary', 'secondary', 'admin', 'crossing']);
+    const link = within(groups[3] as HTMLElement).getByRole('link', { name: 'Library console' });
+    expect(link).toHaveAttribute('href', '/console');
+    expect(link).not.toHaveAttribute('aria-current');
+    first.unmount();
+    renderShell();
+    expect(within(mainNav()).queryByRole('link', { name: 'Library console' })).toBeNull();
+  });
+
+  it('gives the console the way back to Today for a person who also works in the organisation, and none to a library-only person', () => {
+    const first = renderShell({ permissions: ['proposals.review'], surface: 'console' });
+    expect(within(mainNav()).getByRole('link', { name: 'Back to Today' })).toHaveAttribute('href', '/');
+    first.unmount();
+    session.me = me({ roles: [], platformRoles: ['library_editor'] });
+    renderShell({ permissions: ['proposals.review'], surface: 'console' });
+    expect(within(mainNav()).getByRole('link', { name: 'Queue' })).toBeInTheDocument();
+    expect(within(mainNav()).queryByRole('link', { name: 'Back to Today' })).toBeNull();
+  });
+
   it('derives the active row from the pathname, nested routes included', () => {
     nav.pathname = '/watch/change-12';
     renderShell();
@@ -203,7 +225,7 @@ describe('the rail on desktop', () => {
 
   it('shows the phonetic wordmark, and a small icon on every row', () => {
     renderShell();
-    expect(screen.getAllByRole('img', { name: 'bleqq, pronounced bläck' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('img', { name: 'Compliance Watch' }).length).toBeGreaterThan(0);
     for (const link of within(mainNav()).getAllByRole('link')) {
       expect(link.querySelector('svg[aria-hidden="true"]')).toHaveClass('size-4');
     }
@@ -504,6 +526,14 @@ describe('at compact width: the tab bar', () => {
     expect(dialog.querySelector('[data-who-panel]')).toBeNull();
   });
 
+  it('ends the sheet with the way to the library console for a person who can open a console page', () => {
+    renderShell({ permissions: [...EVERYONE_AND_ADMIN, 'agents.manage'] });
+    openMore();
+    const groups = [...sheet().querySelectorAll('[data-nav-group]')];
+    expect(groups.map((g) => g.getAttribute('data-nav-group'))).toEqual(['secondary', 'admin', 'crossing']);
+    expect(within(groups[2] as HTMLElement).getByRole('link', { name: 'Library console' })).toHaveAttribute('href', '/console');
+  });
+
   it('never truncates the account lines, however long', () => {
     const long = 'Förenade Sparbanker och Hypoteksinstitut i Norden AB, Gemensam Regelefterlevnad och Riskkontroll';
     session.me = me({ organisation: { id: 't1', name: long, timezone: 'Europe/Stockholm' } });
@@ -668,7 +698,7 @@ describe('at compact width: the tab bar', () => {
     const header = document.querySelector('[data-mobile-header]') as HTMLElement;
     expect(header).toHaveClass('lg:hidden');
     expect(within(header).getByRole('link')).toHaveAttribute('href', '/');
-    expect(within(header).getByRole('img', { name: 'bleqq, pronounced bläck' })).toBeInTheDocument();
+    expect(within(header).getByRole('img', { name: 'Compliance Watch' })).toBeInTheDocument();
     expect(within(header).queryByRole('button')).toBeNull();
     expect(document.querySelector('[data-sidebar="trigger"]')).toBeNull();
   });
@@ -703,7 +733,8 @@ describe('the console surface and the helpers', () => {
       </PermissionsProvider>,
     );
     const links = within(mainNav()).getAllByRole('link');
-    expect(links.map((l) => l.getAttribute('href'))).toEqual(visibleDestinations('console', perms).map((d) => d.href));
+    // The signed-in person of these tests also works in the organisation, so the way back comes last.
+    expect(links.map((l) => l.getAttribute('href'))).toEqual([...visibleDestinations('console', perms).map((d) => d.href), '/']);
   });
 
   it('gives a destination without its own icon a quiet dot, so the rail never shows a gap', () => {

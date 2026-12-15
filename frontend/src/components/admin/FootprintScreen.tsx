@@ -722,7 +722,7 @@ function RejectDialog({ request, reject, onClose, onDone }: { request: Footprint
       title={t('footprint.reject.title')}
     >
       <form onSubmit={submit} noValidate aria-busy={reject.isPending}>
-        <Field id={REJECT_REASON} label={t('footprint.reject.reason')} hint={t('footprint.reject.reasonHint')} error={blank ? t('footprint.reject.reasonRequired') : undefined}>
+        <Field required id={REJECT_REASON} label={t('footprint.reject.reason')} hint={t('footprint.reject.reasonHint')} error={blank ? t('footprint.reject.reasonRequired') : undefined}>
           <TextArea
             id={REJECT_REASON}
             placeholder={t('footprint.reject.reasonPlaceholder')}

@@ -205,7 +205,7 @@ function AssessmentForm({
             </span>
           )}
         </fieldset>
-        <Field id="assessment-why" label={t('caseAssessment.why')} error={invalid('why') ? t('caseAssessment.whyRequired') : undefined}>
+        <Field required id="assessment-why" label={t('caseAssessment.why')} error={invalid('why') ? t('caseAssessment.whyRequired') : undefined}>
           <TextArea
             id="assessment-why"
             value={why}

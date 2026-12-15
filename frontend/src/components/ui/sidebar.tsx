@@ -150,11 +150,13 @@ export function SidebarProvider({ children }: { children: ReactNode }) {
 export function Sidebar({ children }: { children: ReactNode }) {
   const { state } = useSidebar();
   // data-collapsible drives every collapsed style below through group-data.
+  // The width slides open and shut, except for a person who asked their
+  // system for less motion: for them it changes at once.
   return (
     <div className="group peer hidden text-sidebar-foreground lg:block" data-slot="sidebar" data-state={state} data-collapsible={state === 'collapsed' ? 'icon' : ''}>
       {/* Holds the rail's width in the flex row; the rail itself is fixed so it never scrolls with the page. */}
-      <div className="h-svh w-[var(--sidebar-width)] transition-[width] duration-200 ease-linear group-data-[collapsible=icon]:w-[var(--sidebar-width-icon)]" />
-      <div className="fixed inset-y-0 left-0 z-10 flex h-svh w-[var(--sidebar-width)] flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-200 ease-linear group-data-[collapsible=icon]:w-[var(--sidebar-width-icon)]">
+      <div className="h-svh w-[var(--sidebar-width)] transition-[width] duration-200 ease-linear motion-reduce:transition-none group-data-[collapsible=icon]:w-[var(--sidebar-width-icon)]" />
+      <div className="fixed inset-y-0 left-0 z-10 flex h-svh w-[var(--sidebar-width)] flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-200 ease-linear motion-reduce:transition-none group-data-[collapsible=icon]:w-[var(--sidebar-width-icon)]">
         {children}
       </div>
     </div>

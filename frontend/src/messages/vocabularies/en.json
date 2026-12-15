@@ -141,6 +141,6 @@
   "admin.vocabularies.editLabels": "Edit labels",
   "admin.vocabularies.labelsTitle": "Labels for {label}",
   "admin.vocabularies.fixedKeyKept": "Key {key}. The key never changes; only the labels do.",
-  "admin.vocabularies.scopeTermFollows": "When it is approved, the {label} scope term in every bank's Regulatory scope follows.",
+  "admin.vocabularies.scopeTermFollows": "When it is approved, the {label} scope term in the Regulatory scope follows.",
   "admin.vocabularies.retireFollows": "When it is approved, its scope term is retired with it."
 }

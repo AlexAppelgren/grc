@@ -96,7 +96,7 @@ export function FeedbackDialog({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       formProps={{ 'data-feedback-form': '' }}
     >
-      <Field id="feedback-category" label={t('feedback.dialog.category')} error={problem === 'category' ? t('feedback.dialog.categoryRequired') : undefined}>
+      <Field required id="feedback-category" label={t('feedback.dialog.category')} error={problem === 'category' ? t('feedback.dialog.categoryRequired') : undefined}>
         <Select id="feedback-category" value={categoryKey} aria-invalid={problem === 'category'} onChange={(event) => setCategoryKey(event.target.value)}>
           <option value="">{categories.isError ? t('feedback.dialog.categoriesFailed') : t('feedback.dialog.categoryChoose')}</option>
           {activeRows(categories.data).map((row) => (
@@ -107,6 +107,7 @@ export function FeedbackDialog({ onClose }: { onClose: () => void }) {
         </Select>
       </Field>
       <Field
+        required
         id="feedback-title"
         label={t('feedback.dialog.titleField')}
         hint={t('feedback.dialog.titleHint', { max: TITLE_MAX })}
@@ -115,6 +116,7 @@ export function FeedbackDialog({ onClose }: { onClose: () => void }) {
         <TextInput id="feedback-title" value={title} aria-invalid={problem === 'title'} onChange={(event) => setTitle(event.target.value)} />
       </Field>
       <Field
+        required
         id="feedback-description"
         label={t('feedback.dialog.description')}
         hint={t('feedback.dialog.descriptionHint', { max: DESCRIPTION_MAX })}

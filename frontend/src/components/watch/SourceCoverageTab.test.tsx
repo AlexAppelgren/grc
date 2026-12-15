@@ -124,9 +124,9 @@ describe('the Coverage tab', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 
-  it('a server 403 renders the Restricted screen with what the server said', async () => {
+  it('a server 403 renders the Restricted screen, naming the grant', async () => {
     renderTab(() => ({ status: 403, data: { detail: 'You need the watch grant.', code: 'forbidden', requiredPermission: 'watch.read' } }));
-    await waitFor(() => expect(screen.getByText('You need the watch grant.')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/Your role does not include what this page needs/)).toBeInTheDocument());
     expect(screen.getByText('Needs watch read')).toBeInTheDocument();
   });
 

@@ -46,6 +46,7 @@ import { languageName } from '@/features/library/version-presentation';
 import { useVocabularyValues } from '@/features/vocabularies/hooks';
 import { listLabel, presentVocabularyValue } from '@/features/vocabularies/vocabulary-presentation';
 import { useT } from '@/shared/i18n/LocaleProvider';
+import { useDocumentTitle } from '@/shared/utils/document-title';
 import { RestrictedScreen, forbiddenFrom } from '@/shared/navigation/require-permission';
 import { cn } from '@/shared/utils/cn';
 import { externalHref } from '@/shared/utils/external-href';
@@ -597,6 +598,7 @@ export function ProposalDetailScreen({ proposalId }: { proposalId: string }) {
   const t = useT();
   const ctx = useFormatContext();
   const query = useProposal(proposalId);
+  useDocumentTitle(query.data?.title);
   const forbidden = forbiddenFrom(query.error);
 
   if (query.isPending) return <LoadingState rows={3} />;

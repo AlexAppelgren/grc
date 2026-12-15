@@ -22,10 +22,20 @@ COPY . .
 # to run without, and the largest body and longest silence it lets through
 # (next.config.ts; empty means its default).
 ARG NEXT_PUBLIC_PRODUCT_NAME="Compliance Watch"
+# Whom to write to about privacy and about a vulnerability, shown under the
+# sign-in screen. Empty means no row: the organisation running the service
+# names its own addresses.
+ARG NEXT_PUBLIC_PRIVACY_CONTACT=""
+ARG NEXT_PUBLIC_SECURITY_CONTACT=""
+# The build a person runs, sent with their feedback: the release or commit the
+# deploy builds. Empty means the package's version (next.config.ts).
+ARG APP_VERSION=""
 ARG API_INTERNAL_URL=""
 ARG API_INTERNAL_MAX_BODY_BYTES=""
 ARG API_INTERNAL_TIMEOUT_MS=""
 ENV NEXT_PUBLIC_PRODUCT_NAME=$NEXT_PUBLIC_PRODUCT_NAME
+ENV NEXT_PUBLIC_PRIVACY_CONTACT=$NEXT_PUBLIC_PRIVACY_CONTACT NEXT_PUBLIC_SECURITY_CONTACT=$NEXT_PUBLIC_SECURITY_CONTACT
+ENV APP_VERSION=$APP_VERSION
 ENV API_INTERNAL_URL=$API_INTERNAL_URL API_INTERNAL_MAX_BODY_BYTES=$API_INTERNAL_MAX_BODY_BYTES API_INTERNAL_TIMEOUT_MS=$API_INTERNAL_TIMEOUT_MS
 # next.config.ts switches to `output: 'standalone'` on this flag.
 ENV NEXT_OUTPUT_STANDALONE=1

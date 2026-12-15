@@ -213,13 +213,13 @@ describe('console agent definition', () => {
     expect(sent.filter((s) => s.path === RETIRE_PATH).map((s) => s.method)).toEqual(['post', 'post']);
   });
 
-  it('saves how a platform agent runs for every bank, after a passkey', async () => {
+  it('saves how a library agent runs, after a fresh sign-in', async () => {
     const answered = { count: 0 };
     const sent = server((s) => (s.path === SETTINGS_PATH && s.method === 'put' ? stepUpOnce(answered, { ...settings, ...(s.body as object) }) : undefined));
     renderIn(<AgentDefinitionScreen agentKey="watch-sweeper" />);
 
     const panel = (await screen.findByText('How it runs')).closest('[data-platform-settings]') as HTMLElement;
-    expect(within(panel).getByText('Changes this for every bank.')).toBeInTheDocument();
+    expect(within(panel).getByText('Changes how this agent runs for the whole library.')).toBeInTheDocument();
     await waitFor(() => expect(within(panel).getByLabelText('Sweden')).toBeChecked());
     expect(within(panel).getByLabelText('Runs')).toHaveValue('weekly');
     expect(within(panel).getByLabelText('Monthly budget in euro')).toHaveValue('200.00');
@@ -233,9 +233,9 @@ describe('console agent definition', () => {
     expect(within(panel).getByText("When it is reached, the next scheduled run waits for the new month. Leave it empty for the platform's default of 150.00 euro.")).toBeInTheDocument();
     fireEvent.change(within(panel).getByLabelText('Model'), { target: { value: 'claude-sonnet-5-5' } });
     fireEvent.change(within(panel).getByLabelText('Effort'), { target: { value: 'low' } });
-    fireEvent.click(within(panel).getByRole('button', { name: 'Save for every bank' }));
+    fireEvent.click(within(panel).getByRole('button', { name: 'Save' }));
 
-    expect(await within(panel).findByText('Saved for every bank. Watch sweeper runs this way from its next run.')).toBeInTheDocument();
+    expect(await within(panel).findByText('Saved. Watch sweeper runs this way from its next run.')).toBeInTheDocument();
     expect(steppedUp).toBe(1);
     expect(sent.filter((s) => s.path === SETTINGS_PATH && s.method === 'put').map((s) => s.body)).toEqual([
       { cadence: 'daily', jurisdictions: ['se', 'eu'], monthlyBudget: '250', model: 'claude-sonnet-5-5', effort: 'low' },
@@ -250,12 +250,12 @@ describe('console agent definition', () => {
     await waitFor(() => expect(within(panel).getByLabelText('Sweden')).toBeChecked());
 
     fireEvent.change(within(panel).getByLabelText('Monthly budget in euro'), { target: { value: '12,5' } });
-    fireEvent.click(within(panel).getByRole('button', { name: 'Save for every bank' }));
+    fireEvent.click(within(panel).getByRole('button', { name: 'Save' }));
     expect(await within(panel).findByText('Enter an amount in euro, such as 250 or 250.00.')).toBeInTheDocument();
 
     fireEvent.change(within(panel).getByLabelText('Monthly budget in euro'), { target: { value: '' } });
     fireEvent.click(within(panel).getByLabelText('Sweden'));
-    fireEvent.click(within(panel).getByRole('button', { name: 'Save for every bank' }));
+    fireEvent.click(within(panel).getByRole('button', { name: 'Save' }));
     expect(await within(panel).findByText('Choose at least one jurisdiction.')).toBeInTheDocument();
 
     // Cancel puts back what is saved.
@@ -282,10 +282,19 @@ describe('console agent definition', () => {
     expect(within(panel).getByRole('link', { name: 'Sources and coverage' })).toHaveAttribute('href', '/console/sources');
   });
 
-  it('gives a definition for banks no settings and no platform runs', async () => {
+  it('says when the search for runs stopped short of the whole history, and does not claim there are none', async () => {
+    const other = Array.from({ length: 100 }, (_, i) => run(`o${i}`, { agent: 'library-confirmer' }));
+    server((sent) => (sent.path === RUNS_PATH ? { status: 200, data: { items: other, total: 100_000 } } : undefined));
+    renderIn(<AgentDefinitionScreen agentKey="watch-sweeper" />);
+    const panel = (await screen.findByText('Recent runs')).closest('[data-platform-runs]') as HTMLElement;
+    expect(await within(panel).findByText('Only the newest 500 runs of all agents were searched. Older runs of this agent are not listed here.')).toBeInTheDocument();
+    expect(within(panel).queryByText('No runs yet')).toBeNull();
+  });
+
+  it('gives a definition for the organisation no settings and no platform runs', async () => {
     const sent = server(undefined, { status: 200, data: { ...definition, scope: 'tenant' } });
     renderIn(<AgentDefinitionScreen agentKey="watch-sweeper" />);
-    expect(await screen.findByText(/^A definition for banks has no settings here/)).toBeInTheDocument();
+    expect(await screen.findByText(/^A definition for the organisation's own agents has no settings here/)).toBeInTheDocument();
     expect(screen.queryByText('How it runs')).toBeNull();
     expect(screen.queryByText('Recent runs')).toBeNull();
     expect(sent.filter((s) => s.path === SETTINGS_PATH || s.path === RUNS_PATH)).toEqual([]);
@@ -306,10 +315,10 @@ describe('console agent definition', () => {
     expect(await screen.findByText('No agent definition has this key.')).toBeInTheDocument();
   });
 
-  it('renders the server’s refusal as it is', async () => {
+  it('renders the server’s refusal in the reader’s words, naming the grant', async () => {
     server(undefined, { status: 403, data: { code: 'permission_denied', detail: 'You do not have permission.', requiredPermission: 'agent_definitions.manage' } });
     renderIn(<AgentDefinitionScreen agentKey="watch-sweeper" />);
-    expect(await screen.findByRole('alert')).toHaveTextContent('You do not have permission. Needs agent definitions manage');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your role does not include what this needs. Ask your administrator if you think it should. Needs agent definitions manage');
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
   });
 

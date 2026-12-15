@@ -49,31 +49,42 @@ describe('the sign-in screen', () => {
 });
 
 describe('the step-up landing page', () => {
-  it('tells the window that opened it, on this origin only, and closes', () => {
+  const page = (query: Record<string, string> = {}) => StepUpDonePage({ searchParams: Promise.resolve(query) });
+
+  it('tells the window that opened it, on this origin only, and closes', async () => {
     const postMessage = vi.fn();
     const close = vi.spyOn(window, 'close').mockImplementation(() => undefined);
     vi.stubGlobal('opener', { postMessage });
-    render(<StepUpDonePage />);
+    render(await page());
     expect(postMessage).toHaveBeenCalledExactlyOnceWith({ type: STEP_UP_MESSAGE, ok: true }, window.location.origin);
     expect(close).toHaveBeenCalledOnce();
   });
 
-  it('reports a refused step-up', () => {
+  it('tells its opener that the step-up failed, whatever the code', async () => {
     const postMessage = vi.fn();
-    vi.spyOn(window, 'close').mockImplementation(() => undefined);
+    const close = vi.spyOn(window, 'close').mockImplementation(() => undefined);
     vi.stubGlobal('opener', { postMessage });
-    window.history.replaceState(null, '', '/step-up-done?error=step_up_failed');
-    render(<StepUpDonePage />);
+    render(await page({ error: 'step_up_failed' }));
     expect(postMessage).toHaveBeenCalledExactlyOnceWith({ type: STEP_UP_MESSAGE, ok: false }, window.location.origin);
-    window.history.replaceState(null, '', '/');
+    expect(close).toHaveBeenCalledOnce();
   });
 
-  it('says the confirmation arrived when nothing opened it', () => {
+  it('says the confirmation arrived when nothing opened it', async () => {
     const close = vi.spyOn(window, 'close').mockImplementation(() => undefined);
     vi.stubGlobal('opener', null);
-    render(<StepUpDonePage />);
+    render(await page());
     expect(screen.getByRole('heading', { name: 'Confirmation received' })).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(close).not.toHaveBeenCalled();
+  });
+
+  it('shows a failure, never "Confirmation received", when the window stays open on a failed step-up', async () => {
+    vi.spyOn(window, 'close').mockImplementation(() => undefined);
+    vi.stubGlobal('opener', null);
+    render(await page({ error: 'signin_failed' }));
+    expect(screen.getByRole('heading', { name: 'The confirmation did not go through' })).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Nothing was confirmed. Close this window and try again from the page you were on.');
+    expect(screen.queryByText('Confirmation received')).toBeNull();
   });
 });
 

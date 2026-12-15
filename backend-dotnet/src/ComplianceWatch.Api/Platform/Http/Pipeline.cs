@@ -33,8 +33,8 @@ public static partial class Pipeline
                         LogSafe.OneLine(http.Request.Method), http.GetEndpoint()?.DisplayName, ms, settings.ApiBudgetMs);
                 return Task.CompletedTask;
             });
-            // Every log line written while the request runs names it.
-            using (log.BeginScope(new Dictionary<string, object?> { ["requestId"] = http.TraceIdentifier }))
+            // Every log line written while the request runs names it. The id is already one line (the pattern above, or a GUID).
+            using (log.BeginScope(new Dictionary<string, object?> { ["requestId"] = LogSafe.OneLine(http.TraceIdentifier) }))
                 await next(http);
         });
     }

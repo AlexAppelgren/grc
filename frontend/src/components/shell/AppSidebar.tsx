@@ -19,10 +19,10 @@ import {
 } from '@/components/ui/sidebar';
 import { useSession } from '@/features/identity/hooks';
 import { useT } from '@/shared/i18n/LocaleProvider';
-import { homeOf, isCurrent, visibleDestinations, type Destination, type NavGroup, type Surface } from '@/shared/navigation/registry';
+import { crossingDestinations, homeOf, isCurrent, visibleDestinations, type Destination, type NavGroup, type Surface } from '@/shared/navigation/registry';
 import { usePermissions } from '@/shared/navigation/require-permission';
 
-const GROUP_ORDER: readonly NavGroup[] = ['primary', 'secondary', 'admin'];
+const GROUP_ORDER: readonly NavGroup[] = ['primary', 'secondary', 'admin', 'crossing'];
 
 export function groupDestinations(destinations: readonly Destination[]): Destination[][] {
   return GROUP_ORDER.map((group) => destinations.filter((d) => d.group === group)).filter((g) => g.length > 0);
@@ -37,14 +37,15 @@ export function groupDestinations(destinations: readonly Destination[]): Destina
 // whatever the registry holds for this surface and permission list, so a
 // destination added there appears here with no change to this file. The mark
 // leads to the person's home, Today or the console; in the console a kicker
-// under it names the surface (design/screens/console-shell.html).
+// under it names the surface (design/screens/console-shell.html). The last
+// group is the way across to the other surface, for a person who works in both.
 export function AppSidebar({ surface }: { surface: Surface }) {
   const t = useT();
   const pathname = usePathname();
   const { me } = useSession();
   const permissions = usePermissions();
   const { state, toggleSidebar } = useSidebar();
-  const groups = groupDestinations(visibleDestinations(surface, permissions ?? []));
+  const groups = groupDestinations([...visibleDestinations(surface, permissions ?? []), ...crossingDestinations(surface, permissions ?? [], me)]);
   const collapsed = state === 'collapsed';
 
   return (

@@ -6,7 +6,6 @@ import * as agents from '@/features/agents/api';
 import type {
   AgentDefinitionDetail,
   AgentDefinitionPage,
-  AgentRunPage,
   AgentVersion,
   AgentVersionInput,
   PlatformAgentSettings,
@@ -21,7 +20,7 @@ export const agentKeys = {
   definitions: ['console', 'agents', 'definitions'] as const,
   definition: (agentKey: string) => ['console', 'agents', 'definitions', agentKey] as const,
   settings: (agentKey: string) => ['console', 'agents', 'settings', agentKey] as const,
-  platformRuns: ['console', 'agents', 'platform-runs'] as const,
+  platformRuns: (agentKey: string) => ['console', 'agents', 'platform-runs', agentKey] as const,
 };
 
 export function useAgentDefinitions(): UseQueryResult<AgentDefinitionPage> {
@@ -36,8 +35,8 @@ export function usePlatformAgentSettings(agentKey: string): UseQueryResult<Platf
   return useQuery({ queryKey: agentKeys.settings(agentKey), queryFn: () => agents.getPlatformAgentSettings(agentKey) });
 }
 
-export function useRecentPlatformRuns(): UseQueryResult<AgentRunPage> {
-  return useQuery({ queryKey: agentKeys.platformRuns, queryFn: agents.listRecentPlatformRuns });
+export function useRecentPlatformRuns(agentKey: string, count: number): UseQueryResult<agents.RecentPlatformRuns> {
+  return useQuery({ queryKey: agentKeys.platformRuns(agentKey), queryFn: () => agents.listRecentPlatformRunsOf(agentKey, count) });
 }
 
 /** A new or retired version changes the definition and the list's current version alike. */

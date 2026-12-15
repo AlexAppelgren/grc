@@ -305,7 +305,7 @@ describe('the jurisdictions on the console', () => {
     expect(within(form).getByLabelText('Svenska')).toHaveValue('Danmark');
     expect(within(form).getByLabelText('Dansk')).toHaveValue('');
     expect(within(form).getByText('Key dk. The key never changes; only the labels do.')).toBeVisible();
-    expect(within(form).getByText(/scope term in every bank's Regulatory scope follows/)).toBeVisible();
+    expect(within(form).getByText(/scope term in the Regulatory scope follows/)).toBeVisible();
 
     fireEvent.change(within(form).getByLabelText('Dansk'), { target: { value: 'Kongeriget Danmark' } });
     fireEvent.click(within(form).getByRole('button', { name: 'Send for review' }));

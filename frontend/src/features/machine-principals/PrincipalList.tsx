@@ -172,7 +172,7 @@ export function RegisterPrincipalDialog<S extends string>({
       onClose={onClose}
       formProps={{ 'data-principal-form': '' }}
     >
-      <Field id="principal-name" label={t('principal.register.name')} hint={t('principal.register.nameHint')} error={problem === 'name' ? t('principal.register.nameRequired') : undefined}>
+      <Field required id="principal-name" label={t('principal.register.name')} hint={t('principal.register.nameHint')} error={problem === 'name' ? t('principal.register.nameRequired') : undefined}>
         <TextInput id="principal-name" maxLength={200} value={name} onChange={(e) => setName(e.target.value)} aria-invalid={problem === 'name' ? true : undefined} />
       </Field>
       <div className="grid gap-x-4 md:grid-cols-[minmax(0,180px)_minmax(0,1fr)]">
@@ -186,6 +186,7 @@ export function RegisterPrincipalDialog<S extends string>({
           </Select>
         </Field>
         <Field
+          required
           id="principal-subject"
           label={t(SUBJECT_KEY[issuer])}
           hint={issuer === 'google' ? t('principal.register.subjectHint.google') : t('principal.register.subjectHint.entra')}

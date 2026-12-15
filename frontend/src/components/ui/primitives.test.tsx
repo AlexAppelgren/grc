@@ -68,6 +68,41 @@ describe('Field family', () => {
     expect(screen.getByLabelText('Name')).toHaveAttribute('placeholder', 'e.g. x');
     expect(screen.getByText('Real constraint')).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('Missing');
+    // The control points at both texts, so a screen reader reads them on focus.
+    expect(screen.getByLabelText('Name')).toHaveAccessibleDescription('Real constraint Missing');
+    expect(screen.getByLabelText('Name')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('Name')).not.toHaveAttribute('aria-required');
+  });
+
+  it('marks a required field for the eye and for a screen reader, once each', () => {
+    render(
+      <Field id="r" label="Reason" required>
+        <TextArea id="r" />
+      </Field>,
+    );
+    const control = screen.getByLabelText('Reason');
+    expect(control).toHaveAttribute('aria-required', 'true');
+    expect(control).not.toHaveAttribute('aria-describedby');
+    expect(control).not.toHaveAttribute('aria-invalid');
+    expect(screen.getByText('Required')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('ties a select to its hint, and lets a control keep a description of its own', () => {
+    render(
+      <>
+        <Field id="s" label="Kind" hint="Pick one">
+          <Select id="s">
+            <option value="a">A</option>
+          </Select>
+        </Field>
+        <Field id="own" label="Own" hint="Field hint" error="Refused">
+          <TextInput id="own" aria-describedby="own-hint" aria-invalid={false} />
+        </Field>
+      </>,
+    );
+    expect(screen.getByLabelText('Kind')).toHaveAccessibleDescription('Pick one');
+    expect(screen.getByLabelText('Own')).toHaveAccessibleDescription('Field hint');
+    expect(screen.getByLabelText('Own')).toHaveAttribute('aria-invalid', 'false');
   });
 
   it('renders a bare field and a bare group without hint or error', () => {
@@ -181,6 +216,23 @@ describe('Modal', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 
+  it('gives two open dialogs a description each', () => {
+    render(
+      <>
+        <Modal open onOpenChange={() => undefined} title="Under" description="The first body">
+          <p>one</p>
+        </Modal>
+        <Modal open onOpenChange={() => undefined} title="Over" description="The second body">
+          <p>two</p>
+        </Modal>
+      </>,
+    );
+    const [under, over] = screen.getAllByRole('dialog', { hidden: true }) as [HTMLElement, HTMLElement];
+    expect(under).toHaveAccessibleDescription('The first body');
+    expect(over).toHaveAccessibleDescription('The second body');
+    expect(under.getAttribute('aria-describedby')).not.toBe(over.getAttribute('aria-describedby'));
+  });
+
   it('renders nothing when closed', () => {
     render(
       <Modal open={false} onOpenChange={() => undefined} title="x">
@@ -222,14 +274,21 @@ describe('States', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Saved.');
   });
 
-  it('ProblemAlert renders the server detail, the known code, the 403 grant, network and generic', () => {
+  it('ProblemAlert renders the screen sentence, the catalog sentence for a code, the 403 grant, the server detail as fallback, network and generic', () => {
     const { rerender } = render(<ProblemAlert error={axiosError(409, { code: 'last_admin', detail: 'Server says' })} codes={{ last_admin: 'Give someone else that role first.' }} />);
     expect(screen.getByRole('alert')).toHaveTextContent('Give someone else that role first.');
     rerender(<ProblemAlert error={axiosError(409, { code: 'other', detail: 'Server says' })} />);
     expect(screen.getByRole('alert')).toHaveTextContent('Server says');
     rerender(<ProblemAlert error={axiosError(403, { code: 'permission_denied', detail: 'Only security', requiredPermission: 'security.manage' })} />);
-    expect(screen.getByRole('alert')).toHaveTextContent('Only security Needs security manage');
-    rerender(<ProblemAlert error={axiosError(403, { code: 'permission_denied' })} />);
+    // A code the catalog knows is said in the reader's language, never in the server's English.
+    expect(screen.getByRole('alert')).toHaveTextContent('Your role does not include what this needs. Ask your administrator if you think it should. Needs security manage');
+    expect(screen.getByRole('alert')).not.toHaveTextContent('Only security');
+    rerender(<ProblemAlert error={axiosError(409, { code: 'stale_write', detail: 'Someone changed this gap since you read it.' })} />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Someone changed this first. Reload and make your change again.');
+    // A 403 code the catalog does not know: the detail, then the grant; with no detail, the restricted line.
+    rerender(<ProblemAlert error={axiosError(403, { code: 'tenant_reach_off', detail: 'Reads the library alone.', requiredPermission: 'agents.manage' })} />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Reads the library alone. Needs agents manage');
+    rerender(<ProblemAlert error={axiosError(403, { code: 'tenant_reach_off' })} />);
     expect(screen.getByRole('alert')).toHaveTextContent('Your role does not include what this page needs.');
     rerender(<ProblemAlert error={axiosError(undefined, undefined)} />);
     expect(screen.getByRole('alert')).toHaveTextContent('The server could not be reached.');

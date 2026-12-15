@@ -212,12 +212,13 @@ describe('AskPanel', () => {
     expect(screen.getByText('Needs search use')).toBeVisible();
   });
 
-  it('shows a refusal such as the rate limit in the server\'s own words', async () => {
+  it('shows a refusal such as the rate limit in the reader\'s language, not the server\'s words', async () => {
     serve();
     stubFetch(() => new Response(JSON.stringify({ code: 'rate_limited', detail: 'Too many questions. Wait a minute.', status: 429 }), { status: 429 }));
     renderPanel();
     ask();
-    expect(await screen.findByText('Too many questions. Wait a minute.')).toBeVisible();
+    expect(await screen.findByText('That was too many requests in a short time. Wait a moment and try again.')).toBeVisible();
+    expect(screen.queryByText('Too many questions. Wait a minute.')).toBeNull();
   });
 
   it('shows the error state when the server fails, and asks again on retry', async () => {

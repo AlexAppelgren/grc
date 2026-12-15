@@ -206,7 +206,7 @@ describe('RecordProblemReports', () => {
   it("renders the server's refusal in place, naming the permission", async () => {
     serve('u-reader', READER, () => ({ status: 403, data: { code: 'permission_denied', detail: 'You cannot read these reports.', requiredPermission: 'problems.report' } }));
     renderSection(READER);
-    expect(await screen.findByRole('alert')).toHaveTextContent('You cannot read these reports. Needs problems report');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your role does not include what this needs. Ask your administrator if you think it should. Needs problems report');
   });
 
   it('renders nothing and asks for nothing without problems.report', async () => {

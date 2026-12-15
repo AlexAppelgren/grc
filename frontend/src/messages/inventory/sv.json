@@ -111,7 +111,7 @@
   "inventory.instrument.obligationsTitle.other": "Skyldigheter enligt denna rättsakt",
   "inventory.instrument.applies.counts": "{inLibrary, plural, one {# skyldighet} other {# skyldigheter}} i biblioteket. {inScope, plural, =0 {Ingen ligger inom er omfattning.} other {# ligger inom er omfattning.}}",
   "inventory.instrument.applies.waiting": "{count, plural, one {# skyldighet till väntar} other {# skyldigheter till väntar}} på granskning innan de når biblioteket.",
-  "inventory.instrument.applies.directive": "Ett direktiv binder medlemsstaterna, inte er bank direkt. En banks skyldigheter kommer från varje lands lag som genomför det.",
+  "inventory.instrument.applies.directive": "Ett direktiv binder medlemsstaterna, inte SEB direkt. SEB:s skyldigheter kommer från varje lands lag som genomför det.",
   "inventory.instrument.applies.nationalTotals": "{obligations, plural, one {# skyldighet} other {# skyldigheter}} i {laws, plural, one {# nationell lag} other {# nationella lagar}} som biblioteket har. {inScope, plural, =0 {Ingen ligger inom er omfattning.} other {# ligger inom er omfattning.}}",
   "inventory.instrument.applies.noNationalLaw": "Biblioteket har ännu ingen nationell lag som genomför det.",
   "inventory.instrument.applies.none": "Biblioteket har ännu ingen skyldighet enligt den.",

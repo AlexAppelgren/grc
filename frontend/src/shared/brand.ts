@@ -5,11 +5,13 @@ import type { MessageKey } from '@/shared/i18n';
 // (`PRODUCT_NAME`) and the frontend mirrors it at build time.
 export const productName: string = process.env.NEXT_PUBLIC_PRODUCT_NAME ?? 'Compliance Watch';
 
-// Where a visitor writes about their data and about a vulnerability. The
-// security address is the one /.well-known/security.txt names (RFC 9116); the
-// privacy address is a default the owner confirms (docs/TODO_FOR_alex.md).
-export const privacyContact = 'privacy@bleqq.com';
-export const securityContact = 'security@bleqq.com';
+// Where a person writes about their data and about a vulnerability. Both are
+// settings of the build with no default: the organisation that runs the
+// service names its own addresses, and the sign-in screen shows a row only
+// for an address that is set.
+const setting = (value: string | undefined): string | null => (value === undefined || value.trim() === '' ? null : value.trim());
+export const privacyContact: string | null = setting(process.env.NEXT_PUBLIC_PRIVACY_CONTACT);
+export const securityContact: string | null = setting(process.env.NEXT_PUBLIC_SECURITY_CONTACT);
 
-// The accessible name of the phonetic wordmark, in the user's language.
+// The accessible name of the wordmark: the product's name.
 export const logoNameKey: MessageKey = 'brand.logoName';

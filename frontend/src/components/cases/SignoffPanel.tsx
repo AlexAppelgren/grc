@@ -113,7 +113,7 @@ function SendBackModal({ changeId, workflow, requester, onOpenChange }: { change
       onSubmit={submit}
       onClose={() => onOpenChange(false)}
     >
-      <Field id="signoff-send-back-note" label={t('caseSignoff.sendBackNote')} error={tried && missing ? t('caseSignoff.sendBackNoteRequired') : undefined}>
+      <Field required id="signoff-send-back-note" label={t('caseSignoff.sendBackNote')} error={tried && missing ? t('caseSignoff.sendBackNoteRequired') : undefined}>
         <TextArea id="signoff-send-back-note" value={note} onChange={(event) => setNote(event.target.value)} />
       </Field>
       {sendBack.isError ? <WriteRefusal error={sendBack.error} changeId={changeId} codes={{}} /> : null}

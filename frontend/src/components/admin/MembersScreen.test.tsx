@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { MembersScreen } from '@/components/admin/MembersScreen';
@@ -45,6 +45,29 @@ describe('the members list', () => {
     expect(screen.queryByRole('button', { name: 'Invite a person' })).toBeNull();
     expect(screen.queryByRole('tablist')).toBeNull();
     expect(sent.some((s) => s.path.includes('invitations'))).toBe(false);
+  });
+
+  it('pages through an organisation of more than one page, fifty at a time', async () => {
+    const sent = installAdapter((s) => {
+      const offset = (s.params as { offset: number }).offset;
+      return { status: 200, data: { items: [{ ...member, userId: `u${offset}`, name: `Member ${offset}` }], total: 120 } };
+    });
+    renderScreen();
+    expect(await screen.findByRole('link', { name: /Member 0/ })).toBeInTheDocument();
+    expect(sent[0]?.params).toEqual({ limit: 50, offset: 0 });
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(await screen.findByRole('link', { name: /Member 50/ })).toHaveAttribute('href', '/admin/members/u50');
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(await screen.findByRole('link', { name: /Member 100/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+  });
+
+  it('shows no pager while everyone fits on one page', async () => {
+    installAdapter(() => ({ status: 200, data: { items: [member], total: 1 } }));
+    renderScreen();
+    await screen.findByRole('link', { name: /Sara Lindqvist/ });
+    expect(screen.queryByRole('button', { name: 'Next' })).toBeNull();
   });
 
   it('says when there is nobody yet', async () => {

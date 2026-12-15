@@ -20,8 +20,9 @@ export function presentLead(row: ChangeRow, t: Translate): PresentedPill[] {
 // card's order, each shown only to someone whose permission unlocks it and
 // each with the way to where the decision is made. A count behind a
 // permission the reader lacks is 0 on the server too; hiding its line keeps
-// the panel to what this person can act on. Proposals have no line to follow:
-// the bank's own proposals are decided in the console, not here.
+// the panel to what this person can act on. Proposals lead to the
+// organisation's own queue, for a reader who may decide there; anyone else
+// reads the count and has no line to follow.
 type MeCounts = NonNullable<Me['counts']>;
 
 export interface DecideNowLine {
@@ -31,20 +32,20 @@ export interface DecideNowLine {
   href: string | null;
 }
 
-const DECIDE_NOW: readonly { key: keyof MeCounts; message: MessageKey; permission: string | null; href: string | null }[] = [
+const DECIDE_NOW: readonly { key: keyof MeCounts; message: MessageKey; permission: string | null; href: string; hrefPermission?: string }[] = [
   { key: 'triage', message: 'today.decideNow.triage', permission: 'cases.triage', href: '/watch' },
   { key: 'signoffs', message: 'today.decideNow.signoffs', permission: 'cases.signoff', href: '/watch?tab=inProgress' },
   { key: 'riskAcceptances', message: 'today.decideNow.riskAcceptances', permission: 'risk.accept.approve', href: '/gaps' },
   { key: 'tenantReachRequests', message: 'today.decideNow.tenantReachRequests', permission: 'security.manage', href: '/admin/security' },
   { key: 'assignedToMe', message: 'today.decideNow.assignedToMe', permission: null, href: '/watch' },
-  { key: 'proposals', message: 'today.decideNow.proposals', permission: 'proposals.create', href: null },
+  { key: 'proposals', message: 'today.decideNow.proposals', permission: 'proposals.create', href: '/private-records', hrefPermission: 'private_records.approve' },
 ];
 
 export function decideNowLines(counts: MeCounts, permissions: readonly string[]): DecideNowLine[] {
-  return DECIDE_NOW.filter((line) => line.permission === null || permissions.includes(line.permission)).map(({ key, message, href }) => ({
+  return DECIDE_NOW.filter((line) => line.permission === null || permissions.includes(line.permission)).map(({ key, message, href, hrefPermission }) => ({
     key,
     message,
     count: counts[key],
-    href,
+    href: hrefPermission === undefined || permissions.includes(hrefPermission) ? href : null,
   }));
 }

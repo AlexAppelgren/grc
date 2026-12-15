@@ -2,13 +2,11 @@
 
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useId, useState } from 'react';
 
 import { useFeedbackButton } from '@/components/feedback/FeedbackDialog';
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/components/ui/sidebar';
 import { BellIcon, showsAccountLink, UnreadCount, useUnreadCount, withUnread } from '@/features/collab/NotificationBell';
-import { isDemoFrame } from '@/features/demo/frame';
 import { useSession, useSetLanguage, useSignOut } from '@/features/identity/hooks';
 import type { Me } from '@/features/identity/types';
 import { useLanguages } from '@/features/tenant-admin/hooks';
@@ -67,15 +65,13 @@ export function useInterfaceLanguages(): {
 /**
  * Signs out, then loads the sign-in screen whatever the server answered, so
  * nothing the page held stays in memory. The rail's menu and the More sheet
- * share it. In the public page's demo there is no session to end, so it starts
- * the demo over at Today instead of framing the sign-in screen in itself.
+ * share it.
  */
 export function useSignOutToSignIn(): {
   pending: boolean;
   signOut: () => void;
 } {
-  const router = useRouter();
-  const signOut = useSignOut(() => (isDemoFrame() ? router.replace('/') : window.location.replace(SIGN_IN)));
+  const signOut = useSignOut(() => window.location.replace(SIGN_IN));
   return { pending: signOut.isPending, signOut: () => signOut.mutate() };
 }
 

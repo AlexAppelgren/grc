@@ -1,8 +1,6 @@
 {
   "auth.about.title": "Om tjänsten",
-  "auth.about.body": "{product} håller en banks regulatoriska skyldigheter i en förteckning och registrerar varje förändring, från dagen den publiceras till dagen den attesteras. Åtkomst sker via din organisations Entra ID.",
-  "auth.about.company": "Företag",
-  "auth.about.companyName": "bleqq",
+  "auth.about.body": "{product} håller SEB:s regulatoriska skyldigheter i en förteckning och dokumenterar varje ändring, från dagen den publiceras till dagen den är avslutad. Du loggar in med ditt SEB-konto genom Entra ID.",
   "auth.about.privacy": "Integritet",
   "auth.about.security": "Säkerhet",
   "auth.signIn.title": "Logga in",

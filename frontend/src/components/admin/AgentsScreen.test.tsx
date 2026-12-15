@@ -124,7 +124,7 @@ const problem = (code: string, status = 422): Answer => ({ status, data: { code,
 describe('admin agents screen', () => {
   beforeEach(() => resetApiForTests());
 
-  it('shows a reader bleqq’s watch and a line on what changing agents needs, and fetches nothing only a manager may read', async () => {
+  it('shows a reader the library’s watch and a line on what changing agents needs, and fetches nothing only a manager may read', async () => {
     const sent = server();
     open(READER);
 
@@ -139,7 +139,7 @@ describe('admin agents screen', () => {
     expect(sent.some((s) => [AGENTS, BUDGET, RUNS, REQUESTS].includes(s.path))).toBe(false);
   });
 
-  it('reads bleqq’s agents as five facts and a last-run status, and nothing more', () => {
+  it('reads the library’s agents as five facts and a last-run status, and nothing more', () => {
     const facts = watchFacts(watchItem as never, createT('en'), defaultFormatContext);
     expect(Object.keys(facts).sort()).toEqual(['cadence', 'jurisdictions', 'key', 'lastRun', 'name', 'nextRun', 'purpose']);
     expect(Object.keys(facts.lastRun ?? {}).sort()).toEqual(['at', 'state']);
@@ -154,14 +154,14 @@ describe('admin agents screen', () => {
     expect(screen.queryByRole('switch')).toBeNull();
   });
 
-  it('gives a bank with no agent of its own the empty state and Add, the spend, and no research panel', async () => {
+  it('gives an organisation with no agent of its own the empty state and Add, the spend, and no research panel', async () => {
     server({ budget: { monthlyCap: null, currency: 'EUR', spentThisMonth: '0.00' } });
     open(ADMIN);
     expect(await screen.findByText('No agents of our own yet')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add an agent' })).toBeInTheDocument();
     expect(await screen.findByText('€0.00 spent, no cap set yet')).toBeInTheDocument();
     expect(screen.queryByRole('meter')).toBeNull();
-    expect(screen.getByText("Our own agents only. bleqq's watch runs at bleqq's cost and is not counted here.")).toBeInTheDocument();
+    expect(screen.getByText("Our own agents only. The library's agents have a budget of their own and are not counted here.")).toBeInTheDocument();
     expect(document.querySelector('[data-research-panel]')).toBeNull();
   });
 
@@ -291,7 +291,7 @@ describe('admin agents screen', () => {
     });
   });
 
-  it('draws no control on a row whose key is one of bleqq’s, were one ever listed', async () => {
+  it('draws no control on a row whose key is one of the library’s, were one ever listed', async () => {
     server({ agents: [ownAgent({ agent: 'watch-sweeper' })] });
     open(ADMIN);
     await waitFor(() => expect(card()).not.toBeNull());
@@ -315,7 +315,7 @@ describe('research requests', () => {
   });
 
   it.each([
-    ['no_tenant_agent', 409, "Add an agent of our own first. bleqq's watch runs on its own schedule and takes no requests."],
+    ['no_tenant_agent', 409, "Add an agent of our own first. The library's agents run on their own schedule and take no requests."],
     ['plan_limit_reached', 429, "Our plan's requests for this period are used up. Try again later."],
     ['budget_cap_reached', 422, "This month's cap is reached, so nothing more runs until next month or until the cap is raised."],
   ])('renders %s from its code', async (code, status, sentence) => {

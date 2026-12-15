@@ -754,6 +754,18 @@ Then the next call answers 401
 And a token whose object id matches no account answers 401
 ```
 
+### ID-S52 — One session reaches the library console for a person who holds a console page, and nobody else is offered it `@e2e` (ID-04, ID-09, ACC-02)
+```gherkin
+Given an administrator, who holds a permission that a library console page answers to, and a reader, who holds none
+When the administrator signs in
+Then the main navigation offers "Library console"
+When they follow it
+Then they are on the first console page their permissions open, with no second sign-in
+And the console's navigation offers the way back to Today and no "Library console" link
+When the reader signs in
+Then their main navigation offers no "Library console" link
+```
+
 ### ACC-S3 — A service key acts as the entry and a personal token acts as the person `@integration` `@e2e` (ACC-03)
 SEB edition reads: The entry's machine principal acts as the entry, and a person's own Entra ID token acts as the person with that person's permissions and only reads. Nothing is minted, shown once or listed, and there is no tokens.create permission.
 ```gherkin

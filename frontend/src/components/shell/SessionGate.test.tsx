@@ -1,6 +1,6 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import type { AxiosAdapter, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { AxiosError, type AxiosAdapter, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useSignOutToSignIn } from '@/components/shell/AccountMenu';
@@ -104,6 +104,60 @@ describe('SessionGate', () => {
     expect(server.paths[0]).toBe('/api/v1/auth/sign-out');
     expect(server.paths.slice(1).every((path) => path === '/api/v1/me')).toBe(true);
     expect(screen.queryByRole('button', { name: t('shell.signOut') })).not.toBeInTheDocument();
+  });
+
+  it('keeps the person on their screen and says so when the sign-out did not go through, and signs out on a second try', async () => {
+    let answers = 0;
+    const paths: string[] = [];
+    api.defaults.adapter = async (config) => {
+      paths.push(pathOf(config));
+      answers += 1;
+      const response: AxiosResponse = { data: answers === 1 ? { code: 'server_error', detail: 'Down.' } : null, status: answers === 1 ? 500 : 204, statusText: '', headers: {}, config: config as InternalAxiosRequestConfig };
+      if (answers === 1) throw new AxiosError('status 500', '500', config as InternalAxiosRequestConfig, undefined, response);
+      return response;
+    };
+    const { queryClient } = queryWrapper();
+    queryClient.setQueryData(['me'], me);
+    render(
+      <QueryClientProvider client={queryClient}>
+        <SessionGate>
+          <Screen />
+        </SessionGate>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: t('shell.signOut') }));
+
+    // The screen is back, the session and its cache with it, under a notice that says what happened.
+    const notice = await screen.findByRole('alert');
+    expect(notice).toHaveTextContent('The sign-out did not go through. You are still signed in on this browser.');
+    expect(screen.getByRole('button', { name: t('shell.signOut') })).toBeInTheDocument();
+    expect(queryClient.getQueryData(['me'])).toEqual(me);
+    expect(nav.leave).not.toHaveBeenCalled();
+    expect(nav.assign).not.toHaveBeenCalled();
+
+    fireEvent.click(within(notice).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(nav.leave).toHaveBeenCalledWith('/sign-in'));
+    expect(paths.filter((path) => path === '/api/v1/auth/sign-out')).toHaveLength(2);
+  });
+
+  it('lets the person close the notice of a failed sign-out and go on working', async () => {
+    api.defaults.adapter = async (config) => {
+      const response: AxiosResponse = { data: { code: 'server_error', detail: 'Down.' }, status: 500, statusText: '', headers: {}, config: config as InternalAxiosRequestConfig };
+      throw new AxiosError('status 500', '500', config as InternalAxiosRequestConfig, undefined, response);
+    };
+    const { queryClient } = queryWrapper();
+    queryClient.setQueryData(['me'], me);
+    render(
+      <QueryClientProvider client={queryClient}>
+        <SessionGate>
+          <Screen />
+        </SessionGate>
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: t('shell.signOut') }));
+    fireEvent.click(within(await screen.findByRole('alert')).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByRole('button', { name: t('shell.signOut') })).toBeInTheDocument();
   });
 
   it('sends a visitor without a session to sign in, back to the page they asked for, and shows no screen', async () => {

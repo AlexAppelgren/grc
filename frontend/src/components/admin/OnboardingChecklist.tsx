@@ -23,8 +23,6 @@ function stepLabel(key: string, t: Translate): string {
       return t('admin.organisation.step.footprint');
     case 'vocabularies':
       return t('admin.organisation.step.vocabularies');
-    case 'passkey':
-      return t('admin.organisation.step.passkey');
     default:
       return humaniseKey(key);
   }
@@ -36,8 +34,6 @@ function stepHref(key: string): string | null {
       return findDestination('admin-organisation')?.href ?? null;
     case 'members':
       return findDestination('admin-members')?.href ?? null;
-    case 'passkey':
-      return findDestination('me-passkeys')?.href ?? null;
     case 'footprint':
       return findDestination('admin-footprint')?.href ?? null;
     case 'vocabularies':

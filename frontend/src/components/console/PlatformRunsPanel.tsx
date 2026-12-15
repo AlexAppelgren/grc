@@ -7,6 +7,7 @@ import { Panel, Row, Rows } from '@/components/ui/Panel';
 import { PillRow } from '@/components/ui/PillRow';
 import { QueryState } from '@/components/ui/States';
 import { formatEuro, presentRunState, runMinutes } from '@/features/agents/agents-presentation';
+import { MAX_PAGE, RUN_PAGES_MAX } from '@/features/agents/api';
 import { useRecentPlatformRuns } from '@/features/agents/hooks';
 import type { AgentRun } from '@/features/agents/types';
 import { useFormatContext } from '@/features/identity/hooks';
@@ -47,24 +48,26 @@ function RunRow({ run }: { run: AgentRun }) {
 
 export function PlatformRunsPanel({ agentKey }: { agentKey: string }) {
   const t = useT();
-  const runs = useRecentPlatformRuns();
-  // The platform's own runs of this agent only, newest first as the route answers them: a bank's run of a definition is that bank's.
-  const mine = (runs.data?.items ?? []).filter((run) => run.agent === agentKey && run.tenantAgentId === null).slice(0, SHOWN);
+  // The platform's own runs of this agent only, newest first as the route answers them.
+  const runs = useRecentPlatformRuns(agentKey, SHOWN);
 
   return (
     <Panel title={t('console.agents.runs.title')} data-platform-runs="">
       <QueryState query={runs} rows={3} errorTitle={t('console.agents.runs.errorTitle')}>
-        {() =>
-          mine.length === 0 ? (
-            <EmptyState title={t('console.agents.runs.emptyTitle')} body={t('console.agents.runs.emptyBody')} />
-          ) : (
-            <Rows>
-              {mine.map((run) => (
-                <RunRow key={run.id} run={run} />
-              ))}
-            </Rows>
-          )
-        }
+        {(data) => (
+          <>
+            {data.runs.length === 0 && !data.cutShort ? (
+              <EmptyState title={t('console.agents.runs.emptyTitle')} body={t('console.agents.runs.emptyBody')} />
+            ) : (
+              <Rows>
+                {data.runs.map((run) => (
+                  <RunRow key={run.id} run={run} />
+                ))}
+              </Rows>
+            )}
+            {data.cutShort ? <p className="mt-3 text-meta text-muted">{t('console.agents.runs.olderNotSearched', { count: RUN_PAGES_MAX * MAX_PAGE })}</p> : null}
+          </>
+        )}
       </QueryState>
       <p className="mt-3 text-meta">
         <Link href="/console/sources" className="font-semibold underline">

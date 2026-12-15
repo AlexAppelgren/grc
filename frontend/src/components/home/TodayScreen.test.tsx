@@ -175,6 +175,20 @@ describe('TodayScreen', () => {
     expect(screen.queryByText(/needs triage/)).not.toBeInTheDocument();
   });
 
+  it("leads from the proposals line to the organisation's own queue for someone who may decide there, and nowhere for anyone else", async () => {
+    const decider = ['watch.read', 'roadmap.read', 'proposals.create', 'private_records.approve'];
+    serve({ status: 200, data: home }, { status: 200, data: { ...me, permissions: decider } });
+    const first = render(shell(<TodayScreen />, decider));
+    expect(await screen.findByRole('link', { name: '2 of your proposals pending review.' })).toHaveAttribute('href', '/private-records');
+    first.unmount();
+
+    const proposer = ['watch.read', 'roadmap.read', 'proposals.create'];
+    serve({ status: 200, data: home }, { status: 200, data: { ...me, permissions: proposer } });
+    render(shell(<TodayScreen />, proposer));
+    expect(await screen.findByText('2 of your proposals pending review.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '2 of your proposals pending review.' })).toBeNull();
+  });
+
   it('a waiting decision alone keeps the page off the empty state', async () => {
     const quiet: Home = { date: '2026-09-21', comingUp: [], roadmapCount: 0, lead: null, briefingCount: null, sources: null, standing: null };
     const zeros = { triage: 0, proposals: 0, assignedToMe: 0, unreadNotifications: 0, signoffs: 0, riskAcceptances: 0, supportAccessRequests: 0, tenantReachRequests: 1 };

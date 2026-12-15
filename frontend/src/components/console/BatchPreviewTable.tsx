@@ -41,7 +41,7 @@ function RejectRowForm({ rowId, reasons, onReject, onCancel }: { rowId: string; 
         if (code !== '') onReject(code);
       }}
     >
-      <Field id={id} label={t('console.batch.row.reason')} error={tried && code === '' ? t('console.batch.row.reasonRequired') : undefined}>
+      <Field required id={id} label={t('console.batch.row.reason')} error={tried && code === '' ? t('console.batch.row.reasonRequired') : undefined}>
         <Select id={id} value={code} onChange={(event) => setCode(event.target.value)} aria-invalid={tried && code === ''}>
           <option value="">{t('console.batch.row.reasonPlaceholder')}</option>
           {reasons.map((reason) => (

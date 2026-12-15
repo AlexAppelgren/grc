@@ -13,7 +13,7 @@ import { PillRow } from '@/components/ui/PillRow';
 import { ErrorState, LoadingState, NotFoundScreen, ProblemAlert, StatusLine } from '@/components/ui/States';
 import { useFormatContext } from '@/features/identity/hooks';
 import { describeDevice } from '@/features/identity/identity-presentation';
-import { useMembers, useMemberSessions, useRevokeMemberSessions, useRoles, useUpdateMember } from '@/features/tenant-admin/hooks';
+import { useMember, useMemberSessions, useRevokeMemberSessions, useRoles, useUpdateMember } from '@/features/tenant-admin/hooks';
 import { presentMember } from '@/features/tenant-admin/members-presentation';
 import { kindCount, kindsStillOwned, movedWork, participationCount, useOpenWork, useRemoveMember, type Owners } from '@/features/tenant-admin/members/removal';
 import { useOrgUnits } from '@/features/tenant-admin/organisation/hooks';
@@ -260,20 +260,19 @@ export function MemberDetailScreen({ userId }: { userId: string }) {
   const t = useT();
   const ctx = useFormatContext();
   const router = useRouter();
-  const members = useMembers();
+  const found = useMember(userId);
   const sessions = useMemberSessions(userId);
   const update = useUpdateMember();
   const revokeAll = useRevokeMemberSessions();
   const [removing, setRemoving] = useState(false);
 
-  const member = members.data?.items.find((m) => m.userId === userId);
-  const notFound = (sessions.isError && problemStatus(sessions.error) === 404) || (members.isSuccess && member === undefined && !sessions.isPending);
+  // Read by id, wherever the member sits in the list: the hundred-and-first member is managed like the first.
+  const member = found.data;
+  const notFound = (sessions.isError && problemStatus(sessions.error) === 404) || (member === null && !sessions.isPending);
 
   if (notFound) return <NotFoundScreen body={t('admin.members.notFoundBody')} backHref="/admin/members" backLabel={t('admin.members.backToMembers')} />;
-  if (members.isPending || member === undefined) {
-    if (members.isError) return <ErrorState title={t('admin.members.errorTitle')} onRetry={() => void members.refetch()} />;
-    return <LoadingState rows={3} />;
-  }
+  if (found.isError) return <ErrorState title={t('admin.members.errorTitle')} onRetry={() => void found.refetch()} />;
+  if (member === undefined || member === null) return <LoadingState rows={3} />;
 
   return (
     <>

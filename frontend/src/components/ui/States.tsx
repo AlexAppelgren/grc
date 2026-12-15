@@ -5,9 +5,10 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 import { Button } from '@/components/ui/Button';
-import { useDemoFrame } from '@/features/demo/use-demo-frame';
 import { useT } from '@/shared/i18n/LocaleProvider';
+import { problemCodeText } from '@/shared/i18n/problem-text';
 import { NETWORK_PROBLEM_CODE, problemFrom } from '@/shared/utils/problem';
+import { useDocumentTitle } from '@/shared/utils/document-title';
 import { humaniseKey } from '@/shared/utils/format';
 
 // The states every screen has (playbook 4.4, design/README.md): loading,
@@ -26,18 +27,13 @@ export function LoadingState({ rows = 2 }: { rows?: number }) {
   );
 }
 
-// In the public page's demo every read is answered from its recordings, so a read
-// that fails is one the demo has no recording for: no connection is at fault and a
-// retry cannot change it. The not-found and error states say so in the demo's words.
-
 export function ErrorState({ title, onRetry }: { title: string; onRetry?: () => void }) {
   const t = useT();
-  const demo = useDemoFrame();
   return (
     <div role="alert" className="rounded-card border border-dashed border-line-control p-6 text-center text-muted" data-error-state="">
       <h2 className="text-fg">{title}</h2>
-      <p className="mx-auto mt-2 max-w-[60ch]">{demo ? t('public.demo.notRecorded') : t('common.errorBody')}</p>
-      {onRetry !== undefined && !demo ? (
+      <p className="mx-auto mt-2 max-w-[60ch]">{t('common.errorBody')}</p>
+      {onRetry !== undefined ? (
         <Button variant="outline" size="small" className="mt-4" onClick={onRetry}>
           {t('common.tryAgain')}
         </Button>
@@ -61,17 +57,7 @@ export function QueryState<T>({ query, rows, errorTitle, children }: { query: Us
 // tenant's record (playbook 4.4): never the Restricted screen.
 export function NotFoundScreen({ body, backHref = '/', backLabel }: { body?: string; backHref?: string; backLabel?: string }) {
   const t = useT();
-  const demo = useDemoFrame();
-  if (demo) {
-    return (
-      <section className="mx-auto max-w-[60ch] py-16 text-center" data-not-found="">
-        <h1>{t('public.demo.notRecorded')}</h1>
-        <Link href="/" className="mt-4 inline-block font-medium underline">
-          {t('notFound.back')}
-        </Link>
-      </section>
-    );
-  }
+  useDocumentTitle(t('notFound.title'));
   return (
     <section className="mx-auto max-w-[60ch] py-16 text-center" data-not-found="">
       <h1>{t('notFound.title')}</h1>
@@ -84,9 +70,10 @@ export function NotFoundScreen({ body, backHref = '/', backLabel }: { body?: str
 }
 
 /**
- * Renders an API error where it happened. The server's `detail` is shown as
- * written; a 403 adds the missing grant in plain words; a code the screen
- * knows (409 last_admin, last_passkey) gets the screen's own sentence.
+ * Renders an API error where it happened, in the reader's language. In
+ * order: the screen's own sentence for a code it knows, the catalog's
+ * sentence for the code, then the server's `detail` as written (English
+ * only) and last a generic line. A 403 adds the missing grant in plain words.
  */
 export function ProblemAlert({ error, codes = {}, className }: { error: unknown; codes?: Readonly<Record<string, string>>; className?: string }) {
   const t = useT();
@@ -100,11 +87,10 @@ export function ProblemAlert({ error, codes = {}, className }: { error: unknown;
     text = known;
   } else if (problem.code === NETWORK_PROBLEM_CODE) {
     text = t('problem.network');
-  } else if (problem.status === 403) {
-    const detail = problem.detail.length > 0 ? problem.detail : t('restricted.body');
-    text = problem.requiredPermission === undefined ? detail : `${detail} ${t('restricted.needs', { permission: humaniseKey(problem.requiredPermission) })}`;
   } else {
-    text = problem.detail.length > 0 ? problem.detail : t('problem.generic');
+    const fallback = problem.status === 403 ? t('restricted.body') : t('problem.generic');
+    const said = problemCodeText(problem.code, t) ?? (problem.detail.length > 0 ? problem.detail : fallback);
+    text = problem.status === 403 && problem.requiredPermission !== undefined ? `${said} ${t('restricted.needs', { permission: humaniseKey(problem.requiredPermission) })}` : said;
   }
   return (
     <p role="alert" className={className ?? 'mt-2.5 text-meta text-negative'} data-problem-code={problem?.code}>

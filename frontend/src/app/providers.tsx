@@ -5,10 +5,10 @@ import { ThemeProvider } from 'next-themes';
 import { useState, type ReactNode } from 'react';
 
 import { StepUpProvider } from '@/components/auth/StepUpProvider';
-import { installDemoModeWhenFramed } from '@/features/demo/boot';
 import { LocaleProvider } from '@/shared/i18n/LocaleProvider';
 import type { Locale } from '@/shared/i18n';
 import { PermissionsProvider } from '@/shared/navigation/require-permission';
+import { retryQuery } from '@/shared/utils/query-retry';
 
 // Theme via next-themes on the class attribute, system default (playbook
 // 6.3). TanStack Query for server state; no global store (playbook 6.1).
@@ -16,15 +16,11 @@ import { PermissionsProvider } from '@/shared/navigation/require-permission';
 // signed-in person's list. The step-up prompt sits above everything so any
 // screen's 403 step_up_required can open it.
 
-// Before anything renders or asks the API: inside the public page's demo frame
-// the app answers from recordings (features/demo). Anywhere else, nothing.
-installDemoModeWhenFramed();
-
 export function Providers({ locale, children }: { locale: Locale; children: ReactNode }) {
   const [queryClient] = useState(
     () =>
       new QueryClient({
-        defaultOptions: { queries: { staleTime: 30_000, retry: 1, refetchOnWindowFocus: false } },
+        defaultOptions: { queries: { staleTime: 30_000, retry: retryQuery, refetchOnWindowFocus: false } },
       }),
   );
   return (

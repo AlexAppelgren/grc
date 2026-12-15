@@ -1,9 +1,9 @@
 {
   "calendarFeeds.title": "Calendar feeds",
-  "calendarFeeds.lede": "The roadmap in your own calendar, updated as dates move.",
+  "calendarFeeds.lede": "A private address that your calendar reads the roadmap's dates from. An address is shown once, and you can revoke it here at any time. Your calendar has to be able to reach this service on SEB's network.",
   "calendarFeeds.newFeed": "New feed",
   "calendarFeeds.addressTitle": "Copy this address into your calendar",
-  "calendarFeeds.addressBody": "It is shown once and never again. Anyone who has it can see which regulatory changes your bank has open work on, so revoke it here if it leaks.",
+  "calendarFeeds.addressBody": "It is shown once and never again. Anyone who has it can see which regulatory changes SEB has open work on, so revoke it here if it leaks.",
   "calendarFeeds.copy": "Copy address",
   "calendarFeeds.limitReached": "You already have as many feeds as one person can hold. Revoke one you no longer use first.",
   "calendarFeeds.created": "Created {date}",

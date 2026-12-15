@@ -4,7 +4,9 @@ import { isAxiosError } from 'axios';
 import { Component, createContext, useContext, type ErrorInfo, type ReactNode } from 'react';
 
 import { useT } from '@/shared/i18n/LocaleProvider';
+import { problemCodeText } from '@/shared/i18n/problem-text';
 import { unlocks } from '@/shared/navigation/registry';
+import { useDocumentTitle } from '@/shared/utils/document-title';
 import { humaniseKey } from '@/shared/utils/format';
 
 // The client gate (playbook 6.2). `permissions` is the signed-in user's
@@ -53,10 +55,16 @@ export function forbiddenFrom(error: unknown): Forbidden | null {
 
 export function RestrictedScreen({ detail, code, requiredPermission }: Partial<Forbidden>) {
   const t = useT();
+  useDocumentTitle(t('restricted.title'));
+  // A missing grant gets this screen's own sentence about the page. Any other
+  // code gets the catalog's sentence in the reader's language, and the
+  // server's English detail shows only for a code the catalog does not know.
+  const missingGrant = code === undefined || code === 'forbidden' || code === 'permission_denied';
+  const said = missingGrant ? undefined : (problemCodeText(code, t) ?? (detail !== undefined && detail.length > 0 ? detail : undefined));
   return (
     <section role="alert" className="mx-auto max-w-[60ch] py-16 text-center">
       <h1>{t('restricted.title')}</h1>
-      <p className="mt-3 text-muted">{detail && detail.length > 0 ? detail : t('restricted.body')}</p>
+      <p className="mt-3 text-muted">{said ?? t('restricted.body')}</p>
       {requiredPermission !== undefined ? (
         <p className="mt-3 text-meta text-muted">{t('restricted.needs', { permission: humaniseKey(requiredPermission) })}</p>
       ) : null}

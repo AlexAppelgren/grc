@@ -15,7 +15,7 @@
   "console.sources.check.ok": "Checked",
   "console.sources.check.failed": "Fetch failed",
   "console.sources.emptyTitle": "No sources yet",
-  "console.sources.emptyBody": "A source appears here once the platform registers one for the agents to check.",
+  "console.sources.emptyBody": "A source appears here once the library team registers one for the agents to check.",
   "console.sources.coverageEmptyTitle": "Nothing checked yet",
   "console.sources.coverageEmptyBody": "Every check an agent makes appears here, with its result and the run it belongs to.",
   "console.sources.errorTitle": "Could not load the sources",

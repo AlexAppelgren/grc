@@ -13,6 +13,7 @@ import { ConfirmDialog } from '@/components/ui/Dialogs';
 import { useFormatContext } from '@/features/identity/hooks';
 import { useVocabularyValues } from '@/features/vocabularies/hooks';
 import { useT } from '@/shared/i18n/LocaleProvider';
+import { useDocumentTitle } from '@/shared/utils/document-title';
 import { RestrictedScreen, forbiddenFrom } from '@/shared/navigation/require-permission';
 import { externalHref } from '@/shared/utils/external-href';
 import { formatDateTime } from '@/shared/utils/format';
@@ -214,6 +215,8 @@ export function PrivateProposalScreen({ proposalId }: { proposalId: string }) {
   const t = useT();
   const ctx = useFormatContext();
   const query = usePrivateProposal(proposalId);
+  // The tab is named after the queue: a record private to the organisation stays out of the browser's history.
+  useDocumentTitle(t('privateRecords.title'));
   const forbidden = forbiddenFrom(query.error);
 
   if (query.isPending) return <LoadingState rows={3} />;

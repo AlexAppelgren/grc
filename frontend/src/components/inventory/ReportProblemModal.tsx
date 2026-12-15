@@ -54,7 +54,7 @@ export function ReportProblemModal({ open, onOpenChange, context, report }: { op
     <Modal open={open} onOpenChange={(next) => (next ? onOpenChange(true) : close())} title={t('inventory.obligation.reportTitle')}>
       {report.data === undefined ? (
         <form onSubmit={submit} noValidate aria-busy={report.isPending}>
-          <Field id="report-description" label={t('inventory.obligation.reportField')} hint={t('inventory.obligation.reportHint')}>
+          <Field required id="report-description" label={t('inventory.obligation.reportField')} hint={t('inventory.obligation.reportHint')}>
             <TextArea
               id="report-description"
               value={description}

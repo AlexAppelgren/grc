@@ -18,6 +18,7 @@ import { presentProposal, proposerLine } from '@/features/proposals/proposal-pre
 import type { ProposalBatch } from '@/features/proposals/types';
 import { useVocabularyValues } from '@/features/vocabularies/hooks';
 import { useT } from '@/shared/i18n/LocaleProvider';
+import { useDocumentTitle } from '@/shared/utils/document-title';
 import { RestrictedScreen, forbiddenFrom } from '@/shared/navigation/require-permission';
 import { externalHref } from '@/shared/utils/external-href';
 import { formatDateTime } from '@/shared/utils/format';
@@ -169,6 +170,7 @@ export function BatchReviewScreen({ batchId }: { batchId: string }) {
   const t = useT();
   const { me } = useSession();
   const query = useProposalBatch(batchId);
+  useDocumentTitle(query.data?.title);
   const reasons = useVocabularyValues('rejection_reason');
   const [drafts, setDrafts] = useState<ReadonlyMap<string, RowDraft>>(new Map());
   const refs = useMemo(() => (query.data?.rows ?? []).flatMap((row) => [...(row.before.terms ?? []), ...(row.after.terms ?? [])]), [query.data]);

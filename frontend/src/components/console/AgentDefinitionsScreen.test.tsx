@@ -49,14 +49,14 @@ describe('console agent definitions', () => {
 
     expect(await screen.findByRole('link', { name: 'Watch sweeper' })).toHaveAttribute('href', '/console/agents/watch-sweeper');
     const sweeper = document.querySelector('[data-agent-definition="watch-sweeper"]') as HTMLElement;
-    expect(within(sweeper).getByText('Platform')).toHaveAttribute('data-pill', 'information');
+    expect(within(sweeper).getByText('Library')).toHaveAttribute('data-pill', 'information');
     expect(within(sweeper).getByText('Version 3')).toHaveAttribute('data-pill', 'brand');
     expect(within(sweeper).getByText('Active')).toHaveAttribute('data-pill', 'positive');
     expect(within(sweeper).getByText('What watch-sweeper does.')).toBeInTheDocument();
     expect(within(sweeper).getByText(/^Published /)).toBeInTheDocument();
 
     const draft = document.querySelector('[data-agent-definition="topic-research"]') as HTMLElement;
-    expect(within(draft).getByText('For banks')).toHaveAttribute('data-pill', 'information');
+    expect(within(draft).getByText('For the organisation')).toHaveAttribute('data-pill', 'information');
     expect(within(draft).getByText('Draft')).toHaveAttribute('data-pill', 'information');
     expect(within(draft).queryByText('Version 1')).toBeNull();
     expect(within(draft).getByText('No version published yet')).toBeInTheDocument();

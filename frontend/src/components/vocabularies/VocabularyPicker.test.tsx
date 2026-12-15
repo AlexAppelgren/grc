@@ -239,7 +239,7 @@ describe('VocabularyPicker', () => {
     const propose = document.querySelector('[data-picker-last="propose"]');
     if (propose === null) throw new Error('Propose is not offered');
     fireEvent.click(propose);
-    expect(await screen.findByText(/^Not allowed\./)).toBeTruthy();
+    expect(await screen.findByText(/^Your role does not include what this needs\./)).toBeTruthy();
   });
 
   it('says so in place when the values cannot be read', async () => {

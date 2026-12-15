@@ -27,10 +27,11 @@
   "shell.signedInAs": "Signed in as",
   "shell.signOut": "Sign out",
   "shell.signingOut": "Signing out…",
+  "shell.signOutFailed": "The sign-out did not go through. You are still signed in on this browser.",
   "shell.account": "Account",
   "shell.loading": "Loading your session…",
   "shell.accountFor": "{name}, account menu",
-  "shell.console": "Platform console",
+  "shell.console": "Library console",
   "sidebar.collapse": "Minimise menu",
   "sidebar.expand": "Expand menu",
   "nav.admin.vocabularies": "Vocabularies",
@@ -38,5 +39,8 @@
   "nav.notifications": "Notifications",
   "nav.me.outOfOffice": "Out of office",
   "nav.me.feedback": "My feedback",
-  "nav.admin.feedback": "Feedback"
+  "nav.admin.feedback": "Feedback",
+  "nav.privateRecords": "Our own records",
+  "nav.libraryConsole": "Library console",
+  "nav.backToToday": "Back to Today"
 }

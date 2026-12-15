@@ -27,10 +27,11 @@
   "shell.signedInAs": "Inloggad som",
   "shell.signOut": "Logga ut",
   "shell.signingOut": "Loggar ut…",
+  "shell.signOutFailed": "Utloggningen gick inte igenom. Du är fortfarande inloggad i den här webbläsaren.",
   "shell.account": "Konto",
   "shell.loading": "Hämtar din session…",
   "shell.accountFor": "{name}, kontomeny",
-  "shell.console": "Plattformskonsol",
+  "shell.console": "Bibliotekskonsol",
   "sidebar.collapse": "Minimera menyn",
   "sidebar.expand": "Visa menyn",
   "nav.admin.vocabularies": "Vokabulärer",
@@ -38,5 +39,8 @@
   "nav.notifications": "Aviseringar",
   "nav.me.outOfOffice": "Frånvaro",
   "nav.me.feedback": "Min feedback",
-  "nav.admin.feedback": "Feedback"
+  "nav.admin.feedback": "Feedback",
+  "nav.privateRecords": "Våra egna poster",
+  "nav.libraryConsole": "Bibliotekskonsol",
+  "nav.backToToday": "Tillbaka till Idag"
 }

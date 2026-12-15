@@ -106,13 +106,13 @@ export function EntryDialog({
             </Button>
           </Notice>
         ) : null}
-        <Field id="entry-name" label={t('agentAccess.field.name')} hint={t('agentAccess.field.nameHint')} error={missing.includes('name') ? t('agentAccess.field.nameRequired') : undefined}>
+        <Field required id="entry-name" label={t('agentAccess.field.name')} hint={t('agentAccess.field.nameHint')} error={missing.includes('name') ? t('agentAccess.field.nameRequired') : undefined}>
           <TextInput id="entry-name" maxLength={200} value={draft.name} onChange={(e) => set('name', e.target.value)} aria-invalid={missing.includes('name') ? true : undefined} />
         </Field>
-        <Field id="entry-purpose" label={t('agentAccess.field.purpose')} hint={t('agentAccess.field.purposeHint')} error={missing.includes('purpose') ? t('agentAccess.field.purposeRequired') : undefined}>
+        <Field required id="entry-purpose" label={t('agentAccess.field.purpose')} hint={t('agentAccess.field.purposeHint')} error={missing.includes('purpose') ? t('agentAccess.field.purposeRequired') : undefined}>
           <TextArea id="entry-purpose" maxLength={500} value={draft.purpose} onChange={(e) => set('purpose', e.target.value)} aria-invalid={missing.includes('purpose') ? true : undefined} />
         </Field>
-        <Field id="entry-team" label={t('agentAccess.field.team')} hint={t('agentAccess.field.teamHint')} error={missing.includes('ownerTeam') ? t('agentAccess.field.teamRequired') : undefined}>
+        <Field required id="entry-team" label={t('agentAccess.field.team')} hint={t('agentAccess.field.teamHint')} error={missing.includes('ownerTeam') ? t('agentAccess.field.teamRequired') : undefined}>
           <Select id="entry-team" value={draft.ownerTeam} onChange={(e) => set('ownerTeam', e.target.value)} aria-invalid={missing.includes('ownerTeam') ? true : undefined}>
             <option value="">{t('agentAccess.field.teamChoose')}</option>
             {(teams.data ?? []).map((team) => (

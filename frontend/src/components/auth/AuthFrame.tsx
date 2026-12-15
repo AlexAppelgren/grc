@@ -8,9 +8,23 @@ const t = createT(defaultLocale);
 
 const ABOUT_LINK = 'font-semibold underline';
 
-// What the service is and who runs it, rendered on the server under every
+function Contact({ label, address }: { label: string; address: string }) {
+  return (
+    <>
+      <dt>{label}</dt>
+      <dd>
+        <a href={`mailto:${address}`} className={ABOUT_LINK}>
+          {address}
+        </a>
+      </dd>
+    </>
+  );
+}
+
+// What the service is and who it is for, rendered on the server under every
 // auth screen, so it reads in the first byte whatever the panel above is
-// still waiting for. The SEB edition has no public page to link to.
+// still waiting for. The SEB edition has no public page to link to. Whom to
+// write to about privacy and security is a setting; unset, no row shows.
 function About() {
   return (
     <footer aria-labelledby="auth-about-title" className="mt-8 border-t border-line pt-4 text-meta text-muted">
@@ -18,22 +32,12 @@ function About() {
         {t('auth.about.title')}
       </h2>
       <p className="mb-3">{t('auth.about.body', { product: productName })}</p>
-      <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
-        <dt>{t('auth.about.company')}</dt>
-        <dd>{t('auth.about.companyName')}</dd>
-        <dt>{t('auth.about.privacy')}</dt>
-        <dd>
-          <a href={`mailto:${privacyContact}`} className={ABOUT_LINK}>
-            {privacyContact}
-          </a>
-        </dd>
-        <dt>{t('auth.about.security')}</dt>
-        <dd>
-          <a href={`mailto:${securityContact}`} className={ABOUT_LINK}>
-            {securityContact}
-          </a>
-        </dd>
-      </dl>
+      {privacyContact !== null || securityContact !== null ? (
+        <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
+          {privacyContact !== null ? <Contact label={t('auth.about.privacy')} address={privacyContact} /> : null}
+          {securityContact !== null ? <Contact label={t('auth.about.security')} address={securityContact} /> : null}
+        </dl>
+      ) : null}
     </footer>
   );
 }

@@ -228,7 +228,9 @@ function FeedbackRow({
             {item.pagePath === '' ? null : <code className="font-mono break-all">{item.pagePath}</code>}
             {triage && item.appVersion !== '' ? <span>{t('feedback.row.version', { version: item.appVersion })}</span> : null}
           </Meta>
-          {triage ? <p className="mt-2 max-w-[70ch] break-words whitespace-pre-line">{item.description}</p> : null}
+          <p className="mt-2 max-w-[70ch] break-words whitespace-pre-line" data-feedback-description="">
+            {item.description}
+          </p>
           {item.response === '' ? null : (
             <section className="mt-2 rounded-card border border-sand-2 bg-sand p-4" data-feedback-response="">
               <p className="microlabel mb-1">
@@ -301,6 +303,7 @@ function DecideDialog({ item, statuses, onClose }: { item: FeedbackOut; statuses
         </Select>
       </Field>
       <Field
+        required={kind === 'closed'}
         id="decide-response"
         label={t('feedback.decide.response')}
         hint={kind === 'closed' ? t('feedback.decide.responseRequiredHint') : t('feedback.decide.responseHint')}

@@ -67,10 +67,10 @@ function PublishModal({ definition, open, onClose, onPublished }: { definition: 
         onClose={onClose}
         formProps={{ 'data-publish-form': '' }}
       >
-        <Field id="agent-version-no" label={t('console.agents.versionLabel')} hint={t('console.agents.versionHint')} error={problem === 'version' ? t('console.agents.versionRequired') : undefined}>
+        <Field required id="agent-version-no" label={t('console.agents.versionLabel')} hint={t('console.agents.versionHint')} error={problem === 'version' ? t('console.agents.versionRequired') : undefined}>
           <TextInput id="agent-version-no" type="number" min={1} step={1} inputMode="numeric" value={versionNo} onChange={(e) => setVersionNo(e.target.value)} />
         </Field>
-        <Field id="agent-version-note" label={t('console.agents.changeNote')} hint={t('console.agents.changeNoteHint')} error={problem === 'note' ? t('console.agents.changeNoteRequired') : undefined}>
+        <Field required id="agent-version-note" label={t('console.agents.changeNote')} hint={t('console.agents.changeNoteHint')} error={problem === 'note' ? t('console.agents.changeNoteRequired') : undefined}>
           <TextArea id="agent-version-note" rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
       </FormDialog>

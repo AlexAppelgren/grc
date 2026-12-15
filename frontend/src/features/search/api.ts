@@ -21,8 +21,8 @@ export async function runSearch(body: SearchRequestBody): Promise<SearchResponse
 
 /**
  * `POST /ask`, handing each event to `onEvent` as its frame arrives. The
- * stream goes through the one axios instance, so the bearer, refresh and
- * step-up interceptors apply, on its fetch adapter, the one that can hand
+ * stream goes through the one axios instance, so the request id, the 401
+ * and the step-up interceptors apply, on its fetch adapter, the one that can hand
  * back the body as it arrives (`responseType: 'stream'`). A refusal comes
  * before the stream as a status with a problem body, which that adapter also
  * hands back as a stream; it is read here, so a screen branches on its

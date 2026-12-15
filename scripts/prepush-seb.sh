@@ -73,6 +73,8 @@ gate "CVE: osv-scanner (frontend and agents)" . "$osv" --lockfile=frontend/packa
 
 # --- The frontend: the same gates as ci.yml's `frontend` job, against the .NET contract ---
 [ -d frontend/node_modules ] || die "frontend/node_modules is missing; run 'npm ci' in frontend/ first"
+# next.config.ts refuses to build without the address the web server passes /api on to (ADR 0068).
+export API_INTERNAL_URL="${API_INTERNAL_URL:-http://localhost:8000}"
 gate "Frontend: lint" frontend npm run lint
 gate "Frontend: types" frontend npm run typecheck
 gate "Frontend: unit tests and coverage floors" frontend npm run test:coverage

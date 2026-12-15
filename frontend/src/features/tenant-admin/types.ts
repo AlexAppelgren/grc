@@ -24,7 +24,7 @@ export type Tenant = Schemas['TenantOut'];
 export type TenantUpdate = Schemas['TenantPatch'];
 
 // Local: the backend types member status as a plain string; the fixed kind list lives here.
-export type MemberStatus = 'invited' | 'active' | 'deactivated';
+export type MemberStatus = 'active' | 'deactivated';
 
 export type Member = Omit<Schemas['MemberOut'], 'status'> & { status: MemberStatus };
 export type MemberUpdate = Schemas['MemberPatch'];

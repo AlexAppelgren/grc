@@ -123,7 +123,7 @@ function TriageForm({ changeId, workflow, agent }: { changeId: string; workflow:
               ))}
             </Select>
           </Field>
-          <Field id="triage-owner" label={t('caseTriage.owner')} hint={t('caseTriage.ownerHint')} error={ownerRefused ? t('caseTriage.ownerRequired') : undefined}>
+          <Field required id="triage-owner" label={t('caseTriage.owner')} hint={t('caseTriage.ownerHint')} error={ownerRefused ? t('caseTriage.ownerRequired') : undefined}>
             <Select
               id="triage-owner"
               value={ownerId}
