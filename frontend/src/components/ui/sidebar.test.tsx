@@ -122,6 +122,13 @@ describe('SidebarProvider', () => {
     expect(state()).toHaveAttribute('data-state', 'expanded');
   });
 
+  it('slides its width, and changes at once for a person who asked for less motion', () => {
+    renderRail();
+    const sliding = [...(rail() as HTMLElement).querySelectorAll<HTMLElement>('div')].filter((part) => part.className.includes('transition-[width]'));
+    expect(sliding).toHaveLength(2);
+    for (const part of sliding) expect(part).toHaveClass('motion-reduce:transition-none');
+  });
+
   it('toggles on ctrl+b and cmd+b, and ignores b alone', () => {
     renderRail();
     ctrlB();
