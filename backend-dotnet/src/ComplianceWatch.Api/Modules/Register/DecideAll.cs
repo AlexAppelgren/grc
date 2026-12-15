@@ -217,7 +217,7 @@ public sealed class DecideAll(
         var entryIds = rows.Values.Select(e => e.Id).ToList();
         var scopes = await db.TenantObligationScopes.Where(s => entryIds.Contains(s.TenantObligationId) && s.OrgUnitId == company && s.ProductId == null)
             .ToDictionaryAsync(s => s.TenantObligationId, ct);
-        var answers = new List<Answer>();
+        var answers = new List<ApplicabilityAnswer>();
         var skipped = 0;
         var refused = new List<(Guid, string, string)>();
         foreach (var id in ids)
@@ -230,7 +230,7 @@ public sealed class DecideAll(
             var entry = rows.GetValueOrDefault(id);
             var decidedBy = target is null ? entry?.ApplicabilityDecidedById : entry is null ? null : scopes.GetValueOrDefault(entry.Id)?.ApplicabilityDecidedById;
             if (decidedBy is not null) skipped++;
-            else answers.Add(new Answer(id, target, null, word, reason));
+            else answers.Add(new ApplicabilityAnswer(id, target, null, word, reason));
         }
         if (answers.Count > 0) await applicability.Store(answers, null, actor, ct);
         return new Outcome(answers.Count, skipped, refused);

@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace ComplianceWatch.Modules.Register;
 
 /// <summary>One confirmed answer: the obligation, its target (whole, a legal entity or a unit) and the answer.</summary>
-public sealed record Answer(Guid ObligationId, Guid? OrgUnitId, Guid? UnitId, string Applicability, string Reason, object? Drafted = null);
+public sealed record ApplicabilityAnswer(Guid ObligationId, Guid? OrgUnitId, Guid? UnitId, string Applicability, string Reason, object? Drafted = null);
 
 /// <summary>
 /// Whether an obligation applies (REG-01, AC-REG1): a person's confirmed decision, stored at once
@@ -49,7 +49,7 @@ public sealed partial class ApplicabilityLogic(
         if (body.OrgUnitId is not null && body.UnitId is not null)
             throw Problems.Invalid("unitId", "invalid", "Answer for a legal entity or for a unit, not both.");
         var drafted = body.ReasonDraftId is { } draftId ? await ConfirmDraft(draftId, body.Reason, body.OrgUnitId, body.Applicability, ct) : null;
-        return (await Store([new Answer(obligationId, body.OrgUnitId, body.UnitId, body.Applicability, body.Reason, drafted)], expected, caller.Actor, ct))[0];
+        return (await Store([new ApplicabilityAnswer(obligationId, body.OrgUnitId, body.UnitId, body.Applicability, body.Reason, drafted)], expected, caller.Actor, ct))[0];
     }
 
     public async Task<RegisterApplicabilityMany> SetMany(RegisterApplicabilityManyBody body, CancellationToken ct)
@@ -65,7 +65,7 @@ public sealed partial class ApplicabilityLogic(
         }
         if (rows.Select(r => (r.ObligationId, r.OrgUnitId, r.UnitId)).Distinct().Count() < rows.Count)
             throw Problems.Of("validation_error", "Each obligation, legal entity or unit may be answered once in a call.");
-        var answers = rows.Select(r => new Answer(r.ObligationId, r.OrgUnitId, r.UnitId, r.Applicability, r.Reason)).ToList();
+        var answers = rows.Select(r => new ApplicabilityAnswer(r.ObligationId, r.OrgUnitId, r.UnitId, r.Applicability, r.Reason)).ToList();
         return new RegisterApplicabilityMany(await Store(answers, null, caller.Actor, ct));
     }
 
@@ -95,7 +95,7 @@ public sealed partial class ApplicabilityLogic(
     /// missing entry or entity row created, each answer audited, and the first occurrence of
     /// every recurring duty scheduled where an obligation or entity now applies.
     /// </summary>
-    public async Task<List<RegisterApplicability>> Store(IReadOnlyList<Answer> answers, int? expected, Actor actor, CancellationToken ct)
+    public async Task<List<RegisterApplicability>> Store(IReadOnlyList<ApplicabilityAnswer> answers, int? expected, Actor actor, CancellationToken ct)
     {
         if (actor.Type != ActorType.User || actor.Id is not { } person)
             throw new ProblemException(403, "permission_denied", "A person must do this.");
@@ -225,7 +225,7 @@ public sealed partial class ApplicabilityLogic(
             .ToDictionaryAsync(s => (s.TenantObligationId, s.OrgUnitId), ct);
     }
 
-    private async Task<Dictionary<Guid, SoaUnit>> LockedUnits(IReadOnlyList<Answer> answers, CancellationToken ct)
+    private async Task<Dictionary<Guid, SoaUnit>> LockedUnits(IReadOnlyList<ApplicabilityAnswer> answers, CancellationToken ct)
     {
         var wanted = answers.Where(a => a.UnitId is not null).ToDictionary(a => a.UnitId!.Value, a => a.ObligationId);
         if (wanted.Count == 0) return [];
