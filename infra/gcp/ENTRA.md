@@ -166,6 +166,8 @@ Things to know:
 `cw-entra-client-secret` with no version. An administrator adds the Entra client secret as
 its first version by hand, and the API reads it as `ENTRA_CLIENT_SECRET`. Nothing in this
 repository creates or stores a secret value.
+The API reads the version `entra_client_secret_version` names (default 1), never `latest`.
+When the secret is renewed, add the new value as a new version, raise that number and apply.
 
 ## Sources (fetched 2026-12-15)
 

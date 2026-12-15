@@ -28,8 +28,10 @@ Internet egress: Secure Web Proxy (explicit, host allowlists) and its own Cloud 
 | `versions.tf`, `variables.tf`, `main.tf` | Providers (pinned), inputs, the APIs the project needs |
 | `network.tf` | VPC, private subnets (the worker has its own), Private Google Access, private services access for Cloud SQL, the agents' network attachment, firewall, private DNS zone for `app_host` |
 | `egress.tf` | Secure Web Proxy and its two allowlists: regulator sites for the worker alone, platform hosts for the API and the worker |
-| `kms.tf` | Key ring and keys: `cloud-sql`, `storage` and `data-protection` (`DATA_PROTECTION_KMS_KEY`) |
-| `database.tf` | Cloud SQL, the database, the IAM database users, and the migrator's connection secret (no version) |
+| `kms.tf` | Key rings and keys, one per purpose: `cloud-sql`, `storage`, `registry`, `secrets`, `data-protection` (`DATA_PROTECTION_KMS_KEY`), and `agent-staging` in the agents' region |
+| `logging.tf` | Data Access audit logs, the audit log bucket in the EU with its key `logs`, the sink to it and the optional sink to SEB's SIEM |
+| `monitoring.tf` | Alerts on error logs and on the database, and the private uptime check of the load balancer |
+| `database.tf` | Cloud SQL, the database, the IAM database users, and the migrator's connection secret (a person adds its versions) |
 | `storage.tf` | Evidence bucket, the agents' staging bucket, Artifact Registry (app images and a Docker Hub remote for ClamAV) |
 | `iam.tf` | One service account per service, per agent and for the deploy, each least-privilege; workload identity federation for GitHub |
 | `run.tf` | Services `api`, `worker` (with the `clamav` sidecar) and `web`, the jobs `migrate` and `file-library-baseline`, and every `Settings.cs` variable |
@@ -71,12 +73,28 @@ Internet egress: Secure Web Proxy (explicit, host allowlists) and its own Cloud 
     (`worker_subnet_cidr`). Matching a Cloud Run service by its service account could not
     be confirmed from Google's documentation, and Cloud Run's addresses are ephemeral, so
     a whole subnet is the documented unit (VERIFICATION.md).
+  - The worker's register lookups (GLEIF, Finansinspektionen's company register, the
+    EBA's register) are a second list, `register_hosts`, on a rule of their own for the
+    worker's subnet. The source gateway does not hold that list, so an agent cannot ask
+    for those hosts. The calls reach the proxy because .NET's `HttpClient` reads
+    `HTTPS_PROXY`; the app should name `EGRESS_PROXY_URL` on that client outright, as the
+    fetcher does (see "Known gaps").
+- **The Cloud Run subnets reach three things on private addresses.** A firewall rule
+  denies the API's and the worker's subnets every private range (10.0.0.0/8,
+  172.16.0.0/12, 192.168.0.0/16, and what `private_ranges_extra` adds). Rules above it
+  allow the egress proxy's address on its port, the database's range on 5432 and, for the
+  worker's subnet only, SEB's mail relay (`smtp_relay_cidrs`, `smtp_port`). Mail is not
+  sent until SEB names the relay's addresses there. The deny does not name 0.0.0.0/0:
+  Private Google Access uses Google's public addresses, and no other public address can
+  be reached without the proxy. Firewall rule logging does not work for Direct VPC
+  egress, so the subnets' flow logs are the record.
 - **The agents run in `agent_region`** (default europe-west4) because Agent Runtime is not
   offered in europe-north1 or europe-north2. Their model calls go to the EU multi-region
   Gemini endpoint.
 - **No Cloud Scheduler and no Sentry.** The worker runs schedules itself. Logs go to Cloud
-  Logging; errors go to Error Reporting once the log format carries a `severity` field
-  (see "Known gaps").
+  Logging, one JSON line per entry with its `severity`, and the alerts match on severity
+  (see "Alerts"). Error Reporting is not used: the app writes an exception as its type
+  only, never its message or stack, so there is nothing for it to group.
 
 ## First apply
 
@@ -112,8 +130,15 @@ Steps marked **(SEB)** need a decision or an access only SEB has.
      printf 'postgres://cw_migrator:%s@%s:5432/compliance_watch' "<url-encoded password>" "$(terraform output -raw database_private_ip)" \
        | gcloud secrets versions add cw-migrator-database-url --data-file=-
      ```
-   - Afterwards, remove the `postgres` password, or keep it in SEB's vault. Nothing in the
-     app uses it.
+   - Afterwards, set the `postgres` password again, to a long random value that nobody
+     keeps: `gcloud sql users set-password postgres --instance=<instance> --password="$(openssl rand -base64 48)"`.
+     A Cloud SQL user cannot be left without a password, and nothing in the app uses this
+     one. Whoever needs `postgres` later sets a new password first, which the audit log
+     records.
+   - The migrate job reads version `migrator_secret_version` of the secret (default 1),
+     never `latest`. To rotate the migrator's password: change it with `ALTER ROLE`, add
+     the new connection string as a new version, raise `migrator_secret_version`, apply,
+     then disable the old version.
 5. **(SEB) GitHub.**
    - Create the environment `gcp-production`, with required reviewers if SEB wants a
      second person on every release.
@@ -123,11 +148,18 @@ Steps marked **(SEB)** need a decision or an access only SEB has.
    - Set `github_repository` and `github_repository_id` in tfvars and apply again.
    - No keys are created.
 6. **Deploy.** Run the workflow **Deploy to GCP (SEB)** (`.github/workflows/deploy-gcp.yml`).
-   It builds and pushes both images, runs `migrate` and waits for it, then moves `api`,
-   `worker` and `web` to the new images. It gives the job `file-library-baseline` the new
-   image too, but never runs it (step 8).
+   - It deploys only a commit that passed the edition's checks: the workflow **SEB edition**
+     must have a successful run on that exact commit. A commit that changed none of the
+     edition's files has no such run; start **SEB edition** by hand on the branch first.
+   - It builds and pushes both images once, reads each image's digest from the registry,
+     runs `migrate` and waits for it, then moves `api`, `worker` and `web`. The job and the
+     services are given the digest, never the tag.
+   - It gives the job `file-library-baseline` the new image too, but never runs it (step 8).
 7. **Agents.** Follow `agents-adk/README.md`:
    - `terraform output -json agent_deploy`, then `python deploy.py <agent>` for each agent.
+   - Put the resource name each deploy prints in `agent_runtime_resources` and apply. The
+     worker starts an agent's run there (`AGENT_RUNTIME_RESOURCES`); an agent without an
+     entry does not run.
    - A platform admin adds each agent's `machine_principal` row (issuer `google`, subject
      the agent's service account email).
 8. **Library baseline.** The image carries the sourced library baseline
@@ -178,22 +210,128 @@ network team:
 The app does not depend on where people's traffic comes from beyond this. Sign-in, roles
 and step-up are Entra ID's, with SEB's Conditional Access in front.
 
-## Known gaps, outside this module
+## Audit logs
 
-- **Agent start.** The backend's `AgentRuntimeRunner.Start` calls `:query` with
-  `class_method: async_create_session`. That creates a session and never runs the agent.
-  It should call `:streamQuery` with `class_method: async_stream_query` and
-  `input: {user_id, message: "{\"runId\": \"<run id>\", ...}"}`, or the long-running
-  v1beta1 `:asyncQuery`. The agents in `agents-adk/` accept exactly that message. The
-  agents' resource names also need a home: the agent row records the name `deploy.py`
-  prints.
-- **scope-researcher's report.** The worker has to read the final `{"cwRunReport": …}`
-  event and file its proposals as the bank's own (`agents-adk/README.md`).
-- **Log severity.** The backend writes one JSON line per entry with `severity` and
-  `message` (`Platform/Http/CloudLogFormatter.cs`), so Cloud Logging files each line at its
-  level and log-based alerts can match `severity>=ERROR`. An exception is written as its type
-  only, never its message or stack, so Error Reporting does not group them; alert on
-  severity instead.
+- Google always records who changes a resource (Admin Activity). `logging.tf` also turns on
+  the Data Access logs, which record who read and wrote data, read a secret or used a key,
+  for the services in `audit_data_access_services`. The database's pgAudit entries land in
+  the same log.
+- Every audit log goes to the log bucket `cw-audit` in `region`, encrypted with the key
+  `logs` and kept for `audit_log_retention_days` (400).
+- **(SEB) SIEM.** Set `siem_sink_destination` to send the same entries on, for example to
+  a Pub/Sub topic that the SIEM reads. Then grant the identity in
+  `terraform output siem_sink_writer` the right to write there (for a topic, Pub/Sub
+  Publisher). Without a destination there is no sink.
+
+## Alerts
+
+`monitoring.tf` creates the alerts an operator needs on the first day:
+
+| Alert | Opens when |
+|---|---|
+| The api logged an error, the worker logged an error | A log entry of severity ERROR or above. At most one notification every `alert_error_log_minutes` |
+| The database's CPU, disk, connections | Above `alert_sql_cpu_utilization`, `alert_sql_disk_utilization` or `alert_sql_connections` for `alert_window_minutes` |
+| The app does not answer | The uptime check fails from more than one location for `alert_window_minutes` |
+
+- **(SEB) Who is told.** Create the notification channels in Cloud Monitoring (an email
+  group, a pager, a chat room) and list them in `alert_notification_channels`. Without a
+  channel an alert opens an incident that nobody is told about.
+- **The uptime check is a private one.** The load balancer has no public address, so
+  Google's checkers reach it through Service Directory, from `35.199.192.0/19`, on 443.
+  The check asks for `/robots.txt`, which the web server answers without the API.
+- **If creating the uptime check fails on the first apply.** The first private check of a
+  project makes Cloud Monitoring create a service account and give it two roles. An
+  organisation that forbids that grant makes the creation fail once. Grant the roles and
+  apply again:
+  ```bash
+  n="$(gcloud projects describe <project> --format='value(projectNumber)')"
+  for role in roles/servicedirectory.viewer roles/servicedirectory.pscAuthorizedService; do
+    gcloud projects add-iam-policy-binding <project> --role "$role" \
+      --member "serviceAccount:service-$n@gcp-sa-monitoring-notification.iam.gserviceaccount.com"
+  done
+  ```
+
+## Known gaps
+
+Each is a decision for SEB or a change outside this module. None is built here.
+
+### A second region (not built)
+
+Everything is in one region: the database and its backups, the evidence bucket, the keys,
+the services. The database has a standby in a second zone (`sql_availability_type`), which
+covers the loss of a zone and not of the region. No recovery point or recovery time is
+agreed, so nothing here is sized against one. To decide and then build:
+
+- **(SEB) The targets.** How much data may be lost (RPO) and how long the app may be away
+  (RTO) when the region is lost. They choose between the two options below.
+- **Backups in a second region (hours).** Cloud SQL can restore a backup into a new
+  instance in another region. Storing the backups themselves in another region needs
+  "enhanced backups" (the Backup and DR service). The evidence bucket would become a
+  dual-region bucket or be copied to a second bucket. Each copy needs a key in its own
+  location, because a key ring must be where the data is.
+- **A standing copy (minutes).** A cross-region read replica of the database that is
+  promoted when the region is lost, the bucket as above, and the services, the load
+  balancer, the egress proxy and the subnets a second time in the second region.
+- **What does not move.** The agents run in `agent_region` already. Entra ID, the
+  certificate and SEB's routes to the second region are SEB's.
+- **A runbook and a rehearsal.** Who decides to fail over, the steps, and a restore that
+  was tried. A copy that was never restored is not a recovery plan.
+
+### Signed images and Binary Authorization (not built)
+
+The deploy builds each image once and deploys it by digest, and only a commit whose checks
+passed (`.github/workflows/deploy-gcp.yml`). Nothing proves to Cloud Run that an image came
+from that workflow: whoever can update a service can point it at any image the service
+agent can pull. To close that:
+
+- **A signature on each image.** The deploy workflow signs the digest it pushed, with a
+  key in Cloud KMS or with its workload identity, and records which commit and workflow
+  run built it (build provenance, and an SBOM if SEB's policy asks for one).
+- **A Binary Authorization policy** for the project that admits only images from this
+  project's repository that carry that signature, with the ClamAV image from the
+  pull-through cache named as an exception or signed after review. The services and the
+  jobs then run with `binary_authorization` set to that policy.
+- **(SEB) An organisation policy that requires Binary Authorization on Cloud Run.**
+  Without it, Google's page says, a developer who can update a service can switch the
+  check off.
+- **(SEB) A break-glass rule**: who may deploy an unsigned image in an emergency, and who
+  is told.
+- **The ClamAV image is not SEB's.** It is named by digest (`clamav_image`), so it cannot
+  change unseen, but it is Docker Hub's build and carries no signature of SEB's. The
+  policy needs an exception for it, or SEB copies and signs it after review.
+- **Migrations before code.** The deploy migrates the database and then moves the
+  services. A migration that the old code cannot live with breaks the app between the
+  two steps, and there is no canary. Until there is one, migrations must stay compatible
+  with the release before.
+
+### Other gaps
+
+- **VPC Service Controls.** Private Google Access lets the services call every Google
+  API, not only the ones the app uses, and their IAM roles are the only limit. A service
+  perimeter around the project, with the APIs the app uses as its restricted services,
+  closes that. It is not built here: a perimeter belongs to SEB's organisation and its
+  access policy, it needs an ingress rule for the deploy workflow's identity and for
+  Agent Runtime, and it cannot be tried without the organisation.
+- **Database connections.** Each API and worker instance keeps a pool of up to 100
+  connections (Npgsql's default; the app has no setting for it). With `api_max_instances`
+  at 10 and two workers that is up to 1,200, and the default `sql_tier` allows 400. The
+  connections alert opens at `alert_sql_connections`. The app needs a pool size setting;
+  Terraform should then set it and check instances times pool against the tier's limit.
+- **One grant to start every agent.** The worker's role lets it start any agent of the
+  project. A grant on each agent can only be made once the agent exists, so it belongs to
+  `agents-adk/deploy.py`.
+- **The agents' own encryption.** Agent Runtime takes a customer-managed key on a
+  single-region endpoint only (VERIFICATION.md), and none is set (SPEC, open question
+  O-18). The agents keep their sessions in memory and read and write through the API.
+- **Where Google keeps the other logs.** The audit logs go to the bucket `cw-audit` in
+  `region` under SEB's key. The application's own logs stay in the project's `_Default`
+  bucket, whose location and key are an organisation setting (the default resource
+  location), not this module's.
+- **Mail in transit.** The app uses STARTTLS when the relay offers it and sends in the
+  clear when it does not. It should refuse to send without it in production.
+- **The registers' client.** The worker's register lookups reach the egress proxy because
+  .NET reads `HTTPS_PROXY`. The app should name `EGRESS_PROXY_URL` on that client, as the
+  fetcher does.
 - **Database TLS.** The connection is encrypted (`ssl_mode = ENCRYPTED_ONLY`) and verified:
   `DB_SERVER_CA` carries the instance's server CA certificates from the
   `google_sql_ca_certs` data source, and the backend connects with `VerifyCA` (the

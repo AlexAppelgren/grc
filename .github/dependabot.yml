@@ -92,6 +92,87 @@ updates:
       - dependency-name: python
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
+  # The SEB edition (CLAUDE.md section 0). Advisories on unchanged pins are caught by
+  # dotnet.yml: the NuGet audit in its `dotnet` job and osv-scanner in its `cve` job.
+  # NuGet reads the central pins in backend-dotnet/Directory.Packages.props.
+  - package-ecosystem: nuget
+    directory: /backend-dotnet
+    target-branch: main
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Stockholm
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "deps(backend-dotnet)"
+    groups:
+      backend-dotnet-nuget:
+        patterns:
+          - "*"
+
+  # The agents' requirements files, exact pins. google-adk, google-cloud-aiplatform and
+  # google-genai travel in the one weekly group, so they stay a set that resolves.
+  - package-ecosystem: pip
+    directory: /agents-adk
+    target-branch: main
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Stockholm
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "deps(agents)"
+    groups:
+      agents-python:
+        patterns:
+          - "*"
+
+  # The .NET SDK and runtime images of backend-dotnet/Dockerfile, pinned by digest: this
+  # moves the digest and the tag through a reviewed pull request. .NET stays on 11, the
+  # version backend-dotnet/global.json and the project files name.
+  - package-ecosystem: docker
+    directory: /backend-dotnet
+    target-branch: main
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Stockholm
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "deps(images-dotnet)"
+    groups:
+      dotnet-base-images:
+        patterns:
+          - "*"
+    ignore:
+      # The star covers the registry in front of the name (mcr.microsoft.com/dotnet/sdk).
+      - dependency-name: "*dotnet/sdk"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "*dotnet/aspnet"
+        update-types: ["version-update:semver-major"]
+
+  # The Google providers of infra/gcp, pinned exactly in versions.tf and by hash in
+  # .terraform.lock.hcl. Terraform's own version is not Dependabot's: it is pinned in
+  # versions.tf, dotnet.yml and scripts/lib/scan-tools.sh, and moves in all three together.
+  - package-ecosystem: terraform
+    directory: /infra/gcp
+    target-branch: main
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Stockholm
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "deps(infra-gcp)"
+    groups:
+      terraform-providers:
+        patterns:
+          - "*"
+
   - package-ecosystem: github-actions
     directory: /
     target-branch: main

@@ -31,13 +31,32 @@ resource "google_service_account" "agent" {
   depends_on   = [google_project_service.this]
 }
 
-# The API and the worker call Gemini and the embedding model. Agent Platform User also holds
-# aiplatform.reasoningEngines.query, the permission the worker needs to start an agent's run
-# on Agent Runtime, so no separate invoker role is granted.
+# The API and the worker call Gemini and the embedding model, and that is the one Vertex AI
+# permission they hold. Agent Platform User (roles/aiplatform.user) is not granted: it also
+# lets its holder create, change and delete every Vertex AI resource of the project, and
+# Google names no narrower predefined role for model calls alone (VERIFICATION.md).
 resource "google_project_iam_member" "model_users" {
   for_each = toset(["api", "worker"])
   project  = var.project_id
-  role     = "roles/aiplatform.user"
+  role     = google_project_iam_custom_role.model_caller.id
+  member   = google_service_account.run[each.key].member
+}
+
+# Only the worker starts an agent's run on Agent Runtime (its launcher, a scheduled job).
+# The one permission covers :query and :streamQuery. It is granted on the project, so it
+# reaches every deployed agent; a grant per agent can only be made once the agent exists,
+# which is the deploy's doing (agents-adk/deploy.py) and not Terraform's.
+resource "google_project_iam_custom_role" "agent_starter" {
+  role_id     = "cwAgentStarter"
+  title       = "Compliance Watch: start an agent's run"
+  description = "Send a query to an agent deployed on Agent Runtime. No access to models, data or other resources."
+  permissions = ["aiplatform.reasoningEngines.query"]
+}
+
+resource "google_project_iam_member" "agent_starter" {
+  for_each = toset(["worker"])
+  project  = var.project_id
+  role     = google_project_iam_custom_role.agent_starter.id
   member   = google_service_account.run[each.key].member
 }
 
@@ -58,12 +77,12 @@ resource "google_secret_manager_secret_iam_member" "migrator_url" {
   member    = google_service_account.run["migrate"].member
 }
 
-# Agents call Gemini and nothing else on the platform. Agent Platform User is deliberately
-# not granted: it carries aiplatform.reasoningEngines.query, with which one agent could start
-# another, the proposer the confirmer.
-resource "google_project_iam_custom_role" "agent_model_caller" {
-  role_id     = "cwAgentModelCaller"
-  title       = "Compliance Watch agent: call models"
+# Agents call Gemini and nothing else on the platform: no agent holds
+# aiplatform.reasoningEngines.query, with which one agent could start another, the proposer
+# the confirmer. The API and the worker hold the same role for their own model calls.
+resource "google_project_iam_custom_role" "model_caller" {
+  role_id     = "cwModelCaller"
+  title       = "Compliance Watch: call models"
   description = "Generate content and embeddings with Gemini on Vertex AI. No access to agents, data or other resources."
   permissions = ["aiplatform.endpoints.predict"]
 }
@@ -71,7 +90,7 @@ resource "google_project_iam_custom_role" "agent_model_caller" {
 resource "google_project_iam_member" "agent_models" {
   for_each = local.agent_accounts
   project  = var.project_id
-  role     = google_project_iam_custom_role.agent_model_caller.id
+  role     = google_project_iam_custom_role.model_caller.id
   member   = google_service_account.agent[each.key].member
 }
 

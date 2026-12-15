@@ -5,7 +5,8 @@
 #
 # Who may ask it for what, by source range:
 #   the worker's subnet   regulator and legislation sites (the source gateway's fetcher),
-#                         and the platform hosts
+#                         the public registers (the worker's register lookups and its
+#                         nightly re-check), and the platform hosts
 #   the API's subnet      the platform hosts
 #   the agents' subnet    nothing: the firewall does not let it reach the proxy (network.tf)
 #
@@ -43,6 +44,14 @@ resource "google_network_security_url_lists" "regulators" {
   depends_on  = [google_project_service.this]
 }
 
+resource "google_network_security_url_lists" "registers" {
+  name        = "cw-registers"
+  location    = var.region
+  description = "The public registers the worker reads about SEB's own companies."
+  values      = var.register_hosts
+  depends_on  = [google_project_service.this]
+}
+
 resource "google_network_security_url_lists" "platform" {
   name        = "cw-platform"
   location    = var.region
@@ -66,6 +75,19 @@ resource "google_network_security_gateway_security_policy_rule" "worker_to_regul
   priority                = 100
   basic_profile           = "ALLOW"
   session_matcher         = "inIpRange(source.ip, '${var.worker_subnet_cidr}') && inUrlList(host(), '${google_network_security_url_lists.regulators.id}')"
+}
+
+# The register lookups and the nightly re-check run in the worker only (an outbox handler
+# and a scheduled job), so the API's subnet gets no such rule. This list is not the source
+# gateway's: FETCH_ALLOWED_HOSTS does not hold it, so an agent cannot ask for these hosts.
+resource "google_network_security_gateway_security_policy_rule" "worker_to_registers" {
+  name                    = "worker-to-registers"
+  location                = var.region
+  gateway_security_policy = google_network_security_gateway_security_policy.egress.name
+  enabled                 = true
+  priority                = 150
+  basic_profile           = "ALLOW"
+  session_matcher         = "inIpRange(source.ip, '${var.worker_subnet_cidr}') && inUrlList(host(), '${google_network_security_url_lists.registers.id}')"
 }
 
 resource "google_network_security_gateway_security_policy_rule" "services_to_platform" {

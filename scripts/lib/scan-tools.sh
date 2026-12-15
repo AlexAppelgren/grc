@@ -39,7 +39,7 @@ tool() { # tool <dir> <binary> <url> <sha256>: download once, verify, unpack; pr
     echo "$4  $file" | sha256sum -c --quiet - >&2 || { rm -f "$file"; die "checksum mismatch for $3"; }
     case "$file" in
       *.tar.gz) tar -xzf "$file" -C "$dir" ;;
-      *.zip) python3 -m zipfile -e "$file" "$dir" ;;
+      *.zip) python3 -m zipfile -e "$file" "$dir" && chmod +x "$dir/$2" ;; # zipfile drops the executable bit
       *) cp "$file" "$dir/$2" && chmod +x "$dir/$2" ;;
     esac
     rm -f "$file"

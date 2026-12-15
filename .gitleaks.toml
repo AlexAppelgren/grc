@@ -388,3 +388,9 @@ regexes = [
   '''^obl-inv-s20-self-certification$''',
   '''^obl-inv-s20-uncited$''',
 ]
+
+[[allowlists]]
+description = "A made-up Entra ID application id in the .NET platform tests (backend-dotnet/tests/ComplianceWatch.Tests/PlatformTests.cs, 2026-12-15: `Api = \"0b9a3f0e-...\"`, the API's client id in the test of which token audiences the API accepts). An identifier, public by nature and of no tenant that exists, never a credential; the generic-api-key rule reads it as a key because the constant is named Api. Exact literal and file only."
+condition = "AND"
+regexes = ['''^0b9a3f0e-0f7c-4c58-9f0d-6c6f6a0f2a11$''']
+paths = ['''^backend-dotnet/tests/ComplianceWatch\.Tests/PlatformTests\.cs$''']

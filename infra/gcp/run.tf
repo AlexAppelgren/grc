@@ -50,6 +50,9 @@ locals {
     # reads the list to refuse an address before anything is queued; only the worker fetches.
     FETCH_ALLOWED_HOSTS = join(",", var.regulator_hosts)
     EGRESS_PROXY_URL    = local.egress_proxy_url
+    # Where the worker starts each agent's run: "key=resource" pairs separated by ";"
+    # (Modules/Agents/AgentsSettings.cs). Empty until the agents are deployed.
+    AGENT_RUNTIME_RESOURCES = join(";", [for k in sort(keys(var.agent_runtime_resources)) : "${k}=${var.agent_runtime_resources[k]}"])
     # The explicit egress proxy. Google APIs that Private Google Access serves go direct.
     HTTPS_PROXY = local.egress_proxy_url
     NO_PROXY = join(",", [
@@ -91,10 +94,13 @@ resource "google_secret_manager_secret" "entra_client_secret" {
     user_managed {
       replicas {
         location = var.region
+        customer_managed_encryption {
+          kms_key_name = google_kms_crypto_key.secrets.id
+        }
       }
     }
   }
-  depends_on = [google_project_service.this]
+  depends_on = [google_kms_crypto_key_iam_member.secrets_agent]
 }
 
 resource "google_secret_manager_secret_iam_member" "entra_client_secret" {
@@ -149,7 +155,7 @@ resource "google_cloud_run_v2_service" "api" {
           value_source {
             secret_key_ref {
               secret  = google_secret_manager_secret.entra_client_secret[0].secret_id
-              version = "latest"
+              version = var.entra_client_secret_version
             }
           }
         }
@@ -161,9 +167,12 @@ resource "google_cloud_run_v2_service" "api" {
         period_seconds    = 5
         failure_threshold = 24
       }
+      # Liveness asks the process only (/live/ does not touch the database). /health/ does,
+      # so as a liveness check it restarted every instance whenever the database was slow
+      # or full, which made the outage longer.
       liveness_probe {
         http_get {
-          path = "/health/"
+          path = "/live/"
         }
         period_seconds = 30
       }
@@ -229,7 +238,7 @@ resource "google_cloud_run_v2_service" "worker" {
       }
       liveness_probe {
         http_get {
-          path = "/health/"
+          path = "/live/" # the process only, as for the API
         }
         period_seconds = 30
       }
@@ -296,6 +305,21 @@ resource "google_cloud_run_v2_service" "web" {
       resources {
         limits = { cpu = "1", memory = "1Gi" }
       }
+      # /robots.txt is a file the Next server answers itself, without the API, so the web
+      # server's health does not hang on the API's.
+      startup_probe {
+        http_get {
+          path = "/robots.txt"
+        }
+        period_seconds    = 5
+        failure_threshold = 24
+      }
+      liveness_probe {
+        http_get {
+          path = "/robots.txt"
+        }
+        period_seconds = 30
+      }
     }
   }
 
@@ -343,7 +367,7 @@ resource "google_cloud_run_v2_job" "migrate" {
           value_source {
             secret_key_ref {
               secret  = google_secret_manager_secret.migrator_database_url.secret_id
-              version = "latest"
+              version = var.migrator_secret_version
             }
           }
         }

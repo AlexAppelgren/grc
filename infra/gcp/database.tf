@@ -1,6 +1,6 @@
 # Cloud SQL for PostgreSQL 16: private IP only, IAM database authentication, CMEK, daily
-# backups with point-in-time recovery. The extensions (vector, citext, pg_trgm) and the
-# roles are created once by hand (db/roles.sql, README.md step 4); the migrations then
+# backups with point-in-time recovery. The extensions (vector, citext, pg_trgm, pgaudit) and
+# the roles are created once by hand (db/roles.sql, README.md step 4); the migrations then
 # find them in place.
 
 # The instance's server CA certificates (the current one, and the next one while a rotation is
@@ -54,6 +54,42 @@ resource "google_sql_database_instance" "db" {
       value = "on"
     }
 
+    # What the database writes to its log: who connects and leaves, a wait for a lock, a
+    # checkpoint and a temporary file. None of these carries a statement.
+    database_flags {
+      name  = "log_connections"
+      value = "on"
+    }
+    database_flags {
+      name  = "log_disconnections"
+      value = "on"
+    }
+    database_flags {
+      name  = "log_checkpoints"
+      value = "on"
+    }
+    database_flags {
+      name  = "log_lock_waits"
+      value = "on"
+    }
+    database_flags {
+      name  = "log_temp_files"
+      value = "0"
+    }
+
+    # pgAudit records the statements of the classes in sql_pgaudit_log (by default changes
+    # to roles, grants and the schema) as Data Access audit logs (logging.tf). It needs the
+    # extension too, which db/roles.sql creates. Turning cloudsql.enable_pgaudit on or off
+    # restarts the instance (VERIFICATION.md).
+    database_flags {
+      name  = "cloudsql.enable_pgaudit"
+      value = "on"
+    }
+    database_flags {
+      name  = "pgaudit.log"
+      value = var.sql_pgaudit_log
+    }
+
     # No query text in Query Insights: a query's parameters can hold content.
     insights_config {
       query_insights_enabled  = true
@@ -103,8 +139,11 @@ resource "google_secret_manager_secret" "migrator_database_url" {
     user_managed {
       replicas {
         location = var.region
+        customer_managed_encryption {
+          kms_key_name = google_kms_crypto_key.secrets.id
+        }
       }
     }
   }
-  depends_on = [google_project_service.this]
+  depends_on = [google_kms_crypto_key_iam_member.secrets_agent]
 }

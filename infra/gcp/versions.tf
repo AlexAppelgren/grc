@@ -1,5 +1,8 @@
 terraform {
-  required_version = ">= 1.11.0"
+  # The version CI and the pre-push script run (.github/workflows/dotnet.yml,
+  # scripts/lib/scan-tools.sh). Exact, so a plan is never made by another version than the
+  # one the tests ran on. Change all three together.
+  required_version = "1.17.3"
 
   required_providers {
     google = {

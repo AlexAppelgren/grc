@@ -45,9 +45,16 @@ resource "google_compute_subnetwork" "frontend" {
   network                  = google_compute_network.vpc.id
   ip_cidr_range            = var.frontend_subnet_cidr
   private_ip_google_access = true
+  log_config {
+    aggregation_interval = "INTERVAL_5_SEC"
+    flow_sampling        = 0.5
+    metadata             = "INCLUDE_ALL_METADATA"
+  }
 }
 
 # Envoy proxies of the internal Application Load Balancer and of Secure Web Proxy in region.
+# A proxy-only subnet takes no flow logs (VERIFICATION.md), and nothing of ours has an
+# address in it, so Private Google Access is left as it is (.trivyignore.yaml).
 resource "google_compute_subnetwork" "proxy_only" {
   name          = "cw-proxy-only"
   region        = var.region
@@ -57,19 +64,37 @@ resource "google_compute_subnetwork" "proxy_only" {
   role          = "ACTIVE"
 }
 
-# The agents' Private Service Connect interfaces land here, in the agents' region.
+# The agents' Private Service Connect interfaces land here, in the agents' region. Private
+# Google Access stays off: it would give the agents a path to every Google API, and they
+# reach the app and nothing else (D-157). The firewall below is the first lock, this is the
+# second (.trivyignore.yaml).
 resource "google_compute_subnetwork" "agents" {
-  name          = "cw-agents"
-  region        = var.agent_region
-  network       = google_compute_network.vpc.id
-  ip_cidr_range = var.agent_attachment_cidr
+  name                     = "cw-agents"
+  region                   = var.agent_region
+  network                  = google_compute_network.vpc.id
+  ip_cidr_range            = var.agent_attachment_cidr
+  private_ip_google_access = false
+  log_config {
+    aggregation_interval = "INTERVAL_5_SEC"
+    flow_sampling        = 0.5
+    metadata             = "INCLUDE_ALL_METADATA"
+  }
 }
 
+# Who may put an interface on the agents' subnet. ACCEPT_AUTOMATIC would accept any
+# producer that names this attachment. With ACCEPT_MANUAL only a project on the accept list
+# is accepted, and Agent Runtime's service agent puts its own tenant project there when an
+# agent is deployed (it holds compute.networkAttachments.update for that, iam.tf). The list
+# is therefore not Terraform's to keep, and Terraform names no project in it
+# (VERIFICATION.md).
 resource "google_compute_network_attachment" "agents" {
   name                  = "cw-agents"
   region                = var.agent_region
-  connection_preference = "ACCEPT_AUTOMATIC"
+  connection_preference = "ACCEPT_MANUAL"
   subnetworks           = [google_compute_subnetwork.agents.self_link]
+  lifecycle {
+    ignore_changes = [producer_accept_lists]
+  }
 }
 
 # Cloud SQL's private IP: private services access over VPC peering.
@@ -118,6 +143,76 @@ resource "google_compute_firewall" "agents_deny" {
   }
   log_config {
     metadata = "INCLUDE_ALL_METADATA"
+  }
+}
+
+# The Cloud Run subnets (the API, the web server, the jobs and the worker) reach three
+# things on private addresses and nothing else there: the egress proxy, the database and,
+# for the worker, SEB's mail relay. Without these rules the implied "allow egress" rule
+# let a process that was taken over reach every private address SEB routes to this VPC.
+#
+# The deny names private ranges and not 0.0.0.0/0, because Private Google Access reaches
+# Google's APIs on Google's public addresses, and no other public address is reachable:
+# the VPC has no NAT but the proxy's own. Which Google APIs they may call is a matter for
+# VPC Service Controls (README.md, "Known gaps").
+#
+# No log_config: firewall rule logging does not work for Cloud Run's Direct VPC egress
+# (VERIFICATION.md). The subnets' flow logs record the traffic.
+locals {
+  cloud_run_ranges = [var.run_subnet_cidr, var.worker_subnet_cidr]
+  private_ranges   = concat(["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"], var.private_ranges_extra)
+}
+
+resource "google_compute_firewall" "run_allow_proxy" {
+  name               = "cw-run-allow-egress-proxy"
+  network            = google_compute_network.vpc.id
+  direction          = "EGRESS"
+  priority           = 1000
+  source_ranges      = local.cloud_run_ranges
+  destination_ranges = ["${google_compute_address.egress_proxy.address}/32"]
+  allow {
+    protocol = "tcp"
+    ports    = [tostring(local.egress_proxy_port)]
+  }
+}
+
+resource "google_compute_firewall" "run_allow_database" {
+  name               = "cw-run-allow-database"
+  network            = google_compute_network.vpc.id
+  direction          = "EGRESS"
+  priority           = 1000
+  source_ranges      = local.cloud_run_ranges
+  destination_ranges = [var.private_services_cidr]
+  allow {
+    protocol = "tcp"
+    ports    = ["5432"]
+  }
+}
+
+# Only the worker sends mail (its outbox handlers and its scheduled jobs).
+resource "google_compute_firewall" "worker_allow_smtp" {
+  count              = length(var.smtp_relay_cidrs) > 0 ? 1 : 0
+  name               = "cw-worker-allow-smtp"
+  network            = google_compute_network.vpc.id
+  direction          = "EGRESS"
+  priority           = 1000
+  source_ranges      = [var.worker_subnet_cidr]
+  destination_ranges = var.smtp_relay_cidrs
+  allow {
+    protocol = "tcp"
+    ports    = [tostring(var.smtp_port)]
+  }
+}
+
+resource "google_compute_firewall" "run_deny_private" {
+  name               = "cw-run-deny-private"
+  network            = google_compute_network.vpc.id
+  direction          = "EGRESS"
+  priority           = 65000
+  source_ranges      = local.cloud_run_ranges
+  destination_ranges = local.private_ranges
+  deny {
+    protocol = "all"
   }
 }
 

@@ -18,11 +18,18 @@ certificate_manager_certificate = "projects/PROJECT/locations/europe-north1/cert
 entra_tenant_id          = "00000000-0000-0000-0000-000000000000" # placeholder
 entra_client_id          = "00000000-0000-0000-0000-000000000000" # placeholder
 entra_client_secret_mode = false # true only if the federated credential cannot be used
+
+# Which version of each secret is read. Raise the number after adding a new version
+# (a rotated password), then apply. "latest" is refused.
+migrator_secret_version     = "1"
+entra_client_secret_version = "1" # read only when entra_client_secret_mode is true
 step_up_auth_context     = "c1"
 
 # SEB's mail relay, reachable from the VPC.
 smtp_host = "smtp.example.internal" # placeholder
 smtp_port = 25
+# The relay's addresses: the firewall lets the worker reach these on smtp_port.
+smtp_relay_cidrs = ["10.1.2.3/32"] # placeholder
 mail_from = "compliance-watch@example.com" # placeholder
 
 # Models. gemini-2.5-pro is served from the EU multi-region; newer models may be global
@@ -31,6 +38,14 @@ gemini_location = "eu"
 gemini_model    = "gemini-2.5-pro"
 agent_model     = "gemini-2.5-pro"
 
+# Where each agent runs, filled in after agents-adk/deploy.py printed the resource names
+# (README.md step 7). Empty until then: the agents do not run.
+agent_runtime_resources = {
+  # "watch-sweeper"     = "projects/123456789/locations/europe-west4/reasoningEngines/1111111111"
+  # "library-confirmer" = "projects/123456789/locations/europe-west4/reasoningEngines/2222222222"
+  # "scope-researcher"  = "projects/123456789/locations/europe-west4/reasoningEngines/3333333333"
+}
+
 # Address plan. Must not overlap SEB's ranges routed over Interconnect or VPN.
 run_subnet_cidr        = "10.20.0.0/24"
 worker_subnet_cidr     = "10.20.1.0/26"
@@ -38,6 +53,13 @@ frontend_subnet_cidr   = "10.20.2.0/28"
 agent_attachment_cidr  = "10.20.3.0/28"
 proxy_only_subnet_cidr = "10.20.4.0/23"
 private_services_cidr  = "10.20.16.0/20"
+# Ranges of SEB's network outside the three private ranges, if it has any. The Cloud Run
+# subnets are denied these as well.
+private_ranges_extra = []
+
+# The public registers the worker reads about SEB's own companies. The regulator sites the
+# worker fetches for the agents are regulator_hosts, whose default is in variables.tf.
+register_hosts = ["api.gleif.org", "www.fi.se", "euclid.eba.europa.eu"]
 
 # The repository and environment allowed to deploy (deploy-gcp.yml). Empty: no deploy
 # identity is created.
@@ -45,5 +67,31 @@ github_repository         = "" # "owner/repo"
 github_repository_id      = "" # its numeric id
 github_deploy_environment = "gcp-production"
 github_deploy_branch      = "main" # the only branch a deploy may run from
+
+# Audit logs: which services record who read and wrote data, how long the audit bucket keeps
+# an entry, and where SEB's SIEM gets its copy (empty: no SIEM sink).
+audit_data_access_services = ["cloudsql.googleapis.com", "storage.googleapis.com", "secretmanager.googleapis.com", "cloudkms.googleapis.com", "aiplatform.googleapis.com"]
+audit_log_retention_days   = 400
+siem_sink_destination      = "" # for example "pubsub.googleapis.com/projects/SIEM_PROJECT/topics/compliance-watch-audit"
+
+# Alerts: who is told, and when. SEB creates the notification channels; without one an
+# alert opens an incident that nobody is told about.
+alert_notification_channels = [] # ["projects/PROJECT/notificationChannels/1234567890"]
+alert_error_log_minutes     = 5
+alert_window_minutes        = 5
+alert_sql_cpu_utilization   = 0.8
+alert_sql_disk_utilization  = 0.8
+alert_sql_connections       = 320 # 80 percent of the 400 the default sql_tier allows
+uptime_check_period_seconds = 60
+
+# How long a deleted or replaced evidence file can still be brought back.
+evidence_noncurrent_days = 30
+
+# How long a staged agent bundle, and an overwritten one, is kept.
+agent_staging_days = 30
+
+# What pgAudit records in the database's audit log: changes to roles, grants and the schema.
+# read, write and all are refused, because data statements can hold content.
+sql_pgaudit_log = "role,ddl"
 
 deletion_protection = true

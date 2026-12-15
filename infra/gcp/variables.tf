@@ -79,6 +79,16 @@ variable "entra_client_secret_mode" {
   default     = false
 }
 
+variable "entra_client_secret_version" {
+  description = "The version of the Entra client secret the API reads, as a number. Used only when entra_client_secret_mode is true. Never \"latest\": a new version is taken up when this number changes and the plan is applied, so a secret added by mistake or by someone else does not reach a starting instance unseen."
+  type        = string
+  default     = "1"
+  validation {
+    condition     = can(regex("^[1-9][0-9]*$", var.entra_client_secret_version))
+    error_message = "entra_client_secret_version is a version number such as 1, never latest."
+  }
+}
+
 variable "step_up_auth_context" {
   description = "The Conditional Access authentication context id (c1 to c99) a step-up must satisfy (STEP_UP_AUTH_CONTEXT)."
   type        = string
@@ -95,6 +105,16 @@ variable "smtp_host" {
   description = "SEB's SMTP relay, reached over the private connection. Empty until SEB names it; the app then cannot send mail."
   type        = string
   default     = ""
+}
+
+variable "smtp_relay_cidrs" {
+  description = "The addresses of SEB's SMTP relay, as CIDR ranges (a single address is a /32). The firewall lets the worker's subnet reach them on smtp_port and nothing else in SEB's network. Empty until SEB names the relay; the worker then cannot send mail."
+  type        = list(string)
+  default     = []
+  validation {
+    condition     = alltrue([for r in var.smtp_relay_cidrs : can(cidrhost(r, 0)) && tonumber(split("/", r)[1]) >= 24])
+    error_message = "Each entry of smtp_relay_cidrs is an IPv4 range of /24 or smaller, such as 10.1.2.3/32: a wider range would open more of SEB's network than a mail relay needs."
+  }
 }
 
 variable "smtp_port" {
@@ -131,6 +151,20 @@ variable "agent_model" {
   description = "The Gemini model the agents on Agent Runtime call."
   type        = string
   default     = "gemini-2.5-pro"
+}
+
+variable "agent_runtime_resources" {
+  description = "Where each agent runs on Agent Runtime: agent key => the resource name agents-adk/deploy.py prints, such as projects/123456789/locations/europe-west4/reasoningEngines/1234567890. The worker starts an agent's run there (AGENT_RUNTIME_RESOURCES). Empty until the agents are deployed (README.md step 7); an agent without an entry fails its run as not started. An entry must be in agent_region, so that a run cannot be sent to an agent somewhere else."
+  type        = map(string)
+  default     = {}
+  validation {
+    condition     = alltrue([for k in keys(var.agent_runtime_resources) : contains(["watch-sweeper", "library-confirmer", "scope-researcher"], k)])
+    error_message = "The keys of agent_runtime_resources are the agents' keys: watch-sweeper, library-confirmer, scope-researcher."
+  }
+  validation {
+    condition     = alltrue([for v in values(var.agent_runtime_resources) : can(regex("^projects/[a-z0-9-]+/locations/${var.agent_region}/reasoningEngines/[0-9]+$", v))])
+    error_message = "Each value of agent_runtime_resources is projects/<project>/locations/<agent_region>/reasoningEngines/<id>, as deploy.py prints it."
+  }
 }
 
 variable "settings_overrides" {
@@ -181,6 +215,16 @@ variable "private_services_cidr" {
   default     = "10.20.16.0/20"
 }
 
+variable "private_ranges_extra" {
+  description = "Ranges of SEB's own network outside 10.0.0.0/8, 172.16.0.0/12 and 192.168.0.0/16 that the Cloud Run subnets must not reach either. The three private ranges are always denied; this list only adds to them."
+  type        = list(string)
+  default     = []
+  validation {
+    condition     = alltrue([for r in var.private_ranges_extra : can(cidrhost(r, 0))])
+    error_message = "Each entry of private_ranges_extra is an IPv4 range in CIDR form, such as 100.64.0.0/10."
+  }
+}
+
 variable "regulator_hosts" {
   description = "The hosts the source gateway may fetch for the agents: plain host names, no wildcard, path or port. One list feeds both checks: the app's FETCH_ALLOWED_HOSTS and the Secure Web Proxy URL list. The default is every host the library baseline's registered sources name (backend/apps/library/baseline/sources.json)."
   type        = list(string)
@@ -201,12 +245,146 @@ variable "regulator_hosts" {
   ]
 }
 
+variable "register_hosts" {
+  description = "The hosts of the public registers the worker reads about SEB's own companies (the register lookup and the nightly re-check): GLEIF, Finansinspektionen's company register and the EBA's register. Plain host names, no wildcard, path or port. They must be the hosts of the app's REGISTERS_GLEIF_URL, REGISTERS_FI_URL and REGISTERS_EBA_URL; change both together. The source gateway does not use this list."
+  type        = list(string)
+  default     = ["api.gleif.org", "www.fi.se", "euclid.eba.europa.eu"]
+  validation {
+    condition     = alltrue([for h in var.register_hosts : can(regex("^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$", h))])
+    error_message = "Each register host must be a plain lower-case host name such as api.gleif.org: no wildcard, scheme, path or port."
+  }
+}
+
+# -------------------------------------------------------------------------- audit logs
+
+variable "audit_data_access_services" {
+  description = "The Google services whose Data Access audit logs are on (who read and wrote data, who read a secret, who used a key). The default is every service that holds SEB's data: the database (with its pgAudit entries), the buckets, the secrets, the keys and the models and agents."
+  type        = list(string)
+  default     = ["cloudsql.googleapis.com", "storage.googleapis.com", "secretmanager.googleapis.com", "cloudkms.googleapis.com", "aiplatform.googleapis.com"]
+  validation {
+    condition     = alltrue([for s in ["cloudsql.googleapis.com", "storage.googleapis.com", "secretmanager.googleapis.com"] : contains(var.audit_data_access_services, s)]) && alltrue([for s in var.audit_data_access_services : can(regex("^[a-z0-9-]+\\.googleapis\\.com$", s))])
+    error_message = "audit_data_access_services lists service names such as storage.googleapis.com, and always holds the database, the buckets and the secrets."
+  }
+}
+
+variable "audit_log_retention_days" {
+  description = "How many days the audit log bucket keeps an entry. 30 to 3650 days (Cloud Logging itself takes 1 to 3650); the default is the 400 days Google keeps its own copy of the Admin Activity logs."
+  type        = number
+  default     = 400
+  validation {
+    condition     = var.audit_log_retention_days >= 30 && var.audit_log_retention_days <= 3650 && floor(var.audit_log_retention_days) == var.audit_log_retention_days
+    error_message = "audit_log_retention_days is a whole number of days from 30 to 3650."
+  }
+}
+
+variable "siem_sink_destination" {
+  description = "Where the audit logs are also sent for SEB's SIEM, as a log sink destination: pubsub.googleapis.com/projects/P/topics/T, storage.googleapis.com/BUCKET, bigquery.googleapis.com/projects/P/datasets/D or logging.googleapis.com/projects/P/locations/L/buckets/B. Empty (the default) creates no such sink."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.siem_sink_destination == "" || can(regex("^(pubsub|storage|bigquery|logging)\\.googleapis\\.com/[A-Za-z0-9_./-]+$", var.siem_sink_destination))
+    error_message = "siem_sink_destination is empty or a sink destination that starts with pubsub.googleapis.com/, storage.googleapis.com/, bigquery.googleapis.com/ or logging.googleapis.com/."
+  }
+}
+
+# ------------------------------------------------------------------------------ alerts
+
+variable "alert_notification_channels" {
+  description = "The Cloud Monitoring notification channels every alert notifies, as projects/PROJECT/notificationChannels/ID. SEB creates them (an email group, a pager, a chat room). Empty (the default): an alert still opens an incident in Cloud Monitoring, and nobody is notified."
+  type        = list(string)
+  default     = []
+  validation {
+    condition     = alltrue([for c in var.alert_notification_channels : can(regex("^projects/[a-z0-9-]+/notificationChannels/[0-9]+$", c))])
+    error_message = "Each notification channel is named as projects/PROJECT/notificationChannels/ID."
+  }
+}
+
+variable "alert_error_log_minutes" {
+  description = "The least number of minutes between two notifications of an error-log alert."
+  type        = number
+  default     = 5
+  validation {
+    condition     = var.alert_error_log_minutes >= 1 && var.alert_error_log_minutes <= 1440 && floor(var.alert_error_log_minutes) == var.alert_error_log_minutes
+    error_message = "alert_error_log_minutes is a whole number of minutes from 1 to 1440."
+  }
+}
+
+variable "alert_window_minutes" {
+  description = "How many minutes a database threshold must stay crossed, or the uptime check must keep failing, before the alert opens."
+  type        = number
+  default     = 5
+  validation {
+    condition     = var.alert_window_minutes >= 1 && var.alert_window_minutes <= 60 && floor(var.alert_window_minutes) == var.alert_window_minutes
+    error_message = "alert_window_minutes is a whole number of minutes from 1 to 60."
+  }
+}
+
+variable "alert_sql_cpu_utilization" {
+  description = "The share of the database's CPU, 0 to 1, above which the CPU alert opens."
+  type        = number
+  default     = 0.8
+  validation {
+    condition     = var.alert_sql_cpu_utilization > 0 && var.alert_sql_cpu_utilization < 1
+    error_message = "alert_sql_cpu_utilization is a share between 0 and 1, for example 0.8."
+  }
+}
+
+variable "alert_sql_disk_utilization" {
+  description = "The share of the database's disk, 0 to 1, above which the disk alert opens."
+  type        = number
+  default     = 0.8
+  validation {
+    condition     = var.alert_sql_disk_utilization > 0 && var.alert_sql_disk_utilization < 1
+    error_message = "alert_sql_disk_utilization is a share between 0 and 1, for example 0.8."
+  }
+}
+
+variable "alert_sql_connections" {
+  description = "The number of database connections above which the connections alert opens. The default is 80 percent of the 400 connections Cloud SQL allows the default sql_tier (8 GB); change both together."
+  type        = number
+  default     = 320
+  validation {
+    condition     = var.alert_sql_connections >= 1 && floor(var.alert_sql_connections) == var.alert_sql_connections
+    error_message = "alert_sql_connections is a whole number, 1 or more."
+  }
+}
+
+variable "uptime_check_period_seconds" {
+  description = "How often the uptime check asks the app, in seconds. Cloud Monitoring takes 60, 300, 600 or 900."
+  type        = number
+  default     = 60
+  validation {
+    condition     = contains([60, 300, 600, 900], var.uptime_check_period_seconds)
+    error_message = "uptime_check_period_seconds is 60, 300, 600 or 900."
+  }
+}
+
 # ---------------------------------------------------------------------- sizes and CI
 
 variable "sql_tier" {
   description = "The Cloud SQL machine tier."
   type        = string
   default     = "db-custom-2-8192"
+}
+
+variable "migrator_secret_version" {
+  description = "The version of the migrator's connection string the migrate job reads, as a number. Never \"latest\": after the password is rotated and a new version added, raise this number and apply, so the job runs on a version a person chose."
+  type        = string
+  default     = "1"
+  validation {
+    condition     = can(regex("^[1-9][0-9]*$", var.migrator_secret_version))
+    error_message = "migrator_secret_version is a version number such as 1, never latest."
+  }
+}
+
+variable "sql_pgaudit_log" {
+  description = "The statement classes pgAudit records as Data Access audit logs (the pgaudit.log flag), comma-separated. The default records changes to roles and grants and to the schema. read, write and all are refused: they would put the text of data statements, which can hold content, in the logs."
+  type        = string
+  default     = "role,ddl"
+  validation {
+    condition     = length(var.sql_pgaudit_log) > 0 && alltrue([for c in split(",", var.sql_pgaudit_log) : contains(["role", "ddl", "function", "misc", "misc_set", "none"], c)])
+    error_message = "sql_pgaudit_log is a comma-separated list of role, ddl, function, misc, misc_set or none, without spaces. read, write and all are refused."
+  }
 }
 
 variable "sql_availability_type" {
@@ -228,15 +406,43 @@ variable "web_max_instances" {
 }
 
 variable "bootstrap_image" {
-  description = "The image the services and the job start with before the first deploy. The deploy workflow replaces it; Terraform ignores the image afterwards."
+  description = "The image the services and the jobs start with before the first deploy, named by digest. The deploy workflow replaces it; Terraform ignores the image afterwards. The default is Google's sample container as its tag latest stood on 2026-12-15. If Google has removed that digest by the time of a first apply, read the current one from the registry and set it here."
   type        = string
-  default     = "us-docker.pkg.dev/cloudrun/container/hello"
+  default     = "us-docker.pkg.dev/cloudrun/container/hello@sha256:44bfcbb0d45a7e7354093bf16c66c8c3bc955151b5c7c6f52e1c19f008c4c8f6"
+  validation {
+    condition     = can(regex("@sha256:[0-9a-f]{64}$", var.bootstrap_image))
+    error_message = "bootstrap_image names an image by digest (name@sha256:...): a tag can be moved to another image, a digest cannot."
+  }
 }
 
 variable "clamav_image" {
-  description = "The ClamAV image, pulled through the Docker Hub remote repository, pinned to a version."
+  description = "The ClamAV image, pulled through the Docker Hub remote repository, named by digest. The default is clamav/clamav 1.5.5 (the digest of that tag's image index on Docker Hub, read 2026-12-15). To move to a new version, read the new tag's digest from Docker Hub and set it here."
   type        = string
-  default     = "clamav/clamav:1.5.5"
+  default     = "clamav/clamav@sha256:46eb6eaa5c37f92e472b9347090a5bb09f6d2ed57a0fce36af0843ddea98eddd"
+  validation {
+    condition     = can(regex("^clamav/clamav@sha256:[0-9a-f]{64}$", var.clamav_image))
+    error_message = "clamav_image is clamav/clamav@sha256:<digest>: a tag can be moved to another image, a digest cannot."
+  }
+}
+
+variable "evidence_noncurrent_days" {
+  description = "How many days a deleted or replaced evidence file or export can still be brought back (a noncurrent object version). After that it is gone for good, which the retention purge relies on. Less than 7 leaves no time to notice a mistake."
+  type        = number
+  default     = 30
+  validation {
+    condition     = var.evidence_noncurrent_days >= 7 && var.evidence_noncurrent_days <= 365 && floor(var.evidence_noncurrent_days) == var.evidence_noncurrent_days
+    error_message = "evidence_noncurrent_days is a whole number of days from 7 to 365."
+  }
+}
+
+variable "agent_staging_days" {
+  description = "How many days a staged agent bundle is kept, and how many days an overwritten bundle is kept after it was replaced."
+  type        = number
+  default     = 30
+  validation {
+    condition     = var.agent_staging_days >= 1 && floor(var.agent_staging_days) == var.agent_staging_days
+    error_message = "agent_staging_days is a whole number of days, 1 or more."
+  }
 }
 
 variable "github_repository" {
