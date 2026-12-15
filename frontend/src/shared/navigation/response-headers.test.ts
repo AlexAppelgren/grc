@@ -22,6 +22,10 @@ describe('the headers the web server sends', () => {
     expect(contentSecurityPolicy(true)).toContain("'unsafe-eval'");
   });
 
+  it('tells every browser and proxy to keep no answer of the API', () => {
+    expect(header('/api/:path*', 'Cache-Control')).toBe('no-store');
+  });
+
   it("keeps the step-up popup's opener on the page it reports back from, after the rule for every path", () => {
     const rules = responseHeaderRules(false);
     expect(header('/:path*', 'Cross-Origin-Opener-Policy')).toBe('same-origin-allow-popups');

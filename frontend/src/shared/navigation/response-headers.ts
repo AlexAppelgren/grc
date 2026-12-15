@@ -46,6 +46,9 @@ export interface HeaderRule {
  * HSTS names this host only. Browsers ignore it over plain HTTP, so local runs are
  * unaffected. Permissions-Policy denies what no screen uses, WebAuthn included:
  * sign-in and step-up are Entra ID's, on its own pages.
+ *
+ * What the API answers is one person's data at one moment, so no browser and no
+ * proxy on the way may keep it: every /api answer is no-store.
  */
 export function responseHeaderRules(development: boolean): HeaderRule[] {
   return [
@@ -65,5 +68,6 @@ export function responseHeaderRules(development: boolean): HeaderRule[] {
       ],
     },
     { source: '/step-up-done', headers: [{ key: 'Cross-Origin-Opener-Policy', value: 'unsafe-none' }] },
+    { source: '/api/:path*', headers: [{ key: 'Cache-Control', value: 'no-store' }] },
   ];
 }
