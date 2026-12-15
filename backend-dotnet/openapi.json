@@ -2,6 +2,7 @@
   "components": {
     "schemas": {
       "AgentAccessCallPage": {
+        "additionalProperties": false,
         "description": "One page of an agent access entry's calls, newest first.",
         "properties": {
           "items": {
@@ -24,6 +25,7 @@
         "type": "object"
       },
       "AgentAccessCallRow": {
+        "additionalProperties": false,
         "description": "One call an agent access credential made: never its content, only keys.",
         "properties": {
           "at": {
@@ -111,6 +113,7 @@
         "type": "object"
       },
       "AgentAccessCallScope": {
+        "additionalProperties": false,
         "description": "The entry's scope when the call was answered.",
         "properties": {
           "narrowed": {
@@ -135,6 +138,7 @@
         "type": "object"
       },
       "AgentAccessCredentialRef": {
+        "additionalProperties": false,
         "description": "The credential a call came through.",
         "properties": {
           "id": {
@@ -159,6 +163,7 @@
         "type": "object"
       },
       "AgentAccessInput": {
+        "additionalProperties": false,
         "description": "`POST /agent-access`: register an agent the organisation runs itself.",
         "properties": {
           "departmentIds": {
@@ -204,6 +209,7 @@
         "type": "object"
       },
       "AgentAccessOut": {
+        "additionalProperties": false,
         "description": "An agent the organisation runs on its own infrastructure, registered so it can read (ACC-01).",
         "properties": {
           "active": {
@@ -305,6 +311,7 @@
         "type": "object"
       },
       "AgentAccessPage": {
+        "additionalProperties": false,
         "description": "`{items, total}` with `limit` and `offset`.",
         "properties": {
           "items": {
@@ -327,6 +334,7 @@
         "type": "object"
       },
       "AgentAccessPrincipalInput": {
+        "additionalProperties": false,
         "description": "`POST /agent-access/{entryId}/principals`: register the workload identity an agent access entry reads with.",
         "properties": {
           "issuer": {
@@ -358,6 +366,7 @@
         "type": "object"
       },
       "AgentAccessReachInput": {
+        "additionalProperties": false,
         "description": "`PUT /agent-access/{entryId}/tenant-reach`: the entry's own half of tenant reach.",
         "properties": {
           "enabled": {
@@ -371,6 +380,7 @@
         "type": "object"
       },
       "AgentAccessScopeStatement": {
+        "additionalProperties": false,
         "description": "The scope an answer to an agent access principal was given in (ACC-07).",
         "properties": {
           "asOf": {
@@ -418,6 +428,7 @@
         "type": "object"
       },
       "AgentAccessTeamRef": {
+        "additionalProperties": false,
         "description": "The team that answers for an entry, a row of the team list.",
         "properties": {
           "key": {
@@ -441,6 +452,7 @@
         "type": "object"
       },
       "AgentAccessUpdate": {
+        "additionalProperties": false,
         "description": "`PATCH /agent-access/{entryId}`: change what the body sends; a list replaces the whole list.",
         "properties": {
           "departmentIds": {
@@ -490,6 +502,7 @@
         "type": "object"
       },
       "AgentBudget": {
+        "additionalProperties": false,
         "description": "The organisation's monthly cap on its own agents, and what they spent this month (AGT-04).",
         "properties": {
           "currency": {
@@ -516,6 +529,7 @@
         "type": "object"
       },
       "AgentBudgetInput": {
+        "additionalProperties": false,
         "description": "`PUT /tenant/agent-budget`: set the monthly cap.",
         "properties": {
           "monthlyCap": {
@@ -580,6 +594,7 @@
         "type": "object"
       },
       "AgentDefinitionDetail": {
+        "additionalProperties": false,
         "description": "One definition with every version it has published, newest first (AGT-03).",
         "properties": {
           "active": {
@@ -642,6 +657,7 @@
         "type": "object"
       },
       "AgentDefinitionOut": {
+        "additionalProperties": false,
         "description": "One agent definition as the platform ships it, loaded from its versioned folder.",
         "properties": {
           "active": {
@@ -696,6 +712,7 @@
         "type": "object"
       },
       "AgentModelCallInput": {
+        "additionalProperties": false,
         "description": "`POST /agent-runs/{runId}/model-calls`: one model call an agent made under its open run, logged in the AI log (AUD-02) and added to the run's spend.",
         "properties": {
           "costMinor": {
@@ -760,6 +777,7 @@
         "type": "object"
       },
       "AgentModelCallOut": {
+        "additionalProperties": false,
         "description": "The model call as logged, and the run it was logged under.",
         "properties": {
           "id": {
@@ -779,6 +797,7 @@
         "type": "object"
       },
       "AgentPrincipalInput": {
+        "additionalProperties": false,
         "description": "`POST /agent-principals`: register the workload identity one agent calls with.",
         "properties": {
           "agentId": {
@@ -816,6 +835,7 @@
         "type": "object"
       },
       "AgentPrincipalOut": {
+        "additionalProperties": false,
         "description": "A Google or Entra ID workload identity an agent calls with (ID-10). It holds scopes; it never holds a secret here.",
         "properties": {
           "agent": {
@@ -902,6 +922,7 @@
         "type": "object"
       },
       "AgentPrincipalPage": {
+        "additionalProperties": false,
         "description": "`{items, total}` with `limit` and `offset`.",
         "properties": {
           "items": {
@@ -924,6 +945,7 @@
         "type": "object"
       },
       "AgentRef": {
+        "additionalProperties": false,
         "description": "One of the research agents, named the way a screen may label it: its definition key, which never changes, and its id.",
         "properties": {
           "id": {
@@ -943,6 +965,7 @@
         "type": "object"
       },
       "AgentRunFinish": {
+        "additionalProperties": false,
         "description": "`PATCH /agent-runs/{runId}`: a run closes once, into a terminal status.",
         "properties": {
           "error": {
@@ -981,6 +1004,7 @@
         "type": "object"
       },
       "AgentRunInput": {
+        "additionalProperties": false,
         "description": "`POST /agent-runs`, the first call of every execution (AGT-01). `agent` is the definition's stable key, never its label.",
         "properties": {
           "agent": {
@@ -1004,6 +1028,7 @@
         "type": "object"
       },
       "AgentRunListItem": {
+        "additionalProperties": false,
         "description": "One run in the run log: which agent and version ran, what started it, who asked, what it cost.",
         "properties": {
           "agent": {
@@ -1126,6 +1151,7 @@
         "type": "object"
       },
       "AgentRunListPage": {
+        "additionalProperties": false,
         "description": "`{items, total}` with `limit` and `offset`.",
         "properties": {
           "items": {
@@ -1148,6 +1174,7 @@
         "type": "object"
       },
       "AgentRunOut": {
+        "additionalProperties": false,
         "description": "One run as the agent that opened it reads it.",
         "properties": {
           "agent": {
@@ -1218,6 +1245,7 @@
         "type": "object"
       },
       "AgentRunStats": {
+        "additionalProperties": false,
         "description": "The counters of one run, counted against the budgets of its definition. The server counts sourcesChecked, recordsRechecked, changesRegistered and proposalsSubmitted from what the run filed; the agent reports the rest.",
         "properties": {
           "changesRegistered": {
@@ -1272,6 +1300,7 @@
         "type": "object"
       },
       "AgentVersionInput": {
+        "additionalProperties": false,
         "description": "`POST /agent-definitions/{agentKey}/versions`: publish a version folder the build ships.",
         "properties": {
           "changeNote": {
@@ -1291,6 +1320,7 @@
         "type": "object"
       },
       "AgentVersionOut": {
+        "additionalProperties": false,
         "description": "One published version of a definition (AGT-03), published once and never rewritten.",
         "properties": {
           "changeNote": {
@@ -1342,6 +1372,7 @@
         "type": "object"
       },
       "AiCitation": {
+        "additionalProperties": false,
         "description": "One public page a model's output rests on, so a reader can check a sentence against its source rather than trust it. Stored on the generation row as JSON.",
         "properties": {
           "label": {
@@ -1360,6 +1391,7 @@
         "type": "object"
       },
       "AiGenerationPage": {
+        "additionalProperties": false,
         "description": "One page of the AI log, newest first.",
         "properties": {
           "items": {
@@ -1382,6 +1414,7 @@
         "type": "object"
       },
       "AiGenerationRow": {
+        "additionalProperties": false,
         "description": "One model call as the AI log keeps it: what for, which model, the output and its review.",
         "properties": {
           "citations": {
@@ -1517,6 +1550,7 @@
         "type": "object"
       },
       "Answer": {
+        "additionalProperties": false,
         "description": "An answer, labelled AI output until a person confirms it.",
         "properties": {
           "aiGenerated": {
@@ -1579,6 +1613,7 @@
         "type": "object"
       },
       "AnswerCitation": {
+        "additionalProperties": false,
         "description": "One passage an answer cites.",
         "properties": {
           "index": {
@@ -1623,6 +1658,7 @@
         "type": "object"
       },
       "AnswerFeedbackBody": {
+        "additionalProperties": false,
         "description": "A reader's verdict on their own answer.",
         "properties": {
           "feedback": {
@@ -1641,6 +1677,7 @@
         "type": "object"
       },
       "AnswerStatement": {
+        "additionalProperties": false,
         "description": "One sentence of an answer with the passages it rests on.",
         "properties": {
           "citationIndexes": {
@@ -1693,6 +1730,7 @@
         "type": "object"
       },
       "AskAnswerEvent": {
+        "additionalProperties": false,
         "description": "The whole answer, last.",
         "properties": {
           "answer": {
@@ -1716,6 +1754,7 @@
         "type": "object"
       },
       "AskProblemEvent": {
+        "additionalProperties": false,
         "description": "The stream failed after it began.",
         "properties": {
           "code": {
@@ -1738,6 +1777,7 @@
         "type": "object"
       },
       "AskRequest": {
+        "additionalProperties": false,
         "description": "A question for Ask.",
         "properties": {
           "asOf": {
@@ -1766,6 +1806,7 @@
         "type": "object"
       },
       "AskStartEvent": {
+        "additionalProperties": false,
         "description": "First event: the answer's id, before the model is asked.",
         "properties": {
           "event": {
@@ -1784,6 +1825,7 @@
         "type": "object"
       },
       "AskStatementEvent": {
+        "additionalProperties": false,
         "description": "One cited sentence as the model writes it.",
         "properties": {
           "event": {
@@ -1800,6 +1842,7 @@
         "type": "object"
       },
       "AuditActorRef": {
+        "additionalProperties": false,
         "description": "Who did it: a person, an agent or the system.",
         "properties": {
           "id": {
@@ -1827,6 +1870,7 @@
         "type": "object"
       },
       "AuditEventPage": {
+        "additionalProperties": false,
         "description": "One page of the audit log, newest first.",
         "properties": {
           "items": {
@@ -1849,6 +1893,7 @@
         "type": "object"
       },
       "AuditEventRow": {
+        "additionalProperties": false,
         "description": "One audit event: who, what, on which record, and the values before and after.",
         "properties": {
           "action": {
@@ -1918,6 +1963,7 @@
         "type": "object"
       },
       "CasesAction": {
+        "additionalProperties": false,
         "description": "One thing that must be done for a case, with an owner and a due date.",
         "properties": {
           "changeId": {
@@ -1992,6 +2038,7 @@
         "type": "object"
       },
       "CasesActionBody": {
+        "additionalProperties": false,
         "description": "POST /changes/{changeId}/actions: a new action. The first one moves an assessing case to implementing.",
         "properties": {
           "dueDate": {
@@ -2019,6 +2066,7 @@
         "type": "object"
       },
       "CasesActionPage": {
+        "additionalProperties": false,
         "description": "One page of a case's live actions, earliest due date first.",
         "properties": {
           "items": {
@@ -2041,6 +2089,7 @@
         "type": "object"
       },
       "CasesActionPatch": {
+        "additionalProperties": false,
         "description": "PATCH /actions/{actionId}: change what is sent and leave the rest. done true completes, false reopens.",
         "properties": {
           "done": {
@@ -2077,6 +2126,7 @@
         "type": "object"
       },
       "CasesAssessment": {
+        "additionalProperties": false,
         "description": "The case's impact assessment: whether the change applies, why, what must change, the organisation's own deadline and the effort.",
         "properties": {
           "applies": {
@@ -2159,6 +2209,7 @@
         "type": "object"
       },
       "CasesAssessmentBody": {
+        "additionalProperties": false,
         "description": "PUT /changes/{changeId}/assessment: the whole assessment, replacing what was saved.",
         "properties": {
           "applies": {
@@ -2206,6 +2257,7 @@
         "type": "object"
       },
       "CasesCase": {
+        "additionalProperties": false,
         "description": "The organisation's case for one regulatory change, as every workflow move answers it.",
         "properties": {
           "allowedTransitions": {
@@ -2435,6 +2487,7 @@
         "type": "object"
       },
       "CasesCloseBody": {
+        "additionalProperties": false,
         "description": "POST /changes/{changeId}/close: one person closes a case that needs no work, with a reason.",
         "properties": {
           "note": {
@@ -2455,6 +2508,7 @@
         "type": "object"
       },
       "CasesEvidence": {
+        "additionalProperties": false,
         "description": "One piece of evidence on a case: a file, a link or a reference to an internal document.",
         "properties": {
           "contentHash": {
@@ -2528,6 +2582,7 @@
         "type": "object"
       },
       "CasesEvidenceCreated": {
+        "additionalProperties": false,
         "description": "What POST /changes/{changeId}/evidence answers: the stored evidence; a file starts pending.",
         "properties": {
           "evidence": {
@@ -2541,6 +2596,7 @@
         "type": "object"
       },
       "CasesEvidencePage": {
+        "additionalProperties": false,
         "description": "One page of a case's live evidence, newest first.",
         "properties": {
           "items": {
@@ -2563,6 +2619,7 @@
         "type": "object"
       },
       "CasesNoteBody": {
+        "additionalProperties": false,
         "description": "The second person's optional word on a sign-off or a send-back.",
         "properties": {
           "note": {
@@ -2576,6 +2633,7 @@
         "type": "object"
       },
       "CasesObligationLink": {
+        "additionalProperties": false,
         "description": "One obligation-link decision of the organisation. The library's own link is unchanged by it.",
         "properties": {
           "decidedAt": {
@@ -2624,6 +2682,7 @@
         "type": "object"
       },
       "CasesObligationLinkBody": {
+        "additionalProperties": false,
         "description": "POST /changes/{changeId}/case/obligation-links: the organisation accepts a suggested obligation as affected by the change.",
         "properties": {
           "obligationId": {
@@ -2638,6 +2697,7 @@
         "type": "object"
       },
       "CasesReasonBody": {
+        "additionalProperties": false,
         "description": "POST /changes/{changeId}/dismiss: why the organisation is not taking the change on.",
         "properties": {
           "reasonKey": {
@@ -2651,6 +2711,7 @@
         "type": "object"
       },
       "CasesSoWhat": {
+        "additionalProperties": false,
         "description": "The \"So what?\" as the organisation holds it, answered by both the save and the confirm.",
         "properties": {
           "caseId": {
@@ -2706,6 +2767,7 @@
         "type": "object"
       },
       "CasesSoWhatBody": {
+        "additionalProperties": false,
         "description": "PUT /changes/{changeId}/so-what: the organisation's own wording of what a change means for it. Saving it marks the text confirmed.",
         "properties": {
           "text": {
@@ -2719,6 +2781,7 @@
         "type": "object"
       },
       "CasesTriageBody": {
+        "additionalProperties": false,
         "description": "POST /changes/{changeId}/triage: how urgent the change is and who owns it.",
         "properties": {
           "ownerId": {
@@ -2752,6 +2815,7 @@
         "type": "object"
       },
       "CollabComment": {
+        "additionalProperties": false,
         "description": "A comment on one record (COL-01).",
         "properties": {
           "author": {
@@ -2832,6 +2896,7 @@
         "type": "object"
       },
       "CollabCommentCreated": {
+        "additionalProperties": false,
         "description": "The comment as written, with the mentioned people the notice did not reach.",
         "properties": {
           "author": {
@@ -2920,6 +2985,7 @@
         "type": "object"
       },
       "CollabCommentInput": {
+        "additionalProperties": false,
         "description": "A new comment on one record.",
         "properties": {
           "body": {
@@ -2955,6 +3021,7 @@
         "type": "object"
       },
       "CollabCommentPage": {
+        "additionalProperties": false,
         "description": "`{items, total}` with `limit` and `offset`.",
         "properties": {
           "items": {
@@ -2977,6 +3044,7 @@
         "type": "object"
       },
       "CollabCommentPatch": {
+        "additionalProperties": false,
         "description": "The new text of a comment.",
         "properties": {
           "body": {
@@ -2990,6 +3058,7 @@
         "type": "object"
       },
       "CollabMyComment": {
+        "additionalProperties": false,
         "description": "A comment the caller wrote or was mentioned in, with its record's title.",
         "properties": {
           "author": {
@@ -3084,6 +3153,7 @@
         "type": "object"
       },
       "CollabMyCommentPage": {
+        "additionalProperties": false,
         "description": "One page of the caller's comments or mentions, newest first.",
         "properties": {
           "items": {
@@ -3114,6 +3184,7 @@
         "type": "object"
       },
       "CollabNotification": {
+        "additionalProperties": false,
         "description": "One thing a person was told about.",
         "properties": {
           "createdAt": {
@@ -3164,6 +3235,7 @@
         "type": "object"
       },
       "CollabNotificationPage": {
+        "additionalProperties": false,
         "description": "One page of the caller's notifications, newest first.",
         "properties": {
           "items": {
@@ -3186,6 +3258,7 @@
         "type": "object"
       },
       "CollabParticipant": {
+        "additionalProperties": false,
         "description": "One person or team taking part in a register entry (COL-04).",
         "properties": {
           "addedAt": {
@@ -3235,6 +3308,7 @@
         "type": "object"
       },
       "CollabParticipantInput": {
+        "additionalProperties": false,
         "description": "A person or a team to name on a register entry or a case: exactly one of userId and teamKey.",
         "properties": {
           "subjectId": {
@@ -3269,6 +3343,7 @@
         "type": "object"
       },
       "CollabParticipantPage": {
+        "additionalProperties": false,
         "description": "`{items, total}` of a register entry's participants.",
         "properties": {
           "items": {
@@ -3291,6 +3366,7 @@
         "type": "object"
       },
       "DiffSegment": {
+        "additionalProperties": false,
         "description": "One stretch of a sentence-level diff.",
         "properties": {
           "op": {
@@ -3309,6 +3385,7 @@
         "type": "object"
       },
       "EvalBaselineOut": {
+        "additionalProperties": false,
         "description": "The retrieval track of the gate's baseline in this build; a score nobody recorded is null, never zero.",
         "properties": {
           "mrr": {
@@ -3349,6 +3426,7 @@
         "type": "object"
       },
       "EvalQuestionInput": {
+        "additionalProperties": false,
         "description": "A new evaluation question.",
         "properties": {
           "asOf": {
@@ -3405,6 +3483,7 @@
         "type": "object"
       },
       "EvalQuestionOut": {
+        "additionalProperties": false,
         "description": "A question of the search evaluation set.",
         "properties": {
           "active": {
@@ -3476,6 +3555,7 @@
         "type": "object"
       },
       "EvalQuestionPage": {
+        "additionalProperties": false,
         "description": "One page of the evaluation set.",
         "properties": {
           "items": {
@@ -3498,6 +3578,7 @@
         "type": "object"
       },
       "EvalQuestionResult": {
+        "additionalProperties": false,
         "description": "One scored question of a run.",
         "properties": {
           "mrr": {
@@ -3531,6 +3612,7 @@
         "type": "object"
       },
       "EvalRunConfig": {
+        "additionalProperties": false,
         "description": "What a run scored with.",
         "properties": {
           "isMock": {
@@ -3555,6 +3637,7 @@
         "type": "object"
       },
       "EvalRunMetrics": {
+        "additionalProperties": false,
         "description": "A run's scores overall and by slice.",
         "properties": {
           "overall": {
@@ -3584,6 +3667,7 @@
         "type": "object"
       },
       "EvalRunOut": {
+        "additionalProperties": false,
         "description": "A recorded evaluation run.",
         "properties": {
           "config": {
@@ -3622,6 +3706,7 @@
         "type": "object"
       },
       "EvalRunPage": {
+        "additionalProperties": false,
         "description": "One page of runs, newest first.",
         "properties": {
           "items": {
@@ -3644,6 +3729,7 @@
         "type": "object"
       },
       "EvalScores": {
+        "additionalProperties": false,
         "description": "A pair of scores.",
         "properties": {
           "mrr": {
@@ -3664,6 +3750,7 @@
         "type": "object"
       },
       "ExportFilters": {
+        "additionalProperties": false,
         "description": "What an export covers, by key. Every field is optional.",
         "properties": {
           "entityId": {
@@ -3718,6 +3805,7 @@
         "type": "object"
       },
       "ExportInput": {
+        "additionalProperties": false,
         "description": "An export to build: its kind, its format, and for a case file the case.",
         "properties": {
           "filters": {
@@ -3755,6 +3843,7 @@
         "type": "object"
       },
       "ExportJobOut": {
+        "additionalProperties": false,
         "description": "An export job and where it stands.",
         "properties": {
           "completedAt": {
@@ -3842,6 +3931,7 @@
         "type": "object"
       },
       "ExportJobPage": {
+        "additionalProperties": false,
         "description": "One page of export jobs, newest first.",
         "properties": {
           "items": {
@@ -3864,6 +3954,7 @@
         "type": "object"
       },
       "FeedbackCreate": {
+        "additionalProperties": false,
         "description": "A new piece of feedback.",
         "properties": {
           "appVersion": {
@@ -3901,6 +3992,7 @@
         "type": "object"
       },
       "FeedbackOut": {
+        "additionalProperties": false,
         "description": "Something a person sent: what kind, what they wrote, where they were, and the product team's answer.",
         "properties": {
           "appVersion": {
@@ -3999,6 +4091,7 @@
         "type": "object"
       },
       "FeedbackTriage": {
+        "additionalProperties": false,
         "description": "The product team's decision on a piece of feedback.",
         "properties": {
           "response": {
@@ -4019,6 +4112,7 @@
         "type": "object"
       },
       "FootprintDecisionBody": {
+        "additionalProperties": false,
         "description": "A decision on a regulatory scope change.",
         "properties": {
           "note": {
@@ -4032,6 +4126,7 @@
         "type": "object"
       },
       "FootprintDimension": {
+        "additionalProperties": false,
         "description": "One dimension of the regulatory scope with its chosen terms.",
         "properties": {
           "allSelected": {
@@ -4063,6 +4158,7 @@
         "type": "object"
       },
       "FootprintDryRun": {
+        "additionalProperties": false,
         "description": "What a regulatory scope change would do, written nowhere.",
         "properties": {
           "adds": {
@@ -4129,6 +4225,7 @@
         "type": "object"
       },
       "FootprintEntitySuggestion": {
+        "additionalProperties": false,
         "description": "Terms the register facts suggest taking out of, or putting back into, one legal entity's own scope.",
         "properties": {
           "mainBusiness": {
@@ -4155,6 +4252,7 @@
         "type": "object"
       },
       "FootprintEntityTermRef": {
+        "additionalProperties": false,
         "description": "A term taken out of, or put back into, one legal entity's own scope.",
         "properties": {
           "orgUnit": {
@@ -4173,6 +4271,7 @@
         "type": "object"
       },
       "FootprintEntityTermSelector": {
+        "additionalProperties": false,
         "description": "A term in one legal entity's own scope.",
         "properties": {
           "dimension": {
@@ -4197,6 +4296,7 @@
         "type": "object"
       },
       "FootprintPreview": {
+        "additionalProperties": false,
         "description": "What a regulatory scope change hides and reveals: counted again while it waits, kept as it was at the decision.",
         "properties": {
           "cases": {
@@ -4215,6 +4315,7 @@
         "type": "object"
       },
       "FootprintPreviewCount": {
+        "additionalProperties": false,
         "description": "How many records one side of a change hides and reveals.",
         "properties": {
           "available": {
@@ -4240,6 +4341,7 @@
         "type": "object"
       },
       "FootprintRequestBody": {
+        "additionalProperties": false,
         "description": "A regulatory scope change to ask for. Each list is optional; at least one line is needed.",
         "properties": {
           "adds": {
@@ -4306,6 +4408,7 @@
         "type": "object"
       },
       "FootprintRequestPage": {
+        "additionalProperties": false,
         "description": "One page of regulatory scope change requests, newest first.",
         "properties": {
           "items": {
@@ -4333,6 +4436,7 @@
         "type": "object"
       },
       "FootprintRequestRow": {
+        "additionalProperties": false,
         "description": "A regulatory scope change request.",
         "properties": {
           "adds": {
@@ -4455,6 +4559,7 @@
         "type": "object"
       },
       "FootprintSuggestionLine": {
+        "additionalProperties": false,
         "description": "A term the register facts suggest adding or removing.",
         "properties": {
           "reasons": {
@@ -4476,6 +4581,7 @@
         "type": "object"
       },
       "FootprintSuggestionReason": {
+        "additionalProperties": false,
         "description": "Why a term is suggested: the legal entity and the register line behind it.",
         "properties": {
           "orgUnit": {
@@ -4497,6 +4603,7 @@
         "type": "object"
       },
       "FootprintSuggestions": {
+        "additionalProperties": false,
         "description": "The regulatory scope the public register facts suggest; nothing changes until a request is approved.",
         "properties": {
           "adds": {
@@ -4546,6 +4653,7 @@
         "type": "object"
       },
       "FootprintTermRef": {
+        "additionalProperties": false,
         "description": "A term as the regulatory scope screens show it.",
         "properties": {
           "dimension": {
@@ -4577,6 +4685,7 @@
         "type": "object"
       },
       "FootprintTermSelector": {
+        "additionalProperties": false,
         "description": "A term, by its dimension's key and its own.",
         "properties": {
           "dimension": {
@@ -4595,6 +4704,7 @@
         "type": "object"
       },
       "FootprintView": {
+        "additionalProperties": false,
         "description": "The organisation's regulatory scope.",
         "properties": {
           "dimensions": {
@@ -4639,6 +4749,7 @@
         "type": "object"
       },
       "Home": {
+        "additionalProperties": false,
         "description": "Everything the timeline home shows.",
         "properties": {
           "briefingCount": {
@@ -4712,6 +4823,7 @@
         "type": "object"
       },
       "HomeBriefing": {
+        "additionalProperties": false,
         "description": "A week's briefing: the in-footprint changes first seen that week, the lead and what is coming up.",
         "properties": {
           "comingUp": {
@@ -4769,6 +4881,7 @@
         "type": "object"
       },
       "HomeCalendarFeed": {
+        "additionalProperties": false,
         "description": "A calendar subscription. The token is shown once, at creation, and never again.",
         "properties": {
           "createdAt": {
@@ -4807,6 +4920,7 @@
         "type": "object"
       },
       "HomeCalendarFeedCreated": {
+        "additionalProperties": false,
         "description": "A new calendar subscription and its address, which carries the secret token and is shown only now.",
         "properties": {
           "feed": {
@@ -4830,6 +4944,7 @@
         "type": "object"
       },
       "HomeRoadmap": {
+        "additionalProperties": false,
         "description": "The dated items ahead and the quarters they fall in.",
         "properties": {
           "items": {
@@ -4854,6 +4969,7 @@
         "type": "object"
       },
       "HomeRoadmapItem": {
+        "additionalProperties": false,
         "description": "One dated item on the roadmap.",
         "properties": {
           "changeId": {
@@ -4975,6 +5091,7 @@
         "type": "object"
       },
       "HomeRoadmapSubject": {
+        "additionalProperties": false,
         "description": "What an internal roadmap item is about.",
         "properties": {
           "entity": {
@@ -5022,6 +5139,7 @@
         "type": "object"
       },
       "HomeSourceHealth": {
+        "additionalProperties": false,
         "description": "The source panel's figures.",
         "properties": {
           "checked": {
@@ -5050,6 +5168,7 @@
         "type": "object"
       },
       "HomeStanding": {
+        "additionalProperties": false,
         "description": "How the in-scope obligations stand.",
         "properties": {
           "applying": {
@@ -5094,6 +5213,7 @@
         "type": "object"
       },
       "HomeUpcomingItem": {
+        "additionalProperties": false,
         "description": "A dated change ahead.",
         "properties": {
           "authorityLabel": {
@@ -5162,6 +5282,7 @@
         "type": "object"
       },
       "HomeWorkCounts": {
+        "additionalProperties": false,
         "description": "How many rows each section holds.",
         "properties": {
           "aware": {
@@ -5194,6 +5315,7 @@
         "type": "object"
       },
       "HomeWorkDate": {
+        "additionalProperties": false,
         "description": "The date that put a row in its section.",
         "properties": {
           "kind": {
@@ -5218,6 +5340,7 @@
         "type": "object"
       },
       "HomeWorkItem": {
+        "additionalProperties": false,
         "description": "One row of My work.",
         "properties": {
           "bucket": {
@@ -5303,6 +5426,7 @@
         "type": "object"
       },
       "HomeWorkPage": {
+        "additionalProperties": false,
         "description": "One page of My work.",
         "properties": {
           "counts": {
@@ -5352,6 +5476,7 @@
         "type": "object"
       },
       "HomeWorkReason": {
+        "additionalProperties": false,
         "description": "Why a row is on the list.",
         "properties": {
           "reason": {
@@ -5382,6 +5507,7 @@
         "type": "object"
       },
       "HomeWorkSubject": {
+        "additionalProperties": false,
         "description": "The record a row names.",
         "properties": {
           "changeId": {
@@ -5422,6 +5548,7 @@
         "type": "object"
       },
       "HomeWorkVia": {
+        "additionalProperties": false,
         "description": "The obligation a change's row is listed through.",
         "properties": {
           "obligationId": {
@@ -5441,6 +5568,7 @@
         "type": "object"
       },
       "HomeWorkWho": {
+        "additionalProperties": false,
         "description": "Who an item belongs to: a person or a team.",
         "properties": {
           "person": {
@@ -5477,6 +5605,7 @@
         "type": "string"
       },
       "InstrumentAuthorityRef": {
+        "additionalProperties": false,
         "description": "The authority behind an instrument.",
         "properties": {
           "key": {
@@ -5505,6 +5634,7 @@
         "type": "object"
       },
       "InstrumentDetail": {
+        "additionalProperties": false,
         "description": "One instrument as its card reads it: identity, dates, lineage, summary and the duties under it.",
         "properties": {
           "authority": {
@@ -5700,6 +5830,7 @@
         "type": "object"
       },
       "InstrumentLineageRef": {
+        "additionalProperties": false,
         "description": "A relation of an instrument to another, from either side.",
         "properties": {
           "direction": {
@@ -5738,6 +5869,7 @@
         "type": "object"
       },
       "InstrumentLinkObligationCounts": {
+        "additionalProperties": false,
         "description": "The duties the library holds under a linked instrument.",
         "properties": {
           "inLibrary": {
@@ -5758,6 +5890,7 @@
         "type": "object"
       },
       "InstrumentLinkRef": {
+        "additionalProperties": false,
         "description": "An instrument this one implements or that implements it, read from the official numbers in implementsNote.",
         "properties": {
           "id": {
@@ -5792,6 +5925,7 @@
         "type": "object"
       },
       "InstrumentObligationCounts": {
+        "additionalProperties": false,
         "description": "The duties under an instrument.",
         "properties": {
           "inLibrary": {
@@ -5818,6 +5952,7 @@
         "type": "object"
       },
       "InstrumentPage": {
+        "additionalProperties": false,
         "description": "One page of the instruments inventory.",
         "properties": {
           "items": {
@@ -5840,6 +5975,7 @@
         "type": "object"
       },
       "InstrumentRow": {
+        "additionalProperties": false,
         "description": "One instrument of the inventory as a list row.",
         "properties": {
           "authority": {
@@ -5976,6 +6112,7 @@
         "type": "object"
       },
       "JurisdictionRow": {
+        "additionalProperties": false,
         "description": "A jurisdiction the library covers.",
         "properties": {
           "defaultLanguage": {
@@ -6022,6 +6159,7 @@
         "type": "object"
       },
       "LibraryAuthority": {
+        "additionalProperties": false,
         "description": "An issuing authority of the shared library.",
         "properties": {
           "id": {
@@ -6061,6 +6199,7 @@
         "type": "object"
       },
       "LibraryRecordSource": {
+        "additionalProperties": false,
         "description": "One citation behind a field of an obligation's version in force.",
         "properties": {
           "contentHash": {
@@ -6110,6 +6249,7 @@
         "type": "object"
       },
       "LibraryRecordSources": {
+        "additionalProperties": false,
         "description": "The citations behind the version of an obligation in force today.",
         "properties": {
           "items": {
@@ -6138,6 +6278,7 @@
         "type": "object"
       },
       "LibraryUpdateDay": {
+        "additionalProperties": false,
         "description": "The changes applied on one day in the organisation's time zone.",
         "properties": {
           "date": {
@@ -6160,6 +6301,7 @@
         "type": "object"
       },
       "LibraryUpdateInstrument": {
+        "additionalProperties": false,
         "description": "A regulation a new_instrument update added.",
         "properties": {
           "id": {
@@ -6184,6 +6326,7 @@
         "type": "object"
       },
       "LibraryUpdateRow": {
+        "additionalProperties": false,
         "description": "One change that reached the shared library since the reader last looked.",
         "properties": {
           "appliedAt": {
@@ -6316,6 +6459,7 @@
         "type": "object"
       },
       "LibraryUpdatesPage": {
+        "additionalProperties": false,
         "description": "What changed in the shared library since the reader last marked it seen.",
         "properties": {
           "days": {
@@ -6344,6 +6488,7 @@
         "type": "object"
       },
       "LocalizedText": {
+        "additionalProperties": false,
         "description": "One language of a text, saying whether it is the original and whether a machine translated it and no person has confirmed it yet.",
         "properties": {
           "isMachine": {
@@ -6372,6 +6517,7 @@
         "type": "object"
       },
       "MailOutboxMessage": {
+        "additionalProperties": false,
         "description": "One message the stand-in mailer sent.",
         "properties": {
           "body": {
@@ -6395,6 +6541,7 @@
         "type": "object"
       },
       "MarketRow": {
+        "additionalProperties": false,
         "description": "One country and how the organisation follows it.",
         "properties": {
           "jurisdiction": {
@@ -6413,6 +6560,7 @@
         "type": "object"
       },
       "MarketWatchBody": {
+        "additionalProperties": false,
         "description": "A country to watch or stop watching.",
         "properties": {
           "jurisdiction": {
@@ -6426,6 +6574,7 @@
         "type": "object"
       },
       "McpError": {
+        "additionalProperties": false,
         "description": "A JSON-RPC error.",
         "properties": {
           "code": {
@@ -6456,6 +6605,7 @@
         "type": "object"
       },
       "McpErrorData": {
+        "additionalProperties": false,
         "description": "The protocol revisions this server speaks, and the one asked for.",
         "properties": {
           "requested": {
@@ -6480,6 +6630,7 @@
         "type": "object"
       },
       "McpImplementation": {
+        "additionalProperties": false,
         "description": "The server's name and version.",
         "properties": {
           "name": {
@@ -6498,6 +6649,7 @@
         "type": "object"
       },
       "McpMessage": {
+        "additionalProperties": false,
         "description": "A JSON-RPC 2.0 message from the MCP server: a result or an error.",
         "properties": {
           "error": {
@@ -6534,6 +6686,7 @@
         "type": "object"
       },
       "McpResult": {
+        "additionalProperties": false,
         "description": "A JSON-RPC result; which fields are present depends on the method.",
         "properties": {
           "_meta": {
@@ -6647,6 +6800,7 @@
         "type": "object"
       },
       "McpResultMeta": {
+        "additionalProperties": false,
         "description": "The result's metadata in revision 2026-07-28.",
         "properties": {
           "io.modelcontextprotocol/serverInfo": {
@@ -6660,6 +6814,7 @@
         "type": "object"
       },
       "McpServerCapabilities": {
+        "additionalProperties": false,
         "description": "What the server offers: tools.",
         "properties": {
           "tools": {
@@ -6673,6 +6828,7 @@
         "type": "object"
       },
       "McpTextContent": {
+        "additionalProperties": false,
         "description": "One text block of a tool's answer.",
         "properties": {
           "text": {
@@ -6691,6 +6847,7 @@
         "type": "object"
       },
       "McpTool": {
+        "additionalProperties": false,
         "description": "A tool the credential may call.",
         "properties": {
           "annotations": {
@@ -6724,6 +6881,7 @@
         "type": "object"
       },
       "McpToolAnnotations": {
+        "additionalProperties": false,
         "description": "Hints about a tool: every tool here reads, and reads only this server.",
         "properties": {
           "openWorldHint": {
@@ -6742,6 +6900,7 @@
         "type": "object"
       },
       "McpToolInputSchema": {
+        "additionalProperties": false,
         "description": "The JSON Schema of a tool's arguments.",
         "properties": {
           "additionalProperties": {
@@ -6776,6 +6935,7 @@
         "type": "object"
       },
       "McpToolProperty": {
+        "additionalProperties": false,
         "description": "One argument a tool takes.",
         "properties": {
           "default": {
@@ -6825,6 +6985,7 @@
         "type": "object"
       },
       "McpToolsCapability": {
+        "additionalProperties": false,
         "description": "Whether the tool list can change during a session; it cannot.",
         "properties": {
           "listChanged": {
@@ -6837,40 +6998,13 @@
         ],
         "type": "object"
       },
-      "MeOrganisation": {
-        "description": "The organisation: SEB.",
-        "properties": {
-          "id": {
-            "description": "The organisation's id.",
-            "format": "uuid",
-            "type": "string"
-          },
-          "name": {
-            "description": "Its name.",
-            "type": "string"
-          },
-          "timezone": {
-            "description": "Its IANA timezone, for example Europe/Stockholm, which decides what today is.",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "timezone"
-        ],
-        "type": "object"
-      },
-      "MeOut": {
+      "Me": {
+        "additionalProperties": false,
         "description": "The signed-in person, the organisation, their roles and the permissions those roles grant.",
         "properties": {
           "counts": {
-            "additionalProperties": {
-              "format": "int32",
-              "type": "integer"
-            },
-            "description": "Counts for Today's decide-now panel, keyed by what they count, for example tenantReachRequests.",
-            "type": "object"
+            "$ref": "#/components/schemas/MeCounts",
+            "description": "Counts for Today's decide-now panel."
           },
           "headOf": {
             "description": "The active departments (business areas, business units and functions) the person heads, by name.",
@@ -6948,7 +7082,90 @@
         ],
         "type": "object"
       },
+      "MeCounts": {
+        "additionalProperties": false,
+        "description": "What waits for the person on Today's decide-now panel, each count 0 or more and 0 for what their permissions do not reach.",
+        "properties": {
+          "assignedToMe": {
+            "description": "Open cases the person owns.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "proposals": {
+            "description": "Open library proposals the organisation made, for holders of proposals.create.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "riskAcceptances": {
+            "description": "Risk acceptances waiting for an approval the person may give, for holders of risk.accept.approve.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "signoffs": {
+            "description": "Cases waiting for a sign-off the person may give (never their own request), for holders of cases.signoff.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "supportAccessRequests": {
+            "description": "Always 0: the SEB edition has no support access.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "tenantReachRequests": {
+            "description": "Requests for tenant reach the person may decide (never their own), for holders of security.manage.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "triage": {
+            "description": "New changes waiting for triage, for holders of cases.triage.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "unreadNotifications": {
+            "description": "The person's unread notifications.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "triage",
+          "proposals",
+          "assignedToMe",
+          "unreadNotifications",
+          "signoffs",
+          "riskAcceptances",
+          "supportAccessRequests",
+          "tenantReachRequests"
+        ],
+        "type": "object"
+      },
+      "MeOrganisation": {
+        "additionalProperties": false,
+        "description": "The organisation: SEB.",
+        "properties": {
+          "id": {
+            "description": "The organisation's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its name.",
+            "type": "string"
+          },
+          "timezone": {
+            "description": "Its IANA timezone, for example Europe/Stockholm, which decides what today is.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "timezone"
+        ],
+        "type": "object"
+      },
       "MeOutOfOffice": {
+        "additionalProperties": false,
         "description": "Your absence: the last day away, your delegate, and whether you are away today.",
         "properties": {
           "away": {
@@ -6983,6 +7200,7 @@
         "type": "object"
       },
       "MeOutOfOfficeBody": {
+        "additionalProperties": false,
         "description": "Go away until a day with a delegate, or send both null to come back early.",
         "properties": {
           "delegateId": {
@@ -7009,6 +7227,7 @@
         "type": "object"
       },
       "MePatch": {
+        "additionalProperties": false,
         "description": "Changes to your own profile. A field left out or null keeps its value.",
         "properties": {
           "locale": {
@@ -7040,6 +7259,7 @@
         "type": "object"
       },
       "MeUser": {
+        "additionalProperties": false,
         "description": "The signed-in person.",
         "properties": {
           "email": {
@@ -7072,6 +7292,7 @@
         "type": "object"
       },
       "MemberOut": {
+        "additionalProperties": false,
         "description": "A member of the organisation as an administrator sees them.",
         "properties": {
           "activeSessions": {
@@ -7148,6 +7369,7 @@
         "type": "object"
       },
       "MemberPatch": {
+        "additionalProperties": false,
         "description": "Changes to a member. A field left out or null keeps its value.",
         "properties": {
           "roleKeys": {
@@ -7171,6 +7393,7 @@
         "type": "object"
       },
       "MemberTeamsBody": {
+        "additionalProperties": false,
         "description": "The whole set of teams a member is in.",
         "properties": {
           "teams": {
@@ -7187,6 +7410,7 @@
         "type": "object"
       },
       "MembersPage": {
+        "additionalProperties": false,
         "description": "One page of members.",
         "properties": {
           "items": {
@@ -7209,6 +7433,7 @@
         "type": "object"
       },
       "MembershipNotificationPrefs": {
+        "additionalProperties": false,
         "description": "A person's notification switches. Each is on unless they turned it off.",
         "properties": {
           "assignments": {
@@ -7240,6 +7465,7 @@
         "type": "object"
       },
       "MembershipNotificationPrefsPatch": {
+        "additionalProperties": false,
         "description": "The switches to change; a switch left out or null keeps its value. Any other key is refused with unknown_key.",
         "properties": {
           "assignments": {
@@ -7281,6 +7507,7 @@
         "type": "object"
       },
       "NamedRef": {
+        "additionalProperties": false,
         "description": "A record named on another, as every screen and list reads it: the id to store and compare, and a name to show. A person, a unit of the organisation or an agent access entry; the field that carries it says which. A person's id and name are the only personal data a record carries about them.",
         "properties": {
           "id": {
@@ -7300,6 +7527,7 @@
         "type": "object"
       },
       "ObligationDetail": {
+        "additionalProperties": false,
         "description": "One duty as it stood on a date, with its facts, versions, citations and the organisation's register overlay.",
         "properties": {
           "applicability": {
@@ -7525,6 +7753,7 @@
         "type": "object"
       },
       "ObligationInstrumentRef": {
+        "additionalProperties": false,
         "description": "An instrument as a row or a pill names it.",
         "properties": {
           "id": {
@@ -7549,6 +7778,7 @@
         "type": "object"
       },
       "ObligationInstrumentSummary": {
+        "additionalProperties": false,
         "description": "The instrument an obligation comes from, as its card heads it.",
         "properties": {
           "id": {
@@ -7595,6 +7825,7 @@
         "type": "object"
       },
       "ObligationPage": {
+        "additionalProperties": false,
         "description": "One page of the obligations inventory.",
         "properties": {
           "items": {
@@ -7617,6 +7848,7 @@
         "type": "object"
       },
       "ObligationProvenance": {
+        "additionalProperties": false,
         "description": "Where a record came from and who last held it against its source.",
         "properties": {
           "confirmedByAgent": {
@@ -7699,6 +7931,7 @@
         "type": "object"
       },
       "ObligationProvisionRef": {
+        "additionalProperties": false,
         "description": "A provision an obligation cites, with the law's own words in every language its version in force holds.",
         "properties": {
           "heading": {
@@ -7739,6 +7972,7 @@
         "type": "object"
       },
       "ObligationRow": {
+        "additionalProperties": false,
         "description": "One duty of the inventory as a list row: the library's facts and the organisation's register overlay beside them.",
         "properties": {
           "applicability": {
@@ -7934,6 +8168,7 @@
         "type": "object"
       },
       "ObligationScopeChange": {
+        "additionalProperties": false,
         "description": "One obligation's scope change in a re-tag batch.",
         "properties": {
           "add": {
@@ -7973,6 +8208,7 @@
         "type": "object"
       },
       "ObligationScopePayload": {
+        "additionalProperties": false,
         "description": "A re-tag: many obligations, each changing only its scope terms.",
         "properties": {
           "changes": {
@@ -7989,6 +8225,7 @@
         "type": "object"
       },
       "ObligationVersionRef": {
+        "additionalProperties": false,
         "description": "A version of an obligation's summary as a row carries it.",
         "properties": {
           "approvedAt": {
@@ -8053,6 +8290,7 @@
         "type": "object"
       },
       "ObligationVersionRow": {
+        "additionalProperties": false,
         "description": "A version of an obligation's summary with the dates it runs between.",
         "properties": {
           "approvedAt": {
@@ -8129,6 +8367,7 @@
         "type": "object"
       },
       "Onboarding": {
+        "additionalProperties": false,
         "description": "Setup progress: the steps and how many are done.",
         "properties": {
           "steps": {
@@ -8151,6 +8390,7 @@
         "type": "object"
       },
       "OnboardingStep": {
+        "additionalProperties": false,
         "description": "One setup step.",
         "properties": {
           "done": {
@@ -8169,6 +8409,7 @@
         "type": "object"
       },
       "OutsideReason": {
+        "additionalProperties": false,
         "description": "A dimension in which a record falls outside the organisation's regulatory scope, with the terms it carries there.",
         "properties": {
           "dimension": {
@@ -8190,6 +8431,7 @@
         "type": "object"
       },
       "PageOfAgentDefinitionOut": {
+        "additionalProperties": false,
         "properties": {
           "items": {
             "items": {
@@ -8209,6 +8451,7 @@
         "type": "object"
       },
       "PageOfFeedbackOut": {
+        "additionalProperties": false,
         "properties": {
           "items": {
             "items": {
@@ -8228,6 +8471,7 @@
         "type": "object"
       },
       "PageOfVocabularySuggestionRow": {
+        "additionalProperties": false,
         "properties": {
           "items": {
             "items": {
@@ -8247,6 +8491,7 @@
         "type": "object"
       },
       "PartialDate": {
+        "additionalProperties": false,
         "description": "A legal date known to a precision: a plain date, never a timestamp.",
         "properties": {
           "date": {
@@ -8266,6 +8511,7 @@
         "type": "object"
       },
       "PermissionOut": {
+        "additionalProperties": false,
         "description": "A permission a role can grant.",
         "properties": {
           "description": {
@@ -8289,6 +8535,7 @@
         "type": "object"
       },
       "PlatformAgentSettings": {
+        "additionalProperties": false,
         "description": "What one of the library team's agents runs with (AGT-03).",
         "properties": {
           "agentKey": {
@@ -8362,6 +8609,7 @@
         "type": "object"
       },
       "PlatformAgentSettingsInput": {
+        "additionalProperties": false,
         "description": "`PUT /agent-definitions/{agentKey}/settings`: the whole setting.",
         "properties": {
           "cadence": {
@@ -8407,6 +8655,7 @@
         "type": "object"
       },
       "PlatformWatchItem": {
+        "additionalProperties": false,
         "description": "What one of the library team's agents watches, as any member reads it.",
         "properties": {
           "cadence": {
@@ -8464,6 +8713,7 @@
         "type": "object"
       },
       "PlatformWatchLastRun": {
+        "additionalProperties": false,
         "description": "How the last run of one of the library team's agents ended.",
         "properties": {
           "finishedAt": {
@@ -8486,6 +8736,7 @@
         "type": "object"
       },
       "PlatformWatchPage": {
+        "additionalProperties": false,
         "description": "`{items, total}` with `limit` and `offset`.",
         "properties": {
           "items": {
@@ -8508,6 +8759,7 @@
         "type": "object"
       },
       "PrivateProposalApproveBody": {
+        "additionalProperties": false,
         "description": "The approval of one of the organisation's own proposals.",
         "properties": {
           "note": {
@@ -8519,6 +8771,7 @@
         "type": "object"
       },
       "PrivateProposalPage": {
+        "additionalProperties": false,
         "description": "A page of the organisation's own proposals waiting for a decision.",
         "properties": {
           "items": {
@@ -8541,6 +8794,7 @@
         "type": "object"
       },
       "PrivateProposalRejectBody": {
+        "additionalProperties": false,
         "description": "The refusal of one of the organisation's own proposals.",
         "properties": {
           "note": {
@@ -8557,6 +8811,7 @@
         "type": "object"
       },
       "PrivateProposalRow": {
+        "additionalProperties": false,
         "description": "A proposal of the organisation's own records, as its own queue shows it.",
         "properties": {
           "createdAt": {
@@ -8620,6 +8875,7 @@
         "type": "object"
       },
       "ProblemReportBody": {
+        "additionalProperties": false,
         "description": "A new problem report on a library record.",
         "properties": {
           "description": {
@@ -8659,6 +8915,7 @@
         "type": "object"
       },
       "ProblemReportClose": {
+        "additionalProperties": false,
         "description": "A close of a problem report.",
         "properties": {
           "resolutionNote": {
@@ -8677,6 +8934,7 @@
         "type": "object"
       },
       "ProblemReportCreated": {
+        "additionalProperties": false,
         "description": "A report just filed.",
         "properties": {
           "createdAt": {
@@ -8702,6 +8960,7 @@
         "type": "object"
       },
       "ProblemReportPage": {
+        "additionalProperties": false,
         "description": "One page of problem reports, newest first.",
         "properties": {
           "items": {
@@ -8724,6 +8983,7 @@
         "type": "object"
       },
       "ProblemReportRow": {
+        "additionalProperties": false,
         "description": "A problem report with its record named.",
         "properties": {
           "closedAt": {
@@ -8826,6 +9086,7 @@
         "type": "object"
       },
       "ProposalAccepted": {
+        "additionalProperties": false,
         "description": "A library change filed as a proposal: nothing changes until a second person or agent approves it.",
         "properties": {
           "proposal": {
@@ -8839,6 +9100,7 @@
         "type": "object"
       },
       "ProposalAgentRef": {
+        "additionalProperties": false,
         "description": "A platform agent named on a proposal, by its definition key and the version the platform runs now.",
         "properties": {
           "key": {
@@ -8858,6 +9120,7 @@
         "type": "object"
       },
       "ProposalAppliedVersion": {
+        "additionalProperties": false,
         "description": "The obligation version an approval wrote.",
         "properties": {
           "effectiveFrom": {
@@ -8887,6 +9150,7 @@
         "type": "object"
       },
       "ProposalApproveAll": {
+        "additionalProperties": false,
         "description": "The reviewer's latest Approve all run, as the worker last wrote it.",
         "properties": {
           "approved": {
@@ -8942,6 +9206,7 @@
         "type": "object"
       },
       "ProposalApproveAllBody": {
+        "additionalProperties": false,
         "description": "Approve all: every waiting proposal under the queue's filters, approved by the worker one by one.",
         "properties": {
           "kind": {
@@ -8962,6 +9227,7 @@
         "type": "object"
       },
       "ProposalApproveAllRefusal": {
+        "additionalProperties": false,
         "description": "One proposal Approve all could not approve, and why.",
         "properties": {
           "code": {
@@ -8990,6 +9256,7 @@
         "type": "object"
       },
       "ProposalApproveBody": {
+        "additionalProperties": false,
         "description": "The reviewer's word that this change may enter the shared library, and the corrections they made first.",
         "properties": {
           "agentRunId": {
@@ -9037,6 +9304,7 @@
         "type": "object"
       },
       "ProposalBatch": {
+        "additionalProperties": false,
         "description": "A batch as a reviewer decides it: the queue's row and every row beneath it.",
         "properties": {
           "agentRunId": {
@@ -9252,6 +9520,7 @@
         "type": "object"
       },
       "ProposalBatchDecision": {
+        "additionalProperties": false,
         "description": "A decision on a batch: the rows named, and what happens to every row still pending.",
         "properties": {
           "note": {
@@ -9285,6 +9554,7 @@
         "type": "object"
       },
       "ProposalBatchInput": {
+        "additionalProperties": false,
         "description": "A batch: one request that changes many shared library records the same way.",
         "properties": {
           "agentRunId": {
@@ -9331,6 +9601,7 @@
         "type": "object"
       },
       "ProposalBatchRow": {
+        "additionalProperties": false,
         "description": "One record a batch would change, with its preview and the decision made on it.",
         "properties": {
           "after": {
@@ -9419,6 +9690,7 @@
         "type": "object"
       },
       "ProposalBatchRowDecision": {
+        "additionalProperties": false,
         "description": "One row's decision.",
         "properties": {
           "decision": {
@@ -9443,6 +9715,7 @@
         "type": "object"
       },
       "ProposalBatchRowPayload": {
+        "additionalProperties": false,
         "description": "The fields of a record a batch row changes.",
         "properties": {
           "terms": {
@@ -9459,6 +9732,7 @@
         "type": "object"
       },
       "ProposalCitedProvision": {
+        "additionalProperties": false,
         "description": "A provision a version adds to or drops from its obligation's citations.",
         "properties": {
           "key": {
@@ -9477,6 +9751,7 @@
         "type": "object"
       },
       "ProposalCreateBody": {
+        "additionalProperties": false,
         "description": "One change somebody wants made to the shared library, with the source behind every value it would write. Fields the schema does not name answer 422.",
         "properties": {
           "agentRunId": {
@@ -9558,6 +9833,7 @@
         "type": "object"
       },
       "ProposalDetail": {
+        "additionalProperties": false,
         "description": "One proposal as a reviewer decides it: the row, the wording it replaces against the wording it proposes, and the source behind every changed field.",
         "properties": {
           "agentRunId": {
@@ -9912,6 +10188,7 @@
         "type": "object"
       },
       "ProposalPage": {
+        "additionalProperties": false,
         "description": "A page of the review queue.",
         "properties": {
           "items": {
@@ -9934,6 +10211,7 @@
         "type": "object"
       },
       "ProposalQueueRow": {
+        "additionalProperties": false,
         "description": "A queue row with the record it would change and whether the reader filed it.",
         "properties": {
           "agentRunId": {
@@ -10158,6 +10436,7 @@
         "type": "object"
       },
       "ProposalRejectBody": {
+        "additionalProperties": false,
         "description": "A refusal: a live reason and a note the proposer reads.",
         "properties": {
           "agentRunId": {
@@ -10193,6 +10472,7 @@
         "type": "object"
       },
       "ProposalRow": {
+        "additionalProperties": false,
         "description": "One row of the review queue: a change somebody wants made to the shared library, and how far it has got. Until `status` is `approved` the library still says what it said before.",
         "properties": {
           "agentRunId": {
@@ -10431,6 +10711,7 @@
         "type": "object"
       },
       "ProposalSource": {
+        "additionalProperties": false,
         "description": "Where one changed field's value came from.",
         "properties": {
           "field": {
@@ -10454,6 +10735,7 @@
         "type": "object"
       },
       "ProposalTarget": {
+        "additionalProperties": false,
         "description": "The library record a proposal points at, named by the library's own wording.",
         "properties": {
           "id": {
@@ -10483,6 +10765,7 @@
         "type": "object"
       },
       "ProvisionCitedObligation": {
+        "additionalProperties": false,
         "description": "A duty that cites a provision.",
         "properties": {
           "id": {
@@ -10514,6 +10797,7 @@
         "type": "object"
       },
       "ProvisionNode": {
+        "additionalProperties": false,
         "description": "A node of an instrument's provision tree.",
         "properties": {
           "children": {
@@ -10586,6 +10870,7 @@
         "type": "object"
       },
       "ProvisionVersionRow": {
+        "additionalProperties": false,
         "description": "A version of a provision's verbatim text.",
         "properties": {
           "effectiveFrom": {
@@ -10649,6 +10934,7 @@
         "type": "object"
       },
       "RegisterApplicability": {
+        "additionalProperties": false,
         "description": "An applicability answer as stored.",
         "properties": {
           "applicability": {
@@ -10708,6 +10994,7 @@
         "type": "object"
       },
       "RegisterApplicabilityAnswer": {
+        "additionalProperties": false,
         "description": "One obligation the register offers for one legal entity, with the answer so far. Never a suggested answer.",
         "properties": {
           "applicability": {
@@ -10789,6 +11076,7 @@
         "type": "object"
       },
       "RegisterApplicabilityAnswerPage": {
+        "additionalProperties": false,
         "description": "`{items, total}` with `limit` and `offset`.",
         "properties": {
           "items": {
@@ -10811,6 +11099,7 @@
         "type": "object"
       },
       "RegisterApplicabilityBody": {
+        "additionalProperties": false,
         "description": "`PUT /obligations/{obligationId}/applicability`: one confirmed answer.",
         "properties": {
           "applicability": {
@@ -10853,6 +11142,7 @@
         "type": "object"
       },
       "RegisterApplicabilityCompany": {
+        "additionalProperties": false,
         "description": "One of the bank's active legal entities, with how its answers stand over the obligations the register offers for it (REG-01, FP-05).",
         "properties": {
           "applies": {
@@ -10896,6 +11186,7 @@
         "type": "object"
       },
       "RegisterApplicabilityInstrument": {
+        "additionalProperties": false,
         "description": "A regulation as the \"What applies\" lists name it.",
         "properties": {
           "id": {
@@ -10925,6 +11216,7 @@
         "type": "object"
       },
       "RegisterApplicabilityMany": {
+        "additionalProperties": false,
         "description": "What a confirmed batch stored, in the order sent.",
         "properties": {
           "items": {
@@ -10941,6 +11233,7 @@
         "type": "object"
       },
       "RegisterApplicabilityManyBody": {
+        "additionalProperties": false,
         "description": "`POST /applicability`: many confirmed answers in one call, at most REGISTER_BULK_MAX (100 by default), each target once.",
         "properties": {
           "rows": {
@@ -10957,6 +11250,7 @@
         "type": "object"
       },
       "RegisterApplicabilityRegulation": {
+        "additionalProperties": false,
         "description": "A regulation with at least one obligation the register offers for one legal entity.",
         "properties": {
           "applies": {
@@ -11005,6 +11299,7 @@
         "type": "object"
       },
       "RegisterApplicabilityRegulationPage": {
+        "additionalProperties": false,
         "description": "`{items, total}` with `limit` and `offset`.",
         "properties": {
           "items": {
@@ -11027,6 +11322,7 @@
         "type": "object"
       },
       "RegisterApplicabilityRow": {
+        "additionalProperties": false,
         "description": "One row of a confirmed batch: the obligation, then the same target and answer as one answer.",
         "properties": {
           "applicability": {
@@ -11067,6 +11363,7 @@
         "type": "object"
       },
       "RegisterApplicabilityStatusCount": {
+        "additionalProperties": false,
         "description": "How many of a regulation's applying obligations show one compliance status.",
         "properties": {
           "count": {
@@ -11086,6 +11383,7 @@
         "type": "object"
       },
       "RegisterApplicabilityThrough": {
+        "additionalProperties": false,
         "description": "What brings a regulation into a legal entity's scope: its regime and the register lines that give the entity that regime.",
         "properties": {
           "lines": {
@@ -11106,7 +11404,54 @@
         ],
         "type": "object"
       },
+      "RegisterApplyBody": {
+        "additionalProperties": false,
+        "description": "The companies of a lookup to add to the organisation.",
+        "properties": {
+          "leis": {
+            "description": "Their LEIs, 1 to 100, each at most 20 characters.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "leis"
+        ],
+        "type": "object"
+      },
+      "RegisterApplyOut": {
+        "additionalProperties": false,
+        "description": "What applying a lookup did.",
+        "properties": {
+          "created": {
+            "description": "How many legal entities were added.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "linked": {
+            "description": "How many companies the organisation already had and were linked.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "orgUnits": {
+            "description": "The chosen companies' units, in the lookup's order.",
+            "items": {
+              "$ref": "#/components/schemas/TenantOrgUnit"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "created",
+          "linked",
+          "orgUnits"
+        ],
+        "type": "object"
+      },
       "RegisterAssessment": {
+        "additionalProperties": false,
         "description": "One status assessment, kept unchanged for ever (append-only).",
         "properties": {
           "assessedAt": {
@@ -11185,6 +11530,7 @@
         "type": "object"
       },
       "RegisterAssessmentPage": {
+        "additionalProperties": false,
         "description": "`{items, total}` with `limit` and `offset`.",
         "properties": {
           "items": {
@@ -11207,6 +11553,7 @@
         "type": "object"
       },
       "RegisterDecideAll": {
+        "additionalProperties": false,
         "description": "The caller's latest Decide all run, as the worker last wrote it. Progress is kept for REGISTER_DECIDE_ALL_KEEP_S after it last moved.",
         "properties": {
           "applicability": {
@@ -11303,6 +11650,7 @@
         "type": "object"
       },
       "RegisterDecideAllBody": {
+        "additionalProperties": false,
         "description": "`POST /applicability/decide-all`: one confirmed decision over everything unanswered for one legal entity, one regulation of it, or the rows ticked.",
         "properties": {
           "applicability": {
@@ -11353,6 +11701,7 @@
         "type": "object"
       },
       "RegisterDecideAllRefusal": {
+        "additionalProperties": false,
         "description": "One obligation a Decide all run could not set, with the server's reason.",
         "properties": {
           "code": {
@@ -11382,6 +11731,7 @@
         "type": "object"
       },
       "RegisterDecision": {
+        "additionalProperties": false,
         "description": "The bank's settled decisions on one obligation, as its own agent reads them (D-76).",
         "properties": {
           "applicability": {
@@ -11500,6 +11850,7 @@
         "type": "object"
       },
       "RegisterDecisionEntity": {
+        "additionalProperties": false,
         "description": "The bank's decision on the obligation for one of its legal entities.",
         "properties": {
           "applicability": {
@@ -11594,6 +11945,7 @@
         "type": "object"
       },
       "RegisterDecisionItem": {
+        "additionalProperties": false,
         "description": "An item of the bank's own linked to the obligation now.",
         "properties": {
           "externalRef": {
@@ -11636,6 +11988,7 @@
         "type": "object"
       },
       "RegisterDecisionPage": {
+        "additionalProperties": false,
         "description": "One page of the bank's register decisions its agent may read.",
         "properties": {
           "items": {
@@ -11658,6 +12011,7 @@
         "type": "object"
       },
       "RegisterDuty": {
+        "additionalProperties": false,
         "description": "A duty the law repeats on this obligation, with its next occurrence.",
         "properties": {
           "id": {
@@ -11697,6 +12051,7 @@
         "type": "object"
       },
       "RegisterDutyCompleteBody": {
+        "additionalProperties": false,
         "description": "`POST /duty-occurrences/{occurrenceId}/complete`.",
         "properties": {
           "note": {
@@ -11710,6 +12065,7 @@
         "type": "object"
       },
       "RegisterDutyCompletion": {
+        "additionalProperties": false,
         "description": "The completed occurrence and the next one it generated.",
         "properties": {
           "completed": {
@@ -11735,6 +12091,7 @@
         "type": "object"
       },
       "RegisterDutyOccurrence": {
+        "additionalProperties": false,
         "description": "One dated instance of a recurring duty in the bank's calendar.",
         "properties": {
           "completedAt": {
@@ -11810,6 +12167,7 @@
         "type": "object"
       },
       "RegisterDutyPage": {
+        "additionalProperties": false,
         "description": "`{items, total}` with `limit` and `offset`.",
         "properties": {
           "items": {
@@ -11832,6 +12190,7 @@
         "type": "object"
       },
       "RegisterEntityPatch": {
+        "additionalProperties": false,
         "description": "`PATCH /obligations/{obligationId}/register/entities/{orgUnitId}`: one legal entity's own status and details (REG-02). Only the fields sent change.",
         "properties": {
           "complianceStatus": {
@@ -11910,6 +12269,7 @@
         "type": "object"
       },
       "RegisterEntityStatus": {
+        "additionalProperties": false,
         "description": "One legal entity's row under an obligation that spans several: its own applicability and its own compliance status (REG-01, REG-02, D-42).",
         "properties": {
           "applicability": {
@@ -12051,6 +12411,7 @@
         "type": "object"
       },
       "RegisterEntry": {
+        "additionalProperties": false,
         "description": "The bank's register entry for one obligation: applicability and compliance status, kept as separate facts, and a row per legal entity where it spans several.",
         "properties": {
           "applicability": {
@@ -12221,6 +12582,7 @@
         "type": "object"
       },
       "RegisterEntryWithPanels": {
+        "additionalProperties": false,
         "description": "The bank's register entry for one obligation and what the obligation page's panels show on load, in one read.",
         "properties": {
           "applicability": {
@@ -12395,7 +12757,121 @@
         ],
         "type": "object"
       },
+      "RegisterFacts": {
+        "additionalProperties": false,
+        "description": "What a supervisor's public register holds on one company, as the organisation keeps it.",
+        "properties": {
+          "branches": {
+            "description": "Its branches abroad.",
+            "items": {
+              "$ref": "#/components/schemas/RegisterFactsBranch"
+            },
+            "type": "array"
+          },
+          "branchesRead": {
+            "default": true,
+            "description": "False when the branch pages could not be read, so the branches are what was read before.",
+            "type": "boolean"
+          },
+          "lei": {
+            "description": "Its LEI as the register writes it, or empty.",
+            "type": "string"
+          },
+          "licences": {
+            "description": "Its licences, each line as the register words it.",
+            "items": {
+              "$ref": "#/components/schemas/RegisterFactsLicence"
+            },
+            "type": "array"
+          },
+          "listed": {
+            "description": "False once the register no longer lists the company: it then holds no licence.",
+            "type": "boolean"
+          },
+          "mainBusiness": {
+            "description": "Its main business, in the register's own wording.",
+            "type": "string"
+          },
+          "name": {
+            "description": "The company's name in the register.",
+            "type": "string"
+          },
+          "otherBusinesses": {
+            "description": "Its other businesses, one name each, in the register's order.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "registrationNumber": {
+            "description": "Its registration number as the register writes it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "registrationNumber",
+          "lei",
+          "mainBusiness",
+          "otherBusinesses",
+          "licences",
+          "branches",
+          "listed"
+        ],
+        "type": "object"
+      },
+      "RegisterFactsBranch": {
+        "additionalProperties": false,
+        "description": "A branch abroad in a public register.",
+        "properties": {
+          "countryName": {
+            "description": "Its country as the register writes it, such as Danmark.",
+            "type": "string"
+          },
+          "jurisdiction": {
+            "description": "The key of the country jurisdiction it names, or null when none matches.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "description": "The branch's name.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "countryName",
+          "jurisdiction"
+        ],
+        "type": "object"
+      },
+      "RegisterFactsLicence": {
+        "additionalProperties": false,
+        "description": "One licence line of a public register.",
+        "properties": {
+          "grantedOn": {
+            "description": "When it was granted, or null.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "text": {
+            "description": "The line as the register words it, legal basis included.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "grantedOn"
+        ],
+        "type": "object"
+      },
       "RegisterGap": {
+        "additionalProperties": false,
         "description": "A gap: how the bank falls short of an obligation, with an owner, a severity, a target date and a plan (REG-03).",
         "properties": {
           "description": {
@@ -12532,6 +13008,7 @@
         "type": "object"
       },
       "RegisterGapBody": {
+        "additionalProperties": false,
         "description": "`POST /obligations/{obligationId}/gaps`: record a gap.",
         "properties": {
           "description": {
@@ -12608,6 +13085,7 @@
         "type": "object"
       },
       "RegisterGapPage": {
+        "additionalProperties": false,
         "description": "`{items, total}` with `limit` and `offset`.",
         "properties": {
           "items": {
@@ -12630,6 +13108,7 @@
         "type": "object"
       },
       "RegisterGapPatch": {
+        "additionalProperties": false,
         "description": "`PATCH /gaps/{gapId}`: amend a gap or move its status; only the fields sent change.",
         "properties": {
           "description": {
@@ -12694,6 +13173,7 @@
         "type": "object"
       },
       "RegisterInstrumentApplicability": {
+        "additionalProperties": false,
         "description": "A regulation rolled up for the bank. \"Applies\" and \"we comply\" stay separate facts.",
         "properties": {
           "applies": {
@@ -12742,6 +13222,7 @@
         "type": "object"
       },
       "RegisterInternalItem": {
+        "additionalProperties": false,
         "description": "One of the bank's own policies, procedures, controls, processes or systems, as the link dialog offers it (REG-05).",
         "properties": {
           "id": {
@@ -12774,6 +13255,7 @@
         "type": "object"
       },
       "RegisterInternalItemPage": {
+        "additionalProperties": false,
         "description": "`{items, total}` with `limit` and `offset`.",
         "properties": {
           "items": {
@@ -12796,6 +13278,7 @@
         "type": "object"
       },
       "RegisterInternalLink": {
+        "additionalProperties": false,
         "description": "An item of the bank's own linked to an obligation.",
         "properties": {
           "createdAt": {
@@ -12861,6 +13344,7 @@
         "type": "object"
       },
       "RegisterInternalLinkBody": {
+        "additionalProperties": false,
         "description": "`POST /obligations/{obligationId}/internal-links`: link an item of the bank's own, picked or described.",
         "properties": {
           "externalRef": {
@@ -12955,6 +13439,7 @@
         "type": "object"
       },
       "RegisterInternalLinkPage": {
+        "additionalProperties": false,
         "description": "`{items, total}` with `limit` and `offset`.",
         "properties": {
           "items": {
@@ -12977,6 +13462,7 @@
         "type": "object"
       },
       "RegisterInterpretation": {
+        "additionalProperties": false,
         "description": "\"How we read this rule\": the current reading and every earlier one (REG-04).",
         "properties": {
           "current": {
@@ -13011,6 +13497,7 @@
         "type": "object"
       },
       "RegisterInterpretationBody": {
+        "additionalProperties": false,
         "description": "`PUT /obligations/{obligationId}/interpretation`: write a new version.",
         "properties": {
           "text": {
@@ -13024,6 +13511,7 @@
         "type": "object"
       },
       "RegisterInterpretationVersion": {
+        "additionalProperties": false,
         "description": "One version of the bank's reading of a rule, never edited once written.",
         "properties": {
           "author": {
@@ -13053,7 +13541,182 @@
         ],
         "type": "object"
       },
+      "RegisterLookupBody": {
+        "additionalProperties": false,
+        "description": "A lookup to start in the public registers.",
+        "properties": {
+          "query": {
+            "description": "An organisation number, such as 556000-0001, or a 20-character LEI; at most 40 characters.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "RegisterLookupEntity": {
+        "additionalProperties": false,
+        "description": "A company a lookup found, with what the organisation already says about it, computed when read.",
+        "properties": {
+          "authority": {
+            "description": "The key of the authority whose register was read for it, or null when no register read covers its country.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "country": {
+            "description": "Its two-letter country, or empty.",
+            "type": "string"
+          },
+          "entityType": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VocabRef",
+                "description": "The legal_entity term its main business gives it, or null."
+              }
+            ]
+          },
+          "existingOrgUnitId": {
+            "description": "The organisation's legal entity that is this company, or null.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "facts": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RegisterFacts",
+                "description": "The register's facts, or null."
+              }
+            ]
+          },
+          "lei": {
+            "description": "Its LEI.",
+            "type": "string"
+          },
+          "leiStatus": {
+            "description": "GLEIF's status of the LEI, such as ISSUED or LAPSED.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its name in GLEIF.",
+            "type": "string"
+          },
+          "parentLei": {
+            "description": "The LEI of the company it was found under, or null for the one the lookup started from.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "preselected": {
+            "description": "Whether the screen should tick it: true when the register has facts on it.",
+            "type": "boolean"
+          },
+          "registrationNumber": {
+            "description": "Its registration number in GLEIF.",
+            "type": "string"
+          },
+          "sourceUrl": {
+            "description": "Where the facts were read, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "unmapped": {
+            "description": "The register lines that map to no scope term.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "lei",
+          "name",
+          "registrationNumber",
+          "country",
+          "parentLei",
+          "leiStatus",
+          "authority",
+          "facts",
+          "sourceUrl",
+          "existingOrgUnitId",
+          "preselected",
+          "unmapped",
+          "entityType"
+        ],
+        "type": "object"
+      },
+      "RegisterLookupOut": {
+        "additionalProperties": false,
+        "description": "A lookup in the public registers and, once it succeeded, the companies it found, parents first.",
+        "properties": {
+          "completedAt": {
+            "description": "When it finished, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdAt": {
+            "description": "When it was started.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "entities": {
+            "description": "The companies found, parents first; empty until it succeeded.",
+            "items": {
+              "$ref": "#/components/schemas/RegisterLookupEntity"
+            },
+            "type": "array"
+          },
+          "error": {
+            "description": "Why it failed: lookup_not_found, lookup_ambiguous or register_unavailable; null otherwise.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "id": {
+            "description": "The lookup's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "query": {
+            "description": "The number or LEI looked up.",
+            "type": "string"
+          },
+          "status": {
+            "description": "queued, running, succeeded or failed.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "query",
+          "status",
+          "error",
+          "createdAt",
+          "completedAt",
+          "entities"
+        ],
+        "type": "object"
+      },
       "RegisterPanelUnits": {
+        "additionalProperties": false,
         "description": "The units of the legal entity the units panel opens on.",
         "properties": {
           "orgUnitId": {
@@ -13073,6 +13736,7 @@
         "type": "object"
       },
       "RegisterPanels": {
+        "additionalProperties": false,
         "description": "What the obligation page's panels show when it opens, each part the first page its own route reads. A part the caller may not read is null.",
         "properties": {
           "assessments": {
@@ -13149,6 +13813,7 @@
         "type": "object"
       },
       "RegisterPatch": {
+        "additionalProperties": false,
         "description": "`PATCH /obligations/{obligationId}/register`: the bank's status and details on the obligation as a whole. Applicability has its own route (D-75). Only the fields sent change.",
         "properties": {
           "complianceContactId": {
@@ -13235,6 +13900,7 @@
         "type": "object"
       },
       "RegisterReasonDraft": {
+        "additionalProperties": false,
         "description": "A reason a model drafted. AI output: labelled as a draft until the person sets the answer.",
         "properties": {
           "aiGenerated": {
@@ -13259,6 +13925,7 @@
         "type": "object"
       },
       "RegisterReasonDraftBody": {
+        "additionalProperties": false,
         "description": "`POST /applicability/reason-draft`: what a reason is to be drafted for. The facts are read by the server, never sent.",
         "properties": {
           "applicability": {
@@ -13296,6 +13963,7 @@
         "type": "object"
       },
       "RegisterRiskAcceptance": {
+        "additionalProperties": false,
         "description": "A request to accept a gap's risk, and its approval by a second person with a step-up.",
         "properties": {
           "approvedAt": {
@@ -13349,6 +14017,7 @@
         "type": "object"
       },
       "RegisterRiskAcceptanceBody": {
+        "additionalProperties": false,
         "description": "`POST /gaps/{gapId}/accept-risk`: ask for the gap's risk to be accepted.",
         "properties": {
           "note": {
@@ -13369,6 +14038,7 @@
         "type": "object"
       },
       "RegisterSpannedEntity": {
+        "additionalProperties": false,
         "description": "A legal entity of the bank that an obligation spans (D-42).",
         "properties": {
           "orgUnitId": {
@@ -13388,6 +14058,7 @@
         "type": "object"
       },
       "RegisterStatementOfApplicability": {
+        "additionalProperties": false,
         "description": "The register filtered by a standard and a legal entity: the conformance row and the entity's units (REG-08).",
         "properties": {
           "conformance": {
@@ -13421,6 +14092,7 @@
         "type": "object"
       },
       "RegisterStatementUnit": {
+        "additionalProperties": false,
         "description": "A unit as the Statement of Applicability shows it: the unit and its decisions.",
         "properties": {
           "applicability": {
@@ -13515,6 +14187,7 @@
         "type": "object"
       },
       "RegisterUnit": {
+        "additionalProperties": false,
         "description": "A unit as listed: one clause or control of a standard a legal entity follows, in the bank's own words (REG-08).",
         "properties": {
           "applicability": {
@@ -13601,6 +14274,7 @@
         "type": "object"
       },
       "RegisterUnitBody": {
+        "additionalProperties": false,
         "description": "`POST /obligations/{obligationId}/units`: list one unit.",
         "properties": {
           "orgUnitId": {
@@ -13625,6 +14299,7 @@
         "type": "object"
       },
       "RegisterUnitDecision": {
+        "additionalProperties": false,
         "description": "One applicability answer a unit was given, as its audit event recorded it.",
         "properties": {
           "applicability": {
@@ -13654,6 +14329,7 @@
         "type": "object"
       },
       "RegisterUnitPage": {
+        "additionalProperties": false,
         "description": "`{items, total}` with `limit` and `offset`.",
         "properties": {
           "items": {
@@ -13676,6 +14352,7 @@
         "type": "object"
       },
       "RegisterUnitPaste": {
+        "additionalProperties": false,
         "description": "The dry run's or the commit's answer, one row per pasted line.",
         "properties": {
           "created": {
@@ -13703,6 +14380,7 @@
         "type": "object"
       },
       "RegisterUnitPasteBody": {
+        "additionalProperties": false,
         "description": "`POST /obligations/{obligationId}/units/paste`: many units for one entity, with a dry run.",
         "properties": {
           "dryRun": {
@@ -13730,6 +14408,7 @@
         "type": "object"
       },
       "RegisterUnitPasteLine": {
+        "additionalProperties": false,
         "description": "One pasted line: a reference, a title and optionally an answer.",
         "properties": {
           "applicability": {
@@ -13762,6 +14441,7 @@
         "type": "object"
       },
       "RegisterUnitPasteRow": {
+        "additionalProperties": false,
         "description": "What happens to one pasted line.",
         "properties": {
           "line": {
@@ -13808,6 +14488,7 @@
         "type": "object"
       },
       "RegisterUnitPatch": {
+        "additionalProperties": false,
         "description": "`PATCH /units/{unitId}`: rename a unit that has no history yet.",
         "properties": {
           "reference": {
@@ -13828,6 +14509,7 @@
         "type": "object"
       },
       "RelatedObligation": {
+        "additionalProperties": false,
         "description": "A duty filed beside this one.",
         "properties": {
           "binding": {
@@ -13869,6 +14551,7 @@
         "type": "object"
       },
       "ResearchRequestInput": {
+        "additionalProperties": false,
         "description": "`POST /research-requests`: ask one of the organisation's own agents for work (AGT-05).",
         "properties": {
           "kind": {
@@ -13910,6 +14593,7 @@
         "type": "object"
       },
       "ResearchRequestOut": {
+        "additionalProperties": false,
         "description": "A request for work by an agent (AGT-05).",
         "properties": {
           "batchProposalId": {
@@ -13996,6 +14680,7 @@
         "type": "object"
       },
       "ResearchRequestPage": {
+        "additionalProperties": false,
         "description": "`{items, total}` with `limit` and `offset`.",
         "properties": {
           "items": {
@@ -14018,6 +14703,7 @@
         "type": "object"
       },
       "RetagRequestInput": {
+        "additionalProperties": false,
         "description": "`POST /console/research-requests`: ask for library records to be re-tagged; the answer is a batch proposal.",
         "properties": {
           "topic": {
@@ -14031,6 +14717,7 @@
         "type": "object"
       },
       "ReverificationBody": {
+        "additionalProperties": false,
         "description": "A check of an obligation against its source.",
         "properties": {
           "note": {
@@ -14051,6 +14738,7 @@
         "type": "object"
       },
       "RoleCreate": {
+        "additionalProperties": false,
         "description": "A new custom role.",
         "properties": {
           "key": {
@@ -14085,6 +14773,7 @@
         "type": "object"
       },
       "RoleOut": {
+        "additionalProperties": false,
         "description": "A role of the organisation with its labels and permissions.",
         "properties": {
           "active": {
@@ -14142,6 +14831,7 @@
         "type": "object"
       },
       "RolePatch": {
+        "additionalProperties": false,
         "description": "Changes to a role. A field left out or null keeps its value.",
         "properties": {
           "labels": {
@@ -14175,6 +14865,7 @@
         "type": "object"
       },
       "ScopeDimension": {
+        "additionalProperties": false,
         "description": "One scope dimension of a record and the terms it carries in it.",
         "properties": {
           "allSelected": {
@@ -14201,6 +14892,7 @@
         "type": "object"
       },
       "ScopeItemInput": {
+        "additionalProperties": false,
         "description": "A regulation the library does not cover, asked into the regulatory scope.",
         "properties": {
           "description": {
@@ -14243,6 +14935,7 @@
         "type": "object"
       },
       "ScopeItemRow": {
+        "additionalProperties": false,
         "description": "A scope item: a regulation the library does not cover, in or asked into the regulatory scope.",
         "properties": {
           "description": {
@@ -14308,6 +15001,7 @@
         "type": "object"
       },
       "SearchFilters": {
+        "additionalProperties": false,
         "description": "Filters applied before ranking, so a filter never answers a short page of a long list.",
         "properties": {
           "binding": {
@@ -14351,6 +15045,7 @@
         "type": "object"
       },
       "SearchHit": {
+        "additionalProperties": false,
         "description": "One record found.",
         "properties": {
           "binding": {
@@ -14440,6 +15135,7 @@
         "type": "object"
       },
       "SearchRequest": {
+        "additionalProperties": false,
         "description": "A search of the shared library.",
         "properties": {
           "asOf": {
@@ -14495,6 +15191,7 @@
         "type": "object"
       },
       "SearchResponse": {
+        "additionalProperties": false,
         "description": "One ranked page of hits, best first.",
         "properties": {
           "asOf": {
@@ -14517,6 +15214,7 @@
         "type": "object"
       },
       "SecurityEventOut": {
+        "additionalProperties": false,
         "description": "One entry of the security log: a sign-in, a refusal, a step-up or a session ended.",
         "properties": {
           "email": {
@@ -14584,6 +15282,7 @@
         "type": "object"
       },
       "SecurityLogPage": {
+        "additionalProperties": false,
         "description": "One page of the security log, newest first.",
         "properties": {
           "items": {
@@ -14606,6 +15305,7 @@
         "type": "object"
       },
       "SecurityPolicyBody": {
+        "additionalProperties": false,
         "description": "New session limits. Null means the platform default.",
         "properties": {
           "sessionAbsoluteHours": {
@@ -14632,6 +15332,7 @@
         "type": "object"
       },
       "SecurityPolicyOut": {
+        "additionalProperties": false,
         "description": "The session limits: the organisation's own, or null for the platform default, and the bounds.",
         "properties": {
           "sessionAbsoluteHours": {
@@ -14703,6 +15404,7 @@
         "type": "object"
       },
       "SessionOut": {
+        "additionalProperties": false,
         "description": "A live browser session of a person.",
         "properties": {
           "createdAt": {
@@ -14747,6 +15449,7 @@
         "type": "object"
       },
       "SimilarRequest": {
+        "additionalProperties": false,
         "description": "A piece of text to find the nearest library records to.",
         "properties": {
           "limit": {
@@ -14776,6 +15479,7 @@
         "type": "object"
       },
       "TaggingBatchBody": {
+        "additionalProperties": false,
         "description": "One tag on many records of one kind.",
         "properties": {
           "subjectIds": {
@@ -14803,6 +15507,7 @@
         "type": "object"
       },
       "TaggingBatchOutcome": {
+        "additionalProperties": false,
         "description": "What a bulk tagging did, or would do on a dry run.",
         "properties": {
           "alreadyTagged": {
@@ -14836,6 +15541,7 @@
         "type": "object"
       },
       "TaggingBody": {
+        "additionalProperties": false,
         "description": "One tag on one record.",
         "properties": {
           "subjectId": {
@@ -14860,6 +15566,7 @@
         "type": "object"
       },
       "TaggingIds": {
+        "additionalProperties": false,
         "description": "Records named by id, with their count.",
         "properties": {
           "count": {
@@ -14883,6 +15590,7 @@
         "type": "object"
       },
       "TaggingRecordTags": {
+        "additionalProperties": false,
         "description": "The tags one record carries.",
         "properties": {
           "subjectId": {
@@ -14910,6 +15618,7 @@
         "type": "object"
       },
       "TaggingSkipped": {
+        "additionalProperties": false,
         "description": "Records left alone because the caller cannot read them or they do not exist.",
         "properties": {
           "count": {
@@ -14924,6 +15633,7 @@
         "type": "object"
       },
       "TaxonomyTermCreateBody": {
+        "additionalProperties": false,
         "description": "A new term for the shared library, filed as a proposal.",
         "properties": {
           "dimension": {
@@ -14966,6 +15676,7 @@
         "type": "object"
       },
       "TaxonomyTermPage": {
+        "additionalProperties": false,
         "description": "Terms, whole, in dimension order.",
         "properties": {
           "items": {
@@ -14988,6 +15699,7 @@
         "type": "object"
       },
       "TaxonomyTermRow": {
+        "additionalProperties": false,
         "description": "One taxonomy term with its dimension, labels and whether it mirrors a jurisdiction.",
         "properties": {
           "active": {
@@ -15102,6 +15814,7 @@
         "type": "object"
       },
       "TenantAgentInput": {
+        "additionalProperties": false,
         "description": "`POST /agents`: add an agent of the organisation's own from a tenant-scoped definition.",
         "properties": {
           "agent": {
@@ -15147,6 +15860,7 @@
         "type": "object"
       },
       "TenantAgentOut": {
+        "additionalProperties": false,
         "description": "One of the organisation's own agents (AGT-04).",
         "properties": {
           "agent": {
@@ -15235,6 +15949,7 @@
         "type": "object"
       },
       "TenantAgentPage": {
+        "additionalProperties": false,
         "description": "`{items, total}` with `limit` and `offset`.",
         "properties": {
           "items": {
@@ -15257,6 +15972,7 @@
         "type": "object"
       },
       "TenantAgentRow": {
+        "additionalProperties": false,
         "description": "One of the organisation's own agents with its latest runs.",
         "properties": {
           "agent": {
@@ -15353,6 +16069,7 @@
         "type": "object"
       },
       "TenantAgentScope": {
+        "additionalProperties": false,
         "description": "An own agent's scope: keys only. Empty lists mean the organisation's markets.",
         "properties": {
           "jurisdictions": {
@@ -15379,6 +16096,7 @@
         "type": "object"
       },
       "TenantAgentUpdate": {
+        "additionalProperties": false,
         "description": "`PATCH /agents/{tenantAgentId}`: change what the body sends and nothing else.",
         "properties": {
           "cadence": {
@@ -15433,6 +16151,7 @@
         "type": "object"
       },
       "TenantAiBody": {
+        "additionalProperties": false,
         "description": "The organisation's AI switch.",
         "properties": {
           "enabled": {
@@ -15445,7 +16164,334 @@
         ],
         "type": "object"
       },
+      "TenantLicence": {
+        "additionalProperties": false,
+        "description": "A licence an authority granted, or a certificate, held by one legal entity.",
+        "properties": {
+          "grantedOn": {
+            "description": "When it was granted, or null.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "id": {
+            "description": "The row's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "issuedOn": {
+            "description": "When a certificate was issued, or null.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "issuer": {
+            "description": "A certificate's issuer, or empty.",
+            "type": "string"
+          },
+          "licenceType": {
+            "$ref": "#/components/schemas/VocabRef",
+            "description": "Its type, a term obligations are scoped with."
+          },
+          "nextAuditOn": {
+            "description": "The next audit, or null.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "number": {
+            "description": "A certificate's number, or empty.",
+            "type": "string"
+          },
+          "orgUnitId": {
+            "description": "The legal entity holding it.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "owner": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "Who owns it, or null."
+              }
+            ]
+          },
+          "reference": {
+            "description": "The authority's reference, or empty.",
+            "type": "string"
+          },
+          "scopeNote": {
+            "description": "A note on its scope.",
+            "type": "string"
+          },
+          "scopeStatement": {
+            "description": "A certificate's scope statement, or empty.",
+            "type": "string"
+          },
+          "serviceTerms": {
+            "description": "The services it covers, terms obligations are scoped with.",
+            "items": {
+              "$ref": "#/components/schemas/VocabRef"
+            },
+            "type": "array"
+          },
+          "validUntil": {
+            "description": "When it stops being valid, or null.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "version": {
+            "description": "The version; send it in If-Match to change the row.",
+            "format": "int32",
+            "type": "integer"
+          },
+          "withdrawnOn": {
+            "description": "When it was withdrawn, or null while it stands.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "orgUnitId",
+          "licenceType",
+          "reference",
+          "grantedOn",
+          "withdrawnOn",
+          "scopeNote",
+          "issuer",
+          "number",
+          "scopeStatement",
+          "issuedOn",
+          "validUntil",
+          "nextAuditOn",
+          "owner",
+          "serviceTerms",
+          "version"
+        ],
+        "type": "object"
+      },
+      "TenantLicenceBody": {
+        "additionalProperties": false,
+        "description": "A licence or certificate to record on a legal entity.",
+        "properties": {
+          "grantedOn": {
+            "description": "When it was granted.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "issuedOn": {
+            "description": "When a certificate was issued.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "issuer": {
+            "default": "",
+            "description": "A certificate's issuer, at most 200 characters.",
+            "type": "string"
+          },
+          "licenceType": {
+            "description": "Its type: the key of a term obligations are scoped with, at most 80 characters.",
+            "type": "string"
+          },
+          "nextAuditOn": {
+            "description": "The next audit.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "number": {
+            "default": "",
+            "description": "A certificate's number, at most 100 characters.",
+            "type": "string"
+          },
+          "ownerUserId": {
+            "description": "The owner, an active member.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reference": {
+            "default": "",
+            "description": "The authority's reference, at most 200 characters.",
+            "type": "string"
+          },
+          "scopeNote": {
+            "default": "",
+            "description": "A note on its scope, at most 4000 characters; named in the audit row, never copied.",
+            "type": "string"
+          },
+          "scopeStatement": {
+            "default": "",
+            "description": "A certificate's scope statement, at most 4000 characters; named in the audit row, never copied.",
+            "type": "string"
+          },
+          "serviceTerms": {
+            "description": "The services it covers: at most 50 keys of terms obligations are scoped with.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "validUntil": {
+            "description": "When it stops being valid; not before it was issued.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "withdrawnOn": {
+            "description": "When it was withdrawn; not before it was granted.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "licenceType"
+        ],
+        "type": "object"
+      },
+      "TenantLicencePatch": {
+        "additionalProperties": false,
+        "description": "A change to a licence or certificate. A field left out or null keeps its value; withdrawnOn withdraws it.",
+        "properties": {
+          "grantedOn": {
+            "description": "A new grant date.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "issuedOn": {
+            "description": "A new issue date.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "issuer": {
+            "description": "A new issuer, at most 200 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "licenceType": {
+            "description": "A new type key.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "nextAuditOn": {
+            "description": "A new next audit.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "number": {
+            "description": "A new number, at most 100 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ownerUserId": {
+            "description": "A new owner, an active member.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reference": {
+            "description": "A new reference, at most 200 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "scopeNote": {
+            "description": "A new scope note, at most 4000 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "scopeStatement": {
+            "description": "A new scope statement, at most 4000 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "serviceTerms": {
+            "description": "The whole set of services, at most 50 term keys.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "validUntil": {
+            "description": "A new end of validity.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "withdrawnOn": {
+            "description": "The withdrawal date.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "TenantMemberOpenWork": {
+        "additionalProperties": false,
         "description": "What a member still holds, before they are removed.",
         "properties": {
           "items": {
@@ -15475,6 +16521,7 @@
         "type": "object"
       },
       "TenantMemberRemoveBody": {
+        "additionalProperties": false,
         "description": "A removal: the new owner of each kind of work the member holds.",
         "properties": {
           "owners": {
@@ -15491,6 +16538,7 @@
         "type": "object"
       },
       "TenantOpenWork": {
+        "additionalProperties": false,
         "description": "How many of one kind of work a member holds.",
         "properties": {
           "count": {
@@ -15509,7 +16557,349 @@
         ],
         "type": "object"
       },
+      "TenantOrgUnit": {
+        "additionalProperties": false,
+        "description": "A unit of the organisation: the group, a legal entity, or a business area, business unit or function.",
+        "properties": {
+          "active": {
+            "description": "False once deactivated; a unit is never deleted.",
+            "type": "boolean"
+          },
+          "countryCode": {
+            "description": "A legal entity's two-letter ISO 3166 country, else empty.",
+            "type": "string"
+          },
+          "entityTerm": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VocabRef",
+                "description": "The legal_entity term a legal entity is scoped with, or null."
+              }
+            ]
+          },
+          "head": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "Who heads the unit, or null."
+              }
+            ]
+          },
+          "id": {
+            "description": "The unit's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "description": "What the unit is, fixed once it exists: group, legal_entity, business_area, business_unit or function.",
+            "type": "string"
+          },
+          "lei": {
+            "description": "A legal entity's legal entity identifier, else empty.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its name.",
+            "type": "string"
+          },
+          "orgNumber": {
+            "description": "A legal entity's registration number, else empty.",
+            "type": "string"
+          },
+          "parentId": {
+            "description": "The unit it sits under, or null at the top of the tree.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "version": {
+            "description": "The version; send it in If-Match to change the unit.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "parentId",
+          "orgNumber",
+          "lei",
+          "countryCode",
+          "entityTerm",
+          "head",
+          "active",
+          "version"
+        ],
+        "type": "object"
+      },
+      "TenantOrgUnitBody": {
+        "additionalProperties": false,
+        "description": "A new unit of the organisation.",
+        "properties": {
+          "countryCode": {
+            "default": "",
+            "description": "A legal entity's two-letter ISO 3166 country, such as SE.",
+            "type": "string"
+          },
+          "entityTerm": {
+            "description": "The key of a legal_entity term, at most 80 characters; only a legal entity carries one.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "headUserId": {
+            "description": "The active member who heads the unit.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "kind": {
+            "description": "What the unit is, fixed once it exists: group, legal_entity, business_area, business_unit or function.",
+            "type": "string"
+          },
+          "lei": {
+            "default": "",
+            "description": "A legal entity's LEI: 20 letters and digits ending in two digits.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its name, one line of at most 200 visible characters.",
+            "type": "string"
+          },
+          "orgNumber": {
+            "default": "",
+            "description": "A legal entity's registration number, at most 40 characters.",
+            "type": "string"
+          },
+          "parentId": {
+            "description": "The unit it sits under; null puts it at the top of the tree.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "name"
+        ],
+        "type": "object"
+      },
+      "TenantOrgUnitPage": {
+        "additionalProperties": false,
+        "description": "One page of the organisation's units, by name.",
+        "properties": {
+          "items": {
+            "description": "The rows, at most limit of them.",
+            "items": {
+              "$ref": "#/components/schemas/TenantOrgUnitRow"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many units there are in all.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
+      "TenantOrgUnitPatch": {
+        "additionalProperties": false,
+        "description": "A change to a unit. A field left out or null keeps its value; the kind never changes.",
+        "properties": {
+          "active": {
+            "description": "False deactivates the unit; nothing is deleted.",
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "countryCode": {
+            "description": "A new two-letter country.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "entityTerm": {
+            "description": "A new legal_entity term key.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "headUserId": {
+            "description": "A new head, an active member.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lei": {
+            "description": "A new LEI.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "description": "A new name, one line of at most 200 visible characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "orgNumber": {
+            "description": "A new registration number, at most 40 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "parentId": {
+            "description": "A new parent unit; not the unit itself or one under it.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "TenantOrgUnitRow": {
+        "additionalProperties": false,
+        "description": "A unit of the organisation with a legal entity's licences, register facts and scope exclusions.",
+        "properties": {
+          "active": {
+            "description": "False once deactivated.",
+            "type": "boolean"
+          },
+          "countryCode": {
+            "description": "A legal entity's two-letter ISO 3166 country, else empty.",
+            "type": "string"
+          },
+          "entityTerm": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VocabRef",
+                "description": "The legal_entity term a legal entity is scoped with, or null."
+              }
+            ]
+          },
+          "head": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "Who heads the unit, or null."
+              }
+            ]
+          },
+          "id": {
+            "description": "The unit's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "description": "What the unit is: group, legal_entity, business_area, business_unit or function.",
+            "type": "string"
+          },
+          "lei": {
+            "description": "A legal entity's legal entity identifier, else empty.",
+            "type": "string"
+          },
+          "licences": {
+            "description": "A legal entity's licences and certificates, withdrawn ones included, by grant date; empty for other units.",
+            "items": {
+              "$ref": "#/components/schemas/TenantLicence"
+            },
+            "type": "array"
+          },
+          "name": {
+            "description": "Its name.",
+            "type": "string"
+          },
+          "orgNumber": {
+            "description": "A legal entity's registration number, else empty.",
+            "type": "string"
+          },
+          "parentId": {
+            "description": "The unit it sits under, or null at the top of the tree.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "registerEntry": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TenantRegisterEntry",
+                "description": "A legal entity's facts from a public register with what each line brings into scope, or null."
+              }
+            ]
+          },
+          "scopeExclusions": {
+            "description": "The scope terms an approved request took out of this legal entity's own scope.",
+            "items": {
+              "$ref": "#/components/schemas/VocabRef"
+            },
+            "type": "array"
+          },
+          "version": {
+            "description": "The version; send it in If-Match to change the unit.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "name",
+          "parentId",
+          "orgNumber",
+          "lei",
+          "countryCode",
+          "entityTerm",
+          "head",
+          "active",
+          "version",
+          "licences",
+          "registerEntry",
+          "scopeExclusions"
+        ],
+        "type": "object"
+      },
       "TenantOut": {
+        "additionalProperties": false,
         "description": "The organisation's profile, AI switch, workflow policy and setup progress.",
         "properties": {
           "aiEnabled": {
@@ -15584,6 +16974,7 @@
         "type": "object"
       },
       "TenantPatch": {
+        "additionalProperties": false,
         "description": "Changes to the organisation's profile. A field left out or null keeps its value.",
         "properties": {
           "contentLanguages": {
@@ -15620,7 +17011,225 @@
         },
         "type": "object"
       },
+      "TenantProductBody": {
+        "additionalProperties": false,
+        "description": "A new product.",
+        "properties": {
+          "description": {
+            "default": "",
+            "description": "What it is, at most 4000 characters; named in the audit row, never copied.",
+            "type": "string"
+          },
+          "launchDate": {
+            "description": "When it launched or will.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "description": "Its name, one line of at most 200 visible characters, unique in the organisation.",
+            "type": "string"
+          },
+          "orgUnitId": {
+            "description": "The unit that offers it.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ownerUserId": {
+            "description": "The owner, an active member.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "default": "live",
+            "description": "planned, live or retired; live by default.",
+            "type": "string"
+          },
+          "terms": {
+            "description": "Its scope: at most 50 keys of terms obligations are scoped with.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "TenantProductOut": {
+        "additionalProperties": false,
+        "description": "A product the organisation offers, with its scope.",
+        "properties": {
+          "description": {
+            "description": "What it is.",
+            "type": "string"
+          },
+          "id": {
+            "description": "The product's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "launchDate": {
+            "description": "When it launched or will, or null.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "description": "Its name, unique in the organisation.",
+            "type": "string"
+          },
+          "orgUnitId": {
+            "description": "The unit that offers it, or null.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "owner": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "Who owns it, or null."
+              }
+            ]
+          },
+          "status": {
+            "description": "planned, live or retired; a retired product scopes nothing.",
+            "type": "string"
+          },
+          "terms": {
+            "description": "Its scope, terms obligations are scoped with.",
+            "items": {
+              "$ref": "#/components/schemas/VocabRef"
+            },
+            "type": "array"
+          },
+          "version": {
+            "description": "The version; send it in If-Match to change the product.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "status",
+          "launchDate",
+          "orgUnitId",
+          "owner",
+          "terms",
+          "version"
+        ],
+        "type": "object"
+      },
+      "TenantProductPage": {
+        "additionalProperties": false,
+        "description": "One page of the organisation's products, by name.",
+        "properties": {
+          "items": {
+            "description": "The rows, at most limit of them.",
+            "items": {
+              "$ref": "#/components/schemas/TenantProductOut"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many products there are in all.",
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
+      "TenantProductPatch": {
+        "additionalProperties": false,
+        "description": "A change to a product. A field left out or null keeps its value; status retired retires it.",
+        "properties": {
+          "description": {
+            "description": "A new description, at most 4000 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "launchDate": {
+            "description": "A new launch date.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "description": "A new name, unique in the organisation.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "orgUnitId": {
+            "description": "A new unit.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ownerUserId": {
+            "description": "A new owner, an active member.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "description": "planned, live or retired.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "terms": {
+            "description": "The whole scope, at most 50 term keys.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "TenantProposalPage": {
+        "additionalProperties": false,
         "description": "A page of the organisation's proposals.",
         "properties": {
           "items": {
@@ -15643,6 +17252,7 @@
         "type": "object"
       },
       "TenantProposalRow": {
+        "additionalProperties": false,
         "description": "A proposal as the list of the organisation's own requests shows it: what was asked and how far it got.",
         "properties": {
           "createdAt": {
@@ -15678,6 +17288,7 @@
         "type": "object"
       },
       "TenantReachRequestRow": {
+        "additionalProperties": false,
         "description": "A request to switch tenant reach on, and its decision.",
         "properties": {
           "decidedAt": {
@@ -15735,6 +17346,7 @@
         "type": "object"
       },
       "TenantReachView": {
+        "additionalProperties": false,
         "description": "Whether the organisation's register may reach the agents it runs itself.",
         "properties": {
           "changedAt": {
@@ -15777,7 +17389,101 @@
         ],
         "type": "object"
       },
+      "TenantRegisterAuthority": {
+        "additionalProperties": false,
+        "description": "The authority whose register a company's facts were read from.",
+        "properties": {
+          "key": {
+            "description": "The authority's key.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its name.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name"
+        ],
+        "type": "object"
+      },
+      "TenantRegisterEntry": {
+        "additionalProperties": false,
+        "description": "A legal entity's facts from a public register, with what each line brings into scope. Worked out on every read, stored nowhere.",
+        "properties": {
+          "authority": {
+            "$ref": "#/components/schemas/TenantRegisterAuthority",
+            "description": "The authority whose register was read."
+          },
+          "changedAt": {
+            "description": "When the facts last changed.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "facts": {
+            "$ref": "#/components/schemas/RegisterFacts",
+            "description": "The facts."
+          },
+          "mapped": {
+            "description": "The lines that bring live scope terms, in the register's order.",
+            "items": {
+              "$ref": "#/components/schemas/TenantRegisterMappedLine"
+            },
+            "type": "array"
+          },
+          "readAt": {
+            "description": "When the register was last read.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "sourceUrl": {
+            "description": "Where they were read.",
+            "type": "string"
+          },
+          "unmapped": {
+            "description": "The lines not used for the scope: wording the mapping does not know, or whose terms are not live.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "authority",
+          "facts",
+          "sourceUrl",
+          "readAt",
+          "changedAt",
+          "mapped",
+          "unmapped"
+        ],
+        "type": "object"
+      },
+      "TenantRegisterMappedLine": {
+        "additionalProperties": false,
+        "description": "A register line and the live scope terms it brings.",
+        "properties": {
+          "line": {
+            "description": "The business name or licence line, worded exactly as the facts hold it.",
+            "type": "string"
+          },
+          "terms": {
+            "description": "The terms it brings, in the order the scope page draws them.",
+            "items": {
+              "$ref": "#/components/schemas/FootprintTermRef"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "line",
+          "terms"
+        ],
+        "type": "object"
+      },
       "TenantRemovalOwner": {
+        "additionalProperties": false,
         "description": "The new owner of one kind of work: a person or a team.",
         "properties": {
           "kind": {
@@ -15806,6 +17512,7 @@
         "type": "object"
       },
       "TenantTeam": {
+        "additionalProperties": false,
         "description": "A team with its department, mailbox and how many active members it has.",
         "properties": {
           "active": {
@@ -15849,6 +17556,7 @@
         "type": "object"
       },
       "TenantTeamPage": {
+        "additionalProperties": false,
         "description": "One page of teams.",
         "properties": {
           "items": {
@@ -15871,6 +17579,7 @@
         "type": "object"
       },
       "TenantWorkflow": {
+        "additionalProperties": false,
         "description": "The workflow policy: reminders, escalation, the digest day and the triage target.",
         "properties": {
           "digestWeekday": {
@@ -15919,6 +17628,7 @@
         "type": "object"
       },
       "TenantWorkflowPatch": {
+        "additionalProperties": false,
         "description": "Changes to the workflow policy. A field left out or null keeps its value.",
         "properties": {
           "digestWeekday": {
@@ -15977,6 +17687,7 @@
         "type": "object"
       },
       "VerificationCreated": {
+        "additionalProperties": false,
         "description": "The check that was filed, and the record's stamp after it.",
         "properties": {
           "id": {
@@ -16023,6 +17734,7 @@
         "type": "object"
       },
       "VersionConfirmation": {
+        "additionalProperties": false,
         "description": "Who confirmed the approval that wrote a version, and which agent proposed it.",
         "properties": {
           "confirmedByAgent": {
@@ -16060,6 +17772,7 @@
         "type": "object"
       },
       "VersionDiff": {
+        "additionalProperties": false,
         "description": "What changed between two versions of one record, sentence by sentence.",
         "properties": {
           "fromConfirmation": {
@@ -16146,6 +17859,7 @@
         "type": "object"
       },
       "VocabRef": {
+        "additionalProperties": false,
         "description": "A row of a vocabulary as every picker, pill, filter and export reads it: the key to store and compare, the kind when its list has one, and the label in the reader's language. A tone is never here: a pill's tone follows its slot or the row's own kind.",
         "properties": {
           "key": {
@@ -16172,6 +17886,7 @@
         "type": "object"
       },
       "VocabularyCreateBody": {
+        "additionalProperties": false,
         "description": "A new value for a list.",
         "properties": {
           "extra": {
@@ -16231,6 +17946,7 @@
         "type": "object"
       },
       "VocabularyListEntry": {
+        "additionalProperties": false,
         "description": "One vocabulary list: its name, its tier (2 the shared library, 3 the organisation's own), its fixed kinds and how many values it holds.",
         "properties": {
           "count": {
@@ -16283,6 +17999,7 @@
         "type": "object"
       },
       "VocabularyListPage": {
+        "additionalProperties": false,
         "description": "Every vocabulary list, whole: the set is short and fixed by the product.",
         "properties": {
           "items": {
@@ -16305,6 +18022,7 @@
         "type": "object"
       },
       "VocabularyMergeBody": {
+        "additionalProperties": false,
         "description": "The value to keep.",
         "properties": {
           "into": {
@@ -16318,6 +18036,7 @@
         "type": "object"
       },
       "VocabularyMerged": {
+        "additionalProperties": false,
         "description": "A merge, previewed or done.",
         "properties": {
           "dryRun": {
@@ -16353,6 +18072,7 @@
         "type": "object"
       },
       "VocabularyPatchBody": {
+        "additionalProperties": false,
         "description": "A change to a value: only the fields sent change; the key never does.",
         "properties": {
           "extra": {
@@ -16391,6 +18111,7 @@
         "type": "object"
       },
       "VocabularyReorderBody": {
+        "additionalProperties": false,
         "description": "The keys in the order people should see them; keys left out keep their order after them.",
         "properties": {
           "keys": {
@@ -16407,6 +18128,7 @@
         "type": "object"
       },
       "VocabularyRestored": {
+        "additionalProperties": false,
         "description": "A value restored.",
         "properties": {
           "key": {
@@ -16431,6 +18153,7 @@
         "type": "object"
       },
       "VocabularyRetireBody": {
+        "additionalProperties": false,
         "description": "Retire a value.",
         "properties": {
           "confirm": {
@@ -16444,6 +18167,7 @@
         "type": "object"
       },
       "VocabularyRetired": {
+        "additionalProperties": false,
         "description": "A value retired.",
         "properties": {
           "key": {
@@ -16468,6 +18192,7 @@
         "type": "object"
       },
       "VocabularyRow": {
+        "additionalProperties": false,
         "description": "One value of a vocabulary list with its labels, usage and the list's own columns.",
         "properties": {
           "active": {
@@ -16574,6 +18299,7 @@
         "type": "object"
       },
       "VocabularyRowDetail": {
+        "additionalProperties": false,
         "description": "One vocabulary value with where its labels came from.",
         "properties": {
           "active": {
@@ -16696,6 +18422,7 @@
         "type": "object"
       },
       "VocabularyRowPage": {
+        "additionalProperties": false,
         "description": "A list's values, whole: a list holds at most TENANT_LIST_MAX_ROWS values.",
         "properties": {
           "items": {
@@ -16718,6 +18445,7 @@
         "type": "object"
       },
       "VocabularySuggestBody": {
+        "additionalProperties": false,
         "description": "A value a member asks for.",
         "properties": {
           "key": {
@@ -16748,6 +18476,7 @@
         "type": "object"
       },
       "VocabularySuggestionRow": {
+        "additionalProperties": false,
         "description": "A suggestion waiting for an admin, or answered.",
         "properties": {
           "createdAt": {
@@ -16805,6 +18534,7 @@
         "type": "object"
       },
       "WatchCaseObligationDecision": {
+        "additionalProperties": false,
         "description": "The organisation's decision about one suggested obligation link on its case.",
         "properties": {
           "decidedAt": {
@@ -16838,6 +18568,7 @@
         "type": "object"
       },
       "WatchCaseWorkflow": {
+        "additionalProperties": false,
         "description": "The case on a change page with its workflow: the people, reasons, assessment and the moves the state machine allows the reader.",
         "properties": {
           "allowedTransitions": {
@@ -17115,6 +18846,7 @@
         "type": "object"
       },
       "WatchChange": {
+        "additionalProperties": false,
         "description": "A change's library half as every reader reads it.",
         "properties": {
           "agentRunId": {
@@ -17322,6 +19054,7 @@
         "type": "object"
       },
       "WatchChangeCase": {
+        "additionalProperties": false,
         "description": "The organisation's own case beside a change.",
         "properties": {
           "category": {
@@ -17422,6 +19155,7 @@
         "type": "object"
       },
       "WatchChangeDetail": {
+        "additionalProperties": false,
         "description": "One change with its library facts, timeline, pages, links and the organisation's case and workflow.",
         "properties": {
           "agentRunId": {
@@ -17658,6 +19392,7 @@
         "type": "object"
       },
       "WatchChangeDocument": {
+        "additionalProperties": false,
         "description": "A page a change was found on. The fetched text itself is never returned.",
         "properties": {
           "fetchedAt": {
@@ -17783,6 +19518,7 @@
         "type": "object"
       },
       "WatchChangeEvent": {
+        "additionalProperties": false,
         "description": "One milestone of a change's timeline.",
         "properties": {
           "datePrecision": {
@@ -18072,6 +19808,7 @@
         "type": "object"
       },
       "WatchChangePage": {
+        "additionalProperties": false,
         "description": "One page of the watch feed.",
         "properties": {
           "items": {
@@ -18191,6 +19928,7 @@
         "type": "object"
       },
       "WatchChangeRow": {
+        "additionalProperties": false,
         "description": "One row of the watch feed: the change's library half and the organisation's case.",
         "properties": {
           "authorityId": {
@@ -18344,6 +20082,7 @@
         "type": "object"
       },
       "WatchConsoleChangePage": {
+        "additionalProperties": false,
         "description": "One page of the library team's change queue.",
         "properties": {
           "items": {
@@ -18366,6 +20105,7 @@
         "type": "object"
       },
       "WatchConsoleChangeRow": {
+        "additionalProperties": false,
         "description": "A change as the library team's queue shows it, with how many of its facts nobody has confirmed.",
         "properties": {
           "authorityId": {
@@ -18537,6 +20277,7 @@
         "type": "object"
       },
       "WatchFact": {
+        "additionalProperties": false,
         "description": "One curated fact of a change (its type, a flag or a scope term) with who suggested and who confirmed it.",
         "properties": {
           "confidence": {
@@ -18596,6 +20337,7 @@
         "type": "object"
       },
       "WatchObligationChangePage": {
+        "additionalProperties": false,
         "description": "The changes linked to one obligation and how many still have open work.",
         "properties": {
           "items": {
@@ -18624,6 +20366,7 @@
         "type": "object"
       },
       "WatchObligationLink": {
+        "additionalProperties": false,
         "description": "A library obligation a change affects, with the library's confirmation of the link.",
         "properties": {
           "confidence": {
@@ -18835,6 +20578,7 @@
         "type": "object"
       },
       "WatchSourceCoverage": {
+        "additionalProperties": false,
         "description": "A source with the last line of its coverage log and whether it has gone stale.",
         "properties": {
           "lastCheckedAt": {
@@ -18914,6 +20658,7 @@
         "type": "object"
       },
       "WatchSourceOut": {
+        "additionalProperties": false,
         "description": "A registered place the agents check.",
         "properties": {
           "active": {
@@ -18993,6 +20738,7 @@
         "type": "object"
       },
       "WhatAppliesAnswer": {
+        "additionalProperties": false,
         "description": "What applies to what the agent described (ACC-06, ACC-07).",
         "properties": {
           "items": {
@@ -19041,6 +20787,7 @@
         "type": "object"
       },
       "WhatAppliesInput": {
+        "additionalProperties": false,
         "description": "`POST /agent-access/what-applies`: what the agent is building, buying or reviewing.",
         "properties": {
           "description": {
@@ -19054,6 +20801,7 @@
         "type": "object"
       },
       "WhatAppliesItem": {
+        "additionalProperties": false,
         "description": "One obligation in scope.",
         "properties": {
           "instrument": {
@@ -19107,6 +20855,7 @@
         "type": "object"
       },
       "WhatAppliesOutsideScope": {
+        "additionalProperties": false,
         "description": "What the description touches outside the entry's scope (ACC-07).",
         "properties": {
           "advice": {
@@ -19131,6 +20880,7 @@
         "type": "object"
       },
       "WhatAppliesOutsideTerm": {
+        "additionalProperties": false,
         "description": "One footprint term the description touches and the entry's scope leaves out.",
         "properties": {
           "dimension": {
@@ -19149,6 +20899,7 @@
         "type": "object"
       },
       "WhatAppliesSummary": {
+        "additionalProperties": false,
         "description": "The short summary a model drafts above the list (ACC-06), or why there is none.",
         "properties": {
           "aiGenerated": {
@@ -20945,7 +22696,7 @@
     },
     "/api/v1/auth/sessions/{id}": {
       "delete": {
-        "description": "Revokes one of the caller's own sessions. The next request from it answers 401.",
+        "description": "Revokes one of the caller's own sessions, with a security log row and an audit row. The next request from it answers 401. Errors: 404 `not_found` when the session is not the caller's or has already ended.",
         "parameters": [
           {
             "in": "path",
@@ -24000,7 +25751,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MeOut"
+                  "$ref": "#/components/schemas/Me"
                 }
               }
             },
@@ -24030,7 +25781,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/MeOut"
+                  "$ref": "#/components/schemas/Me"
                 }
               }
             },
@@ -27463,6 +29214,49 @@
         ]
       }
     },
+    "/api/v1/tenant/licences/{licenceId}": {
+      "patch": {
+        "description": "Changes the fields the body sends and answers with the row as it now stands. A licence is withdrawn by setting `withdrawnOn`, never deleted. Send `If-Match` with the version last read. Needs `vocab.manage`; no step-up. Audited as `licence.updated` with every changed field before and after, the scope note and statement named in `rewritten`. Errors: `not_found` (404); `stale_write` (409); `validation_error` (422) for an `If-Match` that is not a version or an end date before its start; `unknown_key` (422); `unknown_member` (422).",
+        "operationId": "updateLicence",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "licenceId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantLicencePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantLicence"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Change or withdraw a licence or certificate",
+        "tags": [
+          "Tenants"
+        ]
+      }
+    },
     "/api/v1/tenant/members": {
       "get": {
         "description": "Every member, current and removed, in the order they first signed in, with roles, teams, title and live sessions. It changes nothing.",
@@ -27718,6 +29512,275 @@
         ]
       }
     },
+    "/api/v1/tenant/org-units": {
+      "get": {
+        "description": "Every unit of the organisation, one page at a time by name, deactivated ones included and marked: the group, the legal entities with their registration number, LEI, country, legal-entity term, licences, register facts with what each line brings into scope, and scope exclusions, and the business areas, units and functions with their head. Any signed-in member may read it. It changes nothing and writes no audit event. Errors: `validation_error` (422) for a limit or offset out of range.",
+        "operationId": "listOrgUnits",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantOrgUnitPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See your bank's groups, legal entities and departments",
+        "tags": [
+          "Tenants"
+        ]
+      },
+      "post": {
+        "description": "Adds one unit under the parent the body names and answers 201 with it. Needs `vocab.manage`; no step-up. Audited as `org_unit.created`. Errors: `validation_error` (422) for a blank or multi-line name, an unknown kind, an LEI that is not 20 letters and digits, a country that is not two letters, or a registration number, LEI, country or term on a unit that is not a legal entity; `unknown_key` (422) for a term that is not a legal-entity term; `unknown_member` (422) for a head who is not an active member; `not_found` (404) for an unknown parent.",
+        "operationId": "createOrgUnit",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantOrgUnitBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantOrgUnit"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "Add a legal entity or department to your bank's organisation",
+        "tags": [
+          "Tenants"
+        ]
+      }
+    },
+    "/api/v1/tenant/org-units/{orgUnitId}": {
+      "patch": {
+        "description": "Changes the fields the body sends and answers with the unit as it now stands. The kind never changes; `active: false` deactivates and nothing is deleted. Send `If-Match` with the version last read. Needs `vocab.manage`; no step-up. Audited as `org_unit.updated` with every changed field before and after. Errors: `not_found` (404) for an unknown unit or parent; `stale_write` (409) for an old `If-Match`; `validation_error` (422) for an `If-Match` that is not a version, a parent that is the unit itself or sits under it, or a legal entity's field on another kind of unit; `unknown_key` (422); `unknown_member` (422).",
+        "operationId": "updateOrgUnit",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "orgUnitId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantOrgUnitPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantOrgUnit"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Rename, move, re-head or deactivate a unit of your bank",
+        "tags": [
+          "Tenants"
+        ]
+      }
+    },
+    "/api/v1/tenant/org-units/{orgUnitId}/licences": {
+      "post": {
+        "description": "Records a licence an authority granted, or a certificate with its issuer, number, scope statement, validity, next audit and owner, on one legal entity, and answers 201 with it. Nothing about the scope, the obligations or their applicability changes. Needs `vocab.manage`; no step-up. Audited as `licence.created`; the scope note and statement are named in `rewritten`, never copied. Errors: `not_found` (404) for an unknown unit; `validation_error` (422) for a unit that is not a legal entity, a missing type, or an end date before its start; `unknown_key` (422) for a type or service that is not a term obligations are scoped with; `unknown_member` (422) for an owner who is not an active member.",
+        "operationId": "createLicence",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "orgUnitId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantLicenceBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantLicence"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "Record a licence or certificate a legal entity holds",
+        "tags": [
+          "Tenants"
+        ]
+      }
+    },
+    "/api/v1/tenant/products": {
+      "get": {
+        "description": "The products, one page at a time by name, planned, live and retired, each with its scope terms, unit and owner. Any signed-in member may read it. It changes nothing. Errors: `validation_error` (422) for a limit or offset out of range.",
+        "operationId": "listProducts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantProductPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See the products your bank offers and how each is scoped",
+        "tags": [
+          "Tenants"
+        ]
+      },
+      "post": {
+        "description": "Adds a product with its scope in the library's terms and answers 201 with it. Needs `vocab.manage`; no step-up. Audited as `product.created`; the description is named in `rewritten`, never copied. Errors: `validation_error` (422) for a blank or multi-line name, a name already used or an unknown status; `unknown_key` (422) for a term that is not a term obligations are scoped with; `unknown_member` (422); `not_found` (404) for an unknown unit.",
+        "operationId": "createProduct",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantProductBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantProductOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "Add a product and describe its scope",
+        "tags": [
+          "Tenants"
+        ]
+      }
+    },
+    "/api/v1/tenant/products/{productId}": {
+      "patch": {
+        "description": "Changes the fields the body sends and answers with the product as it now stands; `status: retired` retires it and nothing is deleted. Send `If-Match` with the version last read. Needs `vocab.manage`; no step-up. Audited as `product.updated` with every changed field before and after, the description named in `rewritten`. Errors: `not_found` (404) for an unknown product or unit; `stale_write` (409); `validation_error` (422) for an `If-Match` that is not a version or a name already used; `unknown_key` (422); `unknown_member` (422).",
+        "operationId": "updateProduct",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "productId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantProductPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantProductOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Change, rescope or retire a product",
+        "tags": [
+          "Tenants"
+        ]
+      }
+    },
     "/api/v1/tenant/proposals": {
       "get": {
         "description": "The proposals filed in the organisation, oldest first, narrowed by comma-separated `status` and `kind` and by `targetList`: what was asked, how far it got and when. No reviewer, note or payload. Needs `vocab.manage`. Errors: `permission_denied` (403), `validation_error` (422) for a limit or offset out of range.",
@@ -27909,6 +29972,114 @@
         ]
       }
     },
+    "/api/v1/tenant/register-lookups": {
+      "post": {
+        "description": "Starts a lookup of an organisation number or an LEI and answers 202 at once with the queued job; the worker reads the registers. Poll `GET /tenant/register-lookups/{lookupId}` until it has `succeeded` or `failed`. Only the number typed leaves the bank, to GLEIF and Finansinspektionen, and nothing reaches a model. Needs `vocab.manage`; no step-up: nothing in the organisation changes until the result is applied. Audited as `register_lookup.started` and, when the worker is done, `register_lookup.finished`. Errors: `invalid_query` (422) for a query that is neither a registration number nor an LEI; `lookup_in_progress` (409) while another lookup is queued or running; `rate_limited` (429) once REGISTERS_LOOKUPS_PER_HOUR lookups started in the last hour. A lookup that finds nothing still answers 202; the job then fails with `lookup_not_found`, `lookup_ambiguous` or `register_unavailable` in `error`.",
+        "operationId": "startRegisterLookup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterLookupBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterLookupOut"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "summary": "Look your companies up in the public registers",
+        "tags": [
+          "Tenants"
+        ]
+      }
+    },
+    "/api/v1/tenant/register-lookups/{lookupId}": {
+      "get": {
+        "description": "Where a lookup stands and, once it succeeded, every company it found, parents first, with GLEIF's record, the register's facts where a register read covers the company's country, whether the organisation already has it, whether to tick it, its legal-entity type and the lines that map to no scope term. Needs `vocab.manage`. It changes nothing. Errors: `not_found` (404) for an unknown lookup.",
+        "operationId": "getRegisterLookup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lookupId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterLookupOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See what a lookup in the public registers found",
+        "tags": [
+          "Tenants"
+        ]
+      }
+    },
+    "/api/v1/tenant/register-lookups/{lookupId}/apply": {
+      "post": {
+        "description": "Adds the companies the body names, by LEI, from a lookup that succeeded, parents first. A company the organisation already has (the same LEI, or the same registration number in the same country) is linked and left as it is; any other is added as a legal entity under the nearest chosen company above it, else under the group. Each company with register facts gets them stored. No licence row and no scope term is written. Needs `vocab.manage`; no step-up. Audited as `org_unit.created` per company added, `register_entry.created` or `register_entry.changed` per company's facts, and `register_lookup.applied` with the counts. Errors: `lookup_not_done` (409) for a lookup that has not succeeded; `unknown_lei` (422) for an LEI the lookup did not find; `validation_error` (422) for an empty list or more than 100; `not_found` (404) for an unknown lookup.",
+        "operationId": "applyRegisterLookup",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lookupId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterApplyBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterApplyOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Add the chosen companies from the public registers to your organisation",
+        "tags": [
+          "Tenants"
+        ]
+      }
+    },
     "/api/v1/tenant/roles": {
       "get": {
         "description": "The active roles in the list's order, each with its labels, usage note and permissions. Any signed-in member may read them. It changes nothing.",
@@ -27966,7 +30137,7 @@
     },
     "/api/v1/tenant/roles/{key}": {
       "patch": {
-        "description": "Sending `permissions` needs a fresh step-up; relabelling needs none. Errors: `step_up_required` (403); `system_role` (422) for a change of a system role's permissions; `label_required` (422); `unknown_key` (422); `not_found` (404).",
+        "description": "Sending `permissions` needs a fresh step-up; relabelling needs none. Errors: `step_up_required` (403); `system_role` (422) for a change of the permissions of a system role or a role an Entra ID app role grants; `label_required` (422); `unknown_key` (422); `not_found` (404).",
         "operationId": "updateRole",
         "parameters": [
           {
@@ -28008,7 +30179,7 @@
     },
     "/api/v1/tenant/roles/{key}/retire": {
       "post": {
-        "description": "A retired role can no longer be given. Errors: `role_in_use` (409) while a current member holds it; `system_role` (422) for a system role; `not_found` (404).",
+        "description": "A retired role can no longer be given. Errors: `role_in_use` (409) while a current member holds it; `system_role` (422) for a system role or a role an Entra ID app role grants; `not_found` (404).",
         "operationId": "retireRole",
         "parameters": [
           {

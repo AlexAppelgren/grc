@@ -18,17 +18,33 @@ public interface IMeCounter
 }
 
 [Description("The signed-in person, the organisation, their roles and the permissions those roles grant.")]
-public sealed record MeOut(
+public sealed record Me(
     MeUser User,
     MeOrganisation Organisation,
     [property: Description("The keys of the person's roles: the system roles set from their Entra ID app roles and the custom roles an administrator gave them here.")] IReadOnlyList<string> Roles,
     [property: Description("The keys of the person's library team roles, if any.")] IReadOnlyList<string> PlatformRoles,
     [property: Description("Every permission the roles grant. Screens decide what to offer from these, never from a role's key.")] IReadOnlyList<string> Permissions,
     [property: Description("Until when a step-up stays fresh, or null when there is none.")] DateTimeOffset? StepUpValidUntil,
-    [property: Description("Counts for Today's decide-now panel, keyed by what they count, for example tenantReachRequests.")] IReadOnlyDictionary<string, int> Counts,
+    [property: Description("Counts for Today's decide-now panel.")] MeCounts Counts,
     [property: Description("When the person last marked the library as seen, or null.")] DateTime? LastVisitAt,
     [property: Description("The person's notification switches, each on unless they turned it off; null for a person without a membership.")] MembershipNotificationPrefs? NotificationPrefs,
     [property: Description("The active departments (business areas, business units and functions) the person heads, by name.")] IReadOnlyList<NamedRef> HeadOf);
+
+[Description("What waits for the person on Today's decide-now panel, each count 0 or more and 0 for what their permissions do not reach.")]
+public sealed record MeCounts(
+    [property: Description("New changes waiting for triage, for holders of cases.triage.")] int Triage,
+    [property: Description("Open library proposals the organisation made, for holders of proposals.create.")] int Proposals,
+    [property: Description("Open cases the person owns.")] int AssignedToMe,
+    [property: Description("The person's unread notifications.")] int UnreadNotifications,
+    [property: Description("Cases waiting for a sign-off the person may give (never their own request), for holders of cases.signoff.")] int Signoffs,
+    [property: Description("Risk acceptances waiting for an approval the person may give, for holders of risk.accept.approve.")] int RiskAcceptances,
+    [property: Description("Always 0: the SEB edition has no support access.")] int SupportAccessRequests,
+    [property: Description("Requests for tenant reach the person may decide (never their own), for holders of security.manage.")] int TenantReachRequests)
+{
+    public static MeCounts From(IReadOnlyDictionary<string, int> c) => new(c.GetValueOrDefault("triage"), c.GetValueOrDefault("proposals"),
+        c.GetValueOrDefault("assignedToMe"), c.GetValueOrDefault("unreadNotifications"), c.GetValueOrDefault("signoffs"),
+        c.GetValueOrDefault("riskAcceptances"), 0, c.GetValueOrDefault("tenantReachRequests"));
+}
 
 [Description("The signed-in person.")]
 public sealed record MeUser(
@@ -138,7 +154,7 @@ public sealed class SessionLogic(AppDb db, Caller caller, Auditor auditor, TimeP
 public sealed class MeLogic(AppDb db, Caller caller, Auditor auditor, Settings settings, OrganisationSettings orgSettings,
     TimeProvider clock, SessionLogic sessions, IEnumerable<IMeCounter> counters)
 {
-    public async Task<MeOut> Read(CancellationToken ct)
+    public async Task<Me> Read(CancellationToken ct)
     {
         var uid = caller.RequireUserId();
         var user = await db.AppUsers.Where(u => u.Id == uid)
@@ -158,13 +174,13 @@ public sealed class MeLogic(AppDb db, Caller caller, Auditor auditor, Settings s
             .Where(u => u.HeadUserId == uid && u.Active && OrgUnitKinds.Departments.Contains(u.Kind))
             .OrderBy(u => u.Name).ThenBy(u => u.Id).Select(u => new NamedRef(u.Id, u.Name)).ToListAsync(ct);
         var validUntil = caller.StepUpAt?.AddMinutes(settings.StepUpFreshnessMinutes);
-        return new MeOut(user, org, roles, platformRoles, caller.Permissions.Order(StringComparer.Ordinal).ToList(),
-            validUntil > clock.GetUtcNow() ? validUntil : null, counts, membership?.LastVisitAt,
+        return new Me(user, org, roles, platformRoles, caller.Permissions.Order(StringComparer.Ordinal).ToList(),
+            validUntil > clock.GetUtcNow() ? validUntil : null, MeCounts.From(counts), membership?.LastVisitAt,
             membership is null ? null : Prefs(membership.NotificationPrefs), headOf);
     }
 
     /// <summary>The person's own name, language and switches, in one audit event with before and after (ID-01).</summary>
-    public async Task<MeOut> Update(MePatch body, CancellationToken ct)
+    public async Task<Me> Update(MePatch body, CancellationToken ct)
     {
         var uid = caller.RequireUserId();
         var user = await db.AppUsers.AsTracking().Include(u => u.Locale).SingleAsync(u => u.Id == uid, ct);

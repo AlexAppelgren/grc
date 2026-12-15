@@ -1,6 +1,8 @@
 using ComplianceWatch.Platform;
 using ComplianceWatch.Platform.Auth;
 using ComplianceWatch.Platform.Http;
+using ComplianceWatch.Platform.Jobs;
+using static ComplianceWatch.Modules.Governance.GovernanceModule;
 using P = ComplianceWatch.Platform.Auth.Permissions;
 
 namespace ComplianceWatch.Modules.Organisation;
@@ -13,6 +15,15 @@ public sealed class OrganisationModule : IModule
         services.AddScoped<TenantLogic>();
         services.AddScoped<MembersLogic>();
         services.AddScoped<RemovalLogic>();
+        services.AddScoped<OrgUnitsLogic>();
+        services.AddScoped<RegisterLookupLogic>();
+        services.AddSingleton(sp => RegistersSettings.Load(sp.GetRequiredService<IConfiguration>()));
+        services.AddHttpClient(LiveRegisters.Client, (sp, http) => http.Timeout = TimeSpan.FromSeconds(sp.GetRequiredService<RegistersSettings>().TimeoutSeconds))
+            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
+        services.AddSingleton<IRegisters>(sp => sp.GetRequiredService<Settings>().MockAdapters
+            ? ActivatorUtilities.CreateInstance<MockRegisters>(sp) : ActivatorUtilities.CreateInstance<LiveRegisters>(sp));
+        services.AddScoped<IOutboxHandler, RegisterLookupRunner>();
+        services.AddScoped<IScheduledJob, RegisterRecheck>();
     }
 
     public static void MapEndpoints(RouteGroupBuilder api)
@@ -20,6 +31,8 @@ public sealed class OrganisationModule : IModule
         var tenant = api.MapGroup("/tenant");
         MapProfile(api, tenant);
         MapPeople(api, tenant);
+        MapUnits(tenant);
+        MapRegisters(tenant);
     }
 
     private static void MapProfile(RouteGroupBuilder api, RouteGroupBuilder tenant)
@@ -161,14 +174,14 @@ public sealed class OrganisationModule : IModule
             .WithTags("Identity")
             .WithName("updateRole")
             .WithSummary("Relabel a role or change its permissions")
-            .WithDescription("Sending `permissions` needs a fresh step-up; relabelling needs none. Errors: `step_up_required` (403); `system_role` (422) for a change of a system role's permissions; `label_required` (422); `unknown_key` (422); `not_found` (404).");
+            .WithDescription("Sending `permissions` needs a fresh step-up; relabelling needs none. Errors: `step_up_required` (403); `system_role` (422) for a change of the permissions of a system role or a role an Entra ID app role grants; `label_required` (422); `unknown_key` (422); `not_found` (404).");
 
         tenant.MapPost("/roles/{key}/retire", (string key, MembersLogic logic, CancellationToken ct) => logic.RetireRole(key, ct))
             .RequirePermission(P.RolesManage)
             .WithTags("Identity")
             .WithName("retireRole")
             .WithSummary("Retire a custom role")
-            .WithDescription("A retired role can no longer be given. Errors: `role_in_use` (409) while a current member holds it; `system_role` (422) for a system role; `not_found` (404).");
+            .WithDescription("A retired role can no longer be given. Errors: `role_in_use` (409) while a current member holds it; `system_role` (422) for a system role or a role an Entra ID app role grants; `not_found` (404).");
 
         tenant.MapGet("/teams", (int? limit, int? offset, MembersLogic logic, Settings settings, CancellationToken ct) =>
                 logic.Teams(Paging.Validate(settings, limit, offset), ct))
@@ -192,5 +205,98 @@ public sealed class OrganisationModule : IModule
             .WithName("listPeople")
             .WithSummary("Pick a person from your organisation")
             .WithDescription("Active members as ids and names, by name, and nothing else about them. `permission`, at most 64 characters, narrows the list to those whose roles grant it. Errors: `unknown_key` (422) for a permission that is not an organisation permission; `validation_error` (422) for one longer than 64 characters.");
+    }
+
+    private static void MapUnits(RouteGroupBuilder tenant)
+    {
+        tenant.MapGet("/org-units", (int? limit, int? offset, OrgUnitsLogic logic, Settings settings, CancellationToken ct) =>
+                logic.List(Paging.Validate(settings, limit, offset), ct))
+            .RequirePerson()
+            .WithTags("Tenants")
+            .WithName("listOrgUnits")
+            .WithSummary("See your bank's groups, legal entities and departments")
+            .WithDescription("Every unit of the organisation, one page at a time by name, deactivated ones included and marked: the group, the legal entities with their registration number, LEI, country, legal-entity term, licences, register facts with what each line brings into scope, and scope exclusions, and the business areas, units and functions with their head. Any signed-in member may read it. It changes nothing and writes no audit event. Errors: `validation_error` (422) for a limit or offset out of range.");
+
+        tenant.MapPost("/org-units", async (TenantOrgUnitBody body, OrgUnitsLogic logic, CancellationToken ct) =>
+                TypedResults.Created((string?)null, await logic.Create(body, ct)))
+            .RequirePermission(P.VocabManage)
+            .WithTags("Tenants")
+            .WithName("createOrgUnit")
+            .WithSummary("Add a legal entity or department to your bank's organisation")
+            .WithDescription("Adds one unit under the parent the body names and answers 201 with it. Needs `vocab.manage`; no step-up. Audited as `org_unit.created`. Errors: `validation_error` (422) for a blank or multi-line name, an unknown kind, an LEI that is not 20 letters and digits, a country that is not two letters, or a registration number, LEI, country or term on a unit that is not a legal entity; `unknown_key` (422) for a term that is not a legal-entity term; `unknown_member` (422) for a head who is not an active member; `not_found` (404) for an unknown parent.");
+
+        tenant.MapPatch("/org-units/{orgUnitId:guid}", (Guid orgUnitId, TenantOrgUnitPatch body, HttpContext http, OrgUnitsLogic logic, CancellationToken ct) =>
+                logic.Update(orgUnitId, body, OptionalIfMatch(http), ct))
+            .RequirePermission(P.VocabManage)
+            .WithTags("Tenants")
+            .WithName("updateOrgUnit")
+            .WithSummary("Rename, move, re-head or deactivate a unit of your bank")
+            .WithDescription("Changes the fields the body sends and answers with the unit as it now stands. The kind never changes; `active: false` deactivates and nothing is deleted. Send `If-Match` with the version last read. Needs `vocab.manage`; no step-up. Audited as `org_unit.updated` with every changed field before and after. Errors: `not_found` (404) for an unknown unit or parent; `stale_write` (409) for an old `If-Match`; `validation_error` (422) for an `If-Match` that is not a version, a parent that is the unit itself or sits under it, or a legal entity's field on another kind of unit; `unknown_key` (422); `unknown_member` (422).");
+
+        tenant.MapPost("/org-units/{orgUnitId:guid}/licences", async (Guid orgUnitId, TenantLicenceBody body, OrgUnitsLogic logic, CancellationToken ct) =>
+                TypedResults.Created((string?)null, await logic.CreateLicence(orgUnitId, body, ct)))
+            .RequirePermission(P.VocabManage)
+            .WithTags("Tenants")
+            .WithName("createLicence")
+            .WithSummary("Record a licence or certificate a legal entity holds")
+            .WithDescription("Records a licence an authority granted, or a certificate with its issuer, number, scope statement, validity, next audit and owner, on one legal entity, and answers 201 with it. Nothing about the scope, the obligations or their applicability changes. Needs `vocab.manage`; no step-up. Audited as `licence.created`; the scope note and statement are named in `rewritten`, never copied. Errors: `not_found` (404) for an unknown unit; `validation_error` (422) for a unit that is not a legal entity, a missing type, or an end date before its start; `unknown_key` (422) for a type or service that is not a term obligations are scoped with; `unknown_member` (422) for an owner who is not an active member.");
+
+        tenant.MapPatch("/licences/{licenceId:guid}", (Guid licenceId, TenantLicencePatch body, HttpContext http, OrgUnitsLogic logic, CancellationToken ct) =>
+                logic.UpdateLicence(licenceId, body, OptionalIfMatch(http), ct))
+            .RequirePermission(P.VocabManage)
+            .WithTags("Tenants")
+            .WithName("updateLicence")
+            .WithSummary("Change or withdraw a licence or certificate")
+            .WithDescription("Changes the fields the body sends and answers with the row as it now stands. A licence is withdrawn by setting `withdrawnOn`, never deleted. Send `If-Match` with the version last read. Needs `vocab.manage`; no step-up. Audited as `licence.updated` with every changed field before and after, the scope note and statement named in `rewritten`. Errors: `not_found` (404); `stale_write` (409); `validation_error` (422) for an `If-Match` that is not a version or an end date before its start; `unknown_key` (422); `unknown_member` (422).");
+
+        tenant.MapGet("/products", (int? limit, int? offset, OrgUnitsLogic logic, Settings settings, CancellationToken ct) =>
+                logic.Products(Paging.Validate(settings, limit, offset), ct))
+            .RequirePerson()
+            .WithTags("Tenants")
+            .WithName("listProducts")
+            .WithSummary("See the products your bank offers and how each is scoped")
+            .WithDescription("The products, one page at a time by name, planned, live and retired, each with its scope terms, unit and owner. Any signed-in member may read it. It changes nothing. Errors: `validation_error` (422) for a limit or offset out of range.");
+
+        tenant.MapPost("/products", async (TenantProductBody body, OrgUnitsLogic logic, CancellationToken ct) =>
+                TypedResults.Created((string?)null, await logic.CreateProduct(body, ct)))
+            .RequirePermission(P.VocabManage)
+            .WithTags("Tenants")
+            .WithName("createProduct")
+            .WithSummary("Add a product and describe its scope")
+            .WithDescription("Adds a product with its scope in the library's terms and answers 201 with it. Needs `vocab.manage`; no step-up. Audited as `product.created`; the description is named in `rewritten`, never copied. Errors: `validation_error` (422) for a blank or multi-line name, a name already used or an unknown status; `unknown_key` (422) for a term that is not a term obligations are scoped with; `unknown_member` (422); `not_found` (404) for an unknown unit.");
+
+        tenant.MapPatch("/products/{productId:guid}", (Guid productId, TenantProductPatch body, HttpContext http, OrgUnitsLogic logic, CancellationToken ct) =>
+                logic.UpdateProduct(productId, body, OptionalIfMatch(http), ct))
+            .RequirePermission(P.VocabManage)
+            .WithTags("Tenants")
+            .WithName("updateProduct")
+            .WithSummary("Change, rescope or retire a product")
+            .WithDescription("Changes the fields the body sends and answers with the product as it now stands; `status: retired` retires it and nothing is deleted. Send `If-Match` with the version last read. Needs `vocab.manage`; no step-up. Audited as `product.updated` with every changed field before and after, the description named in `rewritten`. Errors: `not_found` (404) for an unknown product or unit; `stale_write` (409); `validation_error` (422) for an `If-Match` that is not a version or a name already used; `unknown_key` (422); `unknown_member` (422).");
+    }
+
+    private static void MapRegisters(RouteGroupBuilder tenant)
+    {
+        tenant.MapPost("/register-lookups", async (RegisterLookupBody body, RegisterLookupLogic logic, CancellationToken ct) =>
+                TypedResults.Accepted((string?)null, await logic.Start(body.Query, ct)))
+            .RequirePermission(P.VocabManage)
+            .WithTags("Tenants")
+            .WithName("startRegisterLookup")
+            .WithSummary("Look your companies up in the public registers")
+            .WithDescription("Starts a lookup of an organisation number or an LEI and answers 202 at once with the queued job; the worker reads the registers. Poll `GET /tenant/register-lookups/{lookupId}` until it has `succeeded` or `failed`. Only the number typed leaves the bank, to GLEIF and Finansinspektionen, and nothing reaches a model. Needs `vocab.manage`; no step-up: nothing in the organisation changes until the result is applied. Audited as `register_lookup.started` and, when the worker is done, `register_lookup.finished`. Errors: `invalid_query` (422) for a query that is neither a registration number nor an LEI; `lookup_in_progress` (409) while another lookup is queued or running; `rate_limited` (429) once REGISTERS_LOOKUPS_PER_HOUR lookups started in the last hour. A lookup that finds nothing still answers 202; the job then fails with `lookup_not_found`, `lookup_ambiguous` or `register_unavailable` in `error`.");
+
+        tenant.MapGet("/register-lookups/{lookupId:guid}", (Guid lookupId, RegisterLookupLogic logic, CancellationToken ct) => logic.Read(lookupId, ct))
+            .RequirePermission(P.VocabManage)
+            .WithTags("Tenants")
+            .WithName("getRegisterLookup")
+            .WithSummary("See what a lookup in the public registers found")
+            .WithDescription("Where a lookup stands and, once it succeeded, every company it found, parents first, with GLEIF's record, the register's facts where a register read covers the company's country, whether the organisation already has it, whether to tick it, its legal-entity type and the lines that map to no scope term. Needs `vocab.manage`. It changes nothing. Errors: `not_found` (404) for an unknown lookup.");
+
+        tenant.MapPost("/register-lookups/{lookupId:guid}/apply", (Guid lookupId, RegisterApplyBody body, RegisterLookupLogic logic, CancellationToken ct) =>
+                logic.Apply(lookupId, body, ct))
+            .RequirePermission(P.VocabManage)
+            .WithTags("Tenants")
+            .WithName("applyRegisterLookup")
+            .WithSummary("Add the chosen companies from the public registers to your organisation")
+            .WithDescription("Adds the companies the body names, by LEI, from a lookup that succeeded, parents first. A company the organisation already has (the same LEI, or the same registration number in the same country) is linked and left as it is; any other is added as a legal entity under the nearest chosen company above it, else under the group. Each company with register facts gets them stored. No licence row and no scope term is written. Needs `vocab.manage`; no step-up. Audited as `org_unit.created` per company added, `register_entry.created` or `register_entry.changed` per company's facts, and `register_lookup.applied` with the counts. Errors: `lookup_not_done` (409) for a lookup that has not succeeded; `unknown_lei` (422) for an LEI the lookup did not find; `validation_error` (422) for an empty list or more than 100; `not_found` (404) for an unknown lookup.");
     }
 }

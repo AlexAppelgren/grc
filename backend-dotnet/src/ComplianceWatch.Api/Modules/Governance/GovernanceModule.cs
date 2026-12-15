@@ -129,6 +129,6 @@ public sealed class GovernanceModule : IModule
     }
 
     /// <summary>If-Match is optional on a reach decision: absent means no check, present and not a version is a 422.</summary>
-    private static int? OptionalIfMatch(HttpContext http) =>
+    internal static int? OptionalIfMatch(HttpContext http) =>
         string.IsNullOrWhiteSpace(http.Request.Headers.IfMatch.ToString()) ? null : IfMatch.Required(http);
 }

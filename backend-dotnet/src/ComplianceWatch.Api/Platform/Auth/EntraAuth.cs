@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using ComplianceWatch.Data;
+using ComplianceWatch.Platform.Audit;
 using Google.Apis.Auth.OAuth2;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
@@ -203,10 +204,11 @@ public static class EntraAuth
             .WithSummary("List your sessions")
             .WithDescription("The caller's own live browser sessions, newest first, with where and when each was last used.");
 
-        group.MapDelete("/sessions/{id:guid}", (Guid id, Caller caller, UserDirectory directory, CancellationToken ct) => directory.Revoke(caller, id, ct))
+        group.MapDelete("/sessions/{id:guid}", (Guid id, Caller caller, Auditor auditor, HttpContext http, UserDirectory directory, CancellationToken ct) =>
+                directory.Revoke(caller, auditor, http, id, ct))
             .Ungated(UngatedReason.Self)
             .WithSummary("End one of your sessions")
-            .WithDescription("Revokes one of the caller's own sessions. The next request from it answers 401.");
+            .WithDescription("Revokes one of the caller's own sessions, with a security log row and an audit row. The next request from it answers 401. Errors: 404 `not_found` when the session is not the caller's or has already ended.");
     }
 
     /// <summary>Only a path inside the app: an open redirect would hand a phishing page our sign-in.</summary>

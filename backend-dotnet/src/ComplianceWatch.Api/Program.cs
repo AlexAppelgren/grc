@@ -55,6 +55,9 @@ builder.Services.ConfigureHttpJsonOptions(o =>
     // Numbers are numbers: the web defaults also read "5" as 5, which publishes every integer
     // as integer-or-string in the contract.
     o.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
+    // A field the contract does not name is refused (bad_request), as the Django schemas
+    // refused extra fields: a typo never passes silently at the boundary.
+    o.SerializerOptions.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
 });
 builder.Services.AddOpenApi(o => o.AddDocumentTransformer((doc, _, _) =>
 {

@@ -101,7 +101,7 @@ public sealed class UserDirectory(AppDb db, Settings settings, SessionStore stor
             return ("ok", user);
         });
 
-        await LogSignIn(http, outcome.Item2, email, outcome.Item1 == "ok", outcome.Item1 == "ok" ? "" : outcome.Item1, "sign_in");
+        await LogSignIn(http, outcome.Item2?.Id, email, outcome.Item1 == "ok", outcome.Item1 == "ok" ? "" : outcome.Item1, "sign_in");
         if (outcome.Item1 != "ok")
         {
             Refuse(ctx, outcome.Item1);
@@ -135,7 +135,7 @@ public sealed class UserDirectory(AppDb db, Settings settings, SessionStore stor
         var fresh = now - authTime <= TimeSpan.FromMinutes(settings.StepUpFreshnessMinutes);
         if (user is null || sid is null || user.EntraOid?.ToString() != oid || !acrs.Contains(settings.StepUpAuthContext) || !fresh)
         {
-            await LogSignIn(http, user, user?.Email ?? "", false, "step_up_failed", "step_up");
+            await LogSignIn(http, user?.Id, user?.Email ?? "", false, "step_up_failed", "step_up");
             Redirect(ctx, "/step-up-done?error=step_up_failed");
             return;
         }
@@ -154,7 +154,7 @@ public sealed class UserDirectory(AppDb db, Settings settings, SessionStore stor
                 .Append(new Claim(SessionStore.StepUpAtClaim, authTime.ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture))),
             EntraAuth.Cookie, "name", "role");
         await store.RenewAsync(sid, new AuthenticationTicket(new ClaimsPrincipal(identity), current.Properties, EntraAuth.Cookie));
-        await LogSignIn(http, user, user.Email, true, "", "step_up");
+        await LogSignIn(http, user.Id, user.Email, true, "", "step_up");
         Redirect(ctx, new Uri(ctx.Properties!.RedirectUri ?? "/", UriKind.RelativeOrAbsolute).IsAbsoluteUri
             ? new Uri(ctx.Properties.RedirectUri!).PathAndQuery
             : ctx.Properties.RedirectUri ?? "/");
@@ -173,7 +173,7 @@ public sealed class UserDirectory(AppDb db, Settings settings, SessionStore stor
     }
 
     /// <summary>The security log (ID-11): sign-ins, refusals and step-ups. Append-only by trigger.</summary>
-    private async Task LogSignIn(HttpContext http, AppUser? user, string email, bool success, string failure, string evt)
+    private async Task LogSignIn(HttpContext http, Guid? userId, string email, bool success, string failure, string evt)
     {
         db.LoginEvents.Add(new LoginEvent
         {
@@ -185,7 +185,7 @@ public sealed class UserDirectory(AppDb db, Settings settings, SessionStore stor
             FailureReason = failure,
             Ip = http.Connection.RemoteIpAddress,
             UserAgent = http.Request.Headers.UserAgent.ToString() is { Length: > 400 } ua ? ua[..400] : http.Request.Headers.UserAgent.ToString(),
-            UserId = user?.Id,
+            UserId = userId,
         });
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
@@ -205,13 +205,21 @@ public sealed class UserDirectory(AppDb db, Settings settings, SessionStore stor
         return Results.Ok(rows);
     }
 
-    public async Task<IResult> Revoke(Caller caller, Guid id, CancellationToken ct)
+    /// <summary>
+    /// Ends one of the caller's own sessions with a security log row and an audit row in the
+    /// same transaction: one conditional update, so of two requests only one writes the rows.
+    /// </summary>
+    public async Task<IResult> Revoke(Caller caller, Auditor auditor, HttpContext http, Guid id, CancellationToken ct)
     {
         if (caller.Kind != CallerKind.Person) return Results.Unauthorized();
         var now = clock.GetUtcNow().UtcDateTime;
         var changed = await db.UserSessions.Where(s => s.Id == id && s.UserId == caller.UserId && s.RevokedAt == null)
             .ExecuteUpdateAsync(u => u.SetProperty(s => s.RevokedAt, now).SetProperty(s => s.RevokedReason, "revoked"), ct);
         if (changed == 0) throw Problems.NotFound();
+        var user = await db.AppUsers.Where(u => u.Id == caller.UserId).Select(u => new { u.Id, u.Name, u.Email }).SingleAsync(ct);
+        await LogSignIn(http, user.Id, user.Email, true, "revoked", "session_revoked");
+        await auditor.Record(new AuditEntry("session.revoked", "user_session", id, user.Name, "Session revoked (revoked).",
+            After: new { reason = "revoked" }), ct);
         return Results.NoContent();
     }
 }

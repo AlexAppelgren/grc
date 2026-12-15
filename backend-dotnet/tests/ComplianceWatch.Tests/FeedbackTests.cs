@@ -33,6 +33,15 @@ public sealed class FeedbackTests(TestApp app)
     }
 
     [Fact]
+    public async Task A_field_the_contract_does_not_name_is_refused()
+    {
+        var reader = await app.Person("reader");
+        var response = await reader.Client.PostAsJsonAsync("/api/v1/feedback", new { categoryKey = "bug", title = "t", description = "d", statusKey = "done" }, Ct);
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("bad_request", (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("code").GetString());
+    }
+
+    [Fact]
     public async Task FBK_S2_the_sender_sees_their_own_and_nobody_elses()
     {
         var alice = await app.Person("reader");
