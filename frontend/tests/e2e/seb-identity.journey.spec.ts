@@ -10,7 +10,7 @@ import { allowNoSession, answerEntra, SEB_PEOPLE, signInWithEntra, signOutOfEntr
 // cookie is set by hand.
 
 test.describe('SEB sign-in through Entra ID @seb', () => {
-  test('SEB-S1 a person who opens a screen without a session signs in and comes back to it', async ({ page, apiGuard }) => {
+  test('ID-S42 a person who opens a screen without a session signs in and comes back to it', async ({ page, apiGuard }) => {
     allowNoSession(apiGuard);
     await page.goto('/watch');
     await expect(page).toHaveURL((url) => url.pathname === '/sign-in' && url.searchParams.get('returnTo') === '/watch');
@@ -22,7 +22,7 @@ test.describe('SEB sign-in through Entra ID @seb', () => {
     await expect(page.getByRole('navigation', { name: 'Main' }).first()).toBeVisible();
   });
 
-  test('SEB-S2 a person with no role in the service is told so and gets no session', async ({ page, apiGuard }) => {
+  test('ID-S43 a person with no role in the service is told so and gets no session', async ({ page, apiGuard }) => {
     allowNoSession(apiGuard);
     await page.goto('/sign-in');
     await page.getByRole('link', { name: 'Sign in with Entra ID' }).click();
@@ -36,7 +36,7 @@ test.describe('SEB sign-in through Entra ID @seb', () => {
     await expect(page).toHaveURL((url) => url.pathname === '/sign-in' && url.searchParams.get('returnTo') === '/watch');
   });
 
-  test('SEB-S6 a person an administrator deactivated is refused although Entra ID still gives them a role', async ({ page, apiGuard }) => {
+  test('ID-S45 a person an administrator deactivated is refused although Entra ID still gives them a role', async ({ page, apiGuard }) => {
     allowNoSession(apiGuard);
     await page.goto('/sign-in');
     await page.getByRole('link', { name: 'Sign in with Entra ID' }).click();
@@ -46,7 +46,7 @@ test.describe('SEB sign-in through Entra ID @seb', () => {
     await expect(page).toHaveURL((url) => url.pathname === '/sign-in' && url.searchParams.get('returnTo') === '/watch');
   });
 
-  test('SEB-S3 signing out ends the session and leaves the person on the sign-in screen', async ({ page, apiGuard }) => {
+  test('ID-S49 signing out ends the session and leaves the person on the sign-in screen', async ({ page, apiGuard }) => {
     allowNoSession(apiGuard);
     await signInWithEntra(page, SEB_PEOPLE.reader);
     await signOutOfEntra(page);
@@ -55,7 +55,7 @@ test.describe('SEB sign-in through Entra ID @seb', () => {
     await expect(page).toHaveURL((url) => url.pathname === '/sign-in' && url.searchParams.get('returnTo') === '/watch');
   });
 
-  test('SEB-S4 a guarded action asks the person to sign in again in a window, then finishes', async ({ page, apiGuard }) => {
+  test('ID-S46 a guarded action asks the person to sign in again in a window, then finishes', async ({ page, apiGuard }) => {
     allowNoSession(apiGuard);
     await signInWithEntra(page, SEB_PEOPLE.officer, '/me/calendar-feeds');
     // A new calendar feed hands out an address that reads the bank's open work: it needs a fresh sign-in.

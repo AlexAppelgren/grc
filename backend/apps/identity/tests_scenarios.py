@@ -3,6 +3,10 @@
 S18 to S22 and S26 (Alex, 2026-09-19: tests first). ID-S16, S17, S23, S24 and S27 to S29
 stay skipped (R2/R3). Never delete a scenario without updating app.md.
 
+ID-S42 to ID-S51 are the SEB edition's scenarios (docs/seb/SPEC.md section 4). They are not
+built in Django: xUnit tests named by the same IDs in backend-dotnet prove them, and the
+stubs here stay skipped.
+
 Operations exercised (the audit-on-write guard reads these names): openInvitation,
 verifyInvitationCode, requestCode, verifyCode, passkeyRegisterOptions, passkeyRegisterVerify,
 passkeyAuthenticateOptions, passkeyAuthenticateVerify, stepUpOptions, stepUpVerify,
@@ -1729,6 +1733,76 @@ class IdentityScenarioTests(ScenarioTestCase):
         restored = self.client.get("/api/v1/tenant/roles", **sign_in(self.admin, tenant=self.tenant)).json()
         self.assertEqual([role["key"] for role in restored], [key for key in perms.SYSTEM_ROLES if key not in roles_logic.PLATFORM_ROLE_LABELS])
         self.assertEqual(sorted(next(role for role in restored if role["key"] == "admin")["permissions"]), sorted(perms.SYSTEM_ROLES["admin"]))
+
+    @skip("pending: ID-S42 (SEB edition, not built in Django; an xUnit test of the same ID in backend-dotnet proves it)")
+    def test_id_s42(self) -> None:
+        """ID-S42
+
+        The first sign-in creates the member and sets their roles from Entra ID, with an audit row (ID-01, ID-02, ID-03, ID-09, ID-11, ID-12).
+        """
+
+    @skip("pending: ID-S43 (SEB edition, not built in Django; an xUnit test of the same ID in backend-dotnet proves it)")
+    def test_id_s43(self) -> None:
+        """ID-S43
+
+        A person with no role is sent back with no_access and holds no session (ID-01, ID-09, ID-11).
+        """
+
+    @skip("pending: ID-S44 (SEB edition, not built in Django; an xUnit test of the same ID in backend-dotnet proves it)")
+    def test_id_s44(self) -> None:
+        """ID-S44
+
+        A token from another Entra tenant is refused (ID-02, ID-03, ID-12).
+        """
+
+    @skip("pending: ID-S45 (SEB edition, not built in Django; an xUnit test of the same ID in backend-dotnet proves it)")
+    def test_id_s45(self) -> None:
+        """ID-S45
+
+        A removed or deactivated person cannot sign in (ID-09, ID-11, ID-12).
+        """
+
+    @skip("pending: ID-S46 (SEB edition, not built in Django; an xUnit test of the same ID in backend-dotnet proves it)")
+    def test_id_s46(self) -> None:
+        """ID-S46
+
+        A step-up opens the window only for a fresh sign-in under the authentication context by the same person (ID-06, ID-11).
+        """
+
+    @skip("pending: ID-S47 (SEB edition, not built in Django; an xUnit test of the same ID in backend-dotnet proves it)")
+    def test_id_s47(self) -> None:
+        """ID-S47
+
+        A session ends at the idle limit and at the absolute limit (ID-04, ID-08).
+        """
+
+    @skip("pending: ID-S48 (SEB edition, not built in Django; an xUnit test of the same ID in backend-dotnet proves it)")
+    def test_id_s48(self) -> None:
+        """ID-S48
+
+        A person lists and revokes their own sessions (ID-04, ID-11).
+        """
+
+    @skip("pending: ID-S49 (SEB edition, not built in Django; an xUnit test of the same ID in backend-dotnet proves it)")
+    def test_id_s49(self) -> None:
+        """ID-S49
+
+        Sign-out ends the session (ID-04).
+        """
+
+    @skip("pending: ID-S50 (SEB edition, not built in Django; an xUnit test of the same ID in backend-dotnet proves it)")
+    def test_id_s50(self) -> None:
+        """ID-S50
+
+        A machine principal's Google token maps to its scopes and a revoked principal is refused (ID-10).
+        """
+
+    @skip("pending: ID-S51 (SEB edition, not built in Django; an xUnit test of the same ID in backend-dotnet proves it)")
+    def test_id_s51(self) -> None:
+        """ID-S51
+
+        A person's bearer token reads only and never steps up (ID-06, ACC-03).
+        """
 
     def test_acc_s3(self) -> None:
         """ACC-S3

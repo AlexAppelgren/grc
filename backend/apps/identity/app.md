@@ -65,6 +65,18 @@ that reaches a tenant's register decisions and nothing else; its published
 description, which still sets it aside for reading the bank's own profile, changes
 when chunk 11 first gates a route with it.
 
+The SEB edition (`docs/seb/SPEC.md` section 4, D-151, D-152, ADRs 0072 and 0074) replaces
+most of the above. SEB is the only organisation, and Entra ID is the only way in: the app
+holds no password, passkey, emailed code or invitation. A person becomes a member at their
+first Entra ID sign-in, and at every sign-in their system roles become exactly the app roles
+SEB assigned them in Entra ID. The session lives on the server in `user_session`. A step-up
+is a fresh Entra ID sign-in under a Conditional Access authentication context, stored as a
+`step_up_event`. Agents and integrations hold no key: a machine principal names the Google
+service account or the Entra application whose tokens the API accepts, with scopes, and no
+scope reaches the library. A person's own Entra ID token from a tool acts as that person and
+never steps up. Section 2 marks each requirement for this edition, and ID-S42 to ID-S51 are
+its scenarios. The code is `backend-dotnet/src/ComplianceWatch.Api/Platform/Auth/`.
+
 ## 2. Requirements
 
 Priority: MoSCoW (PRD §6). Status: `pending` | `in_progress` | `built` | `verified`.
@@ -110,6 +122,11 @@ Integration scenarios live in `tests_scenarios.py`; E2E scenarios in
 `frontend/tests/e2e/identity.journey.spec.ts`. Each test carries its scenario ID.
 Stubs stay skipped until the feature lands; never delete a scenario without
 updating this file.
+
+ID-S42 to ID-S51 belong to the SEB edition and are not built in Django. Their tests are
+xUnit tests named by the same IDs in `backend-dotnet/tests/ComplianceWatch.Tests/`, their
+journeys are in `frontend/tests/e2e/seb-identity.journey.spec.ts`, and `tests_scenarios.py`
+holds a skipped stub for each.
 
 ### ID-S1 — An invitation carries roles and a single-use token that expires `@integration` (ID-01)
 ```gherkin
@@ -563,6 +580,140 @@ When the admin gives the member the admin role
 Then the member has every bank permission
 When the setting is off and the system roles are seeded again
 Then the bank lists the seven system roles, and the admin role holds the PRD's admin permissions
+```
+
+### ID-S42 — The first sign-in creates the member and sets their roles from Entra ID, with an audit row `@integration` `@e2e` (ID-01, ID-02, ID-03, ID-09, ID-11, ID-12)
+```gherkin
+Given a person SEB gave the Entra ID app role "ComplianceWatch.compliance_officer", who has never signed in
+When they finish the Entra ID sign-in with a token of SEB's tenant
+Then an account exists with their Entra object id, name and email, and a membership
+And the membership holds the system role "compliance_officer" and no other system role
+And one audit row "membership.roles_synced" names the actor "Entra ID" and the roles before and after
+And the security log holds a successful "sign_in" by the method "entra"
+And they hold a session and land on the path in the app they asked for
+When SEB changes their app roles in Entra ID and they sign in again
+Then their system roles are exactly the app roles of the new token, with one more audit row
+And a custom role an admin gave them in the app is still theirs
+When a person whose token holds "ComplianceWatch.library_editor" signs in
+Then they hold that library role, with an audit row "platform_role.assignments_synced"
+```
+
+### ID-S43 — A person with no role is sent back with no_access and holds no session `@integration` `@e2e` (ID-01, ID-09, ID-11)
+```gherkin
+Given a person in SEB's Entra ID tenant whose token holds no app role of the app
+When they finish the Entra ID sign-in
+Then the browser is sent to "/sign-in?error=no_access"
+And no account is created and no session is opened
+And the security log holds a failed "sign_in" with the reason "no_access"
+And a gated screen still sends them to sign in
+```
+
+### ID-S44 — A token from another Entra tenant is refused `@integration` (ID-02, ID-03, ID-12)
+```gherkin
+Given ENTRA_TENANT_ID names SEB's tenant
+When a sign-in returns a token whose "tid" names another tenant, with an app role of the app in it
+Then the browser is sent to "/sign-in?error=no_access"
+And no account, membership, role or session is created
+```
+
+### ID-S45 — A removed or deactivated person cannot sign in `@integration` `@e2e` (ID-09, ID-11, ID-12)
+```gherkin
+Given a person an admin deactivated in the app, who still holds an app role in Entra ID
+When they finish the Entra ID sign-in
+Then the browser is sent to "/sign-in?error=no_access" and no session is opened
+And the security log holds a failed "sign_in" with the reason "no_access" under their account
+And their roles are as they were
+Given a person an admin removed from the organisation, who still holds an app role in Entra ID
+When they finish the Entra ID sign-in
+Then they are refused the same way, and their membership stays ended
+Given a signed-in person
+When an admin deactivates them
+Then their next request answers 401
+```
+
+### ID-S46 — A step-up opens the window only for a fresh sign-in under the authentication context by the same person `@integration` `@e2e` (ID-06, ID-11, AC-ID3)
+```gherkin
+Given a signed-in person and a route that needs a step-up
+When they call it with no step-up on their session
+Then the answer is 403 "step_up_required" with the stepUpUrl "/api/v1/auth/step-up"
+When they open that address
+Then Entra ID is asked to authenticate them again (prompt "login", max_age 0) with a claims request for the context STEP_UP_AUTH_CONTEXT (default "c1")
+When Entra ID returns a token of the same person whose "acrs" holds the context and whose "auth_time" is within STEP_UP_FRESHNESS_MINUTES (default 5)
+Then one step_up_event row names the person, their session, the context and the authentication time
+And the same session carries the step-up, and the security log holds a successful "step_up"
+And the route succeeds until STEP_UP_FRESHNESS_MINUTES after the authentication time, and its audit row names the step-up event
+When the returned token lacks the context, or its "auth_time" is older than the window, or its object id is another person's
+Then no step_up_event row is written and the security log holds a failed "step_up" with the reason "step_up_failed"
+And the browser is sent to "/step-up-done?error=step_up_failed", and the route still answers 403 "step_up_required"
+```
+
+### ID-S47 — A session ends at the idle limit and at the absolute limit `@integration` (ID-04, ID-08)
+```gherkin
+Given SESSION_IDLE_MINUTES is 30 and SESSION_ABSOLUTE_HOURS is 10, and the organisation has set no limits of its own
+And a signed-in person
+When 31 minutes pass with no request
+Then the next request answers 401, and the session is revoked with the reason "idle"
+Given a session that is used every few minutes
+When 10 hours have passed since it was opened
+Then the next request answers 401
+And the session is no longer in the person's list of sessions
+Given the organisation's security policy sets an absolute limit of 8 hours
+When 8 hours have passed since a session was opened
+Then the next request answers 401, and the session is revoked with the reason "expired"
+```
+
+### ID-S48 — A person lists and revokes their own sessions `@integration` (ID-04, ID-11)
+```gherkin
+Given a person signed in on two browsers
+When they list their sessions (GET /api/v1/auth/sessions)
+Then both are listed, the last used first, each with when it was opened, when it was last used, when it ends and its browser
+And the session they call from is marked as the current one
+And no session of another person is listed
+When they end the other session (DELETE /api/v1/auth/sessions/{id})
+Then the answer is 204, and the next request from that browser answers 401
+And the security log holds "session_revoked" and one audit row "session.revoked" names them
+When they end it a second time, or another person tries to end it
+Then the answer is 404 and no more rows are written
+```
+
+### ID-S49 — Sign-out ends the session `@integration` `@e2e` (ID-04)
+```gherkin
+Given a signed-in person
+When they sign out (POST /api/v1/auth/sign-out)
+Then the answer is 204, the session cookie is removed and the session is revoked with the reason "signed_out"
+And a request that sends the old cookie again answers 401
+And a gated screen sends them to sign in
+```
+
+### ID-S50 — A machine principal's Google token maps to its scopes and a revoked principal is refused `@integration` (ID-10)
+```gherkin
+Given a machine principal with the issuer "google", an agent's service account email as subject, and the scopes "agent-runs:write" and "changes:write"
+When a Google ID token for that verified email and the audience MACHINE_AUDIENCE calls a route that needs "agent-runs:write"
+Then the call is let in as that agent, and the principal's last use is stamped
+When the same token calls a route that needs "proposals:review"
+Then the answer is 403 "scope_missing" and names the scope
+When a token names an email that is not verified, or an email no principal is registered for
+Then the answer is 401 "unauthenticated"
+When a person revokes the principal
+Then the next call with the same token answers 401 "unauthenticated"
+```
+
+### ID-S51 — A person's bearer token reads only and never steps up `@integration` (ID-06, ACC-03, AC-ACC3)
+```gherkin
+Given a compliance officer and an Entra ID delegated token of theirs for the API's audience
+When the token reads a route behind a permission they hold
+Then the answer is 200, as that person
+When it reads a route behind a permission they lack
+Then the answer is 403 "permission_denied"
+When it writes on a route behind a permission they hold
+Then the answer is 403 "read_only_credential" and nothing is stored
+When it calls a route that needs a step-up
+Then the answer is 403, because every such route is a write and no step-up window ever opens for a token
+When the person loses the role
+Then the next call answers 403 "permission_denied"
+When the person is deactivated
+Then the next call answers 401
+And a token whose object id matches no account answers 401
 ```
 
 ### ACC-S3 — A service key acts as the entry and a personal token acts as the person `@integration` `@e2e` (ACC-03)
