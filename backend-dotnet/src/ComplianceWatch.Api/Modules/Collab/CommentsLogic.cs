@@ -99,7 +99,7 @@ public sealed class CommentsLogic(AppDb db, Caller caller, Auditor auditor, Noti
     private async Task<(Comment Comment, string Title)> Own(Guid commentId, CancellationToken ct)
     {
         var comment = await db.Comments.FromSql($"SELECT * FROM comment WHERE id = {commentId} FOR UPDATE").AsTracking()
-            .FirstOrDefaultAsync(ct) ?? throw Problems.NotFound();
+            .SingleOrDefaultAsync(ct) ?? throw Problems.NotFound();
         var (_, title) = await Readable(comment.SubjectType, comment.SubjectId, ct);
         if (comment.AuthorId != caller.UserId)
             throw new ProblemException(403, "not_author", "Only the person who wrote a comment can change it.");

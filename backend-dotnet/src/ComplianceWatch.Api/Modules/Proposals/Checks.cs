@@ -35,7 +35,7 @@ internal sealed class ProposalChecks(AppDb db, ProposalsSettings settings, TimeP
     public async Task<DateOnly> Today(CancellationToken ct)
     {
         if (today is { } known) return known;
-        var zone = await db.Organisations.Select(o => o.Timezone).FirstOrDefaultAsync(ct) ?? "Europe/Stockholm";
+        var zone = await db.Organisations.Select(o => o.Timezone).SingleOrDefaultAsync(ct) ?? "Europe/Stockholm";
         var local = TimeZoneInfo.ConvertTime(clock.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById(zone));
         today = DateOnly.FromDateTime(local.DateTime);
         return today.Value;

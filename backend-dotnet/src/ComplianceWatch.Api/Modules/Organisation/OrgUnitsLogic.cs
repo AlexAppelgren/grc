@@ -210,7 +210,7 @@ internal sealed class OrgUnitsLogic(AppDb db, Caller caller, Auditor auditor)
     /// <summary>The row, locked for the write, or 404; 409 stale_write when If-Match named another version.</summary>
     private static async Task<T> Locked<T>(IQueryable<T> rows, int? expectedVersion, Func<T, int> version, CancellationToken ct) where T : class
     {
-        var row = await rows.AsTracking().FirstOrDefaultAsync(ct) ?? throw Problems.NotFound();
+        var row = await rows.AsTracking().SingleOrDefaultAsync(ct) ?? throw Problems.NotFound();
         if (expectedVersion is { } expected) IfMatch.Check(expected, version(row));
         return row;
     }

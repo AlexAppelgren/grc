@@ -254,7 +254,7 @@ public sealed class GovernanceLogic(AppDb db, Caller caller, Auditor auditor, Go
     {
         if (!CloseStatuses.Contains(body.Status)) throw Problems.Invalid("status", "unknown_key", "Close it as answered, fixed or rejected.");
         var report = await db.ProblemReports.FromSql($"SELECT * FROM problem_report WHERE id = {id} FOR UPDATE").AsTracking()
-            .Include(r => r.Reporter).FirstOrDefaultAsync(ct) ?? throw Problems.NotFound();
+            .Include(r => r.Reporter).SingleOrDefaultAsync(ct) ?? throw Problems.NotFound();
         var uid = caller.RequireUserId();
         if (report.ReporterId != uid && !caller.Has(Permissions.ProposalsCreate))
             throw new ProblemException(403, "permission_denied",

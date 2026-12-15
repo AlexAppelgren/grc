@@ -161,7 +161,7 @@ public sealed class MembersLogic(AppDb db, Caller caller, Auditor auditor, Sessi
         if (body.Teams.Count > 50 || body.Teams.Any(k => k.Length > 80))
             throw Problems.Invalid("teams", "length", "Give at most 50 team keys of at most 80 characters.");
         var membership = await db.Memberships.FromSql($"SELECT * FROM membership WHERE user_id = {userId} AND deactivated_at IS NULL FOR UPDATE")
-            .AsTracking().Include(m => m.User).FirstOrDefaultAsync(ct)
+            .AsTracking().Include(m => m.User).SingleOrDefaultAsync(ct)
             ?? throw Problems.Of("unknown_member", "That person is not a member of your organisation.");
         var current = await db.TeamMembers.Include(t => t.Team).Where(t => t.UserId == userId).ToListAsync(ct);
         var wanted = body.Teams.ToHashSet(StringComparer.Ordinal);

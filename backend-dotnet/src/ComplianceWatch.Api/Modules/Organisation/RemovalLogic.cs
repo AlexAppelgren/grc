@@ -54,7 +54,7 @@ public sealed class RemovalLogic(AppDb db, Caller caller, Auditor auditor, Membe
     public async Task Remove(Guid userId, TenantMemberRemoveBody body, CancellationToken ct)
     {
         var membership = await db.Memberships.FromSql($"SELECT * FROM membership WHERE user_id = {userId} AND deactivated_at IS NULL FOR UPDATE")
-            .AsTracking().Include(m => m.User).FirstOrDefaultAsync(ct) ?? throw Problems.NotFound();
+            .AsTracking().Include(m => m.User).SingleOrDefaultAsync(ct) ?? throw Problems.NotFound();
         var owners = body.Owners ?? [];
         if (owners.Count > 10) throw Problems.Invalid("owners", "length", "Name at most 10 new owners.");
         var targets = await Targets(userId, owners, ct);

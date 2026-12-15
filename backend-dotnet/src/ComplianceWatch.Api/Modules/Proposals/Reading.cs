@@ -23,7 +23,7 @@ internal sealed class ProposalReading(AppDb db, ProposalChecks checks, Proposals
         var order = new List<string>();
         if (caller.UserId is { } userId && await db.AppUsers.Where(u => u.Id == userId).Select(u => u.Locale!.Key).FirstOrDefaultAsync(ct) is { } locale)
             order.Add(locale);
-        if (await db.Organisations.Select(o => o.DefaultLanguage!.Key).FirstOrDefaultAsync(ct) is { } language && !order.Contains(language))
+        if (await db.Organisations.Select(o => o.DefaultLanguage!.Key).SingleOrDefaultAsync(ct) is { } language && !order.Contains(language))
             order.Add(language);
         if (!order.Contains("en")) order.Add("en");
         return order;
@@ -226,7 +226,7 @@ internal sealed class ProposalReading(AppDb db, ProposalChecks checks, Proposals
                 : p.TargetType != Kinds.ObligationTarget && p.Kind != Kinds.NewObligation).ToList();
         var page = kept.Skip(offset).Take(limit).ToList();
         var headings = await Headings([.. page.Where(p => duties.ContainsKey(p.Id)).Select(p => duties[p.Id]).Distinct()], order, ct);
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(await db.Organisations.Select(o => o.Timezone).FirstOrDefaultAsync(ct) ?? "Europe/Stockholm");
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(await db.Organisations.Select(o => o.Timezone).SingleOrDefaultAsync(ct) ?? "Europe/Stockholm");
         var days = new List<(DateOnly Date, List<LibraryUpdateRow> Items)>();
         foreach (var p in page)
         {

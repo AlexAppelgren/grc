@@ -658,7 +658,7 @@ public sealed class RegisterTests(TestApp app) : IAsyncLifetime
             INSERT INTO agent_access (id, name, purpose, tenant_reach, active, created_at, version, created_by_id, owner_team_id)
             VALUES ($1, 'GRC sync', 'Reads decisions', true, true, now(), 1, $2, $3)
             """, null, entry, officer.Id, team);
-        var reach = await app.Db(db => db.TenantReaches.Select(r => (Guid?)r.Id).FirstOrDefaultAsync(Ct));
+        var reach = await app.Db(db => db.TenantReaches.OrderBy(r => r.Id).Select(r => (Guid?)r.Id).FirstOrDefaultAsync(Ct));
         if (reach is null) await app.Sql("INSERT INTO tenant_reach (id, enabled) VALUES (gen_random_uuid(), false)");
         var wasOn = await app.Db(db => db.TenantReaches.AnyAsync(r => r.Enabled, Ct));
 
