@@ -77,10 +77,17 @@ builder.Services.Configure<ForwardedHeadersOptions>(o =>
     o.KnownIPNetworks.Clear();
     o.KnownProxies.Clear();
 });
-if (command == "worker") builder.Services.AddWorker();
+if (command == "worker")
+{
+    builder.Services.AddWorker();
+    // The source gateway's fetcher (ADR 0077): the worker alone goes out for an agent's page.
+    builder.Services.AddHostedService(sp => sp.GetRequiredService<ComplianceWatch.Modules.Agents.SourceFetcher>());
+}
 
 var app = builder.Build();
 await DbRoleGuard.Check(app.Services.GetRequiredService<Npgsql.NpgsqlDataSource>());
+// The source gateway's settings guard a trust boundary, so a bad one stops the boot, in the api too.
+_ = app.Services.GetRequiredService<ComplianceWatch.Modules.Agents.FetchSettings>();
 
 if (command == Baseline)
 {

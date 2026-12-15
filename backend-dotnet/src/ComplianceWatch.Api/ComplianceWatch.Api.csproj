@@ -16,6 +16,8 @@
     <PackageReference Include="MailKit" />
     <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" />
     <PackageReference Include="Google.Cloud.Kms.V1" />
+    <PackageReference Include="AngleSharp" />
+    <PackageReference Include="PdfPig" />
   </ItemGroup>
   <ItemGroup>
     <!-- The SQL migrations ship inside the image; the migrator applies them in order. -->

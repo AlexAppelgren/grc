@@ -45,6 +45,11 @@ locals {
     # Not used by api or worker (only the migrate job migrates); named without a password
     # so no process but the job ever holds the migrator's credentials.
     MIGRATOR_DATABASE_URL = "postgres://cw_migrator@${local.db_host}:5432/${google_sql_database.app.name}"
+    # The source gateway (ADR 0077): the hosts a fetch may name, the same list the proxy's
+    # regulator rule allows, and the proxy the fetcher's own client is bound to. The API
+    # reads the list to refuse an address before anything is queued; only the worker fetches.
+    FETCH_ALLOWED_HOSTS = join(",", var.regulator_hosts)
+    EGRESS_PROXY_URL    = local.egress_proxy_url
     # The explicit egress proxy. Google APIs that Private Google Access serves go direct.
     HTTPS_PROXY = local.egress_proxy_url
     NO_PROXY = join(",", [
@@ -193,8 +198,8 @@ resource "google_cloud_run_v2_service" "worker" {
     vpc_access {
       egress = "ALL_TRAFFIC"
       network_interfaces {
-        network    = local.vpc_egress.network
-        subnetwork = local.vpc_egress.subnetwork
+        network    = google_compute_network.vpc.id
+        subnetwork = google_compute_subnetwork.worker.id # its own, so the proxy knows the worker (egress.tf)
       }
     }
     containers {

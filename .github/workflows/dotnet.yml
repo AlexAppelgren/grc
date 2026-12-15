@@ -152,7 +152,7 @@ jobs:
 
       - name: Every agent builds from its newest definition
         env:
-          SETTINGS: '{"project":"ci","region":"europe-west4","model":"gemini-2.5-pro","model_location":"eu","api_base_url":"https://cw.invalid/api/v1","machine_audience":"https://cw.invalid/api","egress_proxy_url":"http://10.0.0.2:8888","allowed_hosts":["fi.se"],"network_attachment":"n","dns_domain":"cw.invalid.","vpc_network":"cw-vpc","staging_bucket":"gs://ci","service_accounts":{"watch-sweeper":"a","library-confirmer":"b","scope-researcher":"c"}}'
+          SETTINGS: '{"project":"ci","region":"europe-west4","model":"gemini-2.5-pro","model_location":"eu","api_base_url":"https://cw.invalid/api/v1","machine_audience":"https://cw.invalid/api","network_attachment":"n","dns_domain":"cw.invalid.","vpc_network":"cw-vpc","staging_bucket":"gs://ci","service_accounts":{"watch-sweeper":"a","library-confirmer":"b","scope-researcher":"c"}}'
         run: |
           printf '%s' "$SETTINGS" > "$RUNNER_TEMP/agent-deploy.json"
           for agent in watch-sweeper library-confirmer scope-researcher; do

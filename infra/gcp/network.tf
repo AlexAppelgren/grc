@@ -22,6 +22,22 @@ resource "google_compute_subnetwork" "run" {
   }
 }
 
+# The worker alone, so that the egress proxy can tell it from the API by source range: only
+# the worker fetches regulator pages (egress.tf). Cloud Run's addresses are ephemeral, so a
+# policy by address has to name a whole subnet (VERIFICATION.md).
+resource "google_compute_subnetwork" "worker" {
+  name                     = "cw-worker"
+  region                   = var.region
+  network                  = google_compute_network.vpc.id
+  ip_cidr_range            = var.worker_subnet_cidr
+  private_ip_google_access = true
+  log_config {
+    aggregation_interval = "INTERVAL_5_SEC"
+    flow_sampling        = 0.5
+    metadata             = "INCLUDE_ALL_METADATA"
+  }
+}
+
 # The internal load balancer's address and the egress proxy's address.
 resource "google_compute_subnetwork" "frontend" {
   name                     = "cw-frontend"
@@ -72,17 +88,18 @@ resource "google_service_networking_connection" "private_services" {
   reserved_peering_ranges = [google_compute_global_address.private_services.name]
 }
 
-# The agents' subnet may reach the load balancer and the egress proxy and nothing else.
+# The agents' subnet may reach the load balancer on 443 and nothing else: no proxy, so no
+# internet. A page an agent wants is fetched for it by the worker (the source gateway).
 resource "google_compute_firewall" "agents_allow" {
-  name               = "cw-agents-allow-app-and-proxy"
+  name               = "cw-agents-allow-app"
   network            = google_compute_network.vpc.id
   direction          = "EGRESS"
   priority           = 1000
   source_ranges      = [var.agent_attachment_cidr]
-  destination_ranges = ["${google_compute_address.lb.address}/32", "${google_compute_address.egress_proxy.address}/32"]
+  destination_ranges = ["${google_compute_address.lb.address}/32"]
   allow {
     protocol = "tcp"
-    ports    = ["443", tostring(local.egress_proxy_port)]
+    ports    = ["443"]
   }
   log_config {
     metadata = "INCLUDE_ALL_METADATA"

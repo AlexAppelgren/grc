@@ -15,10 +15,11 @@ namespace ComplianceWatch.Data
     {
         public DbSet<DataProtectionKey> DataProtectionKeys { get; set; } = null!;
 
-        // The one implementation the scaffold allows; it also corrects the translation rows.
+        // The one implementation the scaffold allows; it also corrects the translation rows and maps the source gateway's table.
         partial void OnModelCreatingPartial(ModelBuilder modelBuilder)
         {
             TranslationRows.Configure(modelBuilder);
+            SourceFetchRows.Configure(modelBuilder);
             modelBuilder.Entity<DataProtectionKey>(e =>
             {
                 e.ToTable("data_protection_key");

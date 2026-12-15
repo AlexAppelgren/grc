@@ -16,6 +16,44 @@ variables {
   github_repository_id            = "123456789"
 }
 
+# Addresses and names the cloud would assign, given at plan time so the rules built from
+# them can be read.
+override_resource {
+  target          = google_compute_address.lb
+  override_during = plan
+  values          = { address = "10.20.2.2" }
+}
+
+override_resource {
+  target          = google_compute_address.egress_proxy
+  override_during = plan
+  values          = { address = "10.20.2.3" }
+}
+
+override_resource {
+  target          = google_network_security_url_lists.regulators
+  override_during = plan
+  values          = { id = "projects/seb-cw-test/locations/europe-north1/urlLists/cw-regulators" }
+}
+
+override_resource {
+  target          = google_network_security_url_lists.platform
+  override_during = plan
+  values          = { id = "projects/seb-cw-test/locations/europe-north1/urlLists/cw-platform" }
+}
+
+override_resource {
+  target          = google_compute_subnetwork.run
+  override_during = plan
+  values          = { id = "projects/seb-cw-test/regions/europe-north1/subnetworks/cw-run" }
+}
+
+override_resource {
+  target          = google_compute_subnetwork.worker
+  override_during = plan
+  values          = { id = "projects/seb-cw-test/regions/europe-north1/subnetworks/cw-worker" }
+}
+
 run "plan" {
   command = plan
 
@@ -98,5 +136,60 @@ run "plan" {
       && contains(keys(local.env.baseline), "DATABASE_URL") && local.env.baseline.DB_IAM_AUTH == "true"
     && google_cloud_run_v2_job.file_library_baseline.template[0].template[0].max_retries == 0)
     error_message = "The baseline job runs the baseline command on a database user signed in through IAM, and is never retried blind."
+  }
+
+  # The source gateway (ADR 0077): the agents reach the app and nothing else, and the
+  # worker is the only workload the proxy lets through to a regulator's site.
+  assert {
+    condition = (google_compute_firewall.agents_allow.name == "cw-agents-allow-app"
+      && google_compute_firewall.agents_allow.destination_ranges == toset(["10.20.2.2/32"])
+      && length(google_compute_firewall.agents_allow.allow) == 1
+    && one(google_compute_firewall.agents_allow.allow).ports == tolist(["443"]))
+    error_message = "The agents' subnet may reach the load balancer on 443 and nothing else: not the egress proxy."
+  }
+
+  assert {
+    condition     = google_compute_firewall.agents_deny.priority > google_compute_firewall.agents_allow.priority && google_compute_firewall.agents_deny.destination_ranges == toset(["0.0.0.0/0"])
+    error_message = "Everything else from the agents' subnet is denied."
+  }
+
+  assert {
+    condition = alltrue([
+      for r in [google_network_security_gateway_security_policy_rule.worker_to_regulators,
+        google_network_security_gateway_security_policy_rule.services_to_platform,
+      google_network_security_gateway_security_policy_rule.worker_to_platform] :
+      !strcontains(r.session_matcher, var.agent_attachment_cidr)
+    ])
+    error_message = "No rule of the egress proxy names the agents' subnet as a source."
+  }
+
+  assert {
+    condition     = google_network_security_gateway_security_policy_rule.worker_to_regulators.session_matcher == "inIpRange(source.ip, '10.20.1.0/26') && inUrlList(host(), 'projects/seb-cw-test/locations/europe-north1/urlLists/cw-regulators')"
+    error_message = "Only the worker's subnet may ask the proxy for a regulator's site."
+  }
+
+  assert {
+    condition     = !strcontains(google_network_security_gateway_security_policy_rule.services_to_platform.session_matcher, "cw-regulators") && !strcontains(google_network_security_gateway_security_policy_rule.worker_to_platform.session_matcher, "cw-regulators")
+    error_message = "The platform rules reach no regulator's site, so the API cannot fetch one."
+  }
+
+  assert {
+    condition = (google_cloud_run_v2_service.worker.template[0].vpc_access[0].network_interfaces[0].subnetwork == google_compute_subnetwork.worker.id
+      && google_cloud_run_v2_service.api.template[0].vpc_access[0].network_interfaces[0].subnetwork == google_compute_subnetwork.run.id
+    && google_compute_subnetwork.worker.ip_cidr_range != google_compute_subnetwork.run.ip_cidr_range)
+    error_message = "The worker has a subnet of its own, so the proxy can tell it from the API."
+  }
+
+  assert {
+    condition = (local.env.worker.FETCH_ALLOWED_HOSTS == join(",", var.regulator_hosts)
+      && local.env.api.FETCH_ALLOWED_HOSTS == local.env.worker.FETCH_ALLOWED_HOSTS
+      && toset(split(",", local.env.worker.FETCH_ALLOWED_HOSTS)) == toset(google_network_security_url_lists.regulators.values)
+    && local.env.worker.EGRESS_PROXY_URL == "http://10.20.2.3:8888")
+    error_message = "The worker's fetch allowlist is the list the proxy's regulator rule allows, and its fetcher is bound to the proxy."
+  }
+
+  assert {
+    condition     = length(setintersection(keys(output.agent_deploy), ["egress_proxy_url", "allowed_hosts"])) == 0
+    error_message = "The agents' deploy is given no proxy and no host list: they reach nothing outside the app."
   }
 }

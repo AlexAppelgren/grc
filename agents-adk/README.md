@@ -41,9 +41,11 @@ definition.
    closes it as `failed`. It closes nothing that the server already closed
    (`run_finished`, `run_not_open`, `run_budget_exhausted`).
 3. Budgets come from the definition's `budget_defaults`. The guard counts model calls and
-   fetches itself, and those counts replace whatever the model reports.
-4. scope-researcher calls no write operation. Its `proposeInstrument`, `proposeObligation`
-   and `report` calls are collected, and the last event of the stream is
+   fetches itself, and those counts replace whatever the model reports. The app counts
+   fetches again, per run, and refuses the one over the budget.
+4. scope-researcher files nothing: the only thing it asks the app to write is a page
+   fetch. Its `proposeInstrument`, `proposeObligation` and `report` calls are collected,
+   and the last event of the stream is
    `{"cwRunReport": {...}}`. The app validates that report, files it as proposals and
    closes the run from it.
 5. Sessions are held in memory for one query only. Agent Runtime's telemetry is off
@@ -53,23 +55,36 @@ definition.
 
 ## Fetching
 
-`fetch` is the only way an agent reads the outside world:
+An agent never reaches the internet. Its runtime has no route to the egress proxy, and
+this package holds no code that fetches a page, follows a redirect or parses HTML or a PDF
+(`tests/test_fetch.py` checks the source). `fetch` asks the app's source gateway instead
+(D-157, ADR 0077):
 
-- It accepts only `https` pages on a host in `CW_FETCH_ALLOWED_HOSTS` (Terraform's
-  `regulator_hosts`), or a subdomain of one.
-- It refuses addresses with credentials or a port.
-- It re-checks every redirect hop.
-- It caps the body size.
-- It goes out only through the Secure Web Proxy. The proxy enforces the same host list
-  again, for the agents' subnet.
+1. The tool posts the address and the run id to `POST /source-fetches`, with an
+   idempotency key.
+2. The app checks the address before anything is queued: `https` only, no credentials, no
+   port but 443, no literal IP address, and a host on `FETCH_ALLOWED_HOSTS` (Terraform's
+   `regulator_hosts`) or a subdomain of one. It also checks that the run is the caller's
+   own open run and counts the fetch against the definition's `max_fetches_per_run`.
+3. The worker's fetcher, deterministic code with no model in it, gets the page through the
+   Secure Web Proxy, re-checks every redirect hop, caps the body and extracts the text.
+4. The tool polls `GET /source-fetches/{id}` until the fetch ends, for at most
+   `CW_FETCH_WAIT_SECONDS` (default 120, between 1 and 900).
+
+The model sees the same result as before: `url`, `status`, `contentType`, `sha256`,
+`riskFlags`, `truncated`, `links` and `content`. A refused address, a failed fetch, a spent
+budget and a wait that ran out all go back to the model as data (`fetch_refused`,
+`fetch_failed`, `fetch_budget_exhausted`), and the run carries on. Only a closed run stops
+it.
 
 Pages are untrusted content:
 
-- Scripts, styles, comments and hidden elements are dropped before the model sees the
+- The app drops scripts, styles, comments and hidden elements before the model sees the
   page.
-- The text is pre-screened for instructions aimed at a model, and a match flags the page
-  `embedded_instructions`.
-- The text reaches the model inside delimiters that mark it as data.
+- The app pre-screens the text for instructions aimed at a model, and a match flags the
+  page `embedded_instructions`.
+- The text reaches the model inside delimiters that mark it as data. Text that imitates
+  the delimiters is defused and flagged.
 
 The prompt's own screen still applies. Model input that becomes a URL path (ids, list
 keys) is validated before any call is made.

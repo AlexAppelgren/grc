@@ -50,8 +50,6 @@ def main() -> None:
     env = {
         "CW_API_BASE_URL": s["api_base_url"],
         "MACHINE_AUDIENCE": s["machine_audience"],
-        "CW_EGRESS_PROXY_URL": s["egress_proxy_url"],
-        "CW_FETCH_ALLOWED_HOSTS": ",".join(s["allowed_hosts"]),
         # No traces or prompt content leave the agent for the platform's telemetry: a page
         # or a bank's text must not reach a log (CLAUDE.md section 5).
         "GOOGLE_CLOUD_AGENT_ENGINE_ENABLE_TELEMETRY": "false",

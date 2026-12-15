@@ -13,11 +13,12 @@ is sourced in `VERIFICATION.md`.
 people (SEB network) --Interconnect / VPN--> internal Application Load Balancer (app_host, TLS)
     /api/*  -> Cloud Run api      ingress internal, Direct VPC egress (all traffic)
     /*      -> Cloud Run web      ingress internal, Direct VPC egress
-Cloud Run worker (min 1, CPU always on) with a ClamAV sidecar      Cloud Run jobs migrate, file-library-baseline
+Cloud Run worker (min 1, CPU always on, its own subnet) with a ClamAV sidecar      Cloud Run jobs migrate, file-library-baseline
 Cloud SQL PostgreSQL 16: private IP only, IAM auth, CMEK, PITR     GCS evidence bucket (CMEK, versioned)
 Agents on Agent Runtime (agent_region) --PSC interface--> this VPC
-    the API through the internal load balancer; the internet only through Secure Web Proxy
+    the API through the internal load balancer, and nothing else: no internet
 Internet egress: Secure Web Proxy (explicit, host allowlists) and its own Cloud NAT, nothing else
+    regulator sites for the worker alone (it fetches pages for the agents), platform hosts for the API and the worker
 ```
 
 ## Files
@@ -25,8 +26,8 @@ Internet egress: Secure Web Proxy (explicit, host allowlists) and its own Cloud 
 | File | What |
 |---|---|
 | `versions.tf`, `variables.tf`, `main.tf` | Providers (pinned), inputs, the APIs the project needs |
-| `network.tf` | VPC, private subnets, Private Google Access, private services access for Cloud SQL, the agents' network attachment, firewall, private DNS zone for `app_host` |
-| `egress.tf` | Secure Web Proxy and its two allowlists: regulators for the agents, platform hosts for the services |
+| `network.tf` | VPC, private subnets (the worker has its own), Private Google Access, private services access for Cloud SQL, the agents' network attachment, firewall, private DNS zone for `app_host` |
+| `egress.tf` | Secure Web Proxy and its two allowlists: regulator sites for the worker alone, platform hosts for the API and the worker |
 | `kms.tf` | Key ring and keys: `cloud-sql`, `storage` and `data-protection` (`DATA_PROTECTION_KMS_KEY`) |
 | `database.tf` | Cloud SQL, the database, the IAM database users, and the migrator's connection secret (no version) |
 | `storage.tf` | Evidence bucket, the agents' staging bucket, Artifact Registry (app images and a Docker Hub remote for ClamAV) |
@@ -50,12 +51,26 @@ Internet egress: Secure Web Proxy (explicit, host allowlists) and its own Cloud 
   can read it. The API and the worker sign in as IAM database users that inherit `cw_app`;
   their token is the password, and `DbRoleGuard` refuses to boot on any role that owns a
   table or can bypass row-level security.
-- **Egress is Secure Web Proxy, not Cloud NGFW FQDN rules.** The agents reach this VPC
-  through a Private Service Connect interface, where Google's documented way out is a proxy
-  inside the VPC. One proxy therefore serves the agents and the services. It matches the
-  host a client asks for rather than addresses resolved from a name, and Cloud Run Direct
-  VPC egress works with it. The only Cloud NAT is the one the proxy creates for itself, so
-  nothing bypasses it.
+- **Egress is Secure Web Proxy, not Cloud NGFW FQDN rules.** It matches the host a client
+  asks for rather than addresses resolved from a name, it does the DNS lookup itself, and
+  Cloud Run Direct VPC egress works with it. The only Cloud NAT is the one the proxy
+  creates for itself, so nothing bypasses it.
+- **The agents reach the app and nothing else (D-157, ADR 0077).** The firewall lets the
+  agents' subnet reach the load balancer on 443 and denies the rest, the proxy included,
+  so an agent has no path to the internet. An agent asks the app for a page
+  (`POST /source-fetches`), and the worker's fetcher, deterministic code with no model in
+  it, gets the page through the proxy.
+  - One variable, `regulator_hosts`, feeds both checks: the app's `FETCH_ALLOWED_HOSTS`
+    and the proxy's URL list. Add a regulator's host there and apply; nothing else names
+    it.
+  - The two checks differ on purpose. The app also accepts a subdomain of a listed host,
+    while the proxy's list matches a host exactly, so a subdomain has to be listed to get
+    through. The stricter check is the outer one.
+  - Only the worker may ask the proxy for a regulator's site. The proxy tells the worker
+    from the API by source range, so the worker has a subnet of its own
+    (`worker_subnet_cidr`). Matching a Cloud Run service by its service account could not
+    be confirmed from Google's documentation, and Cloud Run's addresses are ephemeral, so
+    a whole subnet is the documented unit (VERIFICATION.md).
 - **The agents run in `agent_region`** (default europe-west4) because Agent Runtime is not
   offered in europe-north1 or europe-north2. Their model calls go to the EU multi-region
   Gemini endpoint.
@@ -143,7 +158,8 @@ network team:
    - The Cloud Router must advertise the frontend subnet (at least the load balancer's
      address) to SEB.
    - It learns SEB's client ranges in return. The VPC's dynamic routing is global, so the
-     agents' subnet in `agent_region` learns them too.
+     agents' subnet in `agent_region` learns them too, though its firewall lets it reach
+     only the load balancer.
    - Which product, how much bandwidth, which on-premises location and which ASNs are
      SEB's decisions. This module does not create the attachment or the router, because
      their parameters are SEB's.

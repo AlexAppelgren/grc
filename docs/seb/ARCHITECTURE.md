@@ -1,6 +1,6 @@
 # Compliance Watch, SEB edition: architecture
 
-The spec is `docs/seb/SPEC.md`. A drawn version of the deployment diagram is `docs/seb/site/index.html`; an editable one is `docs/seb/architecture.excalidraw` (open it at excalidraw.com or in an Excalidraw editor), with a preview in `docs/seb/architecture.png`. This file shows the parts and how they talk, in four
+The spec is `docs/seb/SPEC.md`. A drawn version of the deployment diagram is `docs/seb/site/index.html`; an editable one is `docs/seb/architecture.excalidraw` (open it at excalidraw.com or in an Excalidraw editor), with a preview in `docs/seb/architecture.png`. Those three drawings predate the source gateway (D-157) and still show the agents fetching through the egress allowlist; the diagrams in this file are the current ones. This file shows the parts and how they talk, in four
 diagrams: the system in its context, the deployment on Google Cloud, the identity
 flows, and the agents' path from a regulator's page to an approved library record.
 
@@ -29,11 +29,13 @@ flowchart LR
   cw -- "audit stream" --> siem
   cw -- "Ask, drafts, embeddings" --> vertex
   cw -- "start run" --> agents
-  agents -- "Google ID token:\nchecks, changes, proposals" --> cw
+  agents -- "Google ID token:\nchecks, changes, proposals,\npage requests" --> cw
   agents -- "reasoning" --> vertex
-  agents -- "fetch via egress allowlist" --> regulators
-  cw -- "nightly register re-check" --> regulators
+  cw -- "the worker fetches pages for the agents\n(egress proxy, host allowlist);\nnightly register re-check" --> regulators
 ```
+
+The agents have no arrow to the outside: they ask the app for a page, and the worker's
+source fetcher, deterministic code with no model in it, gets it (D-157, ADR 0077).
 
 ## 2. Deployment on Google Cloud
 
@@ -46,7 +48,7 @@ flowchart TB
     subgraph run["Cloud Run, ingress internal, Direct VPC egress"]
       web["web\nNext.js 16 standalone"]
       api["api\nASP.NET Core, .NET 11\n(BFF for Entra ID)"]
-      worker["worker\nsame image: outbox + schedules"]
+      worker["worker (own subnet)\nsame image: outbox + schedules\n+ source fetcher (no model)"]
       migrate["migrate (job)\nsame image: SQL migrations"]
       clamav["clamav\nvirus scanning"]
     end
@@ -62,7 +64,7 @@ flowchart TB
       runtime["Agent Runtime\nADK agents, one service account each"]
       vertex["Vertex AI models\nEU multi-region endpoint"]
     end
-    nat["Cloud NAT + egress allowlist"]
+    nat["Secure Web Proxy\nhost allowlists, its own Cloud NAT"]
     logs["Cloud Logging\nError Reporting"]
     ar["Artifact Registry"]
   end
@@ -78,10 +80,10 @@ flowchart TB
   api --> vertex
   worker --> vertex
   worker -- "IAgentRunner" --> runtime
-  runtime -- "Google ID token" --> ilb
+  runtime -- "Google ID token:\nAPI calls, page requests" --> ilb
   runtime --> vertex
-  runtime --> nat
-  worker --> nat
+  worker -- "regulator pages\n(source fetcher)" --> nat
+  api -- "Entra ID, Google sign-in,\nEU Gemini endpoint" --> nat
   sql -.-> kms
   gcs -.-> kms
   api -.-> kms
@@ -99,7 +101,12 @@ Notes:
   the three always run the same code.
 - `cw_app` (the API and worker) owns nothing in the database; `cw_migrator` owns the
   schema and is used only by `migrate`. Both are IAM database users.
-- The agents reach the API through the internal load balancer, never the internet.
+- The agents reach the API through the internal load balancer and nothing else. Their
+  subnet's firewall rule names the load balancer on 443 only, so they have no route to
+  the egress proxy and none to the internet.
+- A page an agent wants is fetched by the worker's source fetcher through the proxy. The
+  proxy lets only the worker's subnet through to a regulator's site, and holds the same
+  host list as the app's `FETCH_ALLOWED_HOSTS` (D-157, ADR 0077).
 
 ## 3. Identity flows
 
@@ -177,7 +184,10 @@ sequenceDiagram
 flowchart LR
   sched["worker schedule\n(agent cadence, budget)"] --> open["open run\nagent_run"]
   open --> start["IAgentRunner:\nstart on Agent Runtime"]
-  start --> sweep["watch-sweeper\nfetch, screen, classify"]
+  start --> sweep["watch-sweeper\nask for pages, classify"]
+  sweep -- "POST /source-fetches\n(own open run, budget)" --> gateway["source gateway\napi: address check, queue\nworker: fetch, extract, screen\n(no model)"]
+  gateway -- "egress proxy,\nallowlisted hosts" --> sites["regulator sites"]
+  gateway -- "visible text, flags,\nlinks, sha256" --> sweep
   sweep -- "changes:write" --> change["regulatory_change\n+ case per change"]
   sweep -- "proposals:write" --> queue["proposal queue"]
   queue --> confirm["library-confirmer\n(other agent, other SA)\nproposals:review"]
@@ -188,6 +198,10 @@ flowchart LR
   lib --> search["search_chunk\nembeddings vector(1024)"]
   change --> cases["SEB cases:\ntriage, assess, act, evidence,\nsign-off by a second person"]
 ```
+
+No agent fetches a page itself. The sweeper, the confirmer and the scope researcher ask
+the source gateway, which checks the address, fetches through the egress proxy and hands
+back the visible text, already screened, as untrusted data.
 
 The confirmer and the person reach only the queue; neither writes a library row
 directly. The apply path is the only one the database's library-door trigger lets
