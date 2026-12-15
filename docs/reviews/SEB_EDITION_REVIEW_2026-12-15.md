@@ -455,6 +455,14 @@ Cloud Monitoring accepts the new alert filters is not proven.
 - A first row is no longer read without an order or a key, and the tests fail on such a
   read (`d0896556`).
 - The deployed API image carries no journey seed and no test people (`e3b852c9`).
+- The database library's own log lines no longer carry the database's error text, which
+  can echo what a person typed (the note under quality finding 15):
+  `PlatformTests.A_database_error_that_echoes_what_a_person_typed_is_logged_without_that_text`
+  fails without the change.
+- Building both images found that the web image no longer built, because the journeys'
+  config was type checked without the helper it imports (`7f876476`). The scan of the
+  three images that run passes with 20 dated acceptances, all MEDIUM, each tied to a
+  package version (`.trivyignore.yaml`).
 - Three rows above are older than the code. Quality finding 35: the calendar feed's
   security log names the method `feed_address` since `54e48acd`. Specs finding 8:
   `backend-dotnet/PORTING.md` is corrected (`e303cd13`). Specs finding 21: the comment in

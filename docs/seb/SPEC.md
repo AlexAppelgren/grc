@@ -789,9 +789,10 @@ Not yet done or not yet proven:
 - **Smaller findings of the review that are still open.** The review record
   (`docs/reviews/SEB_EDITION_REVIEW_2026-12-15.md`) gives each one with its evidence.
   - Logs: the load balancer's request logs keep the query string of a request, a search
-    text included, and the lines that the database library writes itself carry the
-    database's error text. Both go against the rule that tenant content never reaches a
-    log.
+    text included, which goes against the rule that tenant content never reaches a log
+    (the calendar feed's requests are left out of that log). The database library's own
+    lines no longer carry the database's error text: the three events that embedded it
+    are switched off, and the error is logged once, by its type and frames.
   - API: a body that cannot be bound answers 400 `bad_request` with no list of fields.
     The check that keeps an agent from approving a kind only a person may approve does
     not refuse an unknown kind, and filing refuses such a kind first. The agent access
