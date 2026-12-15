@@ -13,7 +13,7 @@ default stays. The review that raised most of them is
 
 ### Before the first deploy
 
-- [ ] **Answer SEB's twenty-two open points, O-01 to O-22 (`docs/seb/SPEC.md` section 13).**
+- [ ] **Answer SEB's twenty-three open points, O-01 to O-23 (`docs/seb/SPEC.md` section 13).**
       Each has a default that the code and Terraform already use. The ones that block a
       first deploy are O-01 (project, region, how SEB's network reaches the load balancer),
       O-02 (the Entra ID tenant and app registration), O-03 (which Gemini model SEB approves
@@ -141,6 +141,29 @@ default stays. The review that raised most of them is
 - [ ] **Set the longest time a run may take.** `CW_RUN_MAX_SECONDS` is 10,800 (three
       hours), a guess; the app closes a run itself after `AGENT_RUN_MAX_MINUTES` (360).
       Terraform cannot set the agents' limits and prices yet.
+- [ ] **Run the source check from SEB's network.** `python3 scripts/check-sources-seb.py`
+      runs the worker's own fetcher over every registered source
+      (`docs/runbooks/SEB_SOURCE_CHECK.md`). From the build network on 2026-12-15, 46 of 54
+      addresses gave a page with text. A site can answer one network and refuse another, so
+      the result counts only from the network the worker leaves through.
+- [ ] **Decide how the agents read EU law (O-23).** EUR-Lex answered every address tried
+      with a browser challenge, so a fetch ends as `failed` with `bot_challenge` and an
+      agent reads no EU act. The Publications Office (`publications.europa.eu`) serves the
+      same acts without a challenge. Reading there needs the host on `regulator_hosts` and
+      three changes to ADR 0077's rule: a language on the fetch request, an `Accept` header
+      that prefers a document, and a redirect to `http://` on an allowed host followed as
+      https. EUR-Lex is the most cited host in the library baseline.
+- [ ] **Correct or replace the seven other source addresses that give no page.** The
+      Lithuanian register of legal acts and Lietuvos bankas answer with a browser
+      challenge, De Nederlandsche Bank answers 403, the address of Finansinspektionen's
+      regulations answers 404, and Retsinformation, Finanstilsynet's news list and Riigi
+      Teataja build their pages in the browser and give no text. Each needs another
+      address (a feed or an API where the publisher has one) in
+      `backend/apps/library/baseline/sources.json`, or access agreed with the publisher.
+- [ ] **Decide what to do with two readable pages the content screen flags.**
+      `www.fca.org.uk/news` trips the rule "role prefix" and `www.fma.gv.at/feed/` the
+      rule "hidden markup", both on ordinary content. Everything an agent files from them
+      waits for a person until the rules or the addresses change.
 - [ ] **Read the new prompts.** Each has one new paragraph: the gateway fetches, its flags
       count, and a refused address is not worked around. The wording about several banks
       on one platform is left as it was.

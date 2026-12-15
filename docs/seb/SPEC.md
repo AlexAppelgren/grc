@@ -4,6 +4,7 @@
 |---|---|---|---|
 | 1.0 | 2026-12-15 | First SEB edition spec. Compliance Watch serves SEB only, runs inside SEB's own Google Cloud environment, signs people in with Entra ID, runs its agents on Gemini Enterprise Agent Platform, stores data in PostgreSQL with pgvector, has a feedback button on every screen, and has a .NET 11 backend in place of Django | Alex, in chat, 2026-12-15 |
 | 1.1 | 2026-12-15 | The source gateway: agents never reach the internet. They ask the app for a page, and the worker's fetcher, deterministic code with no model in it, is the only code that fetches one for them (sections 2, 3, 6, 7, 8 and 10; D-157, ADR 0077) | Alex, in chat, 2026-12-15 |
+| 1.3 | 2026-12-15 | The source check. A developer command runs the worker's own fetcher for one address, a fetch that meets a browser challenge ends as `failed` with `bot_challenge`, and the first check of the registered sources is on record (sections 8, 13 and 15; `docs/runbooks/SEB_SOURCE_CHECK.md`). New: question O-23 | The measurement of 2026-12-15. The decision on EU law is Alex's (O-23) |
 | 1.2 | 2026-12-15 | Corrections after the review of the edition (`docs/reviews/SEB_EDITION_REVIEW_2026-12-15.md`), so that the spec states what the code does. Changed: how sign-in names a person and what happens when Entra ID holds no role for them, the organisation's own session limits, and one session for both kinds of role (4.1); what a person's bearer token may do, the audiences, who registers a principal, the body limit and the forwarded headers (4.2); the migrations and the columns that kept their names (6); the new operations (7); which agents run where, how a run starts, logs its model calls and is limited, and how an agent is released (8); the feedback rows as the PRD now has them (9); alerts, audit logs, probes, mail, the calendar feed and the deploy by digest (10); the registers' own proxy list and the parts not built (11, 12, 13); the counts of section 15, each taken from a tool, and the full list of what is not done. New: the reading rule below and questions O-19 to O-22 | The review of 2026-12-15. The decisions it leaves to Alex and SEB are in `docs/TODO_FOR_alex.md` |
 
 This spec amends `PRD.md` (0.12) for the SEB edition. Where the two disagree on the
@@ -391,6 +392,17 @@ Table disposition:
     limit and a size limit. It keeps the visible text, drops scripts, comments and
     hidden elements, reads a PDF as text, and screens the result for instructions
     aimed at a model before any model sees it (AGT-07).
+  - A site that answers the fetcher with a browser challenge gives no page. The fetch
+    ends as `failed` with the reason `bot_challenge` when the answer carries the header
+    `x-amzn-waf-action` or `cf-mitigated: challenge`, so an agent never reads the
+    challenge as a page that says nothing.
+  - A developer reads a page the way an agent gets it with the image's sixth command,
+    `ComplianceWatch.Api fetch-source URL [--summary]` (`scripts/fetch-source-seb.sh`).
+    The command runs the worker's own fetcher with the same allowlist, proxy, limits
+    and screen, reads no database and stores nothing. `scripts/check-sources-seb.py`
+    runs it over every registered source of the library baseline under the default of
+    `regulator_hosts`. `docs/runbooks/SEB_SOURCE_CHECK.md` says when to run the check
+    and holds its results (section 15, O-23).
   - The agent gets a flagged page as untrusted text with its flags. Its runner names
     the flags with what the agent then files, and refuses an approval that cites a
     flagged page (`risk_flagged`) before it is sent. The app does not yet derive a
@@ -593,6 +605,7 @@ Everything not listed here is kept as the PRD states it, read with "the bank" as
 | O-20 | Whether images must be signed and Cloud Run must refuse an unsigned one (Binary Authorization) | Not built; deploy by digest of a commit that passed the checks |
 | O-21 | Whether the project sits inside a VPC Service Controls perimeter | Not built; the firewall and the proxy are the limits |
 | O-22 | Which peer address and which forwarded addresses the API sees behind SEB's load balancer | `FORWARDED_TRUSTED_NETWORKS` unset: one hop believed from any peer (section 10) |
+| O-23 | How the agents read EU law. On 2026-12-15 `eur-lex.europa.eu` answered the fetcher with a browser challenge from the build network, and the Publications Office (`publications.europa.eu`) served the same acts without one (`docs/runbooks/SEB_SOURCE_CHECK.md`). Reading through the Publications Office needs three changes to ADR 0077's rule: a language on the fetch request, an `Accept` header that prefers a document, and a redirect to `http://` on an allowed host followed as https. The first step is to run the check from SEB's network | Nothing is changed: a fetch of EUR-Lex that meets the challenge ends as `failed` with `bot_challenge`, and `publications.europa.eu` is not on `regulator_hosts` |
 
 ## 14. Verified facts this spec relies on
 
@@ -620,11 +633,11 @@ with a reason. The frontend's types are generated from the .NET contract
 (`generate-types-seb.sh`). Not every part of the Django app is ported: the list at the end
 of this section names what is missing.
 
-Each count below comes from a tool, run at commit `7c2f1731` on 2026-12-15 unless the line
+Each count below comes from a tool, run at commit `06444da9` on 2026-12-15 unless the line
 says otherwise:
 
 - `dotnet build` with warnings as errors gave 0 warnings and 0 errors. `dotnet test` ran
-  408 tests against PostgreSQL with pgvector: 408 passed, 0 failed, 0 skipped. 96 of them
+  410 tests against PostgreSQL with pgvector: 410 passed, 0 failed, 0 skipped. 98 of them
   are the source gateway's (`SourceGatewayTests`), with a stub in place of the outside
   world.
 - `backend-dotnet/scripts/requirements_coverage_seb.py` reported 133 requirements, 5 of
@@ -653,8 +666,19 @@ Not yet done or not yet proven:
   Entra ID tenant, on Agent Runtime or against a real Gemini model (section 13). The
   sign-in tests give the API the claims of a token that is already checked, so the
   framework's own checks of signature, issuer and nonce are not exercised. The source
-  gateway has fetched no real page, and the proxy's behaviour is read from Google's
-  documentation, not observed. The live register readers ran only against their stand-in.
+  gateway has served no real page to an agent, and the proxy's behaviour is read from
+  Google's documentation, not observed. The live register readers ran only against their
+  stand-in.
+- **Sources the agents cannot read yet.** The fetcher ran once outside the app, from the
+  build container's network and not from SEB's (`docs/runbooks/SEB_SOURCE_CHECK.md`,
+  2026-12-15). 46 of the 54 registered source addresses gave a page with text. Eight did
+  not: EUR-Lex (a browser challenge; O-23), the Lithuanian register of legal acts and
+  Lietuvos bankas (a browser challenge), De Nederlandsche Bank (403), the address of
+  Finansinspektionen's regulations in `sources.json` (404), and three pages that build
+  themselves in the browser and give no text (Retsinformation, Finanstilsynet's news
+  list, Riigi Teataja). Two readable pages are flagged `embedded_instructions` on
+  ordinary content (`www.fca.org.uk/news`, `www.fma.gv.at/feed/`), so what an agent files
+  from them waits for a person. The addresses in `sources.json` are not corrected.
 - **Before the first deploy.** `FORWARDED_TRUSTED_NETWORKS` is unset, so the API most
   probably records the load balancer's address as the client's (O-22). No mail leaves
   until `smtp_relay_cidrs` is set (O-14). The liveness probes need the image that answers

@@ -2085,3 +2085,21 @@ are not copied here: `infra/gcp/VERIFICATION.md` holds them with their sources.
 | Gemini: "When thinking is turned on, response pricing is the sum of output tokens and thinking tokens." The agents count thinking tokens as output | https://aistudio.google.com/docs/thinking (where `ai.google.dev/gemini-api/docs/thinking` redirects) | 2026-12-15, by the agents' fixes |
 | Read from the pinned package and not from a documentation page: `LlmResponse` carries `usage_metadata`, `model_version`, `finish_reason` and `partial`, and usage has `thoughts_token_count`; the after-model callback is not invoked when the before-model callback answered; `FunctionTool` drops arguments that are not in the function's signature; `AdkApp.async_stream_query` accepts `session_events` | The source of `google-adk` 2.16.1 and `google-cloud-aiplatform` 2.12.0, as `agents-adk/requirements.txt` pins them | 2026-12-15, by the agents' fixes |
 | The infrastructure's facts of the review's fixes: Cloud SQL flags and pgAudit, firewall rules for Direct VPC egress, network attachments with `ACCEPT_MANUAL`, customer keys for the registry, the secrets and the log bucket, Data Access audit logs and sinks, log-based alerts and private uptime checks, the Vertex AI permissions behind the two custom roles, storage roles, Cloud Run probes and secret versions, images by digest | `infra/gcp/VERIFICATION.md`, which names each page | 2026-12-15, by the infrastructure fixes |
+
+### SEB edition source check (measured 2026-12-15, D-157, ADR 0077, `docs/runbooks/SEB_SOURCE_CHECK.md`)
+
+Each row is a measurement of 2026-12-15 with the worker's own fetcher
+(`scripts/check-sources-seb.py`, `scripts/fetch-source-seb.sh`), from the build container's
+network and not from SEB's. A site can answer one network and refuse another, so each row
+is an indication until the check runs from the network the worker leaves through. The
+runbook holds the table of every address and is the record to update.
+
+| Claim | Source | Read |
+|---|---|---|
+| 46 of the 54 source addresses in `backend/apps/library/baseline/sources.json` gave a page with text under the default of `regulator_hosts` | `docs/runbooks/SEB_SOURCE_CHECK.md`, "Result of 2026-12-15" | 2026-12-15, measured from the build network |
+| `eur-lex.europa.eu` answered every address tried (the text of a regulation, its ELI address, the Official Journal's daily view) with HTTP 202, the header `x-amzn-waf-action: challenge` and a script in place of the page; `data.europa.eu/eli/...` redirects to the same host | The same runbook, "EU law: what was measured" | 2026-12-15, measured from the build network |
+| `www.e-tar.lt` and `www.lb.lt` answered HTTP 403 with a Cloudflare challenge (`cf-mitigated: challenge`); `www.dnb.nl/voor-de-sector/open-boek-toezicht/` answered HTTP 403 "Access Denied"; `www.fi.se/sv/vara-register/fffs/` answered HTTP 404 | The same runbook | 2026-12-15, measured from the build network |
+| `www.retsinformation.dk`, `www.finanstilsynet.no/nyhetsarkiv/` and `www.riigiteataja.ee` answered HTTP 200 with a page that builds itself in the browser, so the fetcher got no text | The same runbook | 2026-12-15, measured from the build network |
+| `www.fca.org.uk/news` (rule "role prefix") and `www.fma.gv.at/feed/` (rule "hidden markup") gave text that the content screen flags `embedded_instructions`, on ordinary content | The same runbook | 2026-12-15, measured from the build network |
+| The Publications Office serves EU acts without a challenge: a manifestation address `https://publications.europa.eu/resource/cellar/<id>.<language>.<n>/DOC_1` answered HTTP 200 with the act as XHTML to a plain GET | The same runbook | 2026-12-15, measured from the build network |
+| The address by CELEX number, `https://publications.europa.eu/resource/celex/<number>`, chooses its answer from the request headers: with `Accept: application/xhtml+xml` and an `Accept-Language` it redirects to the act in that language, and with `Accept: */*` to the act's metadata as RDF. Both redirects point at an `http://` address of the same host | The same runbook | 2026-12-15, measured from the build network |

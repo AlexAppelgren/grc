@@ -42,4 +42,4 @@ as in `CAS_S9_and_S10_...` or `REG_S12_to_REG_S15_...`), or a line in
 shrink: the gate fails on a line whose scenario now has a test. On 2026-12-15 the gate
 counted 260 applying `@integration` scenarios, 170 with a test and 90 allowed, and 154
 applying `@e2e` scenarios, 10 with a `@seb` journey. The gate counts the journeys and
-does not fail on a missing one. The suite is 408 tests.
+does not fail on a missing one. The suite is 410 tests.

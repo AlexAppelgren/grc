@@ -68,7 +68,8 @@ fetched.
    (`embedded_instructions`) though the model never sees them. The agent's prompt screen
    still applies.
 8. **A fetch ends once.** A problem ends the row as `failed` with a short reason code
-   (`timeout`, `proxy_refused`, `parse_error` and so on) and is not retried. A row that
+   (`timeout`, `proxy_refused`, `parse_error`, `bot_challenge` and so on) and is not
+   retried. A row that
    stays `fetching` longer than `FETCH_STUCK_MINUTES` (5) is ended as `failed` by the
    fetcher itself. Logs name the row, the host and the outcome, never page text.
 9. **A short cache.** A `done` fetch of the same normalised address that went out less
@@ -133,3 +134,24 @@ fetched.
   The tool is still the runner's; the fetching behind it is now the app's. Pinned versions
   are not edited. The newest versions (watch-sweeper v4, library-confirmer v6,
   scope-researcher v4) say in their prompts that the gateway fetches.
+
+**Amended 2026-12-15.** The first check of the registered sources added one reason code
+and one developer command, and it left one question for the owner.
+A fetch whose answer carries the header `x-amzn-waf-action` or `cf-mitigated: challenge`
+ends as `failed` with `bot_challenge` and no text, because such a site sends a script in
+place of the page and an agent could read an empty page as "nothing new".
+`ComplianceWatch.Api fetch-source URL [--summary]` runs the worker's own fetcher for one
+address with the same allowlist, proxy, limits and screen; it reads no database, stores
+nothing and writes no audit row, and with no proxy set it fetches nothing.
+`scripts/fetch-source-seb.sh` wraps it, and `scripts/check-sources-seb.py` runs it over
+every registered source of the library baseline.
+`docs/runbooks/SEB_SOURCE_CHECK.md` holds the result: from the build container's network,
+46 of 54 registered addresses gave a page with text, and `eur-lex.europa.eu` answered
+every address tried with a browser challenge.
+The rule of this ADR is not changed for that. The fetcher still sends `Accept: */*` and
+no language, and it still refuses a redirect to an address that is not https, so an agent
+reads no EU act through EUR-Lex or through the Publications Office today.
+Reading EU law through the Publications Office would need three changes to items 1, 2 and 4
+(a language on the fetch request, an `Accept` header that prefers a document, and a
+redirect to `http://` on an allowed host followed as the same address over https). Each
+is the owner's decision (`docs/seb/SPEC.md` section 13, O-23).
