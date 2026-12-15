@@ -113,9 +113,14 @@ public sealed class AgentsCore(AppDb db, Auditor auditor, AgentsSettings setting
 
     public string ModelOf(Agent agent) => agent.PlatformModel.Length > 0 ? agent.PlatformModel : settings.Model;
 
+    /// <summary>The external session of a run the app runs itself, the library baseline's command (D-118): the
+    /// launcher hands over only runs with no session, so it never hands this one to Agent Runtime.</summary>
+    public const string InApp = "in-app";
+
+    /// <summary>`HandOver` false records a run its caller runs itself (Django's `hand_over=False`).</summary>
     public sealed record OpenRequest(
         Pinned Pinned, string Trigger, Actor Actor, TenantAgent? TenantAgent = null, Guid? RequestedById = null,
-        decimal? BudgetLimit = null, object? Scope = null, ResearchRequest? Research = null);
+        decimal? BudgetLimit = null, object? Scope = null, ResearchRequest? Research = null, bool HandOver = true);
 
     /// <summary>Record the run and its audit row in the caller's transaction. The launcher hands it to
     /// the runner once it is committed (Launcher.cs), so the agent finds its run when it calls back.</summary>
@@ -127,7 +132,7 @@ public sealed class AgentsCore(AppDb db, Auditor auditor, AgentsSettings setting
         {
             Id = Guid.CreateVersion7(), Trigger = request.Trigger, StartedAt = Now, Status = "running", Model = p.Model,
             PipelineVersion = p.VersionNo.ToString(CultureInfo.InvariantCulture), Stats = "{}", OutputRef = "", Error = "",
-            IdempotencyKey = "", ExternalSessionId = "", BudgetLimit = request.BudgetLimit, Scope = JsonSerializer.Serialize(scope, Json),
+            IdempotencyKey = "", ExternalSessionId = request.HandOver ? "" : InApp, BudgetLimit = request.BudgetLimit, Scope = JsonSerializer.Serialize(scope, Json),
             AgentId = p.Agent.Id, AgentVersionId = p.VersionId, TenantAgentId = request.TenantAgent?.Id,
             RequestedById = request.RequestedById, ResearchRequestId = request.Research?.Id,
         };

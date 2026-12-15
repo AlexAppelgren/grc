@@ -1,0 +1,19 @@
+{
+  "tranche": "hash-check",
+  "readOn": "2026-12-15",
+  "obligations": [
+    {
+      "key": "obl-hash-check-tell",
+      "title": "Correct obl-hash-check-tell: cite Article 1..",
+      "source": "https://eur-lex.europa.eu/eli/reg/2099/1/oj#art_1",
+      "sourceLabel": "EUR-Lex, Article 1",
+      "why": "The duty did not cite the article it comes from; it does now.",
+      "fieldSources": {"provisions": "https://eur-lex.europa.eu/eli/reg/2099/1/oj#art_1"},
+      "payload": {
+        "summaries": {"en": "The firm tells the public what it must, in plain words, at once."},
+        "originalLanguage": "en",
+        "provisions": ["hash-check-reg/001"]
+      }
+    }
+  ]
+}

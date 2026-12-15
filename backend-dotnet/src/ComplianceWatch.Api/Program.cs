@@ -11,14 +11,19 @@ using ComplianceWatch.Platform.Jobs;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Logging.Console;
 
-// One image, three commands (docs/seb/SPEC.md section 8):
+// One image, four commands (docs/seb/SPEC.md section 8):
 //   ComplianceWatch.Api            the API (Cloud Run service "api")
 //   ComplianceWatch.Api worker     the outbox and the schedules (Cloud Run service "worker")
 //   ComplianceWatch.Api migrate    applies db/migrations as the migrator (Cloud Run job "migrate")
+//   ComplianceWatch.Api file-library-baseline [--tranche NAME]... [--dry-run]
+//                                  files the library baseline as proposals for review, as the
+//                                  app's own role (Cloud Run job "file-library-baseline", D-118)
 // and one for the E2E stack only, refused unless E2E_MODE is on outside production:
 //   ComplianceWatch.Api seed-e2e   writes the journeys' data (Seed/E2ESeed.cs)
-var command = args.FirstOrDefault(a => a is "api" or "worker" or "migrate" or "seed-e2e") ?? "api";
-var builder = WebApplication.CreateBuilder(args.Where(a => a != command).ToArray());
+const string Baseline = "file-library-baseline";
+var command = args.FirstOrDefault(a => a is "api" or "worker" or "migrate" or "seed-e2e" or Baseline) ?? "api";
+// The baseline's options are its own, never configuration.
+var builder = WebApplication.CreateBuilder(command == Baseline ? [] : args.Where(a => a != command).ToArray());
 var settings = Settings.Load(builder.Configuration);
 
 if (command == "migrate")
@@ -76,6 +81,13 @@ if (command == "worker") builder.Services.AddWorker();
 
 var app = builder.Build();
 await DbRoleGuard.Check(app.Services.GetRequiredService<Npgsql.NpgsqlDataSource>());
+
+if (command == Baseline)
+{
+    Environment.ExitCode = await ComplianceWatch.Modules.Proposals.LibraryBaselineCommand.Run(
+        app.Services, args.SkipWhile(a => a != Baseline).Skip(1).ToList(), Console.Out, Console.Error, CancellationToken.None);
+    return;
+}
 
 app.UseForwardedHeaders();
 app.UseRequestIdAndTiming(settings);

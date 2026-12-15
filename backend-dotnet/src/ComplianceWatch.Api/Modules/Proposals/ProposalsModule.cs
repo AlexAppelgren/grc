@@ -26,6 +26,7 @@ public sealed class ProposalsModule : IModule
         services.AddScoped<ProposalReading>();
         services.AddScoped<ProposalBatches>();
         services.AddScoped<ProposalApproveAllRuns>();
+        services.AddScoped<LibraryBaseline>();
         services.AddScoped<IOutboxHandler, ApproveAllHandler>();
     }
 

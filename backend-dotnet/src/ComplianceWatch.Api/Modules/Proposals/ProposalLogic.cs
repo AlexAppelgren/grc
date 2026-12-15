@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using ComplianceWatch.Data;
 using ComplianceWatch.Platform;
 using ComplianceWatch.Data.Entities;
+using ComplianceWatch.Modules.Agents;
 using ComplianceWatch.Platform.Audit;
 using ComplianceWatch.Platform.Auth;
 using ComplianceWatch.Platform.Http;
@@ -77,12 +78,17 @@ internal sealed class ProposalLogic(AppDb db, ProposalChecks checks, ProposalApp
         if (userId is not null && runId is not null) throw Problems.NotFound();
     }
 
-    /// <summary>The open run of this machine principal named as `runId`: none or a closed one is 422 `run_not_open`, another's 404.</summary>
-    public async Task<AgentRun> RequireOpenRun(Guid? machineId, Guid? runId, CancellationToken ct)
+    /// <summary>The open run of this machine principal named as `runId`: none or a closed one is 422 `run_not_open`, another's 404.
+    /// A proposer with no principal, which only the app itself builds (the library baseline's command), names
+    /// `agentId` instead and finds only a run of that agent which the app runs itself (AgentsCore.InApp). Every
+    /// caller over HTTP is a person, whose agent is none and who names no run, or a machine principal.</summary>
+    public async Task<AgentRun> RequireOpenRun(Guid? machineId, Guid? runId, CancellationToken ct, Guid? agentId = null)
     {
         if (runId is null)
             throw Problems.Of("run_not_open", "Name the open run this is filed under in agentRunId. Open one with POST /agent-runs first.");
-        var run = await db.AgentRuns.FirstOrDefaultAsync(r => r.Id == runId && r.MachinePrincipalId == machineId && machineId != null, ct)
+        var run = await db.AgentRuns.FirstOrDefaultAsync(r => r.Id == runId && (machineId != null
+                      ? r.MachinePrincipalId == machineId
+                      : agentId != null && r.MachinePrincipalId == null && r.AgentId == agentId && r.ExternalSessionId == AgentsCore.InApp), ct)
                   ?? throw Problems.NotFound();
         if (run.Status != "running") throw Problems.Of("run_not_open", "That run is closed. Open a run before filing anything against it.");
         return run;
@@ -108,7 +114,7 @@ internal sealed class ProposalLogic(AppDb db, ProposalChecks checks, ProposalApp
     {
         AgentRun? run = null;
         RefusePersonRun(proposer.UserId, body.AgentRunId);
-        if (proposer.AgentId is not null || body.AgentRunId is not null) run = await RequireOpenRun(proposer.MachineId, body.AgentRunId, ct);
+        if (proposer.AgentId is not null || body.AgentRunId is not null) run = await RequireOpenRun(proposer.MachineId, body.AgentRunId, ct, proposer.AgentId);
         var kind = ProposalChecks.ValidatedKind(body.Kind);
         if (kind == Kinds.NewRecurringDuty && proposer.UserId is null && proposer.AgentId is null)
             throw Problems.Of("validation_error", "A recurring duty is proposed by a person or an agent, never by a key bound to no agent.");

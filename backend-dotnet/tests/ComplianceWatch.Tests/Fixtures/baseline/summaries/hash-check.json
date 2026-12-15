@@ -1,0 +1,12 @@
+{
+  "tranche": "hash-check",
+  "researchedOn": "2026-12-15",
+  "summaries": [
+    {
+      "key": "hash-check-reg",
+      "source": "https://eur-lex.europa.eu/eli/reg/2099/1/oj",
+      "sourceLabel": "EUR-Lex, the regulation as published",
+      "text": {"en": "An invented regulation on disclosure: a firm tells the public what it must, at once and in plain words."}
+    }
+  ]
+}

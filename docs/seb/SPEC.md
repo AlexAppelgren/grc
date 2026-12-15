@@ -345,6 +345,12 @@ Everything not listed here is kept as the PRD states it, read with "the bank" as
    provider; `ENTRA_AUTHORITY` points the API at it and is refused without `E2E_MODE` and in
    production.
 5. Data: SEB starts from the reference data and the library baseline the agents file.
+   The image carries the baseline (`backend/apps/library/baseline`). The command
+   `file-library-baseline`, run as the Cloud Run job of that name (`infra/gcp/README.md`),
+   files it as proposals of `library-baseline`, exactly as Django's `file_library_baseline`
+   does. People approve them, and a rerun files what those approvals made due. Unlike
+   Django, no schedule refiles it and an approval does not queue the next filing: a person
+   reruns the job.
    If SEB has used the multi-bank product, a one-off export of its tenant zone and the
    library is loaded by a migration script (O-09).
 6. When the .NET backend passes the whole suite, the Django backend is removed from

@@ -91,7 +91,11 @@ public sealed class SourcesLogic(AppDb db, Caller caller, Auditor auditor, Watch
         return now - row.LastOkAt.Value > Cadence[source.CheckFrequency] + grace;
     }
 
-    public async Task<WatchSourceOut> Create(WatchSourceInput body, CancellationToken ct)
+    public Task<WatchSourceOut> Create(WatchSourceInput body, CancellationToken ct) => Create(body, caller.Actor, ct);
+
+    /// <summary>Register a source as `actor`: the caller, or the library baseline's command, which registers the
+    /// pages its records came from (D-118).</summary>
+    public async Task<WatchSourceOut> Create(WatchSourceInput body, Actor actor, CancellationToken ct)
     {
         var name = Check.Text("name", body.Name, 1, 200);
         Check.Text("kind", body.Kind, 1, 80);
@@ -121,7 +125,7 @@ public sealed class SourcesLogic(AppDb db, Caller caller, Auditor auditor, Watch
         {
             db.Sources.Add(source);
             await auditor.Record(new AuditEntry("source.registered", "source", source.Id, source.Name,
-                $"{caller.Label} registered a source for the agents to check.", After: Values(source)), ct);
+                $"{actor.Label} registered a source for the agents to check.", After: Values(source), Actor: actor), ct);
         }
         return (await Out([source], ct))[0];
     }

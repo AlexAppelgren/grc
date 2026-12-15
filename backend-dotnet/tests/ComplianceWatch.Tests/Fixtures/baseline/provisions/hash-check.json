@@ -1,0 +1,20 @@
+{
+  "tranche": "hash-check",
+  "researchedOn": "2026-12-15",
+  "provisions": [
+    {
+      "key": "hash-check-reg/001",
+      "instrument": "hash-check-reg",
+      "provisionKind": "article",
+      "refLabel": "Art. 1",
+      "path": "001",
+      "heading": null,
+      "texts": {"en": "1. A firm shall tell the public what it must.\n\n2. It shall say so \"at once\", in the form C:\\forms\\a, \u0001 without delay \ud83d\udcdc."},
+      "originalLanguage": "en",
+      "obligations": ["obl-hash-check-tell"],
+      "source": "https://eur-lex.europa.eu/eli/reg/2099/1/oj#art_1",
+      "sourceLabel": "EUR-Lex, Article 1, as published in the Official Journal",
+      "readOn": "2026-12-15"
+    }
+  ]
+}
