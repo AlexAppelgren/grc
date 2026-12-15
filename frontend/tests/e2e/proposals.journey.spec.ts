@@ -6,7 +6,7 @@ import { answered, completeStepUp, sessionApi, type SessionApi } from './support
 import { mintAgentKey, revokeAgentKey, type MintedAgentKey } from './support/agent-key';
 import { expect, test } from './support/api-guard';
 import { approveOwnProposal, reportInstrument, SEEDED_REGULATION } from './support/own-records';
-import { allowFreshContext, BACKEND_URL, LOGINS, restrictedScreen, signInAs, signOut } from './support/passkeys';
+import { allowFreshContext, BACKEND_URL, LOGINS, notInThisEdition, restrictedScreen, signInAs, signOut } from './support/sign-in';
 
 // proposals: the @e2e scenarios from backend/apps/proposals/app.md (playbook Appendix B).
 // Each stays test.fixme until its chunk builds the journey; the scenario ID in
@@ -720,7 +720,7 @@ test.describe("the bank's own queue", () => {
     await signOut(page);
 
     // Tenant B's approver finds nothing at the address of either.
-    await signInAs(page, LOGINS.secondBankApprover);
+    await signInAs(page, notInThisEdition('secondBankApprover'));
     await page.goto(`/private-records/${refused.id}`);
     await expect(page.locator('[data-not-found]')).toBeVisible();
   });

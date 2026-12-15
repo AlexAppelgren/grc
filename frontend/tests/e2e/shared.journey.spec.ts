@@ -6,10 +6,10 @@ import { destinations, surfaceOf, unlocks } from '@/shared/navigation/registry';
 import { AA_NON_TEXT, AA_NORMAL_TEXT, contrastRatio, flatten, NON_TEXT, PAIRS, type Pair } from '@/styles/contrast';
 
 import { expect, test } from './support/api-guard';
-import { allowFreshContext, LOGINS, signInAs, signOut } from './support/passkeys';
+import { allowFreshContext, LOGINS, type Person, signInAs, signOut } from './support/sign-in';
 import { budgetGaps, budgetOf } from './support/screen-budgets';
 import { measureScreen, SCREEN_SAMPLES } from './support/screen-timing';
-import { CHUNK5_WATCH, openChangeByStableKey, openWatchFeed, signInAsSv } from './support/watch-coverage';
+import { CHUNK5_WATCH, openChangeByStableKey, openWatchFeed } from './support/watch-coverage';
 
 // shared: the @e2e scenarios from backend/apps/shared/app.md (playbook Appendix B).
 // Each stays test.fixme until its chunk builds the journey; the scenario ID in
@@ -174,7 +174,7 @@ const TENANT_SCREENS: readonly Screen[] = [
 // NFR-S7's four parts (see the journey): the tenant screens three ways by their
 // position in the registry, measured by a bank's administrator, and every other
 // screen by the same three people the single journey used.
-const SCREEN_PARTS: readonly { name: string; logins: readonly string[]; picks: (destination: (typeof destinations)[number], index: number) => boolean }[] = [
+const SCREEN_PARTS: readonly { name: string; logins: readonly Person[]; picks: (destination: (typeof destinations)[number], index: number) => boolean }[] = [
   { name: 'tenant screens, part 1 of 3', logins: [LOGINS.admin], picks: (d, index) => d.surface === 'tenant' && index % 3 === 0 },
   { name: 'tenant screens, part 2 of 3', logins: [LOGINS.admin], picks: (d, index) => d.surface === 'tenant' && index % 3 === 1 },
   { name: 'tenant screens, part 3 of 3', logins: [LOGINS.admin], picks: (d, index) => d.surface === 'tenant' && index % 3 === 2 },
@@ -311,7 +311,7 @@ test.describe('shared journeys', () => {
     if (desktop === null) throw new Error('the journey needs a fixed viewport');
     // Waits for the shell in either language, so a retry after a run whose teardown
     // failed still signs in, fails on English below and restores it in the teardown.
-    await signInAsSv(page, LOGINS.language);
+    await signInAs(page, LOGINS.language);
     const who = page.locator('[data-who-panel]');
     // Named "…, account menu" in English and "…, kontomeny" in Swedish.
     const accountMenu = who.getByRole('button', { name: /^Nils Åberg, / });
@@ -388,7 +388,7 @@ test.describe('shared journeys', () => {
     test('I18N-S4: Dates, numbers and partial dates format per language and timezone', async ({ page, apiGuard }) => {
       allowFreshContext(apiGuard);
       // The one seeded login whose own language is Swedish, in tenant A (Europe/Stockholm).
-      await signInAsSv(page, LOGINS.readerSv);
+      await signInAs(page, LOGINS.readerSv);
       // The journeys run in one pinned language: the browser is English
       // (playwright.config.ts, `locale: 'en-GB'`) and every seeded login's own
       // language is `en` unless the roster says otherwise (e2e_logins.py). The

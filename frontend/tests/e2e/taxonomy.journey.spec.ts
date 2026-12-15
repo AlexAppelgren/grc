@@ -3,7 +3,7 @@ import type { Browser, Locator, Page, TestInfo } from '@playwright/test';
 import { expect, test, type ApiGuard } from './support/api-guard';
 import { allowRegisterEntryPending } from './support/obligation-page';
 import { approveOwnProposal, reportDuties, reportInstrument } from './support/own-records';
-import { adminSection, allowFreshContext, BACKEND_URL, LOGINS, signInAs } from './support/passkeys';
+import { adminSection, allowFreshContext, BACKEND_URL, LOGINS, notInThisEdition, type Person, signInAs } from './support/sign-in';
 import { lockTenantAScope, unlockTenantAScope } from './support/tenant-scope';
 import { approveQueueProposal } from './support/watch';
 
@@ -109,7 +109,7 @@ async function openTaggedObligation(page: Page): Promise<void> {
 }
 
 /** The second person of a four-eyes journey, in their own browser, held to the same API guard. */
-async function secondPerson(browser: Browser, apiGuard: ApiGuard, testInfo: TestInfo, login: string): Promise<Page> {
+async function secondPerson(browser: Browser, apiGuard: ApiGuard, testInfo: TestInfo, login: Person): Promise<Page> {
   const context = await browser.newContext({ baseURL: testInfo.project.use.baseURL });
   const page = await context.newPage();
   apiGuard.watch(page);
@@ -1103,7 +1103,7 @@ test.describe('taxonomy journeys', () => {
         // and are refused the same way.
         apiGuard.allow(/^\/api\/v1\/comments$/, 404, "tenant A's own record's comments are not found from tenant B");
         apiGuard.allow(/^\/api\/v1\/participants$/, 404, "tenant A's own record's participants are not found from tenant B");
-        const other = await secondPerson(browser, apiGuard, testInfo, LOGINS.secondBankAdmin);
+        const other = await secondPerson(browser, apiGuard, testInfo, notInThisEdition('secondBankAdmin'));
         await other.goto(address);
         await expect(other.locator('[data-not-found]')).toBeVisible();
         await other.context().close();
@@ -1246,8 +1246,8 @@ test.describe('regulatory scope, markets and standards', () => {
     test("FP-S8: Turning on a country brings the EU rules that reach it", async ({ page, browser, apiGuard }, testInfo) => {
       allowFreshContext(apiGuard);
       apiGuard.allow(/\/api\/v1\/tenant\/footprint\/requests\/[^/]+\/approve$/, 403, 'the first attempt answers step_up_required and opens the prompt');
-      await signInAs(page, LOGINS.secondBankAdmin);
-      const approver = await secondPerson(browser, apiGuard, testInfo, LOGINS.secondBankApprover);
+      await signInAs(page, notInThisEdition('secondBankAdmin'));
+      const approver = await secondPerson(browser, apiGuard, testInfo, notInThisEdition('secondBankApprover'));
       try {
         await restoreSecondBank(page, approver);
 
@@ -1306,8 +1306,8 @@ test.describe('regulatory scope, markets and standards', () => {
       test.slow();
       allowFreshContext(apiGuard);
       apiGuard.allow(/\/api\/v1\/tenant\/footprint\/requests\/[^/]+\/approve$/, 403, 'the first attempt answers step_up_required and opens the prompt');
-      await signInAs(page, LOGINS.secondBankAdmin);
-      const approver = await secondPerson(browser, apiGuard, testInfo, LOGINS.secondBankApprover);
+      await signInAs(page, notInThisEdition('secondBankAdmin'));
+      const approver = await secondPerson(browser, apiGuard, testInfo, notInThisEdition('secondBankApprover'));
       try {
         await restoreSecondBank(page, approver);
 

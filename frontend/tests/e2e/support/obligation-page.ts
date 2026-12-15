@@ -1,7 +1,7 @@
 import { expect, type Browser, type Page } from '@playwright/test';
 
 import type { ApiGuard } from './api-guard';
-import { allowFreshContext, signInAs } from './passkeys';
+import { allowFreshContext, type Person, signInAs } from './sign-in';
 
 // The obligation page for the register panel journeys (REG-S7, REG-S8,
 // COL-S6, COL-S7). Library titles are rows, not catalog copy, so a card is
@@ -28,7 +28,7 @@ export function allowRegisterEntryPending(apiGuard: ApiGuard): void {
 }
 
 /** A second person in a browser context of their own, held to the same guard. */
-export async function signInElsewhere(browser: Browser, baseURL: string | undefined, apiGuard: ApiGuard, login: string): Promise<Page> {
+export async function signInElsewhere(browser: Browser, baseURL: string | undefined, apiGuard: ApiGuard, login: Person): Promise<Page> {
   const context = await browser.newContext({ baseURL });
   const page = await context.newPage();
   allowFreshContext(apiGuard);

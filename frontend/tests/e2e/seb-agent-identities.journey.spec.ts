@@ -1,5 +1,5 @@
 import { expect, test } from './support/api-guard';
-import { allowNoSession, answerEntra, SEB_PEOPLE, signInWithEntra } from './support/entra';
+import { allowStepUp, LOGINS, signInAs, stepUp } from './support/sign-in';
 
 // SEB edition: an agent the organisation runs itself reads as a workload
 // identity it already has, a Google service account or an Entra ID
@@ -14,11 +14,10 @@ const ACCESS = '/api/v1/agent-access';
 
 test.describe('SEB agent identities @seb', () => {
   test('ACC-S1 an administrator registers an identity for their own agent, sees it listed, and revokes it', async ({ page, apiGuard }) => {
-    allowNoSession(apiGuard);
-    await signInWithEntra(page, SEB_PEOPLE.admin, '/admin/agents/access');
+    await signInAs(page, LOGINS.admin, '/admin/agents/access');
 
     // Registering the agent is guarded: the first answer asks for a fresh sign-in.
-    apiGuard.allow(new RegExp(`${ACCESS}$`), 403, 'the sign-in is not recent, so the API asks for a step-up');
+    allowStepUp(apiGuard, new RegExp(`${ACCESS}$`));
     const entryName = `Supplier review ${Date.now()}`;
     const createdEntry = page.waitForResponse((r) => r.url().endsWith(ACCESS) && r.request().method() === 'POST' && r.status() === 201);
     await page.getByRole('button', { name: 'Register an agent' }).click();
@@ -28,15 +27,7 @@ test.describe('SEB agent identities @seb', () => {
     await entryForm.getByLabel('Owned by').selectOption({ label: 'Retail compliance' });
     await entryForm.getByRole('button', { name: 'Register' }).click();
 
-    const prompt = page.getByRole('dialog', { name: 'Confirm it is you' });
-    await expect(prompt).toBeVisible();
-    const opened = page.waitForEvent('popup');
-    await prompt.getByRole('button', { name: 'Sign in with Entra ID' }).click();
-    const popup = await opened;
-    apiGuard.watch(popup);
-    const closed = popup.waitForEvent('close');
-    await answerEntra(popup, SEB_PEOPLE.admin, true);
-    await closed;
+    await stepUp(page, LOGINS.admin);
     const entryId = ((await (await createdEntry).json()) as { id: string }).id;
 
     try {

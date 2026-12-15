@@ -30,7 +30,7 @@ import {
   signOffAndClose,
   tenantDate,
 } from './support/cases-signoff';
-import { allowFreshContext, LOGINS, signInAs, signOut } from './support/passkeys';
+import { allowFreshContext, LOGINS, notInThisEdition, signInAs, signOut } from './support/sign-in';
 
 // cases: the @e2e scenarios from backend/apps/cases/app.md (playbook Appendix B).
 // Each stays test.fixme until its chunk builds the journey; the scenario ID in
@@ -518,7 +518,7 @@ test.describe('cases journeys', () => {
     allowFreshContext(apiGuard);
     // Tenant B's own compliance officer, on tenant B's week lead, whose So what is still the
     // library's draft (a retry finds this bank's wording already confirmed: it never goes back).
-    await signInAs(page, LOGINS.secondBankComplianceOfficer);
+    await signInAs(page, notInThisEdition('secondBankComplianceOfficer'));
     await openCase(page, CASE_JOURNEYS.secondBankLead);
     await backToTriage(page);
     const title = await page.getByRole('heading', { level: 1 }).innerText();

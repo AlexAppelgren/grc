@@ -108,7 +108,7 @@ public static partial class E2ESeed
     private static async Task<int> SeedCases(Context seed)
     {
         var urgencies = await seed.Sql.Map("SELECT key, id FROM urgency");
-        var officer = seed.Person("compliance_officer");
+        var officer = seed.Person("complianceOfficer");
         foreach (var change in Changes)
         {
             var id = SeedSql.Id("change_case", change.Key);

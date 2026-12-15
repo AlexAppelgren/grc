@@ -1,7 +1,7 @@
 import type { APIResponse, Locator, Page } from '@playwright/test';
 
 import { expect } from './api-guard';
-import { BACKEND_URL } from './passkeys';
+import { BACKEND_URL } from './sign-in';
 
 // Helpers for c11-e2e-console (AGT-S4, AGT-S13, PRO-S8, ADM-S4): the console's
 // agent definition screen, the passkey step-up it asks for, and the direct

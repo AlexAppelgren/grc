@@ -4,8 +4,8 @@ import path from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './support/api-guard';
-import { allowFreshContext, LOGINS, signInAs, signOut } from './support/passkeys';
-import { CHUNK5_WATCH, consoleSourceRow, openChangeByStableKey, openWatchFeed, signInAsSv } from './support/watch-coverage';
+import { allowFreshContext, LOGINS, notInThisEdition, signInAs, signOut } from './support/sign-in';
+import { CHUNK5_WATCH, consoleSourceRow, openChangeByStableKey, openWatchFeed } from './support/watch-coverage';
 import { openChangeFromFeed } from './support/watch-facts';
 import { lockTenantAScope, unlockTenantAScope } from './support/tenant-scope';
 
@@ -74,7 +74,7 @@ test.describe('watch journeys', () => {
     // Again in sv: the same three dates, at the precision the source stated,
     // in the reader's own language (LOGINS.readerSv is the one seeded login
     // whose own `locale` is Swedish).
-    await signInAsSv(page, LOGINS.readerSv);
+    await signInAs(page, LOGINS.readerSv);
     await openChangeByStableKey(page, CHUNK5_WATCH.timelineChange);
     const timelineSv = page.locator('[data-change-timeline]');
     await expect(timelineSv.getByText('mars 2026', { exact: true })).toBeVisible();
@@ -137,7 +137,7 @@ test.describe('watch journeys', () => {
       // Then every bank reads the classification without the agent's marker: another bank's
       // feed row carries neither the suggestion nor a machine's label, and its change page
       // no longer marks the type as suggested (the urgency stays that bank's own call).
-      await signInAs(page, LOGINS.secondBankAdmin);
+      await signInAs(page, notInThisEdition('secondBankAdmin'));
       await page.goto('/watch?scope=all');
       const row = page.locator(`a[data-change="${CHUNK5_WATCH.curationChange}"]`);
       await expect(row).toBeVisible();
@@ -228,7 +228,7 @@ test.describe('watch journeys', () => {
       // And no library row changed: another bank still sees both links, the first as the
       // independent agent confirmed it, the second still a suggestion, and neither decided.
       await signOut(page);
-      await signInAs(page, LOGINS.secondBankAdmin);
+      await signInAs(page, notInThisEdition('secondBankAdmin'));
       await page.goto(`/watch/${changeId}`);
       const theirs = page.locator('[data-change-obligations]');
       await expect(theirs.locator(`[data-obligation="${first}"]`).getByText(bothAgents)).toBeVisible();
@@ -277,7 +277,7 @@ test.describe('watch journeys', () => {
 
       // And another tenant's copy is still the draft, with its label, and never our words
       await signOut(page);
-      await signInAs(page, LOGINS.secondBankAdmin);
+      await signInAs(page, notInThisEdition('secondBankAdmin'));
       await page.goto(`/watch/${changeId}`);
       const theirs = page.locator('[data-so-what]');
       await expect(theirs.getByText('Drafted by AI, not yet confirmed by a person')).toBeVisible();
@@ -367,7 +367,7 @@ test.describe('standards revisions', () => {
       await signOut(page);
 
       // Tenant B follows no standard: neither its feed nor its roadmap has it.
-      await signInAs(page, LOGINS.secondBankAdmin);
+      await signInAs(page, notInThisEdition('secondBankAdmin'));
       await openFeed(page, '?tab=all');
       await expect(page.locator(`[data-change="${STANDARD_CHANGE.stableKey}"]`)).toHaveCount(0);
       await page.goto('/roadmap');
@@ -467,7 +467,7 @@ test.describe('the watch feed', () => {
     allowFreshContext(apiGuard);
     // Tenant B, whose seeded cases all still need triage: tenant A's seed
     // carries a case in every category for the case journeys (c9-e2e-seed).
-    await signInAs(page, LOGINS.secondBankAdmin);
+    await signInAs(page, notInThisEdition('secondBankAdmin'));
     await openFeed(page);
 
     await tab(page, /^Closed/).click();
@@ -487,7 +487,7 @@ test.describe('the watch feed', () => {
     // Tenant B watches no market (tenant A watches Denmark, whose seeded change
     // FP-S15 reads), so its "Markets we watch" is empty rather than quietly
     // showing the ordinary feed under another name.
-    await signInAs(page, LOGINS.secondBankAdmin);
+    await signInAs(page, notInThisEdition('secondBankAdmin'));
     await openFeed(page, '?scope=watched');
 
     await expect(page.getByText('Nothing matches these filters')).toBeVisible();

@@ -1,5 +1,6 @@
 import { expect, test } from './support/api-guard';
-import { allowNoSession, answerEntra, SEB_PEOPLE, signInWithEntra, signOutOfEntra } from './support/entra';
+import { answerEntra } from './support/entra';
+import { allowFreshContext, allowStepUp, LOGINS, signInAs, signOut, stepUp } from './support/sign-in';
 
 // SEB edition: signing in through Entra ID, the refusal of a person with no
 // role here, signing out, and the step-up that a guarded action asks for
@@ -11,25 +12,25 @@ import { allowNoSession, answerEntra, SEB_PEOPLE, signInWithEntra, signOutOfEntr
 
 test.describe('SEB sign-in through Entra ID @seb', () => {
   test('ID-S42 a person who opens a screen without a session signs in and comes back to it', async ({ page, apiGuard }) => {
-    allowNoSession(apiGuard);
+    allowFreshContext(apiGuard);
     await page.goto('/watch');
     await expect(page).toHaveURL((url) => url.pathname === '/sign-in' && url.searchParams.get('returnTo') === '/watch');
     await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
     // Each screen names its own browser tab.
     await expect(page).toHaveTitle('Sign in · Compliance Watch');
     await page.getByRole('link', { name: 'Sign in with Entra ID' }).click();
-    await answerEntra(page, SEB_PEOPLE.officer);
+    await answerEntra(page, LOGINS.complianceOfficer);
     await expect(page).toHaveURL((url) => url.pathname === '/watch');
     await expect(page).toHaveTitle('Watch · Compliance Watch');
-    await expect(page.locator('[data-who-panel]')).toContainText(SEB_PEOPLE.officer.name);
+    await expect(page.locator('[data-who-panel]')).toContainText(LOGINS.complianceOfficer.name);
     await expect(page.getByRole('navigation', { name: 'Main' }).first()).toBeVisible();
   });
 
   test('ID-S43 a person with no role in the service is told so and gets no session', async ({ page, apiGuard }) => {
-    allowNoSession(apiGuard);
+    allowFreshContext(apiGuard);
     await page.goto('/sign-in');
     await page.getByRole('link', { name: 'Sign in with Entra ID' }).click();
-    await answerEntra(page, SEB_PEOPLE.noRole);
+    await answerEntra(page, LOGINS.noRole);
     await expect(page).toHaveURL((url) => url.pathname === '/sign-in' && url.searchParams.get('error') === 'no_access');
     await expect(page.locator('[data-sign-in-error]')).toHaveText(
       'You are signed in to Entra ID, but your account has no role in this service. Ask an administrator to give you one.',
@@ -40,27 +41,26 @@ test.describe('SEB sign-in through Entra ID @seb', () => {
   });
 
   test('ID-S45 a person an administrator deactivated is refused although Entra ID still gives them a role', async ({ page, apiGuard }) => {
-    allowNoSession(apiGuard);
+    allowFreshContext(apiGuard);
     await page.goto('/sign-in');
     await page.getByRole('link', { name: 'Sign in with Entra ID' }).click();
-    await answerEntra(page, SEB_PEOPLE.deactivated);
+    await answerEntra(page, LOGINS.deactivated);
     await expect(page).toHaveURL((url) => url.pathname === '/sign-in' && url.searchParams.get('error') === 'no_access');
     await page.goto('/watch');
     await expect(page).toHaveURL((url) => url.pathname === '/sign-in' && url.searchParams.get('returnTo') === '/watch');
   });
 
   test('ID-S49 signing out ends the session and leaves the person on the sign-in screen', async ({ page, apiGuard }) => {
-    allowNoSession(apiGuard);
-    await signInWithEntra(page, SEB_PEOPLE.reader);
-    await signOutOfEntra(page);
+    allowFreshContext(apiGuard);
+    await signInAs(page, LOGINS.reader);
+    await signOut(page);
     await expect(page.getByRole('link', { name: 'Sign in with Entra ID' })).toBeVisible();
     await page.goto('/watch');
     await expect(page).toHaveURL((url) => url.pathname === '/sign-in' && url.searchParams.get('returnTo') === '/watch');
   });
 
   test('ID-S52 an administrator crosses to the library console and back, and a person with no console page gets no link', async ({ page, browser, apiGuard }) => {
-    allowNoSession(apiGuard);
-    await signInWithEntra(page, SEB_PEOPLE.admin);
+    await signInAs(page, LOGINS.admin);
     const rail = page.getByRole('navigation', { name: 'Main' }).first();
     // An administrator holds agents.manage, which opens Agent identities in the console.
     await rail.getByRole('link', { name: 'Library console' }).click();
@@ -76,7 +76,7 @@ test.describe('SEB sign-in through Entra ID @seb', () => {
     try {
       const reader = await readerContext.newPage();
       apiGuard.watch(reader);
-      await signInWithEntra(reader, SEB_PEOPLE.reader);
+      await signInAs(reader, LOGINS.reader);
       const readerRail = reader.getByRole('navigation', { name: 'Main' }).first();
       await expect(readerRail.getByRole('link', { name: 'Today' })).toBeVisible();
       await expect(readerRail.getByRole('link', { name: 'Library console' })).toHaveCount(0);
@@ -86,7 +86,6 @@ test.describe('SEB sign-in through Entra ID @seb', () => {
   });
 
   test('ID-S43 the security log names a refused sign-in and a sign-in that went through, in words', async ({ page, browser, apiGuard }) => {
-    allowNoSession(apiGuard);
     // A person with no role tries first, so the refusal is among the newest entries.
     const strangerContext = await browser.newContext();
     try {
@@ -94,41 +93,33 @@ test.describe('SEB sign-in through Entra ID @seb', () => {
       apiGuard.watch(stranger);
       await stranger.goto('/sign-in');
       await stranger.getByRole('link', { name: 'Sign in with Entra ID' }).click();
-      await answerEntra(stranger, SEB_PEOPLE.noRole);
+      await answerEntra(stranger, LOGINS.noRole);
       await expect(stranger).toHaveURL((url) => url.pathname === '/sign-in' && url.searchParams.get('error') === 'no_access');
     } finally {
       await strangerContext.close();
     }
 
-    await signInWithEntra(page, SEB_PEOPLE.admin, '/admin/security-log');
+    await signInAs(page, LOGINS.admin, '/admin/security-log');
     await expect(page.getByRole('heading', { level: 1, name: 'Security log' })).toBeVisible();
     const log = page.locator('[data-security-log]');
-    const refused = log.locator('[data-event="sign_in"][data-success="false"]').filter({ hasText: SEB_PEOPLE.noRole.email }).first();
+    const refused = log.locator('[data-event="sign_in"][data-success="false"]').filter({ hasText: LOGINS.noRole.email }).first();
     await expect(refused).toContainText('Sign-in refused');
     await expect(refused).toContainText('No role in Compliance Watch');
     await expect(refused).toContainText('Entra ID');
-    const signedIn = log.locator('[data-event="sign_in"][data-success="true"]').filter({ hasText: SEB_PEOPLE.admin.email }).first();
+    const signedIn = log.locator('[data-event="sign_in"][data-success="true"]').filter({ hasText: LOGINS.admin.email }).first();
     await expect(signedIn).toContainText('Signed in');
     await expect(signedIn).toContainText('Entra ID');
   });
 
   test('ID-S46 a guarded action asks the person to sign in again in a window, then finishes', async ({ page, apiGuard }) => {
-    allowNoSession(apiGuard);
-    await signInWithEntra(page, SEB_PEOPLE.officer, '/me/calendar-feeds');
+    await signInAs(page, LOGINS.complianceOfficer, '/me/calendar-feeds');
     // A new calendar feed hands out an address that reads the bank's open work: it needs a fresh sign-in.
-    apiGuard.allow(/\/api\/v1\/calendar-feeds$/, 403, 'the sign-in is not recent, so the API asks for a step-up');
+    allowStepUp(apiGuard, /\/api\/v1\/calendar-feeds$/);
     const created = page.waitForResponse((r) => r.url().endsWith('/api/v1/calendar-feeds') && r.request().method() === 'POST' && r.status() === 201);
     await page.getByRole('button', { name: 'New feed' }).click();
-    const prompt = page.getByRole('dialog', { name: 'Confirm it is you' });
-    await expect(prompt).toBeVisible();
-    const opened = page.waitForEvent('popup');
-    await prompt.getByRole('button', { name: 'Sign in with Entra ID' }).click();
-    const popup = await opened;
-    apiGuard.watch(popup);
-    const closed = popup.waitForEvent('close');
-    await answerEntra(popup, SEB_PEOPLE.officer, true);
-    // The window reports back to this page and closes itself; the page retries the action once.
-    await closed;
+    // The person signs in again in the window the prompt opens; it reports back to this page and
+    // closes itself, and the page retries the action once.
+    await stepUp(page, LOGINS.complianceOfficer);
     const feedId = ((await (await created).json()) as { feed: { id: string } }).feed.id;
     try {
       const address = page.getByRole('dialog', { name: 'Copy this address into your calendar' });
@@ -143,9 +134,8 @@ test.describe('SEB sign-in through Entra ID @seb', () => {
   });
 
   test('ID-S46 a step-up that Entra ID does not confirm says it failed, and nothing is changed', async ({ page, apiGuard }) => {
-    allowNoSession(apiGuard);
-    await signInWithEntra(page, SEB_PEOPLE.officer, '/me/calendar-feeds');
-    apiGuard.allow(/\/api\/v1\/calendar-feeds$/, 403, 'the sign-in is not recent, so the API asks for a step-up');
+    await signInAs(page, LOGINS.complianceOfficer, '/me/calendar-feeds');
+    allowStepUp(apiGuard, /\/api\/v1\/calendar-feeds$/);
     let created = 0;
     page.on('response', (r) => {
       if (r.url().endsWith('/api/v1/calendar-feeds') && r.request().method() === 'POST' && r.status() === 201) created += 1;
@@ -156,10 +146,9 @@ test.describe('SEB sign-in through Entra ID @seb', () => {
     const opened = page.waitForEvent('popup');
     await prompt.getByRole('button', { name: 'Sign in with Entra ID' }).click();
     const popup = await opened;
-    apiGuard.watch(popup);
     const closed = popup.waitForEvent('close');
     // Entra ID signs the person in, but not under the authentication context a step-up needs.
-    await answerEntra(popup, SEB_PEOPLE.officer);
+    await answerEntra(popup, LOGINS.complianceOfficer);
     // The window lands on /step-up-done?error=step_up_failed, tells this page and closes.
     await closed;
     await expect(prompt.getByRole('alert')).toHaveText('The confirmation did not go through. Try again or cancel.');

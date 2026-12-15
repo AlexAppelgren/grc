@@ -5,7 +5,8 @@ public static partial class E2ESeed
     /// <summary>
     /// The organisation's content languages and the roster's people. A seeded person holds in
     /// the app exactly the roles the identity provider gives them as app roles, so a sign-in
-    /// changes nothing; people the roster marks unseeded exist only at the identity provider.
+    /// changes nothing; a person the roster marks as not seeded exists only at the identity
+    /// provider.
     /// </summary>
     private static async Task<int> SeedPeople(Context seed)
     {
@@ -20,7 +21,7 @@ public static partial class E2ESeed
         await seed.Sql.Execute("UPDATE organisation SET default_language_id = @p1 WHERE default_language_id IS NULL", languages["sv"]);
 
         var people = 0;
-        foreach (var login in seed.Roster.Logins)
+        foreach (var (key, login) in seed.Roster.Logins.Where(l => l.Value.Seeded))
         {
             await seed.Seeded("app_user", login.Id, login.Name, new
             {
@@ -33,8 +34,8 @@ public static partial class E2ESeed
                 deactivated_at = login.Deactivated ? seed.At(-3) : (DateTime?)null,
                 locale_id = languages[login.Locale],
                 entra_oid = login.Oid,
-            }, new { login.Key, deactivated = login.Deactivated });
-            var membership = SeedSql.Id("membership", login.Key);
+            }, new { key, deactivated = login.Deactivated });
+            var membership = SeedSql.Id("membership", key);
             await seed.Sql.Insert("membership", new
             {
                 id = membership,
@@ -45,9 +46,9 @@ public static partial class E2ESeed
                 user_id = login.Id,
             });
             foreach (var role in login.Roles)
-                await seed.Sql.Insert("membership_role", new { id = SeedSql.Id("membership_role", $"{login.Key}:{role}"), created_at = seed.At(-200), membership_id = membership, role_id = roles[role] });
+                await seed.Sql.Insert("membership_role", new { id = SeedSql.Id("membership_role", $"{key}:{role}"), created_at = seed.At(-200), membership_id = membership, role_id = roles[role] });
             foreach (var role in login.PlatformRoles)
-                await seed.Sql.Insert("platform_role_assignment", new { id = SeedSql.Id("platform_role_assignment", $"{login.Key}:{role}"), created_at = seed.At(-200), role_id = platformRoles[role], user_id = login.Id });
+                await seed.Sql.Insert("platform_role_assignment", new { id = SeedSql.Id("platform_role_assignment", $"{key}:{role}"), created_at = seed.At(-200), role_id = platformRoles[role], user_id = login.Id });
             people++;
         }
         return people;

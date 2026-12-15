@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './support/api-guard';
-import { adminSection, allowFreshContext, LOGINS, openMore, signInAs, signOut } from './support/passkeys';
+import { adminSection, LOGINS, openMore, signInAs, signOut } from './support/sign-in';
 
 // Navigation at every width (design/system/navigation.md 16): the floating
 // tab bar and its More sheet below 1024 px, the rail from 1024 px, and what
@@ -66,23 +66,21 @@ async function overlaysGone(page: Page): Promise<void> {
   expect(await page.evaluate(() => getComputedStyle(document.body).pointerEvents)).not.toBe('none');
 }
 
-test.describe('navigation on a phone, 375 × 812', () => {
+test.describe('navigation on a phone, 375 × 812 @seb', () => {
   test.use({ viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true });
 
-  test('a reader signs in to the tab bar, with no rail and no sideways scroll @smoke', async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
+  test('a reader signs in to the tab bar, with no rail and no sideways scroll @smoke', async ({ page }) => {
     await signInAs(page, LOGINS.reader);
     const nav = mainNav(page);
     await expect(nav.getByRole('link')).toHaveText(['Today', 'Watch', 'Inventory', 'Ask']);
     await expect(nav.getByRole('link', { name: 'Today', exact: true })).toHaveAttribute('aria-current', 'page');
     await expect(nav.getByRole('button', { name: 'More' })).toBeVisible();
     await expect(rail(page)).toBeHidden();
-    await expect(page.locator('[data-mobile-header]').getByRole('img', { name: 'bleqq, pronounced bläck' })).toBeVisible();
+    await expect(page.locator('[data-mobile-header]').getByRole('img', { name: 'Compliance Watch' })).toBeVisible();
     await noHorizontalScroll(page);
   });
 
-  test('every tab keeps the navigation, on the screens not built yet too', async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
+  test('every tab keeps the navigation, on the screens not built yet too', async ({ page }) => {
     await signInAs(page, LOGINS.reader);
     // Each tab's own first heading, so a screen that lands stops reading as "not built yet".
     for (const [name, path, heading] of [
@@ -100,8 +98,7 @@ test.describe('navigation on a phone, 375 × 812', () => {
     await expect(mainNav(page).getByRole('link', { name: 'Today', exact: true })).toHaveAttribute('aria-current', 'page');
   });
 
-  test('More opens a sheet with the rest and the account, and closes every way', async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
+  test('More opens a sheet with the rest and the account, and closes every way', async ({ page }) => {
     await signInAs(page, LOGINS.reader);
     const more = moreButton(page);
 
@@ -123,21 +120,19 @@ test.describe('navigation on a phone, 375 × 812', () => {
     await expect(sheet(page)).toHaveCount(0);
   });
 
-  test('a page reached through More marks More as current', async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
+  test('a page reached through More marks More as current', async ({ page }) => {
     await signInAs(page, LOGINS.reader);
-    await (await openMore(page)).getByRole('link', { name: 'My passkeys' }).tap();
-    await expect(page).toHaveURL(/\/me\/passkeys$/);
+    await (await openMore(page)).getByRole('link', { name: 'My sessions' }).tap();
+    await expect(page).toHaveURL(/\/me\/sessions$/);
     await expect(sheet(page)).toHaveCount(0);
     await expect(moreButton(page)).toHaveAttribute('data-active', 'true');
     await expect(moreButton(page)).toHaveAttribute('aria-current', 'true');
     await expect(bar(page).locator('a[aria-current="page"]')).toHaveCount(0);
 
-    await expect((await openMore(page)).getByRole('link', { name: 'My passkeys' })).toHaveAttribute('aria-current', 'page');
+    await expect((await openMore(page)).getByRole('link', { name: 'My sessions' })).toHaveAttribute('aria-current', 'page');
   });
 
-  test('the admin finds Admin in More', async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
+  test('the admin finds Admin in More', async ({ page }) => {
     await signInAs(page, LOGINS.admin);
     await (await openMore(page)).getByRole('link', { name: 'Admin' }).tap();
     // Admin opens the first page of its tab bar (D-137): Members, for the admin.
@@ -145,8 +140,7 @@ test.describe('navigation on a phone, 375 × 812', () => {
     await expect(moreButton(page)).toHaveAttribute('aria-current', 'true');
   });
 
-  test('going back closes the sheet along with the page', async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
+  test('going back closes the sheet along with the page', async ({ page }) => {
     await signInAs(page, LOGINS.admin);
     await (await openMore(page)).getByRole('link', { name: 'Admin' }).tap();
     await expect(page).toHaveURL(/\/admin\/members$/);
@@ -158,8 +152,7 @@ test.describe('navigation on a phone, 375 × 812', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
-  test('the bar steps aside for the keyboard, and the next control lands clear of it', async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
+  test('the bar steps aside for the keyboard, and the next control lands clear of it', async ({ page }) => {
     await signInAs(page, LOGINS.admin);
     await page.goto('/admin/organisation');
     const name = page.locator('#org-name');
@@ -180,8 +173,7 @@ test.describe('navigation on a phone, 375 × 812', () => {
     expect(intersects(await boxOf(focused), await boxOf(bar(page)))).toBe(false);
   });
 
-  test('the bar never hides the end of a page or a focused control', async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
+  test('the bar never hides the end of a page or a focused control', async ({ page }) => {
     await signInAs(page, LOGINS.admin);
     await page.goto('/admin/organisation');
     await expect(page.locator('#org-name')).toBeVisible();
@@ -206,16 +198,14 @@ test.describe('navigation on a phone, 375 × 812', () => {
     expect(checked).toBeGreaterThan(3);
   });
 
-  test('signing out works from More', async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
+  test('signing out works from More', async ({ page }) => {
     await signInAs(page, LOGINS.reader);
     // Today has read what it shows before the session ends.
     await expect(page.getByRole('heading', { level: 1, name: 'What is coming, and where we stand' })).toBeVisible();
     await signOut(page);
   });
 
-  test('the bar and the open sheet look as designed', async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
+  test('the bar and the open sheet look as designed', async ({ page }) => {
     await signInAs(page, LOGINS.reader);
     await page.evaluate(() => document.fonts.ready);
     await expect(bar(page)).toHaveScreenshot('tab-bar.png');
@@ -228,12 +218,11 @@ for (const viewport of [
   { width: 360, height: 780 },
   { width: 320, height: 640 },
 ]) {
-  test.describe(`navigation on a narrow phone, ${viewport.width} × ${viewport.height}`, () => {
+  test.describe(`navigation on a narrow phone, ${viewport.width} × ${viewport.height} @seb`, () => {
     test.use({ viewport, hasTouch: true, isMobile: true });
 
-    test('every tab label fits on one line, whole, with no sideways scroll', async ({ page, apiGuard }) => {
-      allowFreshContext(apiGuard);
-      await signInAs(page, LOGINS.reader);
+    test('every tab label fits on one line, whole, with no sideways scroll', async ({ page }) => {
+        await signInAs(page, LOGINS.reader);
       const found = await labels(page);
       expect(found.map((l) => l.text)).toEqual(['Today', 'Watch', 'Inventory', 'Ask', 'More']);
       for (const label of found) {
@@ -245,11 +234,10 @@ for (const viewport of [
   });
 }
 
-test.describe('navigation on a phone in landscape, 844 × 390', () => {
+test.describe('navigation on a phone in landscape, 844 × 390 @seb', () => {
   test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true });
 
-  test('the bar is short, each icon beside its label, clear of the page', async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
+  test('the bar is short, each icon beside its label, clear of the page', async ({ page }) => {
     await signInAs(page, LOGINS.reader);
     expect((await boxOf(bar(page))).height).toBeLessThanOrEqual(56);
     const cells = await bar(page)
@@ -276,21 +264,19 @@ test.describe('navigation on a phone in landscape, 844 × 390', () => {
   });
 });
 
-test.describe('navigation in a very short window, 320 × 256', () => {
+test.describe('navigation in a very short window, 320 × 256 @seb', () => {
   test.use({ viewport: { width: 320, height: 256 } });
 
-  test('the bar leaves the fixed layer and scrolls with the page', async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
+  test('the bar leaves the fixed layer and scrolls with the page', async ({ page }) => {
     await signInAs(page, LOGINS.reader);
     expect(await bar(page).evaluate((el) => getComputedStyle(el).position)).toBe('static');
   });
 });
 
-test.describe('navigation on a tablet, 768 × 1024', () => {
+test.describe('navigation on a tablet, 768 × 1024 @seb', () => {
   test.use({ viewport: { width: 768, height: 1024 }, hasTouch: true });
 
-  test('the bar hugs its cells and sits centred; the sheet is centred at 560px', async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
+  test('the bar hugs its cells and sits centred; the sheet is centred at 560px', async ({ page }) => {
     await signInAs(page, LOGINS.reader);
     await expect(bar(page)).toBeVisible();
     await expect(rail(page)).toBeHidden();
@@ -307,11 +293,10 @@ test.describe('navigation on a tablet, 768 × 1024', () => {
   });
 });
 
-test.describe('navigation in a narrow desktop window, 800 × 900', () => {
+test.describe('navigation in a narrow desktop window, 800 × 900 @seb', () => {
   test.use({ viewport: { width: 800, height: 900 } });
 
-  test('a fine pointer keeps the bar while a text field has focus', async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
+  test('a fine pointer keeps the bar while a text field has focus', async ({ page }) => {
     await signInAs(page, LOGINS.admin);
     await page.goto('/admin/organisation');
     await page.locator('#org-name').focus();
@@ -320,12 +305,11 @@ test.describe('navigation in a narrow desktop window, 800 × 900', () => {
   });
 });
 
-test.describe('navigation when the width crosses 1024 px', () => {
+test.describe('navigation when the width crosses 1024 px @seb', () => {
   test.use({ hasTouch: true });
 
-  test('rotating an iPad with More open closes it and focuses the page', async ({ page, apiGuard }) => {
+  test('rotating an iPad with More open closes it and focuses the page', async ({ page }) => {
     await page.setViewportSize({ width: 834, height: 1194 });
-    allowFreshContext(apiGuard);
     await signInAs(page, LOGINS.reader);
     await openMore(page);
     await page.setViewportSize({ width: 1194, height: 834 });
@@ -333,9 +317,8 @@ test.describe('navigation when the width crosses 1024 px', () => {
     await overlaysGone(page);
   });
 
-  test('rotating an iPad with the account menu open closes it and focuses the page', async ({ page, apiGuard }) => {
+  test('rotating an iPad with the account menu open closes it and focuses the page', async ({ page }) => {
     await page.setViewportSize({ width: 1194, height: 834 });
-    allowFreshContext(apiGuard);
     await signInAs(page, LOGINS.reader);
     await page.locator('[data-who-panel]').getByRole('button', { name: /, account menu$/ }).click();
     await expect(page.getByRole('menu')).toBeVisible();
@@ -344,9 +327,8 @@ test.describe('navigation when the width crosses 1024 px', () => {
     await overlaysGone(page);
   });
 
-  test('1023 px has the bar, 1024 px has the rail', async ({ page, apiGuard }) => {
+  test('1023 px has the bar, 1024 px has the rail', async ({ page }) => {
     await page.setViewportSize({ width: 1023, height: 800 });
-    allowFreshContext(apiGuard);
     await signInAs(page, LOGINS.reader);
     await expect(bar(page)).toBeVisible();
     await expect(rail(page)).toBeHidden();

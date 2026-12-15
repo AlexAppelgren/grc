@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 
 import { expect, test } from './support/api-guard';
 import { allowRegisterEntryPending, openObligation, signInElsewhere } from './support/obligation-page';
-import { LOGINS, allowFreshContext, signInAs } from './support/passkeys';
+import { LOGINS, allowFreshContext, signInAs } from './support/sign-in';
 
 // home: the @e2e scenarios from backend/apps/home/app.md (playbook Appendix B).
 // Each stays test.fixme until its chunk builds the journey; the scenario ID in

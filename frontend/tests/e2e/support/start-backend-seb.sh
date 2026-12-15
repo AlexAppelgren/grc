@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Boots the SEB edition's backend for E2E (CLAUDE.md section 11, docs/seb/SPEC.md section 12
-# step 4), the way start-backend.sh boots Django's: Playwright's webServer runs it for the
-# @seb journeys (E2E_SEB_STACK=1) and waits for /health/ on E2E_BACKEND_PORT.
+# Boots the backend for E2E (CLAUDE.md section 11, docs/seb/SPEC.md section 12 step 4):
+# Playwright's webServer runs it for every journey (playwright.config.ts) and waits for
+# /health/ on E2E_BACKEND_PORT.
 #
 #   1. Builds the .NET API (one image: api, worker, migrate, seed-e2e) in Release.
 #   2. Drops and recreates the throwaway database as cw_migrator (roles from infra/db/init.sql)
@@ -24,7 +24,7 @@ DOTNET_PROJECT="$ROOT/backend-dotnet/src/ComplianceWatch.Api"
 PORT="${E2E_BACKEND_PORT:-8000}"
 IDP_PORT="${E2E_IDP_PORT:-$((PORT + 1))}"
 WORKER_PORT="$((PORT + 2))"
-E2E_DB="${E2E_DATABASE_NAME:-compliance_watch_seb_e2e}"
+E2E_DB="${E2E_DATABASE_NAME:-compliance_watch_e2e}"
 # mock-oauth2-server 8.1.0, the newest release on 2026-12-15 (ghcr.io/navikt/mock-oauth2-server).
 IDP_IMAGE="ghcr.io/navikt/mock-oauth2-server:8.1.0@sha256:67da92438a93d4a79d5b7104c3bca6c150a12c21d8f5de154269bec741a2d531"
 IDP_CONTAINER="cw-e2e-idp-$IDP_PORT"
@@ -47,7 +47,7 @@ for tool in docker psql curl; do
 done
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 
-# Same defaults as the Django stack and backend-dotnet's tests.
+# Same defaults as backend-dotnet's tests (infra/db/init.sql).
 APP_URL="${DATABASE_URL:-postgres://cw_app:cw-app-dev-only@localhost:5432/compliance_watch}"
 MIGRATOR_URL="${MIGRATOR_DATABASE_URL:-postgres://cw_migrator:cw-migrator-dev-only@localhost:5432/compliance_watch}"
 APP_E2E_URL="${APP_URL%/*}/$E2E_DB"
@@ -55,7 +55,7 @@ MIGRATOR_E2E_URL="${MIGRATOR_URL%/*}/$E2E_DB"
 
 OUT="${TMPDIR:-/tmp}/cw-seb-e2e-$PORT"
 mkdir -p "$OUT"
-WORKER_LOG="${E2E_WORKER_LOG:-$ROOT/frontend/test-results/e2e-worker-seb.log}"
+WORKER_LOG="${E2E_WORKER_LOG:-$ROOT/frontend/test-results/e2e-worker.log}"
 LOGS="$(dirname "$WORKER_LOG")"
 mkdir -p "$LOGS"
 
