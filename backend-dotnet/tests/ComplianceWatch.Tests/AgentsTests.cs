@@ -507,7 +507,7 @@ public sealed class AgentsTests(TestApp app)
     [Fact]
     public async Task AGT_S15_a_review_agent_holds_proposals_review_and_no_filing_scope_and_a_filing_agent_never_reviews()
     {
-        var admin = await Person("admin");
+        var admin = await Person("admin", "platform_admin");
         await admin.StepUp();
         var confirmer = await AgentId(Confirmer);
         var sweeper = await AgentId(Sweeper);
@@ -525,7 +525,7 @@ public sealed class AgentsTests(TestApp app)
     [Fact]
     public async Task A_principal_is_registered_with_a_step_up_and_an_audit_row_works_at_once_and_stops_when_revoked()
     {
-        var admin = await Person("admin");
+        var admin = await Person("admin", "platform_admin");
         var subject = Subject();
         var body = new { agentId = await AgentId(Sweeper), name = "Sweeper on Agent Runtime", issuer = "google", subject, scopes = new[] { "agent-runs:write" } };
         Assert.Equal("step_up_required", await Code(await admin.Client.PostAsJsonAsync("/api/v1/agent-principals", body, Ct), HttpStatusCode.Forbidden));
@@ -547,6 +547,44 @@ public sealed class AgentsTests(TestApp app)
         Assert.Equal(HttpStatusCode.OK, (await admin.Client.PostAsync($"/api/v1/agent-principals/{principal}/revoke", null, Ct)).StatusCode);
         Assert.Equal(2, await app.Db(db => db.AuditEvents.CountAsync(a => a.Action == "machine_principal.revoked" && a.SubjectId == principal, Ct)));
         Assert.Equal(HttpStatusCode.Unauthorized, (await machine.PostAsJsonAsync("/api/v1/agent-runs", new { agent = Sweeper, model = "m", pipelineVersion = "1" }, Ct)).StatusCode);
+    }
+
+    [Fact]
+    public async Task The_identity_of_a_library_team_agent_needs_the_library_teams_permission_and_revoking_needs_a_step_up()
+    {
+        var admin = await Person("admin");
+        await admin.StepUp();
+        var library = await Person("admin", "platform_admin");
+        object Body(Guid agent, params string[] scopes) => new { agentId = agent, name = "Runner", issuer = "google", subject = Subject(), scopes };
+
+        // agents.manage alone never binds an identity to an agent that files into the shared library or approves there.
+        foreach (var (agent, scope) in new[] { (Sweeper, "agent-runs:write"), (Confirmer, "proposals:review") })
+        {
+            var refused = await admin.Client.PostAsJsonAsync("/api/v1/agent-principals", Body(await AgentId(agent), scope), Ct);
+            Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);
+            var problem = await Json(refused);
+            Assert.Equal("permission_denied", problem.GetProperty("code").GetString());
+            Assert.Equal(Permissions.AgentDefinitionsManage, problem.GetProperty("requiredPermission").GetString());
+        }
+        Assert.False(await app.Db(db => db.MachinePrincipals.AnyAsync(m => m.CreatedById == admin.Id, Ct)));
+        // It stays enough for the agent the organisation runs itself.
+        var own = await admin.Client.PostAsJsonAsync("/api/v1/agent-principals", Body(await AgentId(Researcher), "agent-runs:write"), Ct);
+        Assert.Equal(HttpStatusCode.Created, own.StatusCode);
+        var ownId = (await Json(own)).GetProperty("id").GetGuid();
+
+        await library.StepUp();
+        var created = await library.Client.PostAsJsonAsync("/api/v1/agent-principals", Body(await AgentId(Confirmer), "proposals:review"), Ct);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var principal = (await Json(created)).GetProperty("id").GetGuid();
+
+        Assert.Equal("permission_denied", await Code(await admin.Client.PostAsync($"/api/v1/agent-principals/{principal}/revoke", null, Ct), HttpStatusCode.Forbidden));
+        await library.StepUp(TimeSpan.FromMinutes(10));
+        Assert.Equal("step_up_required", await Code(await library.Client.PostAsync($"/api/v1/agent-principals/{principal}/revoke", null, Ct), HttpStatusCode.Forbidden));
+        Assert.True(await app.Db(db => db.MachinePrincipals.AnyAsync(m => m.Id == principal && m.RevokedAt == null, Ct)));
+        var stepUp = await library.StepUp();
+        Assert.Equal(HttpStatusCode.OK, (await library.Client.PostAsync($"/api/v1/agent-principals/{principal}/revoke", null, Ct)).StatusCode);
+        Assert.True(await app.Db(db => db.AuditEvents.AnyAsync(a => a.Action == "machine_principal.revoked" && a.SubjectId == principal && a.StepUpEventId == stepUp, Ct)));
+        Assert.Equal(HttpStatusCode.OK, (await admin.Client.PostAsync($"/api/v1/agent-principals/{ownId}/revoke", null, Ct)).StatusCode);
     }
 
     // ------------------------------------------------------------------ ACC-S1 (entries)

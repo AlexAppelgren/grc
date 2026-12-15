@@ -315,7 +315,7 @@ export interface paths {
         put?: never;
         /**
          * Let an agent call with its service account
-         * @description Binds a Google service account email or an Entra app id to one agent definition with scopes; its tokens then call as that agent. No secret is created or stored. A review agent holds `proposals:review` and no filing scope; every other agent the reverse. Errors: `unknown_key` (422) for an unknown agent or scope; `scopes_required` (422); `agent_inactive` (422) for a retired or switched-off definition; `scope_not_for_kind` (422); `name_required` (422); `duplicate_key` (409) for an identity already registered; `validation_error` (422); `step_up_required` (403) without a fresh step-up, which the screen answers by stepping up and retrying; `unauthenticated` (401) without a signed-in session; `permission_denied` (403) without the permission, named in `requiredPermission`.
+         * @description Binds a Google service account email or an Entra app id to one agent definition with scopes; its tokens then call as that agent. No secret is created or stored. A review agent holds `proposals:review` and no filing scope; every other agent the reverse. `agents.manage` is enough only for an agent the organisation runs itself; an agent of the library team also needs `agent_definitions.manage`. Errors: `permission_denied` (403) naming `agent_definitions.manage` for a library team agent; `unknown_key` (422) for an unknown agent or scope; `scopes_required` (422); `agent_inactive` (422) for a retired or switched-off definition; `scope_not_for_kind` (422); `name_required` (422); `duplicate_key` (409) for an identity already registered; `validation_error` (422); `step_up_required` (403) without a fresh step-up, which the screen answers by stepping up and retrying; `unauthenticated` (401) without a signed-in session; `permission_denied` (403) without the permission, named in `requiredPermission`.
          */
         post: operations["registerAgentPrincipal"];
         delete?: never;
@@ -335,7 +335,7 @@ export interface paths {
         put?: never;
         /**
          * Stop an agent's identity, for good
-         * @description Its tokens are refused from the next call. Revoking twice is a safe retry. Errors: `not_found` (404); `unauthenticated` (401) without a signed-in session; `permission_denied` (403) without the permission, named in `requiredPermission`.
+         * @description Its tokens are refused from the next call. Revoking twice is a safe retry. An agent of the library team also needs `agent_definitions.manage`. Errors: `not_found` (404); `permission_denied` (403) naming `agent_definitions.manage` for a library team agent; `step_up_required` (403) without a fresh step-up, which the screen answers by stepping up and retrying; `unauthenticated` (401) without a signed-in session; `permission_denied` (403) without the permission, named in `requiredPermission`.
          */
         post: operations["revokeAgentPrincipal"];
         delete?: never;
