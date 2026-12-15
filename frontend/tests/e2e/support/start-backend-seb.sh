@@ -11,9 +11,11 @@
 #      Docker, pinned by digest, with its interactive login page, where support/entra.ts
 #      types each person's claims. It listens on 127.0.0.1, a different site from the app on
 #      localhost, so the sign-in and step-up return cross-site, as Entra ID's do.
-#   5. Starts the worker and the API as cw_app with E2E_MODE and the mock adapters. The API
+#   5. Builds the search index from the seeded library with `reindex-library`, as cw_app.
+#   6. Starts the worker and the API as cw_app with E2E_MODE and the mock adapters. The API
 #      trusts the test provider through ENTRA_AUTHORITY, which the API refuses without
-#      E2E_MODE and in production.
+#      E2E_MODE and in production. The API starts only once the worker has embedded every
+#      chunk, so no search journey races the worker for a vector.
 #
 # The identity provider and the worker stop with this script (trap below).
 set -euo pipefail
@@ -131,11 +133,28 @@ export ENTRA_CLIENT_ID="compliance-watch-e2e"
 export ENTRA_CLIENT_SECRET="e2e-only-not-a-secret"
 export ENTRA_AUTHORITY="$IDP_URL"
 
+# The seed writes the library and no index. The rebuild leaves one event for the worker, which
+# fills the vectors.
+echo "start-backend-seb: building the search index (as cw_app)"
+"$DOTNET" "$API_DLL" reindex-library
+
 # The worker delivers the outbox and runs the schedules, as on a deploy. Its output goes to a
 # file: a background child holding Playwright's stdout pipe open can hang the run.
 echo "start-backend-seb: starting the worker (log: $WORKER_LOG)"
 ASPNETCORE_URLS="http://127.0.0.1:$WORKER_PORT" "$DOTNET" "$API_DLL" worker >"$WORKER_LOG" 2>&1 </dev/null &
 WORKER_PID=$!
+
+echo "start-backend-seb: waiting for the worker to embed the search index"
+owed=""
+for _ in $(seq 1 60); do
+  owed="$(psql "$MIGRATOR_E2E_URL" -v ON_ERROR_STOP=1 -Atc "SELECT count(*) FROM search_chunk WHERE embedding IS NULL AND NOT private")"
+  if [ "$owed" = "0" ]; then break; fi
+  sleep 1
+done
+if [ "$owed" != "0" ]; then
+  echo "start-backend-seb: $owed search chunks are still without a vector after 60 s (see $WORKER_LOG)" >&2
+  exit 1
+fi
 
 echo "start-backend-seb: serving on 127.0.0.1:$PORT (as cw_app)"
 ASPNETCORE_URLS="http://127.0.0.1:$PORT" "$DOTNET" "$API_DLL" api

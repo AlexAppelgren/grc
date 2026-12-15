@@ -92,8 +92,18 @@ public static partial class E2ESeed
             await seed.Sql.Insert("change_term", new { id = SeedSql.Id("change_term", $"{change.Key}:{change.Regime}"), confidence = 0.8m, suggested = true, change_id = id, term_id = terms[change.Regime] });
             if (change == Changes[2])
                 await seed.Sql.Insert("change_term", new { id = SeedSql.Id("change_term", $"{change.Key}:account_type:pension"), confidence = 0.8m, suggested = true, change_id = id, term_id = terms["account_type:pension"] });
+            // Confirmed this week by a library editor, so the duty carries the change as pending (WAT-S6, SRC-S4).
             if (change.Obligation is { } obligation)
-                await seed.Sql.Insert("change_obligation", new { id = SeedSql.Id("change_obligation", $"{change.Key}:{obligation}"), origin = "agent", confidence = 0.8m, change_id = id, obligation_id = SeedSql.Id("obligation", obligation) });
+                await seed.Sql.Insert("change_obligation", new
+                {
+                    id = SeedSql.Id("change_obligation", $"{change.Key}:{obligation}"),
+                    origin = "agent",
+                    confidence = 0.9m,
+                    change_id = id,
+                    obligation_id = SeedSql.Id("obligation", obligation),
+                    confirmed_at = seed.ThisWeek(),
+                    confirmed_by_id = seed.Person("editor"),
+                });
         }
         await seed.Sql.Execute("SELECT set_config('cw.library_door', '', true)");
         return Changes.Length;
