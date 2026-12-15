@@ -11,7 +11,7 @@ import { SignoffPanel } from './SignoffPanel';
 
 // The sign-off panel of design/screens/tenant-change.html (CAS-06): Request
 // sign-off while implementing, read off the server's canRequestSignoff and
-// openActionCount; Sign off and close with a passkey, or Send back with a
+// openActionCount; Sign off and close with a step-up, or Send back with a
 // note, while it waits; both names once it is signed off. The panel decides
 // nothing: every refusal is the server's code, said in words where it
 // happened.

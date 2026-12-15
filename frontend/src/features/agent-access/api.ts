@@ -4,18 +4,18 @@ import type {
   AccessEntryInput,
   AccessEntryPage,
   AccessEntryUpdate,
-  AccessKey,
-  AccessKeyCreated,
-  AccessKeyInput,
+  AccessPrincipalInput,
   TenantReach,
   TenantReachRequest,
 } from '@/features/agent-access/types';
+import type { Principal } from '@/features/machine-principals/presentation';
 import { api, segment } from '@/shared/utils/api-client';
 
 // Thin typed wrappers returning `.data` (playbook 6.1) over the agent access
-// routes (docs/plans/briefs/AGENT_ACCESS.md) and tenant reach (ACC-08). Every
-// write asks for a passkey: the api client opens the prompt on the server's
-// step_up_required and retries once. `version` goes out as If-Match.
+// routes (docs/plans/briefs/AGENT_ACCESS.md) and tenant reach (ACC-08). A write
+// the server answers with step_up_required asks the person to sign in again:
+// the api client opens the Entra ID window and retries once. `version` goes out
+// as If-Match.
 
 const ACCESS = '/api/v1/agent-access';
 const REACH = '/api/v1/tenant/reach';
@@ -51,12 +51,12 @@ export async function setEntryReach(entryId: string, version: number, enabled: b
   return (await api.put<AccessEntry>(`${ACCESS}/${segment(entryId)}/tenant-reach`, { enabled }, versioned(version))).data;
 }
 
-export async function createKey(entryId: string, body: AccessKeyInput): Promise<AccessKeyCreated> {
-  return (await api.post<AccessKeyCreated>(`${ACCESS}/${segment(entryId)}/keys`, body)).data;
+export async function registerPrincipal(entryId: string, body: AccessPrincipalInput): Promise<Principal> {
+  return (await api.post<Principal>(`${ACCESS}/${segment(entryId)}/principals`, body)).data;
 }
 
-export async function revokeKey(entryId: string, keyId: string): Promise<AccessKey> {
-  return (await api.post<AccessKey>(`${ACCESS}/${segment(entryId)}/keys/${segment(keyId)}/revoke`, {})).data;
+export async function revokePrincipal(entryId: string, principalId: string): Promise<Principal> {
+  return (await api.post<Principal>(`${ACCESS}/${segment(entryId)}/principals/${segment(principalId)}/revoke`, {})).data;
 }
 
 export async function listCalls(entryId: string, offset: number): Promise<AccessCallPage> {

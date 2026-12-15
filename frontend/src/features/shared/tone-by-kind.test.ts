@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { pillToneNames } from '@/components/ui/pill-tones';
 
-import { apiKeyStateTone, checkStatusTone, problemReportStatusTone, proposalStatusTone, slotTone } from './tone-by-kind';
+import { principalStateTone, checkStatusTone, problemReportStatusTone, proposalStatusTone, slotTone } from './tone-by-kind';
 
 // The chunk 5 entries, pinned against design/system/pills-and-labels.md and
 // the cards. A tone comes from the row's own kind or from the slot it sits
@@ -18,11 +18,8 @@ describe('tone by kind: the watch and console entries', () => {
     expect(Object.keys(checkStatusTone)).toEqual(['ok', 'failed', 'never']);
   });
 
-  it('reads the state of an agent key off its own facts', () => {
-    expect(apiKeyStateTone.active).toBe('positive');
-    expect(apiKeyStateTone.never_used).toBe('information');
-    expect(apiKeyStateTone.revoked).toBe('warning');
-    expect(apiKeyStateTone.expired).toBe('warning');
+  it('reads the state of a machine principal off its own facts', () => {
+    expect(principalStateTone).toEqual({ active: 'positive', never_used: 'information', revoked: 'warning' });
   });
 
   it('gives the watch and console slots the tones the cards draw', () => {
@@ -49,7 +46,7 @@ describe('tone by kind: the watch and console entries', () => {
   });
 
   it('takes every tone from the six, so no seventh can be introduced here', () => {
-    const tones = [...Object.values(checkStatusTone), ...Object.values(apiKeyStateTone), ...Object.values(slotTone), ...Object.values(proposalStatusTone)];
+    const tones = [...Object.values(checkStatusTone), ...Object.values(principalStateTone), ...Object.values(slotTone), ...Object.values(proposalStatusTone)];
     for (const tone of tones) expect(pillToneNames).toContain(tone);
   });
 });

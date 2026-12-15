@@ -36,7 +36,7 @@ import type {
 // returning `.data` (playbook 6.1; backend/apps/register/api.py). A write to a
 // versioned row takes the `version` last read, which the client sends as
 // `If-Match`: a row someone changed in between answers 409 `stale_write` and
-// nothing is merged. Approving a risk acceptance asks for the passkey step-up
+// nothing is merged. Approving a risk acceptance asks for the Entra ID step-up
 // through the client's own prompt.
 
 const V1 = '/api/v1';

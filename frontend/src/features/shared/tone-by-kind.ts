@@ -79,16 +79,15 @@ export const checkStatusTone: Record<CheckStatusKind, PillTone> = {
   never: 'information',
 };
 
-// ID-10: an agent key's state, computed from the key's own dates. Revoked
-// and expired are the same warning: the key has stopped working and the row
-// stays so the security log has something to point at.
-export type ApiKeyStateKind = 'active' | 'never_used' | 'revoked' | 'expired';
+// ID-10 as amended (SEB edition): a machine principal's state, computed from its own dates.
+// Revoked is a warning: the identity has stopped working for good, and the row stays so the
+// security log has something to point at. One nobody has used yet is a neutral fact.
+export type PrincipalStateKind = 'active' | 'never_used' | 'revoked';
 
-export const apiKeyStateTone: Record<ApiKeyStateKind, PillTone> = {
+export const principalStateTone: Record<PrincipalStateKind, PillTone> = {
   active: 'positive',
   never_used: 'information',
   revoked: 'warning',
-  expired: 'warning',
 };
 
 // AUD-02: an AI log row's review state and a reader's verdict on an Ask
@@ -203,6 +202,8 @@ export const slotTone = {
   duplicate: 'information',
   agentVersion: 'brand',
   apiScope: 'information',
+  // ID-10 as amended: who issues a machine principal's tokens, Google or Entra ID, a neutral kind.
+  principalIssuer: 'information',
   sourceKind: 'information',
   paused: 'information',
   // A source that has gone past its cadence, or failed more times in a row

@@ -63,9 +63,9 @@ const nextConfig: NextConfig = {
   // which contains both. Unset everywhere else, so nothing changes outside a worktree.
   ...(process.env.NEXT_TURBOPACK_ROOT ? { turbopack: { root: process.env.NEXT_TURBOPACK_ROOT } } : {}),
   // Clickjacking: no other site may frame a page of the app, where one click can
-  // approve or sign off (frame-ancestors in the policy above). Our own origin may,
-  // because the public page frames the app as its demo (design/public/README.md "The
-  // demo"), at "/" on its own origin, which frame-src 'self' allows. The API refuses
+  // approve or sign off (frame-ancestors in the policy above). Only our own origin
+  // may, which frame-src 'self' matches; this edition has no public page that frames
+  // the app, so in practice nothing does. The API refuses
   // every frame on its own side (backend/config/settings.py). X-Frame-Options is the
   // same rule for browsers that predate frame-ancestors. Cross-Origin-Opener-Policy
   // keeps a site that opens us out of this browsing context group. It allows one

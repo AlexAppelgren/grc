@@ -156,7 +156,7 @@ export function selectionBlock(row: Pick<ProposalQueueRow, 'status' | 'isBatch' 
   return null;
 }
 
-/** Why the server refused one approval of many: the passkey not given, the network, or the server's own sentence (branching on `code`, never on `detail`). */
+/** Why the server refused one approval of many: the step-up not given, the network, or the server's own sentence (branching on `code`, never on `detail`). */
 export function refusalReason(error: unknown, t: Translate): string {
   const problem = problemFrom(error);
   if (problem === null) return t('problem.generic');

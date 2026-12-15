@@ -13,7 +13,7 @@ import { useT } from '@/shared/i18n/LocaleProvider';
 
 // Sessions (design/screens/admin-security.html, ID-08): the idle and the
 // absolute limit, each with the platform maximum beside it. Save is a security
-// change: the api client opens the passkey prompt on the server's
+// change: the api client opens the step-up prompt on the server's
 // step_up_required. Above a maximum the server answers 422
 // above_platform_maximum, drawn under the field it names from its code.
 

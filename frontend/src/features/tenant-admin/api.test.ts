@@ -63,18 +63,10 @@ describe('tenant-admin api', () => {
     expect(sent[3]?.body).toMatchObject({ key: 'legal-reviewer', permissions: ['cases.read', 'cases.contribute'] });
   });
 
-  it('lists, creates and revokes API keys and reads the security log', async () => {
-    const sent = installAdapter((s) => ({ status: s.method === 'delete' ? 204 : s.method === 'post' ? 201 : 200, data: s.method === 'get' ? { items: [], total: 0 } : { id: 'k1', plainKey: 'cw_abc' } }));
-    await admin.listApiKeys({ limit: 100, offset: 0 });
-    expect((await admin.createApiKey({ name: 'Sync', scopes: ['tenant:read'] })).plainKey).toBe('cw_abc');
-    await admin.revokeApiKey('k1');
+  it('reads the security log a page at a time', async () => {
+    const sent = installAdapter(() => ({ status: 200, data: { items: [], total: 0 } }));
     expect(await admin.listSecurityLog({ limit: 20, offset: 40 })).toEqual({ items: [], total: 0 });
-    expect(sent.map((s) => [s.method, s.path])).toEqual([
-      ['get', '/api/v1/tenant/api-keys'],
-      ['post', '/api/v1/tenant/api-keys'],
-      ['delete', '/api/v1/tenant/api-keys/k1'],
-      ['get', '/api/v1/tenant/security-log'],
-    ]);
-    expect(sent[3]?.params).toEqual({ limit: 20, offset: 40 });
+    expect(sent.map((s) => [s.method, s.path])).toEqual([['get', '/api/v1/tenant/security-log']]);
+    expect(sent[0]?.params).toEqual({ limit: 20, offset: 40 });
   });
 });

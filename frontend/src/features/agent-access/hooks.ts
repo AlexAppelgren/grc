@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type UseMutationResult, type UseQueryResult } from '@tanstack/react-query';
 
 import * as access from '@/features/agent-access/api';
+import type { Principal } from '@/features/machine-principals/presentation';
 import * as org from '@/features/tenant-admin/organisation/api';
 import { orgKeys } from '@/features/tenant-admin/organisation/hooks';
 import type {
@@ -9,9 +10,7 @@ import type {
   AccessEntryInput,
   AccessEntryPage,
   AccessEntryUpdate,
-  AccessKey,
-  AccessKeyCreated,
-  AccessKeyInput,
+  AccessPrincipalInput,
   OrgUnit,
   Product,
   TenantReach,
@@ -81,8 +80,8 @@ export function useSetEntryReach(): UseMutationResult<AccessEntry, unknown, { en
   return useEntryWrite(({ entry, enabled }) => access.setEntryReach(entry.id, entry.version, enabled));
 }
 
-// A key write changes the entry's credential list: the entry and the list refetch.
-function useKeyWrite<V, R>(entryId: string, write: (vars: V) => Promise<R>): UseMutationResult<R, unknown, V> {
+// A principal write changes the entry's identities: the entry and the list refetch.
+function usePrincipalWrite<V, R>(entryId: string, write: (vars: V) => Promise<R>): UseMutationResult<R, unknown, V> {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: write,
@@ -92,12 +91,12 @@ function useKeyWrite<V, R>(entryId: string, write: (vars: V) => Promise<R>): Use
   });
 }
 
-export function useCreateKey(entryId: string): UseMutationResult<AccessKeyCreated, unknown, AccessKeyInput> {
-  return useKeyWrite(entryId, (body: AccessKeyInput) => access.createKey(entryId, body));
+export function useRegisterPrincipal(entryId: string): UseMutationResult<Principal, unknown, AccessPrincipalInput> {
+  return usePrincipalWrite(entryId, (body: AccessPrincipalInput) => access.registerPrincipal(entryId, body));
 }
 
-export function useRevokeKey(entryId: string): UseMutationResult<AccessKey, unknown, string> {
-  return useKeyWrite(entryId, (keyId: string) => access.revokeKey(entryId, keyId));
+export function useRevokePrincipal(entryId: string): UseMutationResult<Principal, unknown, string> {
+  return usePrincipalWrite(entryId, (principalId: string) => access.revokePrincipal(entryId, principalId));
 }
 
 // Every reach write refetches the state: the view names who switched it and what waits.

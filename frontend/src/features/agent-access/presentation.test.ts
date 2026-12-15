@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  credentialCounts,
-  presentCredential,
   presentEntry,
   presentUnits,
   productsUnder,
@@ -10,26 +8,10 @@ import {
   scopeTermCount,
   toolName,
 } from '@/features/agent-access/presentation';
-import type { AccessEntry, AccessKey, OrgUnit, Product } from '@/features/agent-access/types';
+import type { AccessEntry, OrgUnit, Product } from '@/features/agent-access/types';
 import { createT } from '@/shared/i18n';
 
 const t = createT('en');
-const NOW = new Date('2026-09-25T10:00:00Z');
-
-const key = (extra: Partial<AccessKey> = {}): AccessKey => ({
-  id: 'k1',
-  name: 'Order router CI',
-  keyPrefix: '7c1e40aa',
-  kind: 'service',
-  scopes: ['library:read', 'search:read'],
-  createdAt: '2026-09-12T08:00:00Z',
-  expiresAt: '2026-12-11T08:00:00Z',
-  revokedAt: null,
-  lastUsedAt: null,
-  person: null,
-  ...extra,
-});
-
 const entry = (extra: Partial<AccessEntry> = {}): AccessEntry => ({
   id: 'e1',
   name: 'Trading platform coding agent',
@@ -44,7 +26,7 @@ const entry = (extra: Partial<AccessEntry> = {}): AccessEntry => ({
   revokedAt: null,
   revokedBy: null,
   version: 1,
-  keys: [],
+  principals: [],
   ...extra,
 });
 
@@ -90,19 +72,6 @@ describe('agent access presentation', () => {
 
   it('draws departments and products as brand pills, the scope facets', () => {
     expect(labels(presentUnits([{ id: 'd1', name: 'Trading' }], 'department'))).toEqual(['Trading:brand']);
-  });
-
-  it('reads a credential as its kind, then Revoked or Expired from its facts, then its scopes', () => {
-    expect(labels(presentCredential(key(), t, NOW))).toEqual(['Service:information', 'library read:information', 'search read:information']);
-    expect(labels(presentCredential(key({ kind: 'personal', scopes: [] }), t, NOW))).toEqual(['Personal:information']);
-    expect(labels(presentCredential(key({ scopes: [], expiresAt: '2026-09-18T00:00:00Z' }), t, NOW))).toEqual(['Service:information', 'Expired:warning']);
-    expect(labels(presentCredential(key({ scopes: [], expiresAt: '2026-09-18T00:00:00Z', revokedAt: '2026-09-17T00:00:00Z' }), t, NOW))).toEqual(['Service:information', 'Revoked:information']);
-  });
-
-  it('counts the service keys and personal tokens under an entry and their latest use', () => {
-    const counts = credentialCounts([key({ lastUsedAt: '2026-09-20T00:00:00Z' }), key({ id: 'k2', lastUsedAt: '2026-09-25T08:41:00Z' }), key({ id: 't1', kind: 'personal' })]);
-    expect(counts).toEqual({ keys: 2, tokens: 1, lastUsedAt: '2026-09-25T08:41:00Z' });
-    expect(credentialCounts([])).toEqual({ keys: 0, tokens: 0, lastUsedAt: null });
   });
 
   it('finds the live products a department brings, its own and those of every active unit below it', () => {

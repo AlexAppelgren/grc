@@ -1,6 +1,6 @@
 /**
- * Whether a request carries a session, for the app host's front door
- * (shared/navigation/hosts.ts). The API is its own backend for frontend (SEB
+ * Whether a request carries a session, for the front door
+ * (shared/navigation/front-door.ts). The API is its own backend for frontend (SEB
  * edition, backend-dotnet/PORTING.md) and sets its HttpOnly session cookie on this host, since the browser
  * reaches the API through it (next.config.ts), so the web server sees the
  * cookie itself. Its name has the `__Host-` prefix when the app is served over

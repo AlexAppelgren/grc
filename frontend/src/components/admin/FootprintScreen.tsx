@@ -90,7 +90,7 @@ import { hasProblemCode } from '@/shared/utils/problem';
 // checkbox-shaped glyph, nothing in the tab order. "Propose a change" turns the groups
 // into checkboxes and opens the change panel, whose preview is a dry run of the request;
 // nothing is stored until "Request approval". A second person with footprint.approve
-// approves behind a passkey step-up (the api client opens the ceremony on 403
+// approves behind an Entra ID step-up (the api client opens the prompt on 403
 // step_up_required) or rejects with a reason; the requester can withdraw. After a send,
 // a decision or a withdrawal the message goes to the one status line and focus follows it.
 // The markets panel (states 17 to 19; FP-04, D-27, D-30) lists every country with its
@@ -99,7 +99,7 @@ import { hasProblemCode } from '@/shared/utils/problem';
 // The scope items (states 21 to 27; OWN-01, FP-02, D-89) ride on the same draft and the
 // same request: "Add a regulation" opens the form and Remove marks an item, both inside the
 // draft "Propose a change" opens, so one request waits at a time and a second person
-// approves it with a passkey. Each item shows its research status as the server computes it;
+// approves it with a step-up. Each item shows its research status as the server computes it;
 // nothing here lets an agent add, change or remove one.
 // "Suggested from your licences" (states 30 to 32; FP-05, FP-S20, PUBLIC_REGISTERS.md 3.2) shows
 // what the companies' register facts suggest, every line ticked, while nothing waits; Request

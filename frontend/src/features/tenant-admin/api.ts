@@ -1,7 +1,4 @@
 import type {
-  ApiKey,
-  ApiKeyCreate,
-  ApiKeyCreated,
   LanguageRef,
   LoginEvent,
   Member,
@@ -75,18 +72,6 @@ export async function listPermissions(): Promise<PermissionRef[]> {
 
 export async function listLanguages(): Promise<LanguageRef[]> {
   return (await api.get<LanguageRef[]>(`${REFERENCE}/languages`)).data;
-}
-
-export async function listApiKeys(query: PageQuery): Promise<Page<ApiKey>> {
-  return (await api.get<Page<ApiKey>>(`${TENANT}/api-keys`, { params: query })).data;
-}
-
-export async function createApiKey(body: ApiKeyCreate): Promise<ApiKeyCreated> {
-  return (await api.post<ApiKeyCreated>(`${TENANT}/api-keys`, body)).data;
-}
-
-export async function revokeApiKey(keyId: string): Promise<void> {
-  await api.delete(`${TENANT}/api-keys/${segment(keyId)}`);
 }
 
 export async function listSecurityLog(query: PageQuery): Promise<Page<LoginEvent>> {

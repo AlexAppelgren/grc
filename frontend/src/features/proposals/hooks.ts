@@ -78,11 +78,11 @@ export interface ApproveManyOutcome {
 
 /**
  * Approves each proposal in turn through the one approve route (PRO-02), with an empty
- * note, exactly as if it were opened alone: four eyes, the passkey step-up and the audit
- * row are that route's own, and there is no second door. The API client opens the passkey
+ * note, exactly as if it were opened alone: four eyes, the step-up and the audit
+ * row are that route's own, and there is no second door. The API client opens the step-up
  * prompt on the first call's `step_up_required` and retries it; the rest ride that fresh
- * assertion, and a lapse mid-way asks again. A refusal is kept with its title and the run
- * goes on, except when the prompt was closed without a passkey: every later call would ask
+ * sign-in, and a lapse mid-way asks again. A refusal is kept with its title and the run
+ * goes on, except when the prompt was closed without signing in: every later call would ask
  * again, so the rest are left waiting. `onDone` hears how many have been tried.
  */
 export async function approveInTurn(rows: readonly Pick<ProposalRow, 'id' | 'title'>[], onDone: (count: number) => void): Promise<ApproveManyOutcome> {
@@ -104,7 +104,7 @@ export async function approveInTurn(rows: readonly Pick<ProposalRow, 'id' | 'tit
 export const APPROVE_ALL_POLL_MS = 2000;
 
 /**
- * Approve all, run by the worker (D-128): one call under a passkey starts it, and the run is
+ * Approve all, run by the worker (D-128): one call under a step-up starts it, and the run is
  * read every couple of seconds while it works, so the queue shows its progress after a
  * reload too. The queue's lists are read again once it has finished.
  */

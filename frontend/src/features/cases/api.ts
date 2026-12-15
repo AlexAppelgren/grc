@@ -29,7 +29,7 @@ import type {
 // action's own version on an edit or a removal. Adding and removing evidence
 // check no version (a piece of evidence is attached or removed whole, never
 // edited), so none is sent there. A 403 `step_up_required` on the sign-off
-// opens the shared passkey prompt inside the client and is sent again once.
+// opens the shared step-up prompt inside the client and is sent again once.
 
 const CHANGES = '/api/v1/changes';
 const ACTIONS = '/api/v1/actions';

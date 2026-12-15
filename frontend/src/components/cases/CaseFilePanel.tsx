@@ -19,7 +19,7 @@ import { api, STEP_UP_REQUIRED_CODE } from '@/shared/utils/api-client';
 // server's own, in the reader's language with every date on the bank's clock
 // (apps/cases/case_file.py); the panel only splits it at its underlined
 // headings and sets a SHA-256 in monospace. Export turns the same text into a
-// file through the exports job: `POST /exports` with a passkey (the api client
+// file through the exports job: `POST /exports` with a step-up (the api client
 // opens the shared prompt on 403 `step_up_required`), `GET /exports/{id}`
 // until it is built, and the download, permission-checked again by the server.
 

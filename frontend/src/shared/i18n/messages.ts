@@ -15,8 +15,8 @@ import enCommon from '@/messages/common/en.json';
 import svCommon from '@/messages/common/sv.json';
 import enConsole from '@/messages/console/en.json';
 import svConsole from '@/messages/console/sv.json';
-import enConsoleAgentKeys from '@/messages/console-agent-keys/en.json';
-import svConsoleAgentKeys from '@/messages/console-agent-keys/sv.json';
+import enMachinePrincipals from '@/messages/machine-principals/en.json';
+import svMachinePrincipals from '@/messages/machine-principals/sv.json';
 import enConsoleAgents from '@/messages/console-agents/en.json';
 import svConsoleAgents from '@/messages/console-agents/sv.json';
 import enConsoleChangeFacts from '@/messages/console-change-facts/en.json';
@@ -120,7 +120,7 @@ const en = {
   ...enCollab,
   ...enCommon,
   ...enConsole,
-  ...enConsoleAgentKeys,
+  ...enMachinePrincipals,
   ...enConsoleAgents,
   ...enConsoleChangeFacts,
   ...enConsoleSources,
@@ -177,7 +177,7 @@ const sv = {
   ...svCollab,
   ...svCommon,
   ...svConsole,
-  ...svConsoleAgentKeys,
+  ...svMachinePrincipals,
   ...svConsoleAgents,
   ...svConsoleChangeFacts,
   ...svConsoleSources,

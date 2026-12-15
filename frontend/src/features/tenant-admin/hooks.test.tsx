@@ -6,15 +6,12 @@ import { installAdapter, queryWrapper, resetApiForTests } from '@/shared/testing
 import {
   ADMIN_LIST_PAGE,
   adminKeys,
-  useApiKeys,
-  useCreateApiKey,
   useCreateRole,
   useLanguages,
   useMembers,
   useMemberSessions,
   usePermissionsReference,
   useRetireRole,
-  useRevokeApiKey,
   useRevokeMemberSessions,
   useRoles,
   useSecurityLog,
@@ -106,13 +103,9 @@ describe('tenant-admin hooks', () => {
     ]);
   });
 
-  it('api keys and the security log', async () => {
-    const sent = installAdapter((s) => ({ status: s.method === 'delete' ? 204 : 200, data: s.method === 'get' ? { items: [{ id: 1 }], total: 45 } : { id: 'k1', plainKey: 'cw_x' } }));
+  it('the security log', async () => {
+    const sent = installAdapter(() => ({ status: 200, data: { items: [{ id: 1 }], total: 45 } }));
     const { wrapper } = queryWrapper();
-    await settled(renderHook(() => useApiKeys(), { wrapper }));
-    const created = await renderHook(() => useCreateApiKey(), { wrapper }).result.current.mutateAsync({ name: 'Sync', scopes: ['tenant:read'] });
-    expect(created.plainKey).toBe('cw_x');
-    await renderHook(() => useRevokeApiKey(), { wrapper }).result.current.mutateAsync('k1');
     const log = renderHook(({ offset }) => useSecurityLog(offset), { wrapper, initialProps: { offset: 0 } });
     await waitFor(() => expect(log.result.current.data?.total).toBe(45));
     log.rerender({ offset: 20 });
@@ -122,6 +115,5 @@ describe('tenant-admin hooks', () => {
       { offset: 0, limit: 20 },
       { offset: 20, limit: 20 },
     ]);
-    await waitFor(() => expect(sent.filter((s) => s.method === 'get' && s.path === '/api/v1/tenant/api-keys').length).toBeGreaterThanOrEqual(2));
   });
 });

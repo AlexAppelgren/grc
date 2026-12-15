@@ -11,7 +11,7 @@ type Schemas = components['schemas'];
 
 export type { RoleRef } from '@/features/identity/types';
 
-// Local: the generator emits one concrete page per item type (MembersPage, ApiKeysPage, ...), never a generic.
+// Local: the generator emits one concrete page per item type (MembersPage, RolesPage, ...), never a generic.
 export interface Page<T> {
   items: T[];
   total: number;
@@ -38,10 +38,5 @@ export type PermissionRef = Schemas['PermissionOut'];
 
 /** A language row, as every vocabulary read returns it. */
 export type LanguageRef = Schemas['VocabRef'];
-
-export type ApiKey = Schemas['ApiKeyOut'];
-/** `plainKey` is the only place the plain key ever appears. */
-export type ApiKeyCreated = Schemas['ApiKeyCreated'];
-export type ApiKeyCreate = Schemas['ApiKeyCreate'];
 
 export type LoginEvent = Schemas['SecurityEventOut'];

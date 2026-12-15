@@ -8,13 +8,28 @@ import { installAdapter, queryWrapper, resetApiForTests, type Answer, type Sent 
 
 // The Access tab (ACC-01, ACC-02, ACC-08, J-11): the bank's own agents with
 // what each reads now, the organisation's switch named with a link and never
-// drawn, and Register with its pickers, its own refusals and a passkey.
+// drawn, and Register with its pickers, its own refusals and a fresh sign-in.
 
 const V1 = '/api/v1';
 const ACCESS = `${V1}/agent-access`;
 const REACH = `${V1}/tenant/reach`;
 const ADMIN = ['agent_access.manage', 'security.manage', 'watch.read'];
 const ACCESS_ONLY = ['agent_access.manage', 'watch.read'];
+
+export const principal = (extra: Record<string, unknown> = {}) => ({
+  id: 'p1',
+  kind: 'agent_access',
+  name: 'Order router CI',
+  issuer: 'google',
+  subject: 'order-router@trading-ci.iam.gserviceaccount.com',
+  scopes: ['library:read'],
+  agent: null,
+  createdAt: '2026-09-12T08:00:00Z',
+  createdBy: { id: 'u-erik', name: 'Erik Holm' },
+  lastUsedAt: null,
+  revokedAt: null,
+  ...extra,
+});
 
 export const accessEntry = (extra: Record<string, unknown> = {}) => ({
   id: 'e1',
@@ -30,9 +45,9 @@ export const accessEntry = (extra: Record<string, unknown> = {}) => ({
   revokedAt: null,
   revokedBy: null,
   version: 3,
-  keys: [
-    { id: 'k1', name: 'Order router CI', keyPrefix: '7c1e40aa', kind: 'service', scopes: ['library:read'], createdAt: '2026-09-12T08:00:00Z', expiresAt: '2099-12-11T08:00:00Z', revokedAt: null, lastUsedAt: '2026-09-25T06:41:00Z', person: null },
-    { id: 't1', name: "Anna Berg's token", keyPrefix: 'b44f0e92', kind: 'personal', scopes: ['library:read'], createdAt: '2026-09-20T08:00:00Z', expiresAt: '2099-12-19T08:00:00Z', revokedAt: null, lastUsedAt: null, person: { id: 'u-anna', name: 'Anna Berg' } },
+  principals: [
+    principal({ id: 'p1', name: 'Order router CI', issuer: 'entra', subject: '5f0c2b9e-1d3a-4c8e-9b7f-2a6d4e8c1f00', lastUsedAt: '2026-09-25T06:41:00Z' }),
+    principal({ id: 'p2', name: 'Order router, old', revokedAt: '2026-09-20T08:00:00Z' }),
   ],
   ...extra,
 });
@@ -77,7 +92,7 @@ const problem = (code: string, status = 422): Answer => ({ status, data: { code,
 describe('agent access tab', () => {
   beforeEach(() => resetApiForTests());
 
-  it('lists an entry with its state, what it reads now, its scope and its credentials', async () => {
+  it('lists an entry with its state, what it reads now, its scope and its identities', async () => {
     server();
     open(ADMIN);
     await waitFor(() => expect(row()).not.toBeNull());
@@ -87,7 +102,8 @@ describe('agent access tab', () => {
     expect(within(row()).getByText('Trading')).toHaveAttribute('data-pill', 'brand');
     expect(within(row()).getByText('Derivatives')).toHaveAttribute('data-pill', 'brand');
     expect(within(row()).getByText('Owned by Trading platform team')).toBeInTheDocument();
-    expect(within(row()).getByText(/^1 key, 1 personal token · last used /)).toBeInTheDocument();
+    // A revoked identity is not counted, but its last call still is the entry's latest.
+    expect(within(row()).getByText(/^1 identity · last used /)).toBeInTheDocument();
     const line = document.querySelector('[data-reach-line="on"]') as HTMLElement;
     expect(within(line).getByRole('link', { name: 'Change it under Security' })).toHaveAttribute('href', '/admin/security');
   });
@@ -112,14 +128,14 @@ describe('agent access tab', () => {
     expect(sent.some((s) => s.path === REACH)).toBe(false);
   });
 
-  it('shows a revoked entry with who revoked it and no credential line, and an entry naming nothing as the whole scope', async () => {
+  it('shows a revoked entry with who revoked it and no identity line, and an entry naming nothing as the whole scope', async () => {
     server({ entries: [accessEntry({ active: false, revokedAt: '2026-09-19T09:00:00Z', revokedBy: { id: 'u-erik', name: 'Erik Holm' }, departments: [], products: [] })] });
     open(ADMIN);
     await waitFor(() => expect(row()).not.toBeNull());
     expect(within(row()).getByText('Revoked')).toHaveAttribute('data-pill', 'information');
     expect(within(row()).getByText(/^Revoked .* by Erik Holm$/)).toBeInTheDocument();
     expect(within(row()).getByText('All of our regulatory scope')).toBeInTheDocument();
-    expect(within(row()).queryByText('Credentials')).toBeNull();
+    expect(within(row()).queryByText('Identities')).toBeNull();
   });
 
   it('has an empty state', async () => {
@@ -152,7 +168,7 @@ describe('agent access tab', () => {
     fireEvent.click(within(dialog).getByLabelText('Derivatives'));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Register' }));
 
-    expect(await screen.findByText('Registered. Issue it a key to let it read.')).toBeInTheDocument();
+    expect(await screen.findByText('Registered. Register the identity it runs as so it can read.')).toBeInTheDocument();
     expect(sent.filter((s) => s.method === 'post' && s.path === ACCESS).map((s) => s.body)).toEqual([
       { name: 'Supplier contract reader', purpose: 'Reads supplier contracts.', ownerTeam: 'procurement', departmentIds: ['d-trading'], productIds: ['p-deriv'] },
     ]);
@@ -192,11 +208,11 @@ describe('agent access tab', () => {
     expect(await within(dialog).findByText('Could not load this list. You can still save without it.')).toBeInTheDocument();
   });
 
-  it('names what a half-narrowed entry reads, and an entry with no key as never used', async () => {
+  it('names what a half-narrowed entry reads, and an entry with no identity as never used', async () => {
     server({
       entries: [
-        accessEntry({ products: [], keys: [] }),
-        accessEntry({ id: 'e2', name: 'Payments reviewer', departments: [], products: [{ id: 'p-pay', name: 'Payments' }], keys: [] }),
+        accessEntry({ products: [], principals: [] }),
+        accessEntry({ id: 'e2', name: 'Payments reviewer', departments: [], products: [{ id: 'p-pay', name: 'Payments' }], principals: [] }),
       ],
     });
     open(ADMIN);
@@ -204,7 +220,7 @@ describe('agent access tab', () => {
     const departmentsOnly = row();
     expect(within(departmentsOnly).getByText('Trading')).toHaveAttribute('data-pill', 'brand');
     expect(within(departmentsOnly).getByText('None named')).toBeInTheDocument();
-    expect(within(departmentsOnly).getByText('No keys · never used')).toBeInTheDocument();
+    expect(within(departmentsOnly).getByText('No identities · never used')).toBeInTheDocument();
     const productsOnly = document.querySelector('[data-entry-id="e2"]') as HTMLElement;
     expect(within(productsOnly).getByText('None named')).toBeInTheDocument();
     expect(within(productsOnly).getByText('Payments')).toHaveAttribute('data-pill', 'brand');

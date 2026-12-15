@@ -21,10 +21,10 @@ import { problemFrom } from '@/shared/utils/problem';
 // ACC-08): whether the agents the bank registers under Agents, Access may
 // read its register decisions at all. Its own panel below the policy form,
 // never part of Save. Off until two different holders of security.manage
-// switch it on, one asking and another approving, each with a passkey; the
+// switch it on, one asking and another approving, each with a step-up; the
 // requester is never offered a decision, and should their approval reach the
 // server anyway its 409 four_eyes_violation is drawn as a state. Rejecting and
-// switching off ask for a passkey too; switching off needs one person.
+// switching off ask for a step-up too; switching off needs one person.
 
 const SECURITY_MANAGE = 'security.manage';
 const ACCESS_HREF = '/admin/agents/access';

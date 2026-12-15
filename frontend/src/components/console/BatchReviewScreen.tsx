@@ -27,7 +27,7 @@ import { hasProblemCode } from '@/shared/utils/problem';
 // ADM-02). A batch is one proposal with a row per record: four eyes, the rejection
 // reason and the audit row are the queue's own. Rows are decided here as drafts and
 // sent in one call with "Approve the rest" (the drafts, then every undecided row
-// approved) or "Reject all" (one reason, nothing changes); both ask for a passkey,
+// approved) or "Reject all" (one reason, nothing changes); both ask for a step-up,
 // which the client's step-up handler supplies when the server answers
 // `step_up_required`. The person who filed the batch sees the four-eyes notice
 // instead of any decision; the server still refuses them (409 four_eyes_violation),

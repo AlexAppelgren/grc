@@ -18,7 +18,7 @@ import { useT } from '@/shared/i18n/LocaleProvider';
 // 5): its cadence, the jurisdictions it sweeps, its monthly budget, and the
 // model and effort its calls use (D-148), empty meaning the platform's. These
 // are the same for every bank, so the panel says so in plain words, and the
-// save asks for a passkey (the api client drives it off `step_up_required`)
+// save asks for a step-up (the api client drives it off `step_up_required`)
 // and is audited with before and after by the server.
 
 const CADENCES = Object.keys(CADENCE_KEY) as AgentCadence[];

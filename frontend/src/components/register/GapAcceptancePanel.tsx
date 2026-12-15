@@ -22,8 +22,8 @@ import { formatDate } from '@/shared/utils/format';
 // "Way out" on a gap record (design/screens/tenant-gaps.html, states 5 to 12;
 // REG-03, REG-S5, REG-S6): start the fix and close it, or ask someone else to
 // accept the risk. Asking takes a reason from the bank's own list and moves no
-// status; approving needs a second person holding risk.accept.approve and a
-// passkey step-up, which the API client prompts for when the server asks.
+// status; approving needs a second person holding risk.accept.approve and an
+// Entra ID step-up, which the API client prompts for when the server asks.
 // The requester sees no Approve; any refusal the server gives renders from its
 // code, above the buttons, where it happened.
 

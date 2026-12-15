@@ -42,7 +42,6 @@ Where things are:
 | `docs/D-04-spike.md` | Green Core under `next start`: the spike result |
 
 Public settings: `NEXT_PUBLIC_PRODUCT_NAME`
-(default "Compliance Watch"), `NEXT_PUBLIC_DEFAULT_LOCALE` (`en` or `sv`),
-`NEXT_PUBLIC_SUPPORT_CONTACT`. Server-side, fixed by the build: `API_INTERNAL_URL`, where
+(default "Compliance Watch"), `NEXT_PUBLIC_DEFAULT_LOCALE` (`en` or `sv`). Server-side, fixed by the build: `API_INTERNAL_URL`, where
 the API is. The browser calls `/api` on the page's own host and the web server passes each
 call on (ADR 0068); `API_INTERNAL_MAX_BODY_BYTES` and `API_INTERNAL_TIMEOUT_MS` bound it.

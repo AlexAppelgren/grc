@@ -54,12 +54,15 @@ const stillOwns = {
   errors: [{ field: 'gap', count: 1, message: 'Needs a new owner or ends with the removal.' }],
 };
 
+const role = (key: string, label: string, isSystem: boolean) => ({ key, kind: null, label, labels: { en: label }, usageNote: '', permissions: [], isSystem, active: true });
+let roleList: unknown[] = [];
+
 function server(write: (sent: Sent) => { status: number; data?: unknown } = () => ({ status: 204 })): Sent[] {
   return installAdapter((sent) => {
     if (sent.path === '/api/v1/tenant/members') return { status: 200, data: { items: [gustav], total: 1 } };
     if (sent.path === `${MEMBER}/sessions`) return { status: 200, data: [] };
     if (sent.path === `${MEMBER}/open-work`) return { status: 200, data: openWork };
-    if (sent.path === '/api/v1/tenant/roles') return { status: 200, data: [] };
+    if (sent.path === '/api/v1/tenant/roles') return { status: 200, data: roleList };
     if (sent.path === '/api/v1/tenant/teams') return { status: 200, data: { items: teams, total: teams.length } };
     if (sent.path === '/api/v1/tenant/org-units') return { status: 200, data: { items: [retail], total: 1 } };
     if (sent.path === '/api/v1/reference/people') return { status: 200, data: people };
@@ -84,8 +87,54 @@ const writes = (sent: Sent[]) => sent.filter((s) => s.method !== 'get');
 
 beforeEach(() => {
   resetApiForTests();
+  roleList = [];
   push.mockReset();
   setStepUpHandler(() => Promise.resolve(true));
+});
+
+describe("a member's roles", () => {
+  // SPEC 4.1: system roles follow the person's Entra ID app roles. The screen shows the ones
+  // they hold as given by Entra ID, never offers to change them, and sends custom roles only.
+  beforeEach(() => {
+    roleList = [role('owner', 'Obligation owner', true), role('admin', 'Administrator', true), role('legal', 'Legal reviewer', false), role('tax', 'Tax reviewer', false)];
+  });
+
+  it('shows a system role as given by Entra ID and read-only, and leaves out the ones they do not hold', async () => {
+    server();
+    await renderScreen();
+    const owner = await screen.findByLabelText(/Obligation owner/);
+    expect(owner).toBeChecked();
+    expect(owner).toBeDisabled();
+    expect(screen.getByText('Given by Entra ID. It changes there, at their next sign-in.')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Administrator/)).toBeNull();
+    expect(screen.getByLabelText(/Legal reviewer/)).toBeEnabled();
+  });
+
+  it('sends the custom roles alone, never a system role', async () => {
+    const sent = server(() => ({ status: 200, data: { ...gustav, roles: [...gustav.roles, { key: 'legal', kind: null, label: 'Legal reviewer' }] } }));
+    await renderScreen();
+    fireEvent.click(await screen.findByLabelText(/Legal reviewer/));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(writes(sent)).toHaveLength(1));
+    expect(writes(sent)[0]).toEqual(expect.objectContaining({ method: 'patch', path: MEMBER, body: { title: 'Obligation owner, savings', roleKeys: ['legal'] } }));
+  });
+
+  it('sends the title alone when no custom role changed', async () => {
+    const sent = server(() => ({ status: 200, data: gustav }));
+    await renderScreen();
+    await screen.findByLabelText(/Legal reviewer/);
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(writes(sent)).toHaveLength(1));
+    expect(writes(sent)[0]?.body).toEqual({ title: 'Obligation owner, savings' });
+  });
+
+  it('renders the refusal of a system role from its code', async () => {
+    server(() => ({ status: 422, data: { code: 'system_role', detail: 'Server words.' } }));
+    await renderScreen();
+    fireEvent.click(await screen.findByLabelText(/Tax reviewer/));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Roles from Entra ID are set there, not here. Change only the roles given in this app.')).toBeInTheDocument();
+  });
 });
 
 describe("a member's teams", () => {

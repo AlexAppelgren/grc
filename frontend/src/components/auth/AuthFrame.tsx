@@ -3,18 +3,14 @@ import type { ReactNode } from 'react';
 import { Logo } from '@/components/shell/Logo';
 import { privacyContact, productName, securityContact } from '@/shared/brand';
 import { createT, defaultLocale } from '@/shared/i18n';
-import { PUBLIC_HOME } from '@/shared/navigation/registry';
 
 const t = createT(defaultLocale);
 
-// A plain link, so a page load reaches the server, which sends it to the
-// public host when the app has a host of its own (src/proxy.ts).
 const ABOUT_LINK = 'font-semibold underline';
 
 // What the service is and who runs it, rendered on the server under every
-// auth screen: a visitor, a crawler or a bank's web filter reads it in the
-// first byte, whatever the passkey panel above is still waiting for
-// (docs/runbooks/DNS_DOMAINS.md "The public site and the app on their own hosts").
+// auth screen, so it reads in the first byte whatever the panel above is
+// still waiting for. The SEB edition has no public page to link to.
 function About() {
   return (
     <footer aria-labelledby="auth-about-title" className="mt-8 border-t border-line pt-4 text-meta text-muted">
@@ -24,11 +20,7 @@ function About() {
       <p className="mb-3">{t('auth.about.body', { product: productName })}</p>
       <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1">
         <dt>{t('auth.about.company')}</dt>
-        <dd>
-          <a href={PUBLIC_HOME} className={ABOUT_LINK}>
-            {t('auth.about.companyName')}
-          </a>
-        </dd>
+        <dd>{t('auth.about.companyName')}</dd>
         <dt>{t('auth.about.privacy')}</dt>
         <dd>
           <a href={`mailto:${privacyContact}`} className={ABOUT_LINK}>

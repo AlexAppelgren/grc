@@ -72,7 +72,7 @@ export async function listTenantProposals(query: TenantProposalQuery = {}): Prom
 }
 
 // A batch proposal (PRO-04): one queue entry with a row per record. Deciding it
-// asks for a fresh passkey assertion, which the client's step-up handler supplies.
+// asks for a fresh Entra ID sign-in, which the client's step-up handler supplies.
 const BATCHES = '/api/v1/proposal-batches';
 
 export async function getProposalBatch(batchId: string): Promise<ProposalBatch> {

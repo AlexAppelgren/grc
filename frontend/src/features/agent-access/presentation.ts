@@ -1,14 +1,13 @@
 import type { PresentedPill } from '@/features/shared/presentation-types';
 import { byOrder } from '@/features/shared/presentation-types';
-import type { AccessEntry, AccessKey, OrgUnit, Product } from '@/features/agent-access/types';
+import type { AccessEntry, OrgUnit, Product } from '@/features/agent-access/types';
 import type { MessageKey, Translate } from '@/shared/i18n';
-import { humaniseKey } from '@/shared/utils/format';
 
 // What the agent access screens read from a record's facts
 // (design/screens/admin-agent-access.html; design/system/pills-and-labels.md,
 // "Agent access"). Every tone comes from a kind or a slot, never a person.
 
-const ORDER = { state: 0, reads: 1, kind: 0, credentialState: 1, scopes: 2 } as const;
+const ORDER = { state: 0, reads: 1 } as const;
 
 /**
  * An entry's state (Active positive, Revoked information) and what it reads
@@ -33,38 +32,6 @@ export function presentEntry(entry: Pick<AccessEntry, 'active' | 'tenantReach'>,
 /** Departments and products on an entry: the scope facets' slot, brand. */
 export function presentUnits(units: readonly { id: string; name: string }[], slot: 'department' | 'product'): PresentedPill[] {
   return units.map((unit, i) => ({ key: `${slot}:${unit.id}`, label: unit.name, tone: 'brand', order: i }));
-}
-
-const KIND_KEY: Record<AccessKey['kind'], MessageKey> = { service: 'agentAccess.pill.service', personal: 'agentAccess.pill.personal' };
-
-/** A credential's kind, then Revoked or Expired from its facts, then its scopes. */
-export function presentCredential(key: AccessKey, t: Translate, now: Date): PresentedPill[] {
-  const pills: PresentedPill[] = [{ key: `kind:${key.kind}`, label: t(KIND_KEY[key.kind]), tone: 'information', order: ORDER.kind }];
-  if (key.revokedAt !== null && key.revokedAt !== undefined) {
-    pills.push({ key: 'state:revoked', label: t('agentAccess.pill.revoked'), tone: 'information', order: ORDER.credentialState });
-  } else if (isExpired(key, now)) {
-    pills.push({ key: 'state:expired', label: t('agentAccess.pill.expired'), tone: 'warning', order: ORDER.credentialState });
-  }
-  key.scopes.forEach((scope, i) => pills.push({ key: `scope:${scope}`, label: humaniseKey(scope), tone: 'information', order: ORDER.scopes + i }));
-  return pills.sort(byOrder);
-}
-
-export function isExpired(key: Pick<AccessKey, 'expiresAt'>, now: Date): boolean {
-  return key.expiresAt !== null && key.expiresAt !== undefined && new Date(key.expiresAt).getTime() <= now.getTime();
-}
-
-/** A credential that still works: neither revoked nor expired. */
-export function isLive(key: AccessKey, now: Date): boolean {
-  return (key.revokedAt === null || key.revokedAt === undefined) && !isExpired(key, now);
-}
-
-/** The service keys and personal tokens under an entry, and the latest use of any. */
-export function credentialCounts(keys: readonly AccessKey[]): { keys: number; tokens: number; lastUsedAt: string | null } {
-  let lastUsedAt: string | null = null;
-  for (const key of keys) {
-    if (key.lastUsedAt !== null && key.lastUsedAt !== undefined && (lastUsedAt === null || key.lastUsedAt > lastUsedAt)) lastUsedAt = key.lastUsedAt;
-  }
-  return { keys: keys.filter((k) => k.kind === 'service').length, tokens: keys.filter((k) => k.kind === 'personal').length, lastUsedAt };
 }
 
 /** The ids of a unit and every active unit below it; a deactivated unit cuts its branch. */
@@ -109,15 +76,13 @@ export function scopeTermCount(terms: Readonly<Record<string, readonly string[]>
   return Object.values(terms).reduce((sum, keys) => sum + keys.length, 0);
 }
 
-// Every refusal the entry and key routes answer, read from its code, never its detail.
+// Every refusal the entry routes answer, read from its code, never its detail.
 const REFUSAL_KEY = {
   stale_write: 'agentAccess.refusal.stale',
   invalid_transition: 'agentAccess.refusal.invalidTransition',
   unknown_key: 'agentAccess.refusal.unknownKey',
   name_required: 'agentAccess.refusal.nameRequired',
   purpose_required: 'agentAccess.refusal.purposeRequired',
-  expiry_in_past: 'agentAccess.refusal.expiryInPast',
-  expiry_too_late: 'agentAccess.refusal.expiryTooLate',
   step_up_required: 'problem.stepUpCancelled',
 } as const satisfies Record<string, MessageKey>;
 

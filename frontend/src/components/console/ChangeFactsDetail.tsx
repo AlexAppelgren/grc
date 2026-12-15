@@ -44,7 +44,7 @@ import { useT } from '@/shared/i18n/LocaleProvider';
 // shown here.
 //
 // Confirming is D-74's: an independent agent confirms most facts, and a
-// person holding proposals.review may confirm one instead, with a passkey the
+// person holding proposals.review may confirm one instead, with a step-up the
 // route asks for. A fact a machine confirmed names both agents and never
 // reads as a person's; a person's reads confirmed by a person.
 

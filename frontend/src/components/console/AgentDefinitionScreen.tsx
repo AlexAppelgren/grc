@@ -24,7 +24,7 @@ import { problemStatus } from '@/shared/utils/problem';
 // One agent definition (design/screens/console-agent-definitions.html, AGT-03,
 // ADM-02): its versions, append-only, with publish and retire; and for one of
 // bleqq's own agents, how it runs for every bank and what it has run. Publish,
-// retire and a settings save each ask for a passkey, which the api client's
+// retire and a settings save each ask for a step-up, which the api client's
 // step-up prompt drives off the server's own `step_up_required`. A version is
 // published from a folder already in the repository: the screen names the
 // folder and never shows a prompt.

@@ -25,7 +25,7 @@ import { api, segment } from '@/shared/utils/api-client';
 // person's session makes on the agents app. The run writes an agent makes with
 // its own key (`startAgentRun`, `finishAgentRun`) are not here: no session can
 // make them. Step-up is the api client's: a 403 `step_up_required` runs the
-// passkey and retries once, so publishing, retiring and a platform settings
+// step-up and retries once, so publishing, retiring and a platform settings
 // change need nothing of their own here.
 
 const V1 = '/api/v1';

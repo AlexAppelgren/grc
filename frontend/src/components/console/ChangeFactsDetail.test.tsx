@@ -10,7 +10,7 @@ import { setStepUpHandler } from '@/shared/utils/api-client';
 
 // One change in the console (WAT-03, WAT-04): the facts an agent put forward
 // with their confidence and their marker, the corrections an editor makes, and
-// the confirmation a person gives with a passkey, and the two things this page
+// the confirmation a person gives with a step-up, and the two things this page
 // must get right — a machine's confirmation never reads as a person's, and it
 // holds nothing of a bank's.
 
@@ -146,7 +146,7 @@ describe('console change facts detail', () => {
     const sent = server(page([current]), (s) => {
       if (s.path === CONFIRM_PATH && s.method === 'post') {
         answered += 1;
-        // The route asks the person to step up first; the client runs the passkey and retries once.
+        // The route asks the person to step up first; the client runs the step-up and retries once.
         if (answered === 1) return { status: 403, data: { code: 'step_up_required', detail: 'Confirm with your passkey.' } };
         current = { ...current, changeType: { ...fact('adopted', 'Adopted', null, false), confirmedOrigin: 'user' } };
         return { status: 200, data: current };

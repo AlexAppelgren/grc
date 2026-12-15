@@ -9,9 +9,9 @@ import { useSecurityPolicy } from '@/features/tenant-admin/security-policy/hooks
 import { useT } from '@/shared/i18n/LocaleProvider';
 
 // Security (design/screens/admin-security.html, ID-08, ADM-01), for a holder of
-// security.manage. The card's passkey policy (ID-07) is out of R2 (D-100), so
+// security.manage. People sign in with Entra ID, so there is no passkey policy and
 // the page holds the session limits and the mount point for tenant reach; the
-// IP allow-list and single sign-on arrive with their own cards.
+// IP allow-list arrives with its own card.
 export function SecurityPolicyScreen() {
   const t = useT();
   const policy = useSecurityPolicy();

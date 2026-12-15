@@ -27,8 +27,8 @@ import { useTeams } from '@/features/shared/reference';
 
 // One member (design/screens/admin-members.html, detail): roles and title,
 // teams, sessions, deactivate. Role changes and deactivation go through the
-// api client's step-up prompt where the server asks for it; 409 last_admin
-// renders in place. An unknown member id answers 404 and renders Not found, never Restricted (playbook 4.4).
+// api client's step-up prompt where the server asks for it (a fresh Entra ID
+// sign-in); 409 last_admin renders in place. An unknown member id answers 404 and renders Not found, never Restricted (playbook 4.4).
 // Deactivating opens the removal (TEN-05): what the member holds by kind, a new
 // owner per kind, and the participations and teams that end with them. Nothing
 // changes until the admin confirms, and then the server moves it all at once.
@@ -39,16 +39,21 @@ function sameKeys(a: readonly string[], b: readonly string[]): boolean {
 
 // The mutation lives in the parent: a saved role change re-keys this form, and a
 // remount would otherwise drop the mutation's success and the "Saved." line with it.
+// A system role comes from the person's Entra ID app roles (SPEC 4.1): it is shown as
+// given by Entra ID and never sent, since the server refuses it with system_role. Only
+// custom roles are ticked here, and only they go back.
 function RolesForm({ member, update }: { member: Member; update: ReturnType<typeof useUpdateMember> }) {
   const t = useT();
   const roles = useRoles();
   const initialKeys = member.roles.map((role) => role.key);
   const [title, setTitle] = useState(member.title);
   const [roleKeys, setRoleKeys] = useState<string[]>(initialKeys);
+  const system = new Set((roles.data ?? []).filter((role) => role.isSystem).map((role) => role.key));
+  const custom = (keys: readonly string[]) => keys.filter((key) => !system.has(key));
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const body = { title: title.trim(), ...(sameKeys(roleKeys, initialKeys) ? {} : { roleKeys }) };
+    const body = { title: title.trim(), ...(sameKeys(custom(roleKeys), custom(initialKeys)) ? {} : { roleKeys: custom(roleKeys) }) };
     update.mutate({ userId: member.userId, body });
   };
 
@@ -61,18 +66,25 @@ function RolesForm({ member, update }: { member: Member; update: ReturnType<type
         <CheckGroup legend={t('admin.members.roles')} hint={t('admin.members.rolesStepUp')}>
           {roles.isPending ? <StatusLine>{t('common.loading')}</StatusLine> : null}
           {(roles.data ?? [])
-            .filter((role) => role.active || roleKeys.includes(role.key))
+            .filter((role) => (role.isSystem ? initialKeys.includes(role.key) : role.active || roleKeys.includes(role.key)))
             .map((role) => (
               <CheckRow
                 key={role.key}
                 id={`member-role-${role.key}`}
                 label={role.label}
+                hint={role.isSystem ? t('admin.members.fromEntra') : undefined}
                 checked={roleKeys.includes(role.key)}
+                disabled={role.isSystem}
                 onChange={(checked) => setRoleKeys((current) => (checked ? [...current, role.key] : current.filter((k) => k !== role.key)))}
               />
             ))}
         </CheckGroup>
-        {update.isError ? <ProblemAlert error={update.error} codes={{ last_admin: t('admin.members.lastAdmin'), step_up_required: t('problem.stepUpCancelled') }} /> : null}
+        {update.isError ? (
+          <ProblemAlert
+            error={update.error}
+            codes={{ last_admin: t('admin.members.lastAdmin'), system_role: t('admin.members.systemRole'), step_up_required: t('problem.stepUpCancelled') }}
+          />
+        ) : null}
         {update.isSuccess ? <StatusLine tone="positive">{t('common.saved')}</StatusLine> : null}
         <ButtonBar>
           <Button type="submit" disabled={update.isPending}>

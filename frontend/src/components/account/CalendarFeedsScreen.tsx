@@ -23,7 +23,7 @@ import { formatDateTime } from '@/shared/utils/format';
 // Calendar feeds (design/screens/tenant-calendar-feeds.html; HOM-04, D-52,
 // ADR 0045): a person's own revocable addresses onto the roadmap. "New feed"
 // has nothing to fill in, because every feed carries the same public dates.
-// Creating one needs a recent sign-in or a passkey, which the api client's
+// Creating one needs a recent Entra ID sign-in, which the api client's
 // step-up prompt asks for off the server's `step_up_required` and retries.
 //
 // The address lives only in the create mutation's answer, which the dialog

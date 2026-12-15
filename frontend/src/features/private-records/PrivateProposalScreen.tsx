@@ -25,7 +25,7 @@ import type { PrivateProposalRow } from './types';
 // /private-records/[proposalId] (design/screens/tenant-private-records.html states 4 to 14;
 // OWN-03, PRO-03, INV-07). The agent's draft sits under the "Drafted by our agent" callout
 // until a person here decides it, and each field beside the numbered source it came from.
-// There are no corrections: approve what was proposed, behind the passkey step-up the API
+// There are no corrections: approve what was proposed, behind the step-up the API
 // client runs on a 403 `step_up_required`, or reject it with a reason. The proposer never
 // decides: the server's `isMine` replaces the buttons with the four-eyes notice, and the
 // server's 409 `four_eyes_violation` reads the same. Another bank's proposal and an

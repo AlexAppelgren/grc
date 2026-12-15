@@ -38,7 +38,6 @@ const TENANT_ADMIN_PERMISSIONS = [
   'vocab.manage',
   'workflow.manage',
   'agents.manage',
-  'integrations.manage',
   // A compliance officer may hold nothing but these two and still needs the
   // way in to the footprint screen (FP-01, FP-02).
   'footprint.request',
@@ -84,7 +83,6 @@ export const destinations: readonly Destination[] = [
   { id: 'admin-roles', href: '/admin/roles', labelKey: 'nav.admin.roles', surface: 'tenant', anyOfPermissions: ['roles.manage'], group: 'admin', parent: 'admin' },
   { id: 'admin-vocabularies', href: '/admin/vocabularies', labelKey: 'nav.admin.vocabularies', surface: 'tenant', anyOfPermissions: ['vocab.manage'], group: 'admin', parent: 'admin' },
   { id: 'admin-footprint', href: '/admin/footprint', labelKey: 'nav.admin.footprint', surface: 'tenant', anyOfPermissions: FOOTPRINT_PERMISSIONS, group: 'admin', parent: 'admin' },
-  { id: 'admin-api-keys', href: '/admin/api-keys', labelKey: 'nav.admin.apiKeys', surface: 'tenant', anyOfPermissions: ['integrations.manage'], group: 'admin', parent: 'admin' },
   { id: 'admin-security-log', href: '/admin/security-log', labelKey: 'nav.admin.securityLog', surface: 'tenant', anyOfPermissions: ['security.manage'], group: 'admin', parent: 'admin' },
   { id: 'admin-audit-log', href: '/admin/audit-log', labelKey: 'nav.admin.auditLog', surface: 'tenant', anyOfPermissions: ['audit.read'], group: 'admin', parent: 'admin' },
   // Agents (c11-fe-admin-agents, AGT-03, AGT-04): bleqq's watch reads under watch.read, so every
@@ -99,7 +97,7 @@ export const destinations: readonly Destination[] = [
   // c11-fe-admin-security
   { id: 'admin-security', href: '/admin/security', labelKey: 'nav.admin.security', surface: 'tenant', anyOfPermissions: ['security.manage'], group: 'admin', parent: 'admin' },
   // acc-fe-admin (ACC-01, ACC-03, ACC-08): Agents' Access page, a tab beside Agents in Admin's
-  // tab bar (ADMIN_GROUPS). An entry exposes its credentials and log, so reading needs the grant too.
+  // tab bar (ADMIN_GROUPS). An entry exposes its identities and log, so reading needs the grant too.
   { id: 'admin-agents-access', href: '/admin/agents/access', labelKey: 'nav.admin.agentsAccess', surface: 'tenant', anyOfPermissions: ['agent_access.manage'], group: 'admin', parent: 'admin-agents' },
   // Account: any signed-in person, from the who panel.
   // The person's own notification inbox (COL-02), first in the account group; its unread count
@@ -119,13 +117,14 @@ export const destinations: readonly Destination[] = [
   { id: 'console-queue', href: '/console/queue', labelKey: 'nav.console.queue', surface: 'console', anyOfPermissions: ['proposals.review'], dockRank: 1, group: 'primary' },
   { id: 'console-vocabularies', href: '/console/vocabularies', labelKey: 'nav.console.vocabularies', surface: 'console', anyOfPermissions: ['library_vocab.manage'], dockRank: 2, group: 'primary' },
   // Chunk 5. A library editor settles a change's facts and reads the source
-  // registry; the platform admin holds the agent keys. Change facts and
-  // Agent keys take no dock rank, so the phone's tab bar keeps the shape the
-  // console card draws and they sit in More.
+  // registry. Change facts and Agent identities take no dock rank, so the
+  // phone's tab bar keeps the shape the console card draws and they sit in More.
   { id: 'console-change-facts', href: '/console/change-facts', labelKey: 'nav.console.changeFacts', surface: 'console', anyOfPermissions: ['proposals.review'], group: 'primary' },
   { id: 'console-sources', href: '/console/sources', labelKey: 'nav.console.sources', surface: 'console', anyOfPermissions: ['sources.manage'], dockRank: 4, group: 'primary' },
-  { id: 'console-agent-keys', href: '/console/agent-keys', labelKey: 'nav.console.agentKeys', surface: 'console', anyOfPermissions: ['agent_definitions.manage'], group: 'primary' },
-  // Agent definitions (c11-fe-console-agents, AGT-03): beside Agent keys, the platform admin's.
+  // The identities the agents call with (SPEC 4.2): the API reads and registers them under
+  // agents.manage, and the agent picker reads the definitions under agent_definitions.manage.
+  { id: 'console-agent-identities', href: '/console/agent-identities', labelKey: 'nav.console.agentIdentities', surface: 'console', anyOfPermissions: ['agents.manage'], group: 'primary' },
+  // Agent definitions (c11-fe-console-agents, AGT-03): the platform admin's.
   { id: 'console-agents', href: '/console/agents', labelKey: 'nav.console.agents', surface: 'console', anyOfPermissions: ['agent_definitions.manage'], group: 'primary' },
   // The search evaluation set (SRC-05): the library editor's, beside Sources.
   { id: 'console-evaluation', href: '/console/evaluation', labelKey: 'nav.console.evaluation', surface: 'console', anyOfPermissions: ['eval.manage'], group: 'primary' },
@@ -142,7 +141,7 @@ export interface AdminGroup {
 export const ADMIN_GROUPS: readonly AdminGroup[] = [
   { id: 'people', labelKey: 'admin.group.people', pages: ['admin-members', 'admin-roles', 'admin-feedback'] },
   { id: 'organisation', labelKey: 'admin.group.organisation', pages: ['admin-organisation', 'admin-licences', 'admin-footprint', 'admin-vocabularies', 'admin-workflow'] },
-  { id: 'agents', labelKey: 'admin.group.agents', pages: ['admin-agents', 'admin-agents-access', 'admin-api-keys'] },
+  { id: 'agents', labelKey: 'admin.group.agents', pages: ['admin-agents', 'admin-agents-access'] },
   { id: 'security', labelKey: 'admin.group.security', pages: ['admin-security'] },
   { id: 'logs', labelKey: 'admin.group.logs', pages: ['admin-audit-log', 'admin-security-log', 'admin-ai-log'] },
 ];
@@ -174,9 +173,6 @@ export const CONSOLE_HOME = '/console';
 export function surfaceOf(me: { roles: readonly unknown[]; platformRoles: readonly unknown[] } | null): Surface {
   return me !== null && me.roles.length === 0 && me.platformRoles.length > 0 ? 'console' : 'tenant';
 }
-
-/** The public page, outside the session gate: where a person without a session ends up. */
-export const PUBLIC_HOME = '/welcome';
 
 /** Where sign-in and the logo take a person: Today, or the console. */
 export function homeOf(me: { roles: readonly unknown[]; platformRoles: readonly unknown[] } | null): string {

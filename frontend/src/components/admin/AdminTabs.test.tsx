@@ -50,8 +50,8 @@ describe("Admin's tab bar (D-137)", () => {
 
   it('marks the deepest matching page, so a sub-page keeps its tab', () => {
     nav.pathname = '/admin/agents/access/e1';
-    open(['watch.read', 'agent_access.manage', 'integrations.manage']);
-    expect(groups().getByRole('link', { name: 'Agents and keys' })).toHaveAttribute('aria-current', 'page');
+    open(['watch.read', 'agent_access.manage']);
+    expect(groups().getByRole('link', { name: 'Agents' })).toHaveAttribute('aria-current', 'page');
     expect(pages().getByRole('link', { name: 'Agent access' })).toHaveAttribute('aria-current', 'page');
     expect(pages().getByRole('link', { name: 'Agents' })).not.toHaveAttribute('aria-current');
   });

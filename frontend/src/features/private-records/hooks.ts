@@ -33,7 +33,7 @@ function useDecision<Body>(decide: (body: Body) => Promise<PrivateProposalRow>, 
   });
 }
 
-/** Approve, behind the passkey step-up the API client runs on a 403 `step_up_required`. */
+/** Approve, behind the step-up the API client runs on a 403 `step_up_required`. */
 export function useApprovePrivateProposal(proposalId: string): UseMutationResult<PrivateProposalRow, unknown, PrivateProposalApproveBody> {
   return useDecision((body: PrivateProposalApproveBody) => privateRecords.approvePrivateProposal(proposalId, body), proposalId);
 }

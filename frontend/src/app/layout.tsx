@@ -7,8 +7,8 @@ import { defaultLocale } from '@/shared/i18n';
 
 import '@/styles/globals.css';
 
-// No page is for a search engine unless it says so: the public route group
-// opts back in, and robots.txt keeps crawlers to that group.
+// No page is for a search engine: the SEB edition runs on SEB's internal
+// network only, and robots.txt turns every crawler away too.
 export const metadata: Metadata = {
   title: { default: productName, template: `%s · ${productName}` },
   robots: { index: false, follow: false },

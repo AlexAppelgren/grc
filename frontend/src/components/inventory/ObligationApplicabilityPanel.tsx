@@ -6,7 +6,7 @@ import type { Applicability, RegisterEntry } from '@/features/register/types';
 // (ObligationPositionPanel), which sets one through the dialog "What applies"
 // uses (components/applies/DecideDialog.tsx, D-141); this file holds which
 // answers there are. One person holding applicability.approve answers, and the
-// answer is stored at once with no second person and no passkey (D-75). The
+// answer is stored at once with no second person and no step-up (D-75). The
 // compliance status is never read or written here: "applies" and "we comply"
 // are separate.
 

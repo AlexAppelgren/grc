@@ -15,7 +15,7 @@ import type { PrivateProposalRow } from './types';
 
 // The bank's own queue (design/screens/tenant-private-records.html; OWN-03, PRO-03,
 // INV-07): the list, the detail with the agent's draft beside its sources, approve behind
-// the passkey step-up, reject with a reason, the four-eyes refusal as a state, and the
+// the step-up, reject with a reason, the four-eyes refusal as a state, and the
 // denied and not-found states.
 
 const QUEUE = '/api/v1/private-proposals';
@@ -187,7 +187,7 @@ describe('a proposal', () => {
     const sent = serve([row()], (s) => {
       if (s.path !== `${QUEUE}/p-1/approve`) return undefined;
       asked += 1;
-      // The route asks for a fresh passkey first; the client runs it and retries once.
+      // The route asks for a fresh sign-in first; the client runs it and retries once.
       return asked === 1 ? { status: 403, data: { code: 'step_up_required', detail: 'Confirm with your passkey.' } } : { status: 200, data: row({ status: 'approved' }) };
     });
     let steppedUp = 0;

@@ -15,7 +15,7 @@ const LocaleContext = createContext<LocaleContextValue>({
 });
 
 // The root provider starts from the request's language. Once a person is signed in, their own
-// setting is the language of everything, the parts mounted above the session too (the passkey
+// setting is the language of everything, the parts mounted above the session too (the step-up
 // prompt): SessionGate hands it up with `useAdoptLocale`, and the root provider takes it.
 const AdoptContext = createContext<(locale: Locale | null) => void>(() => undefined);
 

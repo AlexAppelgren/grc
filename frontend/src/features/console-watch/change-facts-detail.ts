@@ -10,7 +10,7 @@ import { termRowsQuery } from '@/features/shared/reference';
 // The write half of the Change facts card (WAT-03, WAT-04): reading one change
 // in the console, correcting what an agent got wrong, and confirming what it
 // got right for every bank. Confirming is a person's intervention in the
-// agents' curation, so the route asks for a passkey and the api client runs
+// agents' curation, so the route asks for a step-up and the api client runs
 // that step-up (D-74); nobody confirms a fact they filed themselves.
 //
 // There is no console read of a single change. `GET /changes/{changeId}`

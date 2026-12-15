@@ -17,8 +17,9 @@ describe('AuthFrame', () => {
     expect(within(screen.getByRole('main')).getByText('panel')).toBeInTheDocument();
     const about = screen.getByRole('contentinfo', { name: 'About this service' });
     expect(within(about).getByText(/keeps a bank's regulatory obligations in one inventory/)).toBeInTheDocument();
-    // A plain link to the public page, which the server moves to the public host when the app has its own.
-    expect(within(about).getByRole('link', { name: 'bleqq' })).toHaveAttribute('href', '/welcome');
+    // The SEB edition has no public page, so the company is named and not linked.
+    expect(within(about).getByText('bleqq')).toBeInTheDocument();
+    expect(within(about).queryByRole('link', { name: 'bleqq' })).toBeNull();
     expect(within(about).getByRole('link', { name: 'privacy@bleqq.com' })).toHaveAttribute('href', 'mailto:privacy@bleqq.com');
     expect(within(about).getByRole('link', { name: 'security@bleqq.com' })).toHaveAttribute('href', 'mailto:security@bleqq.com');
   });

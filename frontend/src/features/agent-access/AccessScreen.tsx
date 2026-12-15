@@ -12,7 +12,8 @@ import { PillRow } from '@/components/ui/PillRow';
 import { QueryState, StatusLine } from '@/components/ui/States';
 import { EntryDialog } from '@/features/agent-access/EntryDialog';
 import { useAccessEntries, useTenantReach } from '@/features/agent-access/hooks';
-import { credentialCounts, presentEntry, presentUnits } from '@/features/agent-access/presentation';
+import { presentEntry, presentUnits } from '@/features/agent-access/presentation';
+import { lastUsedOf } from '@/features/machine-principals/presentation';
 import type { AccessEntry } from '@/features/agent-access/types';
 import { useFormatContext } from '@/features/identity/hooks';
 import { useT } from '@/shared/i18n/LocaleProvider';
@@ -78,10 +79,10 @@ export function EntryScope({ entry }: { entry: AccessEntry }) {
 function EntryRow({ entry, orgReach }: { entry: AccessEntry; orgReach: boolean | null }) {
   const t = useT();
   const ctx = useFormatContext();
-  const counts = credentialCounts(entry.keys);
-  const credentials = [t('agentAccess.credentialCount', { keys: counts.keys }), ...(counts.tokens > 0 ? [t('agentAccess.tokenCount', { tokens: counts.tokens })] : [])].join(', ');
-  const used = counts.lastUsedAt === null ? t('agentAccess.neverUsed') : t('agentAccess.lastUsed', { date: formatDateTime(counts.lastUsedAt, ctx) });
-  const summary = [credentials, used].join(' · ');
+  const lastUsedAt = lastUsedOf(entry.principals);
+  const identities = t('agentAccess.identityCount', { count: entry.principals.filter((p) => p.revokedAt === null).length });
+  const used = lastUsedAt === null ? t('agentAccess.neverUsed') : t('agentAccess.lastUsed', { date: formatDateTime(lastUsedAt, ctx) });
+  const summary = [identities, used].join(' · ');
   return (
     <Row data-entry-id={entry.id} data-entry-active={entry.active}>
       <div className="mb-1 flex flex-wrap items-center gap-2">
@@ -100,7 +101,7 @@ function EntryRow({ entry, orgReach }: { entry: AccessEntry; orgReach: boolean |
         <EntryScope entry={entry} />
         {entry.active ? (
           <Meta>
-            <span>{t('agentAccess.credentials')}</span>
+            <span>{t('agentAccess.identities.title')}</span>
             <span>{summary}</span>
           </Meta>
         ) : (

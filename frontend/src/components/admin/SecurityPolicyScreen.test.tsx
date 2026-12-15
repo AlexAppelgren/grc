@@ -7,7 +7,7 @@ import { setStepUpHandler } from '@/shared/utils/api-client';
 import { renderWith } from '@/shared/testing/render';
 
 // The bank's session limits (ID-08, ADM-01): each field shows the platform
-// maximum beside it, a save goes through the passkey step-up (the api client
+// maximum beside it, a save goes through the step-up (the api client
 // opens the prompt on step_up_required), and the server's 422
 // above_platform_maximum renders under the field it names. There is no passkey
 // policy on this page (D-100).

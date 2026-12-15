@@ -3,54 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { t } from '@/shared/i18n';
 import { defaultFormatContext } from '@/shared/utils/format';
 
-import { agentKeyState, isLive, presentAgentKey, type AgentKey } from './agent-keys';
 import { authorityAndPublished, factProvenance, linkProvenance, presentConsoleChange, type ConsoleChangeRow, type ObligationLink } from './change-facts';
 import { linksWithout } from './change-facts-detail';
 import { applyFilters, coverageSummary, presentSource, registryRows, sourceMeta, type RegistryRow, type Source, type SourceCoverage } from './sources';
 
-// The edges the three console screens reach but their own tests do not drive:
-// a record the library knows least about, and the states a key passes through
-// on its own dates.
+// The edges the console screens reach but their own tests do not drive: a
+// record the library knows least about.
 
 const NOW = new Date('2026-09-19T08:00:00Z');
-
-const key = (over: Partial<AgentKey>): AgentKey => ({
-  id: 'k',
-  name: 'A key',
-  keyPrefix: 'cw_live_a',
-  scopes: ['library:read'],
-  agentId: 'ag1',
-  agent: { key: 'watch-sweeper', kind: 'agent', label: 'Watch sweeper v1' },
-  createdAt: '2026-09-01T08:00:00Z',
-  expiresAt: null,
-  revokedAt: null,
-  lastUsedAt: null,
-  ...over,
-});
-
-describe('agent key state', () => {
-  it('reads each state off the key\'s own dates', () => {
-    expect(agentKeyState(key({ revokedAt: '2026-09-12T09:00:00Z' }), NOW)).toBe('revoked');
-    expect(agentKeyState(key({ expiresAt: '2026-09-18T23:59:59Z' }), NOW)).toBe('expired');
-    expect(agentKeyState(key({ expiresAt: '2026-10-01T23:59:59Z' }), NOW)).toBe('never_used');
-    expect(agentKeyState(key({ lastUsedAt: '2026-09-19T06:00:00Z' }), NOW)).toBe('active');
-  });
-
-  it('counts a revoked and an expired key alike as stopped', () => {
-    expect(isLive(key({}), NOW)).toBe(true);
-    expect(isLive(key({ revokedAt: '2026-09-12T09:00:00Z' }), NOW)).toBe(false);
-    expect(isLive(key({ expiresAt: '2026-09-18T23:59:59Z' }), NOW)).toBe(false);
-  });
-
-  it('names the agent when the key is bound to one, and shows the scopes either way', () => {
-    const bound = presentAgentKey(key({}), t, NOW);
-    expect(bound.map((p) => p.key)).toEqual(['state:never_used', 'agent:watch-sweeper', 'scope:library:read']);
-    expect(bound.find((p) => p.key === 'agent:watch-sweeper')?.tone).toBe('brand');
-
-    const unbound = presentAgentKey(key({ agent: null, agentId: null }), t, NOW);
-    expect(unbound.map((p) => p.key)).toEqual(['state:never_used', 'scope:library:read']);
-  });
-});
 
 const fact = (confidence: number | null, suggested: boolean) => ({ ref: { key: 'k', kind: null, label: 'K' }, confidence, suggested });
 

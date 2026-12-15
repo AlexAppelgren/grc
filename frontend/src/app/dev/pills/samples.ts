@@ -6,7 +6,8 @@ import type { KindRef } from '@/features/shared/presentation-types';
 import type { ComplianceKind, GapKind, SeverityKind, UrgencyKind } from '@/features/shared/tone-by-kind';
 import type { ChangeFacts, CaseStatusFacts } from '@/features/watch/change-presentation';
 import type { RowFacts } from '@/components/inventory/ObligationRow';
-import type { AccessEntry, AccessKey } from '@/features/agent-access/types';
+import type { AccessEntry } from '@/features/agent-access/types';
+import type { Principal } from '@/features/machine-principals/presentation';
 import type { AgentDefinition, AgentRun, ResearchRequest, TenantAgent } from '@/features/agents/types';
 import type { ScanState } from '@/features/cases/types';
 import type { NotificationKind } from '@/features/collab/types';
@@ -286,14 +287,12 @@ export const accessEntries: readonly { entry: Pick<AccessEntry, 'active' | 'tena
   { entry: { active: false, tenantReach: false }, orgReach: true },
 ];
 
-export const credentials: { now: Date; keys: readonly AccessKey[] } = {
-  now: new Date('2026-09-15T12:00:00Z'),
-  keys: [
-    { id: 'k-1', kind: 'service', name: 'Order router', keyPrefix: 'cw_1', scopes: ['library:read', 'tenant:read'], person: null, createdAt: '2026-09-01T09:00:00Z', expiresAt: null, lastUsedAt: null, revokedAt: null },
-    { id: 'k-2', kind: 'personal', name: 'My notebook', keyPrefix: 'cw_2', scopes: ['library:read'], person: JOHAN, createdAt: '2026-06-01T09:00:00Z', expiresAt: '2026-09-01T09:00:00Z', lastUsedAt: null, revokedAt: null },
-    { id: 'k-3', kind: 'service', name: 'Old export', keyPrefix: 'cw_3', scopes: ['search:read'], person: null, createdAt: '2026-06-01T09:00:00Z', expiresAt: null, lastUsedAt: null, revokedAt: '2026-09-10T09:00:00Z' },
-  ],
-};
+/** Workload identities (SEB edition): active, never used and revoked, with each issuer. */
+export const principals: readonly Principal[] = [
+  { id: 'p-1', kind: 'agent', name: 'Library sweeper', issuer: 'google', subject: 'sweeper@cw-agents.iam.gserviceaccount.com', scopes: ['sources:write', 'changes:write'], agent: 'library-sweeper', createdAt: '2026-09-01T09:00:00Z', createdBy: JOHAN, lastUsedAt: '2026-09-14T09:00:00Z', revokedAt: null },
+  { id: 'p-2', kind: 'agent_access', name: 'Order router', issuer: 'entra', subject: '7d1c3f52-0b7e-4a0e-9a4f-2c1f6b3e8d90', scopes: ['library:read'], agent: null, createdAt: '2026-09-01T09:00:00Z', createdBy: JOHAN, lastUsedAt: null, revokedAt: null },
+  { id: 'p-3', kind: 'agent_access', name: 'Old export', issuer: 'entra', subject: '0f9e2d41-6c3b-4b8a-8e5d-1a2b3c4d5e6f', scopes: ['search:read'], agent: null, createdAt: '2026-06-01T09:00:00Z', createdBy: null, lastUsedAt: null, revokedAt: '2026-09-10T09:00:00Z' },
+];
 
 /** The bank's own obligation, its header marked "Private to us". */
 export const privateObligation: ObligationFacts = {

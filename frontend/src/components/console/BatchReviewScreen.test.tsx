@@ -10,7 +10,7 @@ import { BatchReviewScreen } from './BatchReviewScreen';
 
 // /console/queue/batches/[batchId] (design/screens/console-queue-batch.html; PRO-04):
 // rows decided as drafts, undoable, a rejection only with a reason from the list; the
-// drafts and the rest sent in one decision that asks for a passkey; the four-eyes and
+// drafts and the rest sent in one decision that asks for a step-up; the four-eyes and
 // stale refusals rendered from their codes; the result with its counts. The server is
 // the enforcer: whoever filed the batch sees the notice and no decision.
 

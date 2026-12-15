@@ -5,9 +5,6 @@ import { useMutation, useQuery, useQueryClient, type UseMutationResult, type Use
 import { identityKeys } from '@/features/identity/hooks';
 import * as admin from '@/features/tenant-admin/api';
 import type {
-  ApiKey,
-  ApiKeyCreate,
-  ApiKeyCreated,
   LanguageRef,
   LoginEvent,
   Member,
@@ -29,7 +26,6 @@ export const adminKeys = {
   members: ['tenant', 'members'] as const,
   memberSessions: (userId: string) => ['tenant', 'members', userId, 'sessions'] as const,
   roles: ['tenant', 'roles'] as const,
-  apiKeys: ['tenant', 'api-keys'] as const,
   securityLog: (offset: number, limit: number) => ['tenant', 'security-log', offset, limit] as const,
   permissions: ['reference', 'permissions'] as const,
   languages: ['reference', 'languages'] as const,
@@ -130,19 +126,6 @@ export function useRetireRole(): UseMutationResult<TenantRole, unknown, string> 
   return useMutation({ mutationFn: (key) => admin.retireRole(key), onSuccess: () => invalidate() });
 }
 
-export function useApiKeys(): UseQueryResult<Page<ApiKey>> {
-  return useQuery({ queryKey: adminKeys.apiKeys, queryFn: () => admin.listApiKeys({ limit: ADMIN_LIST_PAGE, offset: 0 }) });
-}
-
-export function useCreateApiKey(): UseMutationResult<ApiKeyCreated, unknown, ApiKeyCreate> {
-  const queryClient = useQueryClient();
-  return useMutation({ mutationFn: (body) => admin.createApiKey(body), onSuccess: () => queryClient.invalidateQueries({ queryKey: adminKeys.apiKeys }) });
-}
-
-export function useRevokeApiKey(): UseMutationResult<void, unknown, string> {
-  const queryClient = useQueryClient();
-  return useMutation({ mutationFn: (keyId) => admin.revokeApiKey(keyId), onSuccess: () => queryClient.invalidateQueries({ queryKey: adminKeys.apiKeys }) });
-}
 
 export function useSecurityLog(offset: number, limit: number = SECURITY_LOG_PAGE): UseQueryResult<Page<LoginEvent>> {
   return useQuery({ queryKey: adminKeys.securityLog(offset, limit), queryFn: () => admin.listSecurityLog({ offset, limit }), placeholderData: (previous) => previous });

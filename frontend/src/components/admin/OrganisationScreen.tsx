@@ -22,7 +22,7 @@ import { useT } from '@/shared/i18n/LocaleProvider';
 // onboarding checklist the server computes. Any member may read; saving
 // needs security.manage and the server's 403 renders in place. The switch over
 // this organisation's Ask and AI drafts (D-07) is its own security change: the
-// api client opens the passkey prompt on the server's step_up_required.
+// api client opens the step-up prompt on the server's step_up_required.
 // Below them, one mount point per section of the organisation (TEN-02): each
 // section reads and writes on its own, under vocab.manage.
 

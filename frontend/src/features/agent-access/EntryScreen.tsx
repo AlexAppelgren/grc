@@ -13,8 +13,8 @@ import { ErrorState, LoadingState, NotFoundScreen, ProblemAlert, StatusLine } fr
 import { ConfirmDialog } from '@/components/ui/Dialogs';
 import { AccessLog } from '@/features/agent-access/AccessLog';
 import { EntryScope, SECURITY_HREF, useOrgReach } from '@/features/agent-access/AccessScreen';
-import { Credentials } from '@/features/agent-access/Credentials';
 import { EntryDialog } from '@/features/agent-access/EntryDialog';
+import { Identities } from '@/features/agent-access/Identities';
 import { useAccessEntry, useRevokeEntry, useSetEntryReach } from '@/features/agent-access/hooks';
 import { presentEntry, refusals } from '@/features/agent-access/presentation';
 import type { AccessEntry } from '@/features/agent-access/types';
@@ -25,7 +25,7 @@ import { problemStatus } from '@/shared/utils/problem';
 
 // One entry (design/screens/admin-agent-access.html, states 6 to 15;
 // ACC-01, ACC-02, ACC-03, ACC-08, J-11): what it reads, its own half of
-// tenant reach, its credentials and its access log. Another organisation's
+// tenant reach, its identities and its access log. Another organisation's
 // entry, or none, is Not found. A revoked entry is read-only, its log kept.
 
 const ACCESS_HREF = '/admin/agents/access';
@@ -119,7 +119,7 @@ function Entry({ entry, onReload }: { entry: AccessEntry; onReload: () => void }
         <p className="mt-3 text-meta text-muted">{t('agentAccess.entry.scopeNote')}</p>
       </Panel>
       <ReachPanel entry={entry} orgReach={orgReach} />
-      <Credentials entry={entry} />
+      <Identities entry={entry} />
       <AccessLog entryId={entry.id} />
       {dialog === 'edit' ? (
         <EntryDialog key={entry.version} open entry={entry} onClose={() => setDialog(null)} onSaved={() => setDialog(null)} onReload={onReload} />

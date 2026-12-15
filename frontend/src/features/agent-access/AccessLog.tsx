@@ -23,7 +23,7 @@ import { formatDateTime } from '@/shared/utils/format';
 
 const COLUMNS = [
   'agentAccess.log.when',
-  'agentAccess.log.credential',
+  'agentAccess.log.identity',
   'agentAccess.log.person',
   'agentAccess.log.tool',
   'agentAccess.log.filters',
@@ -38,7 +38,7 @@ export function callValues(call: AccessCall, t: Translate, when: string): string
   const filters = Object.keys(call.filters);
   return [
     when,
-    `cw_${call.credential.keyPrefix}…`,
+    call.credential.keyPrefix,
     call.person?.name ?? '—',
     toolName(call.tool),
     filters.length === 0 ? t('agentAccess.log.none') : filters.map(toolName).join(', '),

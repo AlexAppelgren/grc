@@ -9,7 +9,7 @@ import type { AuditEvent, AuditSnapshot } from './types';
 // action are the row's own keys with their separators opened up, exactly as
 // permissions and key scopes are shown, and the sentence a row carries is the
 // server's `summary`. Tone comes from the slot: a record kind is a neutral
-// fact (`information`); a completed passkey step-up is the strong end of the
+// fact (`information`); a completed step-up is the strong end of the
 // assurance scale the row records, so it is `positive`.
 
 const ORDER = { subjectType: 0, steppedUp: 1 };

@@ -17,7 +17,7 @@ import { problemFrom } from '@/shared/utils/problem';
 // Register an agent, or edit one (design/screens/admin-agent-access.html,
 // states 3, 4 and 8; ACC-01, ACC-02). The team, departments and products are
 // the bank's own rows; naming no department and no product narrows nothing.
-// Saving asks for a passkey through the api client. An edit sends If-Match,
+// Saving asks for a step-up through the api client. An edit sends If-Match,
 // and a stale version renders the 409 in place with a way to load the latest.
 
 interface Draft {

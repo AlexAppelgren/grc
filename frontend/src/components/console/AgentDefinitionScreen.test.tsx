@@ -7,7 +7,7 @@ import { installAdapter, queryWrapper, resetApiForTests, type Answer, type Sent 
 import { setStepUpHandler } from '@/shared/utils/api-client';
 
 // One agent definition in the console (AGT-03, ADM-02): its append-only
-// versions with publish and retire behind a passkey, and for one of bleqq's
+// versions with publish and retire behind a step-up, and for one of bleqq's
 // own agents the settings that change it for every bank and its recent runs,
 // which carry nothing of any bank's.
 

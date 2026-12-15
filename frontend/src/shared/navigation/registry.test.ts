@@ -39,7 +39,8 @@ describe('navigation registry (playbook 6.2)', () => {
       'admin',
     ]);
     // A console destination registers with its page: vocabularies from chunk 4,
-    // Change facts, Sources and Agent keys from chunk 5, Evaluation from chunk 7.
+    // Change facts and Sources from chunk 5, Evaluation from chunk 7, Agent
+    // identities with the SEB edition's machine principals.
     // The queue joins with its own. The SEB edition has no tenants page and no
     // support access: it serves one organisation.
     expect(visibleDestinations('console', PLATFORM).map((d) => d.id)).toEqual([
@@ -47,7 +48,6 @@ describe('navigation registry (playbook 6.2)', () => {
       'console-vocabularies',
       'console-change-facts',
       'console-sources',
-      'console-agent-keys',
       'console-agents',
       'console-evaluation',
     ]);
@@ -56,11 +56,13 @@ describe('navigation registry (playbook 6.2)', () => {
     expect(visibleDestinations('console', ['library_vocab.manage']).map((d) => d.id)).toEqual(['console-vocabularies']);
     expect(visibleDestinations('console', ['tenants.manage', 'support_access.grant'])).toEqual([]);
     // A library editor reviews the queue, reads the change facts and the
-    // sources; the platform admin holds the agent keys. Neither reaches the
-    // other's. Queue and Change facts share proposals.review (chunk4-T14).
+    // sources; the platform admin holds the agent definitions. Neither reaches
+    // the other's. Queue and Change facts share proposals.review (chunk4-T14).
     expect(visibleDestinations('console', ['proposals.review']).map((d) => d.id)).toEqual(['console-queue', 'console-change-facts']);
     expect(visibleDestinations('console', ['sources.manage']).map((d) => d.id)).toEqual(['console-sources']);
-    expect(visibleDestinations('console', ['agent_definitions.manage']).map((d) => d.id)).toEqual(['console-agent-keys', 'console-agents']);
+    expect(visibleDestinations('console', ['agent_definitions.manage']).map((d) => d.id)).toEqual(['console-agents']);
+    // The agents' identities answer to the API's own grant for them, agents.manage.
+    expect(visibleDestinations('console', ['agents.manage']).map((d) => d.id)).toEqual(['console-agent-identities']);
     expect(visibleDestinations('console', ['eval.manage']).map((d) => d.id)).toEqual(['console-evaluation']);
   });
 
@@ -111,7 +113,7 @@ describe('navigation registry (playbook 6.2)', () => {
   it('puts every visible destination that is not a tab in More, and never promotes an unranked one', () => {
     const all = destinations.flatMap((d) => d.anyOfPermissions);
     expect(moreDestinations('tenant', all).map((d) => d.id)).toEqual(['my-work', 'roadmap', 'gaps', 'applies', 'admin']);
-    expect(moreDestinations('console', all).map((d) => d.id)).toEqual(['console-change-facts', 'console-agent-keys', 'console-agents', 'console-evaluation']);
+    expect(moreDestinations('console', all).map((d) => d.id)).toEqual(['console-change-facts', 'console-agent-identities', 'console-agents', 'console-evaluation']);
 
     expect(dockDestinations('tenant', []).map((d) => d.id)).toEqual(['today']);
     // My work needs no permission (HOM-05), so even an empty list has it in More.
@@ -157,11 +159,10 @@ describe('navigation registry (playbook 6.2)', () => {
 
   it('keeps admin sections and account links under their parent, gated by their own permission', () => {
     expect(childDestinations('admin', ['members.manage']).map((d) => d.id)).toEqual(['admin-organisation', 'admin-licences', 'admin-members']);
-    expect(childDestinations('admin', ['roles.manage', 'integrations.manage', 'security.manage']).map((d) => d.id)).toEqual([
+    expect(childDestinations('admin', ['roles.manage', 'security.manage']).map((d) => d.id)).toEqual([
       'admin-organisation',
       'admin-licences',
       'admin-roles',
-      'admin-api-keys',
       'admin-security-log',
       'admin-security',
     ]);

@@ -118,7 +118,7 @@ describe('the organisation profile form', () => {
 });
 
 // The organisation's own switch over Ask and AI drafts (D-07, SRC-03): a security
-// change, so the server asks for a passkey (the api client opens the prompt on
+// change, so the server asks for a step-up (the api client opens the prompt on
 // step_up_required and retries once) and refuses a member without security.manage.
 // The profile's Save never sends it.
 

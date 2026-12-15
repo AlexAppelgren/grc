@@ -1,16 +1,4 @@
-# The public page is open to crawlers, so a web filter can read and categorise
-# the site; everything else (the app, the console, sign-in and enrolment) is
-# closed by the last line, including any route added later. / is allowed: on
-# the public host it is the public page itself, and on a single host a crawler
-# that starts there follows on to /welcome. On the app host every page also
-# says noindex (src/proxy.ts).
+# The SEB edition runs on SEB's internal network only: nothing here is for a
+# crawler, and every page also says noindex (src/app/layout.tsx).
 User-agent: *
-Allow: /$
-Allow: /welcome
-Allow: /demo/
-Allow: /_next/static/
-Allow: /icon.svg
-Allow: /.well-known/security.txt
 Disallow: /
-
-Sitemap: https://bleqq.com/sitemap.xml

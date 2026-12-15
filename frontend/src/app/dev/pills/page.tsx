@@ -3,7 +3,7 @@
 import { pillsOf } from '@/components/inventory/ObligationRow';
 import { Pill, pillToneNames } from '@/components/ui/Pill';
 import { PillRow } from '@/components/ui/PillRow';
-import { presentCredential, presentEntry } from '@/features/agent-access/presentation';
+import { presentEntry } from '@/features/agent-access/presentation';
 import { presentDefinition, presentResearchRequest, presentRunState, presentTenantAgentState } from '@/features/agents/agents-presentation';
 import { presentCaseStatus, presentOverdue, presentScanState } from '@/features/cases/case-presentation';
 import { presentNotification } from '@/features/collab/collab-presentation';
@@ -12,6 +12,7 @@ import { presentResearch } from '@/features/footprint/footprint-presentation';
 import { presentRoadmapItem, roadmapWhat } from '@/features/home/roadmap-presentation';
 import { presentInstrument } from '@/features/library/instrument-presentation';
 import { presentObligation, presentScope } from '@/features/library/obligation-presentation';
+import { presentPrincipal } from '@/features/machine-principals/presentation';
 import { presentWorkItem } from '@/features/my-work/my-work-presentation';
 import { presentContributorTeam, presentParticipant } from '@/features/participants/participants-presentation';
 import { presentPrivateProposal } from '@/features/private-records/private-record-presentation';
@@ -29,7 +30,6 @@ import {
   certificateDeadlines,
   changes,
   complianceStatuses,
-  credentials,
   definitions,
   feedbackItems,
   feedbackStatuses,
@@ -39,6 +39,7 @@ import {
   notificationKinds,
   obligations,
   participants,
+  principals,
   privateObligation,
   privateProposals,
   registerEntries,
@@ -280,9 +281,9 @@ function ThemeColumn({ theme, locale }: { theme: 'light' | 'dark'; locale: Local
             <PillRow pills={presentEntry(entry, orgReach, t)} />
           </Record>
         ))}
-        {credentials.keys.map((key) => (
-          <Record key={key.id}>
-            <PillRow pills={presentCredential(key, t, credentials.now)} />
+        {principals.map((principal) => (
+          <Record key={principal.id}>
+            <PillRow pills={presentPrincipal(principal, t)} />
           </Record>
         ))}
       </Section>

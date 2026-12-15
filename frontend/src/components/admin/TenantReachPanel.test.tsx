@@ -6,7 +6,7 @@ import { installAdapter, resetApiForTests, type Answer, type Sent } from '@/shar
 import { renderWith } from '@/shared/testing/render';
 
 // Tenant reach on Security (ACC-08): asked by one holder of security.manage
-// with a passkey, decided by another; the requester is offered no decision and
+// with a step-up, decided by another; the requester is offered no decision and
 // a four-eyes refusal is a state; switching off needs one person and confirms.
 
 const REACH = '/api/v1/tenant/reach';

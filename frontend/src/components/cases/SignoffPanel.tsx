@@ -22,7 +22,7 @@ import { hasProblemCode } from '@/shared/utils/problem';
 // The sign-off panel on the change page (CAS-06; design/screens/tenant-change.html,
 // "Sign-off" and "Closed, signed off"). Implementing: Request sign-off, enabled
 // only when the server's `canRequestSignoff` says so, with the reason read off
-// `openActionCount`. Waiting: Sign off and close with a passkey (the api client
+// `openActionCount`. Waiting: Sign off and close with a step-up (the api client
 // opens the shared prompt on 403 `step_up_required` and sends it once more), or
 // Send back with a note. Signed off: both names, final.
 //

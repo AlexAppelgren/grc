@@ -59,7 +59,7 @@ const bleqq = {
   },
 };
 
-const LEGACY_FONT_MESSAGE = 'Numbered or one-off font size. Use the named scale: text-hero, text-display, text-title, text-body, text-meta or .microlabel (playbook 6.4).';
+const LEGACY_FONT_MESSAGE = 'Numbered or one-off font size. Use the named scale: text-display, text-title, text-body, text-meta or .microlabel (playbook 6.4).';
 
 export default tseslint.config(
   {
