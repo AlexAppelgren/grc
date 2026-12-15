@@ -6,35 +6,227 @@ Ordered by what blocks testing first. Nothing here is blocked on code.
 
 The sections below this one are for the multi-bank product on Railway. For the SEB edition
 `ANTHROPIC_API_KEY` and Railway do not apply: the model is Gemini on Vertex AI and the app
-runs in SEB's Google Cloud project. What needs you or SEB, most urgent first.
+runs in SEB's Google Cloud project. What needs you or SEB is grouped below, most urgent
+first in each group. Each item says what the code does today, so no answer means that
+default stays. The review that raised most of them is
+`docs/reviews/SEB_EDITION_REVIEW_2026-12-15.md`.
 
-- [ ] **Answer SEB's eighteen open points, O-01 to O-18 (`docs/seb/SPEC.md` section 13).**
+### Before the first deploy
+
+- [ ] **Answer SEB's twenty-two open points, O-01 to O-22 (`docs/seb/SPEC.md` section 13).**
       Each has a default that the code and Terraform already use. The ones that block a
       first deploy are O-01 (project, region, how SEB's network reaches the load balancer),
       O-02 (the Entra ID tenant and app registration), O-03 (which Gemini model SEB approves
       on the EU endpoint; production refuses to start without `GEMINI_MODEL`), O-13 (host
       name and certificate) and O-14 (the SMTP relay).
-- [ ] **Release the agents.** Every agent definition is a draft and is seeded inactive, so
-      no agent runs on a schedule until a version says `status: active`. The sweeper needs
-      its classification baseline recorded against the Gemini model SEB approves, and the
-      confirmer needs its labelled cases (`backend/agents/library-confirmer/v5/evals/README.md`).
-      This needs a real model endpoint, which this branch never had.
-- [ ] **Measure search and Ask on Gemini.** The search evaluation ran only against the
-      Django stack and its embedder. Run it against the .NET API with SEB's model before
-      anyone relies on the answers.
-- [ ] **Decide the calendar feed.** The code keeps the private feed address (a revocable
-      token in the URL, usable only inside SEB's network). The SPEC's default was a plain
-      `.ics` download. Keep the feed, or remove it for this edition.
-- [ ] **Lithuania and the missing rulebooks.** The library baseline has no inventory for
-      Lithuania, and the FCA Handbook, the PRA Rulebook text and the circulars are absent
-      (see "Every home market" below). The SEB edition starts from the same baseline.
-- [ ] **`main` needs Django 6.1.4.** This branch moved the Django edition's pin from 6.1.1
-      to 6.1.4 for nine published advisories (the suite passes). Nothing on this branch
-      ships to `main`, so the same change must go through `scripts/ship.sh` there.
+- [ ] **Measure the forwarded header on the first deploy (O-22).** Log the peer address and
+      `X-Forwarded-For` once behind SEB's load balancer, then set
+      `FORWARDED_TRUSTED_NETWORKS` in Terraform. Today it is unset, the API believes one hop
+      from any peer, and the security log most probably records the load balancer's address
+      as the client's.
+- [ ] **Give the mail relay's address ranges (`smtp_relay_cidrs`, O-14).** The variable is
+      empty, and the firewall then lets no mail leave the worker. The worker also refuses
+      to start in production without `SMTP_HOST` and `MAIL_FROM`.
+- [ ] **Accept that mail goes only over STARTTLS, or ask for an override.** Every deployed
+      environment requires STARTTLS at the relay, because the image runs as production.
+      There is no setting to switch it off.
+- [ ] **Deploy the image and the Terraform together the first time.** The liveness probes
+      ask for `/live/`, which only the new image answers; Terraform applied before that
+      image makes Cloud Run restart the API and the worker.
+- [ ] **Start with a new Artifact Registry repository.** A customer key cannot be added to
+      a repository that exists, so the Terraform assumes a new project.
+- [ ] **Run the workflow "SEB edition" by hand for a commit that has no run.** The deploy
+      refuses a commit without a successful run, and a commit that touched none of the
+      edition's paths has none.
+- [ ] **Name the reviewers of the GitHub environment `gcp-production` (O-08, O-15).** The
+      deploy starts by hand and waits for nobody today.
+- [ ] **Give the privacy and security contact addresses.** The build takes
+      `NEXT_PUBLIC_PRIVACY_CONTACT` and `NEXT_PUBLIC_SECURITY_CONTACT`; unset, the sign-in
+      screen shows no address. The vendor's `security.txt` is removed: say whether one with
+      SEB's own address comes back.
 - [ ] **A trial deploy.** You asked for a run on Railway meanwhile. It needs two answers
       first: how people sign in there (your own Entra ID app registration, or the stand-in
       provider of the journeys, which is not safe on a public address), and where (a new
       Railway project, or a new environment of the `bleqq` project).
+- [x] **Two merge notes of the infrastructure fixes are closed.** The coverage step of the
+      workflow has its script (`backend-dotnet/scripts/requirements_coverage_seb.py`), and
+      the made-up application id in `PlatformTests.cs` that the secret scan flagged is
+      accepted in `.gitleaks.toml` with its reason.
+
+### Access and identity
+
+- [ ] **Confirm one session for both kinds of role.** A person who holds an organisation
+      role and a library team role has the permissions of both in one session, with no
+      switch. ADR 0072 now says it amends ADR 0067 and D-122 for this edition; you have not
+      said so in words.
+- [ ] **Confirm the reading rule for the PRD's words.** "bleqq", "the platform", "platform
+      staff", "the console" and "outside the bank" read as SEB's library team and its
+      screens (`docs/seb/SPEC.md`, top).
+- [ ] **May SEB's library team read the organisation's private records and proposals
+      (INV-07, OWN-03, OWN-04, PRO-03)?** Today a person with only a library team role gets
+      404 for a private proposal and 403 for the private queue.
+- [ ] **Who reads a problem report (AUD-03)?** Today the reporter reads their own, and
+      everyone who holds `proposals.create` reads and closes all of them. Nobody is told
+      when one is filed.
+- [ ] **Who registers the principal of a library team agent?** Today it takes both
+      `agents.manage` and `agent_definitions.manage`, so `platform_admin` alone is not
+      enough. Django asked for `agent_definitions.manage` only.
+- [ ] **Name a second reviewer for the library agents' proposals.** A person never decides
+      what a principal they registered filed, so whoever registers the library agents'
+      principals cannot review their proposals.
+- [ ] **Decide how fast a person removed in Entra ID must lose an open session (O-05).**
+      Today the next sign-in or step-up that names no role ends every session; an untouched
+      session keeps its stored roles until the idle limit (30 minutes) or the absolute
+      limit (10 hours, 24 at most). At once needs a Graph lookup or an event from Entra ID.
+- [ ] **Decide what happens when Entra ID takes the role from the last administrator
+      (ID-09).** A change in the app that leaves no administrator is refused; a sign-in
+      that does the same is not, and the organisation then has no administrator until
+      Entra ID gives the role to someone.
+- [ ] **Decide how a person whose Entra ID account was made again gets back in.** A new
+      object id with an address that an old row holds is refused, and no screen frees the
+      address.
+- [ ] **Confirm the session limits (ID-08).** An administrator sets the organisation's own
+      idle limit (15 to 480 minutes) and absolute limit (up to 24 hours); unset, the
+      settings apply (30 minutes, 10 hours). The spec said "as settings" only.
+- [ ] **Confirm what a person's own token may do.** It reads only, never steps up, counts a
+      role only while the token names it, and is refused when the token names no role of
+      the app. If SEB registers the API as a second app with other roles, tool tokens are
+      refused; the one registration of `infra/gcp/ENTRA.md` works.
+- [ ] **Confirm the accepted audiences of an Entra ID token.** The API accepts
+      `ENTRA_API_AUDIENCE` and, for `api://<id>`, the id inside it. The sign-in client's
+      id alone is no longer an audience.
+- [ ] **Confirm that nobody changes the permissions of a role they hold.** The finding
+      asked only that nobody changes their own roles; the fix refuses both (422
+      `own_roles`).
+- [ ] **Confirm the limit on a JSON body.** `REQUEST_BODY_MAX_BYTES` is 2 MiB, between
+      64 KiB and 30 MB; file uploads keep their own limits.
+- [ ] **Should the security log name a token from another Entra ID tenant, and a
+      sign-out (ID-11)?** Today neither leaves a row there.
+- [ ] **Confirm the "SEB edition" column for seven requirements.** ID-07 and ID-13 read
+      `removed`; ID-02, ID-03, ID-10 and ID-12 read `changed`; ACC-08 reads
+      `changed (SPEC 2)` while the spec's section 11 says it stays.
+
+### Agents
+
+- [ ] **Release the agents.** The newest definitions are watch-sweeper v4,
+      library-confirmer v6 and scope-researcher v4, and all three are drafts, so no agent
+      runs on a schedule and `deploy.py` deploys none without `--allow-draft`. The six
+      steps are in `agents-adk/README.md`, "Releasing an agent": record the evaluation
+      against the approved Gemini model (no classifier calls Gemini yet, and
+      library-confirmer has no labelled case), add a version folder that says
+      `status: active`, publish every version up to it in order, deploy it, put its
+      resource name in `agent_runtime_resources`, and register its principal. This needs a
+      real model endpoint, which this branch never had.
+- [ ] **Decide whether the reference data should start at the new versions.** The seed
+      publishes watch-sweeper 1, library-confirmer 2 and scope-researcher 3, whose rows
+      name another provider's model, and the app publishes in order only. Until an
+      administrator publishes up to v4, v6 and v4, a deployed agent refuses every run, and
+      each draft on the way switches the agent off.
+- [ ] **May scope-researcher's account hold `agent-runs:write`?** It needs the scope to log
+      its model calls, and without it the first model call stops the run. With it the
+      account could also close its own run, which no tool of the agent does.
+- [ ] **Approve the Gemini model and its price (O-03).** The definitions and both Terraform
+      variables say `gemini-2.5-pro` as a placeholder. The agent works out cost from 400
+      and 2,000 euro cents per million tokens. `gemini_model` (what the app records) and
+      `agent_model` (what the agent calls) are two variables that must be kept the same.
+- [ ] **Confirm that a model call the app cannot log fails the run.** The agent tries three
+      times and then closes the run as failed, so that no spend hides from the cap. A retry
+      can log one call twice, because the route takes no idempotency key.
+- [ ] **Confirm that an agent refuses every run whose version is not its own.** It fails
+      closed: publish and deploy together, or every run of that agent fails in between.
+- [ ] **Should the app, and not only the agent, refuse an approval that cites a flagged
+      page?** Today the agent's runner refuses it (`risk_flagged`) and names the flags with
+      what it files. The app does not derive a proposal's flags from the fetched pages,
+      and a person's approve-all skips only flagged proposals.
+- [ ] **Set the longest time a run may take.** `CW_RUN_MAX_SECONDS` is 10,800 (three
+      hours), a guess; the app closes a run itself after `AGENT_RUN_MAX_MINUTES` (360).
+      Terraform cannot set the agents' limits and prices yet.
+- [ ] **Read the new prompts.** Each has one new paragraph: the gateway fetches, its flags
+      count, and a refused address is not worked around. The wording about several banks
+      on one platform is left as it was.
+- [ ] **Who may steer the library team's agents (AGT-03, AGT-04)?** Today a person with
+      `agent_definitions.manage` publishes versions, and an organisation administrator
+      steers the organisation's own agent.
+- [ ] **Measure search and Ask on Gemini.** The search evaluation ran only against the
+      Django stack and its embedder, and it does not run in the edition's workflow. The
+      timing of the .NET search (98 to 201 ms inside the scope for 100,000 chunks) was
+      measured with a stand-in embedder on invented data. Run both against the .NET API
+      with SEB's model before anyone relies on the answers.
+- [ ] **Should an approval start the translations and the next baseline filing at once?**
+      Django queued them seconds after an approval. Here they wait for their schedules
+      (10 and 60 minutes).
+
+### Product
+
+- [ ] **Decide the calendar feed (O-06, HOM-04).** The code keeps the private feed address
+      (a revocable token in the URL, usable only inside SEB's network). The spec's first
+      default was a plain `.ics` download, which is not built. Keep the feed, or replace
+      it for this edition.
+- [ ] **Decide the retention purge (AUD-04).** It is not built in .NET, so nothing is
+      deleted after ten years. The requirement stays in the spec.
+- [ ] **Decide the stream to SEB's SIEM (INT-03).** The app's audit trail is not streamed.
+      Terraform can send the project's own audit logs to a destination SEB names.
+- [ ] **Decide which exports the edition needs (REP-02, REP-04, VOC-09).** Only the case
+      file exports. The kinds `cases`, `committee_pack`, `inventory`, `changes`,
+      `audit_log`, `configuration` and `tenant_export` answer 501. Say what the archive
+      export for SEB holds, who approves it and whether it needs a step-up, and what a
+      configuration export means with one organisation.
+- [ ] **Confirm the three corrections to the feedback rows.** The entry is "Send feedback"
+      in the account menu; the sender is told when the team sets the status or answers;
+      the audit row holds the category and the status. The spec's section 9 now says the
+      same as the PRD.
+- [ ] **Three small product gaps the review left.** "This looks wrong" tells no reviewer.
+      The getting-started list never finishes, because its vocabularies step is always
+      false, as in Django. A re-tag asked in the console does not file its batch. Say
+      which of them the edition needs.
+- [ ] **Replace the wordmark and the favicon.** Both are still the vendor's mark; only its
+      name for screen readers changed, to "Compliance Watch".
+- [ ] **Have a Swedish speaker read the Swedish copy.** No native reader has reviewed it.
+- [ ] **Confirm the fixed sentences for refusals.** For 23 codes a sentence in the reader's
+      language replaces the API's more specific English detail. Other codes, among them
+      `validation_error`, `unknown_key` and `invalid_transition`, still show the English
+      detail.
+- [ ] **Confirm two wordings that were kept.** "The bank's" where it means SEB, and
+      "Platform default".
+- [ ] **Decide on pgvector 0.8.** Below it, a scope or a type filter that admits very
+      little can leave the vector half of a search short (the scan width is 400); the
+      keyword half is not affected. The real embedder also sends one text for each call.
+- [ ] **Lithuania and the missing rulebooks.** The library baseline has no inventory for
+      Lithuania, and the FCA Handbook, the PRA Rulebook text and the circulars are absent
+      (see "Every home market" below). The SEB edition starts from the same baseline.
+- [ ] **Remove `input-otp` from the pins table of `CLAUDE.md`.** The package is gone from
+      the frontend; the table still lists it.
+- [ ] **`main` needs Django 6.1.4.** This branch moved the Django edition's pin from 6.1.1
+      to 6.1.4 for nine published advisories (the suite passes). Nothing on this branch
+      ships to `main`, so the same change must go through `scripts/ship.sh` there.
+
+### Infrastructure
+
+- [ ] **A second region (O-19).** Not built. `infra/gcp/README.md`, "Known gaps", says what
+      it needs for the database, the files and the services.
+- [ ] **Signed images and Binary Authorization (O-20).** Not built. A deploy takes a commit
+      that passed the checks and names each image by its digest.
+- [ ] **VPC Service Controls (O-21).** Not built. The firewall and the proxy are the
+      limits today.
+- [ ] **Service level objectives, a budget alert and runbooks for GCP.** Not built. Alerts
+      exist for error logs, the database and the uptime check, and SEB names who is told
+      (`alert_notification_channels`).
+- [ ] **A customer key for the agents (O-18).** Not set, because Agent Runtime takes a key
+      only in the agents' own region.
+- [ ] **Set the database pool for SEB's size.** `DB_POOL_MAX_SIZE` is 30 for each process
+      and Terraform does not set it; the API may run ten instances.
+- [ ] **Take the end-to-end seed out of the production image.** Its code and data are
+      compiled into the app; a build option is needed.
+- [ ] **Grant the worker the right to start each agent, one by one.** Today the grant is on
+      the project and so reaches every deployed agent; `deploy.py` can make it for each
+      agent.
+- [ ] **A Cloud Run job for `reindex-library`.** The command exists and no job runs it.
+- [ ] **A nightly run for new advisories.** The workflow has none, so an advisory on an
+      unchanged pin shows at the next change. The `pgvector/pgvector:pg16` service image
+      in `ci.yml` is named by tag, not by digest.
+- [ ] **Renew or close the two scan acceptances before 2027-06-15.** `.trivyignore.yaml`
+      accepts GCP-0075 (no Private Google Access on two subnets) and DS-0026 (no
+      `HEALTHCHECK` in the API image); the second matches any file named `Dockerfile`.
 
 ## Switching agents on (2026-11-21, agent review, D-146)
 
