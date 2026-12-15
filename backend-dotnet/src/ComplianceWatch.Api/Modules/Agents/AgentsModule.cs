@@ -18,8 +18,6 @@ public sealed class AgentsModule : IModule
     public static void AddServices(IServiceCollection services)
     {
         services.AddSingleton(sp => AgentsSettings.Load(sp.GetRequiredService<IConfiguration>(), sp.GetRequiredService<Settings>()));
-        services.AddSingleton<ResearchUrlRate>();
-        services.AddSingleton<PageFetcher>();
         services.AddScoped<AgentsCore>();
         services.AddScoped<RunsLogic>();
         services.AddScoped<DefinitionsLogic>();
@@ -270,10 +268,10 @@ public sealed class AgentsModule : IModule
             .RequirePermission(Permissions.AgentsManage)
             .WithName("createResearchRequest")
             .WithSummary("Ask the organisation's agent to check a source or research a topic")
-            .WithDescription("Opens a run of the organisation's own agent for one request; a web address is fetched once, screened and handed to the agent as untrusted text. " +
+            .WithDescription("Opens a run of the organisation's own agent for one request. The API fetches nothing: the agent asks the source gateway for a web address under its run, so a `check_url` address must be one the gateway fetches (https, port 443, a host name on the allowlist or a subdomain of one, never a standards publisher). " +
                              "Errors: `not_found` (404) for an agent or source the organisation does not have; `no_tenant_agent` (409); `no_published_version` (409); `agent_disabled` or `agent_paused` (409); " +
-                             "`validation_error` (422); `source_not_checked` (422); `url_not_allowed` (422); `url_unreachable` (422); `feature_off` (422); `budget_cap_reached` (422); " +
-                             $"`research_in_progress` (429); `plan_limit_reached` (429); `rate_limited` (429); {PersonErrors}.");
+                             "`validation_error` (422); `source_not_checked` (422); `url_not_allowed` (422); `feature_off` (422); `budget_cap_reached` (422); " +
+                             $"`research_in_progress` (429); `plan_limit_reached` (429); {PersonErrors}.");
     }
 
     // ------------------------------------------------------------------ machine principals

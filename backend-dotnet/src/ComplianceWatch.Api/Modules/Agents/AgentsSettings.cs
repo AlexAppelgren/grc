@@ -24,11 +24,6 @@ public sealed record AgentsSettings
     public int RunMaxMinutes { get; init; } = 360;
     public decimal RunBudgetLimit { get; init; } = 5m;
     public int ResearchPerMonth { get; init; } = 30;
-    public int UrlTimeoutSeconds { get; init; } = 5;
-    public int UrlMaxBytes { get; init; } = 1_000_000;
-    public int UrlMaxRedirects { get; init; } = 3;
-    public int UrlTotalSeconds { get; init; } = 15;
-    public int UrlRatePerHour { get; init; } = 20;
     public int TopicMaxChars { get; init; } = 500;
     public IReadOnlyList<string> StandardsHosts { get; init; } = [];
     public int DescriptionMaxChars { get; init; } = 2000;
@@ -78,11 +73,6 @@ public sealed record AgentsSettings
             RunMaxMinutes = Int("AGENT_RUN_MAX_MINUTES", 360, 15, 10_080),
             RunBudgetLimit = decimal.Round(Money("AGENT_RUN_BUDGET_LIMIT", "5.00"), 2),
             ResearchPerMonth = Int("RESEARCH_REQUESTS_PER_MONTH", 30, 1, 10_000),
-            UrlTimeoutSeconds = Int("RESEARCH_URL_TIMEOUT_SECONDS", 5, 1, 60),
-            UrlMaxBytes = Int("RESEARCH_URL_MAX_BYTES", 1_000_000, 1, 50_000_000),
-            UrlMaxRedirects = Int("RESEARCH_URL_MAX_REDIRECTS", 3, 0, 10),
-            UrlTotalSeconds = Int("RESEARCH_URL_TOTAL_SECONDS", 15, 1, 300),
-            UrlRatePerHour = Int("RESEARCH_URL_RATE_PER_HOUR", 20, 1, 1000),
             TopicMaxChars = Int("AGENT_RESEARCH_TOPIC_MAX_CHARS", 500, 1, 10_000),
             StandardsHosts = List("STANDARDS_PUBLISHER_HOSTS",
                 "iso.org,iec.ch,sis.se,ds.dk,standard.no,sfs.fi,evs.ee,lvs.lv,lasa.lrv.lt,din.de,dinmedia.de,bsigroup.com,nen.nl,austrian-standards.at,snv.ch,pcisecuritystandards.org"),

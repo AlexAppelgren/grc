@@ -19,7 +19,7 @@ public sealed class OrganisationModule : IModule
         services.AddScoped<RegisterLookupLogic>();
         services.AddSingleton(sp => RegistersSettings.Load(sp.GetRequiredService<IConfiguration>()));
         services.AddHttpClient(LiveRegisters.Client, (sp, http) => http.Timeout = TimeSpan.FromSeconds(sp.GetRequiredService<RegistersSettings>().TimeoutSeconds))
-            .ConfigurePrimaryHttpMessageHandler(() => new SocketsHttpHandler { AllowAutoRedirect = false });
+            .ConfigurePrimaryHttpMessageHandler(sp => LiveRegisters.Handler(sp.GetRequiredService<Agents.FetchSettings>().EgressProxyUrl));
         services.AddSingleton<IRegisters>(sp => sp.GetRequiredService<Settings>().MockAdapters
             ? ActivatorUtilities.CreateInstance<MockRegisters>(sp) : ActivatorUtilities.CreateInstance<LiveRegisters>(sp));
         services.AddScoped<IOutboxHandler, RegisterLookupRunner>();

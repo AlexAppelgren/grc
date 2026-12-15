@@ -1,6 +1,3 @@
-using System.Net;
-using System.Net.Sockets;
-using System.Text;
 using ComplianceWatch.Data;
 using ComplianceWatch.Data.Entities;
 using ComplianceWatch.Platform.Audit;
@@ -17,7 +14,7 @@ namespace ComplianceWatch.Modules.Agents;
 // request opens a run (trigger `request`) through the one opener, and its status is its run's.
 // Refusals come in Django's order and write nothing. What the organisation types stays with the
 // request: screened, never logged or audited. A web address is untrusted (AGT-07).
-public sealed class RequestsLogic(AppDb db, Caller caller, Auditor auditor, AgentsCore core, AgentsSettings settings, PageFetcher fetcher, ResearchUrlRate rate)
+public sealed class RequestsLogic(AppDb db, Caller caller, Auditor auditor, AgentsCore core, AgentsSettings settings, FetchSettings fetch)
 {
     public const string RetagAgent = "watch-sweeper";
     private static readonly Dictionary<string, string?> FieldOf = new()
@@ -62,19 +59,13 @@ public sealed class RequestsLogic(AppDb db, Caller caller, Auditor auditor, Agen
         await core.EnsureAiEnabled(ct);
         OwnAgentsLogic.RefuseStopped(agent);
         await RefuseOverCap(false, ct);
-        var fetched = "";
-        if (body.Url is { } url)
-        {
-            if (!rate.Take(core.Now, settings.UrlRatePerHour))
-                throw Problems.Of("rate_limited", "Your organisation has checked many web addresses in the last hour. Try again later.");
-            fetched = await fetcher.Fetch(url, ct);
-        }
+        var url = body.Url is { } asked ? CheckedUrl(asked, fetch.AllowedHosts, settings.StandardsHosts) : "";
         await RefuseOverCap(true, ct);
         var request = new ResearchRequest
         {
             Id = Guid.CreateVersion7(), TenantAgentId = agent.Id, RequestedById = user.Id, Kind = body.Kind, Topic = body.Topic ?? "",
-            SourceId = body.SourceId, Url = body.Url ?? "", FetchedText = fetched, ResultSummary = "", Status = "queued", CreatedAt = core.Now,
-            RiskFlags = ContentScreen.ScreenAll([body.Topic ?? "", fetched]),
+            SourceId = body.SourceId, Url = url, FetchedText = "", ResultSummary = "", Status = "queued", CreatedAt = core.Now,
+            RiskFlags = ContentScreen.ScreenAll([body.Topic ?? ""]),
         };
         db.ResearchRequests.Add(request);
         await db.SaveChangesAsync(ct);
@@ -119,6 +110,23 @@ public sealed class RequestsLogic(AppDb db, Caller caller, Auditor auditor, Agen
             throw Problems.Of("budget_cap_reached", "This run could cost more than is left of this month's cap, or no cap is set.");
     }
 
+    /// <summary>
+    /// The address of a `check_url` request as the source gateway will fetch it (D-157, ADR 0077).
+    /// The API fetches nothing itself: the agent asks the gateway for the page under its run, so
+    /// the address passes the gateway's own rule here, before a run is opened, and a standards
+    /// publisher's pages are never fetched (D-45).
+    /// </summary>
+    internal static string CheckedUrl(string asked, IReadOnlyList<string> allowedHosts, IReadOnlyList<string> standardsHosts)
+    {
+        var host = SourceAddress.Host(asked.Trim()).ToLowerInvariant().TrimEnd('.');
+        if (standardsHosts.Any(listed => host == listed || host.EndsWith("." + listed, StringComparison.Ordinal)))
+            throw Problems.Of("url_not_allowed", "That address cannot be checked: a standards publisher's pages are not fetched.");
+        var (url, reason) = SourceAddress.Check(asked, allowedHosts);
+        return url ?? throw Problems.Of("url_not_allowed", reason == "host_not_allowed"
+            ? "That address cannot be checked: its site is not one of the sources this service fetches."
+            : "That address cannot be checked: give an https address on the standard port, with a host name and no user name.");
+    }
+
     private void CheckFields(ResearchRequestInput body)
     {
         if (!FieldOf.TryGetValue(body.Kind ?? "", out var wanted))
@@ -131,151 +139,5 @@ public sealed class RequestsLogic(AppDb db, Caller caller, Auditor auditor, Agen
         if (body.Topic is { } topic && (topic.Length == 0 || topic.Length > settings.TopicMaxChars))
             throw Problems.Invalid("topic", "length", $"topic is between 1 and {settings.TopicMaxChars} characters.");
         if (body.Url is { Length: > 2000 }) throw Problems.Invalid("url", "length", "url is at most 2000 characters.");
-    }
-}
-
-/// <summary>RESEARCH_URL_RATE_PER_HOUR web addresses an hour for the organisation, counted before the fetch.
-/// Per instance: Redis is gone, and the research lock already lets one request through at a time.</summary>
-public sealed class ResearchUrlRate
-{
-    private readonly Queue<DateTime> taken = new();
-
-    public bool Take(DateTime now, int perHour)
-    {
-        lock (taken)
-        {
-            while (taken.Count > 0 && taken.Peek() <= now.AddHours(-1)) taken.Dequeue();
-            if (taken.Count >= perHour) return false;
-            taken.Enqueue(now);
-            return true;
-        }
-    }
-}
-
-/// <summary>Fetches one web page for `check_url` (AGT-07): https on 443 to an all-public host, never a
-/// standards publisher (D-45), each redirect checked as the first address was, connecting to the address
-/// that was checked, the whole of it within RESEARCH_URL_TOTAL_SECONDS and RESEARCH_URL_MAX_BYTES.</summary>
-public class PageFetcher(AgentsSettings settings)
-{
-    private static readonly int[] Redirects = [301, 302, 303, 307, 308];
-
-    public async Task<string> Fetch(string url, CancellationToken ct)
-    {
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        deadline.CancelAfter(TimeSpan.FromSeconds(settings.UrlTotalSeconds));
-        for (var hop = 0; hop <= settings.UrlMaxRedirects; hop++)
-        {
-            var (uri, address) = await Allowed(url, deadline.Token);
-            (int Status, string Location, byte[] Body, string Charset) answer;
-            try
-            {
-                answer = await Get(uri, address, deadline.Token);
-            }
-            catch (Exception e) when (e is HttpRequestException or IOException or OperationCanceledException or SocketException)
-            {
-                ct.ThrowIfCancellationRequested();
-                throw Problems.Of("url_unreachable", "That address could not be reached.");
-            }
-            if (Redirects.Contains(answer.Status) && answer.Location.Length > 0)
-            {
-                url = Uri.TryCreate(uri, answer.Location, out var next) ? next.ToString()
-                    : throw NotAllowed("it redirects to an address that is not well formed.");
-                continue;
-            }
-            if (answer.Status is < 200 or >= 300) throw Problems.Of("url_unreachable", "That address did not answer with a page.");
-            Encoding encoding;
-            try { encoding = Encoding.GetEncoding(answer.Charset); }
-            catch (ArgumentException) { encoding = Encoding.UTF8; }
-            return encoding.GetString(answer.Body).Replace("\0", "", StringComparison.Ordinal);
-        }
-        throw Problems.Of("url_unreachable", "That address redirects too many times.");
-    }
-
-    private static ProblemException NotAllowed(string reason) => Problems.Of("url_not_allowed", $"That address cannot be checked: {reason}");
-
-    /// <summary>The address an address may be fetched at, or `url_not_allowed` / `url_unreachable`.</summary>
-    public async Task<(Uri Uri, IPAddress Address)> Allowed(string url, CancellationToken ct)
-    {
-        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri)) throw NotAllowed("it is not a well-formed address.");
-        var host = uri.IdnHost.TrimEnd('.').ToLowerInvariant();
-        if (uri.Scheme != "https" || host.Length == 0 || uri.Port != 443 || uri.UserInfo.Length > 0)
-            throw NotAllowed("only an https address on the standard port, with no user name, is checked.");
-        if (settings.StandardsHosts.Any(listed => host == listed || host.EndsWith("." + listed, StringComparison.Ordinal)))
-            throw NotAllowed("a standards publisher's pages are not fetched.");
-        IPAddress[] addresses;
-        if (IPAddress.TryParse(host.Trim('[', ']'), out var literal)) addresses = [literal];
-        else
-        {
-            try { addresses = await Resolve(host, ct); }
-            catch (SocketException) { addresses = []; }
-        }
-        if (addresses.Length == 0) throw Problems.Of("url_unreachable", "That address could not be reached.");
-        if (!addresses.All(IsPublic)) throw NotAllowed("it is not on the public internet.");
-        return (uri, addresses.OrderBy(a => a.ToString(), StringComparer.Ordinal).First());
-    }
-
-    protected virtual Task<IPAddress[]> Resolve(string host, CancellationToken ct) => Dns.GetHostAddressesAsync(host, ct);
-
-    protected virtual async Task<(int Status, string Location, byte[] Body, string Charset)> Get(Uri uri, IPAddress address, CancellationToken ct)
-    {
-        using var handler = new SocketsHttpHandler
-        {
-            AllowAutoRedirect = false,
-            UseProxy = false,
-            ConnectTimeout = TimeSpan.FromSeconds(settings.UrlTimeoutSeconds),
-            ConnectCallback = async (context, token) =>
-            {
-                var socket = new Socket(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
-                try
-                {
-                    await socket.ConnectAsync(address, 443, token);
-                    return new NetworkStream(socket, ownsSocket: true);
-                }
-                catch
-                {
-                    socket.Dispose();
-                    throw;
-                }
-            },
-        };
-        using var client = new HttpClient(handler) { Timeout = Timeout.InfiniteTimeSpan };
-        using var request = new HttpRequestMessage(HttpMethod.Get, uri);
-        request.Headers.UserAgent.ParseAdd("seb-compliance-research/1");
-        request.Headers.Accept.ParseAdd("text/html, text/plain");
-        using var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
-        await using var stream = await response.Content.ReadAsStreamAsync(ct);
-        var body = new MemoryStream();
-        var buffer = new byte[64 * 1024];
-        int read;
-        while (body.Length < settings.UrlMaxBytes && (read = await stream.ReadAsync(buffer.AsMemory(0, (int)Math.Min(buffer.Length, settings.UrlMaxBytes - body.Length)), ct)) > 0)
-            body.Write(buffer, 0, read);
-        return ((int)response.StatusCode, response.Headers.Location?.ToString() ?? "", body.ToArray(), response.Content.Headers.ContentType?.CharSet ?? "utf-8");
-    }
-
-    /// <summary>Global unicast only, as Python's `is_global and not is_multicast`, with IPv4 inside IPv6 unwrapped.</summary>
-    public static bool IsPublic(IPAddress ip)
-    {
-        if (ip.IsIPv4MappedToIPv6) ip = ip.MapToIPv4();
-        if (ip.AddressFamily == AddressFamily.InterNetworkV6)
-        {
-            var b = ip.GetAddressBytes();
-            var nat64 = b[0] == 0 && b[1] == 0x64 && b[2] == 0xff && b[3] == 0x9b && b[4..12].All(x => x == 0);
-            var compatible = b[..12].All(x => x == 0);
-            if (nat64 || compatible) ip = new IPAddress(b[12..]);
-        }
-        var bytes = ip.GetAddressBytes();
-        if (ip.AddressFamily == AddressFamily.InterNetwork)
-        {
-            var (a, b1, c) = (bytes[0], bytes[1], bytes[2]);
-            return !(a == 0 || a == 10 || a == 127 || a >= 224
-                || (a == 100 && b1 >= 64 && b1 < 128) || (a == 169 && b1 == 254) || (a == 172 && b1 >= 16 && b1 < 32)
-                || (a == 192 && b1 == 0 && (c == 0 || c == 2)) || (a == 192 && b1 == 168) || (a == 198 && (b1 == 18 || b1 == 19))
-                || (a == 198 && b1 == 51 && c == 100) || (a == 203 && b1 == 0 && c == 113));
-        }
-        // IPv6: 2000::/3 only, less documentation (2001:db8::/32), IETF assignments (2001::/23) and 6to4 (2002::/16).
-        return (bytes[0] & 0xe0) == 0x20
-            && !(bytes[0] == 0x20 && bytes[1] == 0x01 && bytes[2] == 0x0d && bytes[3] == 0xb8)
-            && !(bytes[0] == 0x20 && bytes[1] == 0x01 && bytes[2] < 0x02)
-            && !(bytes[0] == 0x20 && bytes[1] == 0x02);
     }
 }

@@ -10,6 +10,7 @@ using ComplianceWatch.Platform.Adapters;
 using ComplianceWatch.Platform.Audit;
 using ComplianceWatch.Platform.Auth;
 using ComplianceWatch.Platform.Db;
+using ComplianceWatch.Platform.Http;
 using ComplianceWatch.Platform.Jobs;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -389,6 +390,33 @@ public sealed class AgentsTests(TestApp app)
     }
 
     // ------------------------------------------------------------------ AGT-S7, AGT-S9, AGT-S16 (requests)
+
+    /// <summary>D-157: the API fetches nothing for a request. The address passes the gateway's rule and the agent asks the gateway for the page under its run.</summary>
+    [Fact]
+    public async Task AGT_S7_a_request_to_check_an_address_keeps_the_address_for_the_gateway_and_fetches_nothing_itself()
+    {
+        var admin = await Person("admin");
+        var id = await OwnAgent(admin);
+        await admin.Client.PatchAsJsonAsync($"/api/v1/agents/{id}", new { enabled = true, paused = false }, Ct);
+        foreach (var refused in new[] { "http://www.fi.se/sv/", "https://www.fi.se:8443/sv/", "https://user@www.fi.se/", "https://10.0.0.1/", "https://example.com/page", "https://www.iso.org/standard/27001" })
+            Assert.Equal("url_not_allowed", await Code(await admin.Client.PostAsJsonAsync("/api/v1/research-requests", new { tenantAgentId = id, kind = "check_url", url = refused }, Ct), (HttpStatusCode)422));
+        Assert.False(await app.Db(db => db.ResearchRequests.AnyAsync(r => r.Kind == "check_url", Ct)));
+
+        var asked = await admin.Client.PostAsJsonAsync("/api/v1/research-requests", new { tenantAgentId = id, kind = "check_url", url = "https://WWW.FI.se/sv/publicerat/nyheter/#top" }, Ct);
+        Assert.Equal(HttpStatusCode.Accepted, asked.StatusCode);
+        var requestId = (await Json(asked)).GetProperty("id").GetGuid();
+        var stored = await app.Db(db => db.ResearchRequests.SingleAsync(r => r.Id == requestId, Ct));
+        Assert.Equal("https://www.fi.se/sv/publicerat/nyheter/", stored.Url);
+        Assert.Equal("", stored.FetchedText);
+    }
+
+    [Fact]
+    public void A_standards_publishers_site_is_refused_even_when_the_allowlist_names_it()
+    {
+        var refused = Assert.Throws<ProblemException>(() => RequestsLogic.CheckedUrl("https://shop.iso.org/x", ["iso.org"], ["iso.org"]));
+        Assert.Equal("url_not_allowed", refused.Code);
+        Assert.Equal("https://eur-lex.europa.eu/eli/reg/2022/2554/oj", RequestsLogic.CheckedUrl(" https://eur-lex.europa.eu/eli/reg/2022/2554/oj ", ["eur-lex.europa.eu"], ["iso.org"]));
+    }
 
     [Fact]
     public async Task AGT_S7_the_organisation_asks_its_agent_to_research_a_topic_and_the_library_team_asks_for_a_retag()
@@ -849,6 +877,7 @@ public sealed class AgentsTests(TestApp app)
         b.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["AGENTS_PER_TENANT_MAX"] = "50",
+            ["FETCH_ALLOWED_HOSTS"] = "fi.se,eur-lex.europa.eu",
             // Other classes leave platform agents of their own in the shared database; a beat
             // must still reach the ones these tests schedule.
             ["AGENT_RUNS_PER_BEAT"] = "1000",

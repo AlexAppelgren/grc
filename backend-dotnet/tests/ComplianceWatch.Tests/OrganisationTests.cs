@@ -1,3 +1,4 @@
+using ComplianceWatch.Modules.Organisation;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -105,6 +106,18 @@ public sealed class OrganisationTests(TestApp app)
         Assert.Equal(["library.read"], await app.Db(db => db.TenantRoles.Where(r => r.Key == key).Select(r => r.Permissions).SingleAsync(Ct)));
         Assert.Equal(HttpStatusCode.OK, (await admin.Client.PatchAsJsonAsync($"/api/v1/tenant/roles/{key}", new { usageNote = "For the desk." }, Ct)).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await other.Client.PatchAsJsonAsync($"/api/v1/tenant/roles/{key}", new { permissions = new[] { "library.read", "cases.read" } }, Ct)).StatusCode);
+    }
+
+    [Fact]
+    public void The_register_lookups_leave_through_the_egress_proxy_when_one_is_set_and_never_follow_a_redirect()
+    {
+        using var proxied = LiveRegisters.Handler("http://10.20.0.5:8888");
+        Assert.True(proxied.UseProxy);
+        Assert.Equal(new Uri("http://10.20.0.5:8888/"), ((System.Net.WebProxy)proxied.Proxy!).Address);
+        Assert.False(proxied.AllowAutoRedirect);
+        using var direct = LiveRegisters.Handler("");
+        Assert.Null(direct.Proxy);
+        Assert.False(direct.AllowAutoRedirect);
     }
 
     [Fact]

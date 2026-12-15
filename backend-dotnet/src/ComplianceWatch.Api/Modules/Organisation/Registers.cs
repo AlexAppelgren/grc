@@ -133,6 +133,16 @@ internal static partial class RegisterText
 internal sealed partial class LiveRegisters(IHttpClientFactory clients, RegistersSettings settings, ILogger<LiveRegisters> log) : IRegisters
 {
     public const string Client = "registers";
+
+    /// <summary>
+    /// The registers' way out. With EGRESS_PROXY_URL set, as in SEB's environment where nothing
+    /// else leaves, every lookup goes through that proxy, which lets the worker reach the register
+    /// hosts and no other. Without it (a developer's machine) the client connects as the machine does.
+    /// A redirect is never followed.
+    /// </summary>
+    internal static SocketsHttpHandler Handler(string egressProxyUrl) => egressProxyUrl.Length == 0
+        ? new SocketsHttpHandler { AllowAutoRedirect = false }
+        : new SocketsHttpHandler { AllowAutoRedirect = false, UseCookies = false, UseProxy = true, Proxy = new System.Net.WebProxy(egressProxyUrl) };
     private const string UserAgent = "bleqq-registers/1";
     private const int GleifPageSize = 100;
     private const int DetailCandidates = 5;
