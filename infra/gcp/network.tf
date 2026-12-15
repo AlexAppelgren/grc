@@ -81,11 +81,20 @@ resource "google_compute_subnetwork" "agents" {
   }
 }
 
+# Who may put an interface on the agents' subnet. ACCEPT_AUTOMATIC would accept any
+# producer that names this attachment. With ACCEPT_MANUAL only a project on the accept list
+# is accepted, and Agent Runtime's service agent puts its own tenant project there when an
+# agent is deployed (it holds compute.networkAttachments.update for that, iam.tf). The list
+# is therefore not Terraform's to keep, and Terraform names no project in it
+# (VERIFICATION.md).
 resource "google_compute_network_attachment" "agents" {
   name                  = "cw-agents"
   region                = var.agent_region
-  connection_preference = "ACCEPT_AUTOMATIC"
+  connection_preference = "ACCEPT_MANUAL"
   subnetworks           = [google_compute_subnetwork.agents.self_link]
+  lifecycle {
+    ignore_changes = [producer_accept_lists]
+  }
 }
 
 # Cloud SQL's private IP: private services access over VPC peering.

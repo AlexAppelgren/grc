@@ -229,6 +229,12 @@ run "plan" {
     && google_kms_key_ring.agents.location == lower(google_storage_bucket.agent_staging.location))
     error_message = "The agents' staging bucket is versioned, closed to the public and encrypted with a key in its own region."
   }
+
+  # The agents' network attachment (review finding 3).
+  assert {
+    condition     = google_compute_network_attachment.agents.connection_preference == "ACCEPT_MANUAL" && google_compute_network_attachment.agents.producer_accept_lists == null
+    error_message = "The agents' network attachment accepts only projects on its accept list, and Terraform puts none there: Agent Runtime adds its own tenant project."
+  }
 }
 
 run "pgaudit_never_records_data_statements" {
