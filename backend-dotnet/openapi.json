@@ -14,11 +14,7 @@
           "total": {
             "description": "How many rows match in all.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -42,11 +38,7 @@
           "durationMs": {
             "description": "Server time in milliseconds.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "filters": {
             "additionalProperties": {
@@ -77,11 +69,9 @@
           "recordCount": {
             "description": "How many records the answer carried, or null for a refusal or an empty answer.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ]
           },
           "scope": {
@@ -98,11 +88,7 @@
           "status": {
             "description": "The HTTP status answered.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "tool": {
             "description": "The operation called, at most 120 characters.",
@@ -297,11 +283,7 @@
           "version": {
             "description": "The entry's version; send it in If-Match.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -335,11 +317,7 @@
           "total": {
             "description": "How many there are.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -611,11 +589,7 @@
           "currentVersion": {
             "description": "The current version.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "description": {
             "description": "What the agent does.",
@@ -677,11 +651,7 @@
           "currentVersion": {
             "description": "The version this build loaded, counting from 1.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "description": {
             "description": "What the agent does, in the words of its definition file.",
@@ -731,20 +701,12 @@
           "costMinor": {
             "description": "What the call cost, in euro cents, a whole number of at least 0.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "inputTokens": {
             "description": "Input tokens, a whole number of at least 0.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "model": {
             "description": "The model called, 1 to 120 characters.",
@@ -764,11 +726,7 @@
           "outputTokens": {
             "description": "Output tokens, a whole number of at least 0.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "promptHash": {
             "description": "A hash of the prompt, at most 128 characters.",
@@ -956,11 +914,7 @@
           "total": {
             "description": "How many there are.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -1059,11 +1013,9 @@
           "agentVersion": {
             "description": "The definition version the run opened with, or null.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ]
           },
           "cost": {
@@ -1186,11 +1138,7 @@
           "total": {
             "description": "How many runs there are in total.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -1276,81 +1224,49 @@
             "default": 0,
             "description": "Regulatory changes the run put on the watch feed, counted by the server.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "correctionsProposed": {
             "default": 0,
             "description": "Re-checked records that became a correction proposal, a whole number of at least 0.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "fetches": {
             "default": 0,
             "description": "Documents the run fetched from the outside world, as the agent reported.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "modelCalls": {
             "default": 0,
             "description": "Times the run called a language model, as the agent reported.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "outOfScope": {
             "default": 0,
             "description": "Documents the run set aside as outside the sector scope, a whole number of at least 0.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "proposalsSubmitted": {
             "default": 0,
             "description": "Proposals the run put in the library queue, counted by the server.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "recordsRechecked": {
             "default": 0,
             "description": "Library records the run re-checked against their sources, counted by the server from its recheck source checks.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "sourcesChecked": {
             "default": 0,
             "description": "Registered sources the run visited, one per source per run, counted by the server from its sweep source checks.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "type": "object"
@@ -1365,11 +1281,7 @@
           "versionNo": {
             "description": "The number of the version to publish, at least 1: the next one.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -1416,11 +1328,7 @@
           "versionNo": {
             "description": "The version's number, the `v<n>` folder the build ships.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -1464,11 +1372,7 @@
           "total": {
             "description": "How many rows match in all.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -1508,11 +1412,7 @@
           "inputTokens": {
             "description": "Tokens in.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "model": {
             "description": "The model.",
@@ -1533,11 +1433,7 @@
           "outputTokens": {
             "description": "Tokens out.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "promptHash": {
             "description": "The prompt's hash; the prompt itself is never kept.",
@@ -1688,11 +1584,7 @@
           "index": {
             "description": "The number the statements use, from 1.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "instrumentShortName": {
             "description": "The instrument's short name.",
@@ -1718,11 +1610,7 @@
           "versionNo": {
             "description": "The version cited.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -1759,11 +1647,7 @@
             "description": "The citations it rests on, by their index in the answer's citations.",
             "items": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             },
             "type": "array"
           },
@@ -1955,11 +1839,7 @@
           "total": {
             "description": "How many rows match in all.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -2094,11 +1974,7 @@
           "version": {
             "description": "The action's version, starting at 1. Send it in If-Match on PATCH and DELETE.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -2155,11 +2031,7 @@
           "total": {
             "description": "How many live actions the case has.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -2256,11 +2128,7 @@
           "version": {
             "description": "The assessment's own version, starting at 1. Informational: a save sends the case's version in If-Match.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "whatMustChange": {
             "description": "What must change, at most 4000 characters. Null when nobody wrote it.",
@@ -2435,11 +2303,7 @@
           "openActionCount": {
             "description": "How many live actions are not done. Sign-off can be requested only at 0.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "owner": {
             "oneOf": [
@@ -2538,11 +2402,7 @@
           "version": {
             "description": "The case's version, raised by every write to it. Send it in If-Match on every workflow write.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -2631,11 +2491,9 @@
           "sizeBytes": {
             "description": "A file's size in bytes, else null.",
             "format": "int64",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ]
           },
           "uploadedAt": {
@@ -2695,11 +2553,7 @@
           "total": {
             "description": "How many live pieces of evidence the case has.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -3113,11 +2967,7 @@
           "total": {
             "description": "How many comments in total, deleted ones included.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -3253,11 +3103,7 @@
           "total": {
             "description": "How many there are on kinds the caller can read.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -3330,11 +3176,7 @@
           "total": {
             "description": "How many match in all.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -3439,11 +3281,7 @@
           "total": {
             "description": "How many take part now.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -3476,21 +3314,17 @@
           "mrr": {
             "description": "Mean reciprocal rank, or null.",
             "format": "double",
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
             "type": [
               "null",
-              "number",
-              "string"
+              "number"
             ]
           },
           "recallAt10": {
             "description": "Recall at 10, or null.",
             "format": "double",
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
             "type": [
               "null",
-              "number",
-              "string"
+              "number"
             ]
           },
           "recorded": {
@@ -3654,11 +3488,7 @@
           "total": {
             "description": "How many there are, 0 or more.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -3673,11 +3503,7 @@
           "mrr": {
             "description": "Reciprocal rank, 0 to 1.",
             "format": "double",
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ]
+            "type": "number"
           },
           "questionKey": {
             "description": "The question's key.",
@@ -3686,11 +3512,7 @@
           "recallAt10": {
             "description": "Recall at 10, 0 to 1.",
             "format": "double",
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ]
+            "type": "number"
           },
           "returned": {
             "description": "What came back, stable keys.",
@@ -3718,11 +3540,7 @@
           "questions": {
             "description": "How many questions, 0 or more.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "retriever": {
             "description": "The retriever's name.",
@@ -3816,11 +3634,7 @@
           "total": {
             "description": "How many there are, 0 or more.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -3835,20 +3649,12 @@
           "mrr": {
             "description": "Mean reciprocal rank, 0 to 1.",
             "format": "double",
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ]
+            "type": "number"
           },
           "recallAt10": {
             "description": "Recall at 10, 0 to 1.",
             "format": "double",
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ]
+            "type": "number"
           }
         },
         "required": [
@@ -4048,11 +3854,7 @@
           "total": {
             "description": "How many rows match in all.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -4130,11 +3932,7 @@
           "number": {
             "description": "A short running number to quote in conversation, for example 42.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "pagePath": {
             "description": "The app page the sender was on, without query or fragment, or empty.",
@@ -4178,11 +3976,7 @@
           "version": {
             "description": "The record's version: send it in If-Match to change the status.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -4430,20 +4224,12 @@
           "hidden": {
             "description": "Records now in scope that the change takes out.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "revealed": {
             "description": "Records now out of scope that the change brings in.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -4536,11 +4322,7 @@
           "total": {
             "description": "How many there are.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -4650,11 +4432,7 @@
           "version": {
             "description": "The version: send it in If-Match to decide.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -4866,11 +4644,9 @@
           "briefingCount": {
             "description": "How many items this week's briefing holds, or null without watch.read.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ]
           },
           "comingUp": {
@@ -4899,11 +4675,7 @@
           "roadmapCount": {
             "description": "How many roadmap items there are in all, 0 or more.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "sources": {
             "oneOf": [
@@ -5255,11 +5027,7 @@
           "checked": {
             "description": "Active sources read on time, 0 or more.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "failed": {
             "description": "The active sources that failed or are overdue.",
@@ -5271,11 +5039,7 @@
           "total": {
             "description": "Active sources, 0 or more.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -5291,56 +5055,32 @@
           "applying": {
             "description": "Obligations that apply, 0 or more.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "compliant": {
             "description": "Of those, compliant.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "gap": {
             "description": "Of those, with a gap.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "notAssessed": {
             "description": "Of those, not assessed.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "openGaps": {
             "description": "Open or remediating gaps on in-scope obligations.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "partly": {
             "description": "Of those, partly compliant.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -5427,38 +5167,22 @@
           "aware": {
             "description": "Changed lately, 0 or more.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "dueSoon": {
             "description": "Due within MY_WORK_DUE_SOON_DAYS, 0 or more.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "open": {
             "description": "Everything else, 0 or more.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "overdue": {
             "description": "Overdue, 0 or more.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -5529,11 +5253,7 @@
           "openChangeCount": {
             "description": "Open changes linked to the obligation, 0 or more.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "reasons": {
             "description": "Why it is listed.",
@@ -5610,11 +5330,7 @@
           "total": {
             "description": "How many rows match, 0 or more.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "unit": {
             "description": "The department listed, or null.",
@@ -6027,20 +5743,12 @@
           "inLibrary": {
             "description": "Every duty under it, as GET /obligations with footprint all counts.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "inScope": {
             "description": "Those inside the organisation's scope, as GET /obligations counts by default.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -6089,29 +5797,17 @@
           "inLibrary": {
             "description": "Every duty under it, as GET /obligations with footprint all counts.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "inScope": {
             "description": "Those inside the organisation's scope.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "waitingForReview": {
             "description": "New duties under a shared instrument still waiting in the review queue.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -6134,11 +5830,7 @@
           "total": {
             "description": "How many rows match in all.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -6230,11 +5922,7 @@
           "obligationCount": {
             "description": "How many of its obligations this read would list under the same footprint value.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "officialRef": {
             "description": "Its official reference.",
@@ -6439,11 +6127,7 @@
           "versionNumber": {
             "description": "The version the citations belong to.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -6589,11 +6273,9 @@
           "versionNumber": {
             "description": "The version it created, or null.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ]
           },
           "vocabulary": {
@@ -6651,11 +6333,7 @@
           "total": {
             "description": "How many changes match.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -6753,11 +6431,7 @@
           "code": {
             "description": "-32700 parse error, -32600 invalid request, -32601 unknown method, -32602 invalid params, -32020 header mismatch, -32022 unsupported version.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "data": {
             "oneOf": [
@@ -6964,11 +6638,9 @@
           "ttlMs": {
             "description": "Always 0: do not cache.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ]
           }
         },
@@ -7109,11 +6781,9 @@
           "default": {
             "description": "The value when not given, or absent.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ]
           },
           "description": {
@@ -7130,21 +6800,17 @@
           "maximum": {
             "description": "The largest value, or absent.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ]
           },
           "minimum": {
             "description": "The smallest value, or absent.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ]
           },
           "type": {
@@ -7201,11 +6867,7 @@
           "counts": {
             "additionalProperties": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             },
             "description": "Counts for Today's decide-now panel, keyed by what they count, for example tenantReachRequests.",
             "type": "object"
@@ -7415,11 +7077,7 @@
           "activeSessions": {
             "description": "How many live sessions they have.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "email": {
             "description": "Their address, from Entra ID.",
@@ -7440,11 +7098,7 @@
           "passkeyCount": {
             "description": "Always 0: people sign in with Entra ID, not with a passkey kept here.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "platformStaff": {
             "description": "Whether they also hold a library team role.",
@@ -7545,11 +7199,7 @@
           "total": {
             "description": "How many rows match in all.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -7957,11 +7607,7 @@
           "total": {
             "description": "How many rows match in all.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -8161,11 +7807,7 @@
           "openChangeCount": {
             "description": "Open regulatory changes touching the duty; always 0 here.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "outsideReason": {
             "description": "Why the scope would hide it: one entry per dimension it falls outside; empty when inside.",
@@ -8397,11 +8039,7 @@
           "versionNumber": {
             "description": "The version number, 1 for the first.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -8476,11 +8114,7 @@
           "versionNumber": {
             "description": "The version number, 1 for the first.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -8507,11 +8141,7 @@
           "stepsDone": {
             "description": "How many steps are done.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -8569,11 +8199,7 @@
           },
           "total": {
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -8592,11 +8218,7 @@
           },
           "total": {
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -8615,11 +8237,7 @@
           },
           "total": {
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -8880,11 +8498,7 @@
           "total": {
             "description": "How many there are.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -8917,11 +8531,7 @@
           "total": {
             "description": "How many wait.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -9035,11 +8645,9 @@
           "versionNumber": {
             "description": "The version the reader had on screen, 1 or more, or null.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ]
           }
         },
@@ -9106,11 +8714,7 @@
           "total": {
             "description": "How many rows match in all.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -9197,11 +8801,9 @@
           "versionNumber": {
             "description": "The version the reporter had on screen, or null.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ]
           }
         },
@@ -9246,11 +8848,7 @@
           "version": {
             "description": "The version of the definition the platform runs for this agent now, counting from 1; the decision's audit row keeps the version it ran then.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -9278,11 +8876,7 @@
           "versionNumber": {
             "description": "Its number, counting from 1.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -9298,11 +8892,7 @@
           "approved": {
             "description": "How many it approved so far.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "refusals": {
             "description": "The first 20 refusals with their reasons.",
@@ -9314,11 +8904,7 @@
           "refused": {
             "description": "How many it could not approve so far.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "startedAt": {
             "description": "When the run started, ISO 8601 UTC; null when idle.",
@@ -9334,11 +8920,7 @@
           "total": {
             "description": "How many waiting proposals the run lists.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "updatedAt": {
             "description": "When the worker last wrote progress, ISO 8601 UTC; null when idle.",
@@ -9622,11 +9204,7 @@
           "rowCount": {
             "description": "How many records a batch changes; 0 for a single proposal.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "rows": {
             "description": "Every row of the batch.",
@@ -10250,11 +9828,7 @@
           "rowCount": {
             "description": "How many records a batch changes; 0 for a single proposal.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "scopeAfter": {
             "description": "The scope terms after, or null when the version leaves the scope alone.",
@@ -10350,11 +9924,7 @@
           "total": {
             "description": "How many rows match the filters.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -10535,11 +10105,7 @@
           "rowCount": {
             "description": "How many records a batch changes; 0 for a single proposal.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "scopeSuggestion": {
             "description": "Scope terms an agent suggests. Always empty today.",
@@ -10794,11 +10360,7 @@
           "rowCount": {
             "description": "How many records a batch changes; 0 for a single proposal.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "scopeSuggestion": {
             "description": "Scope terms an agent suggests. Always empty today.",
@@ -10973,11 +10535,9 @@
           "inForceVersion": {
             "description": "The version number in force on asOf, or null.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ]
           },
           "kind": {
@@ -11075,11 +10635,7 @@
           "versionNumber": {
             "description": "The version number, 1 for the first.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -11136,11 +10692,7 @@
           "version": {
             "description": "The row's version after this write; send it back as If-Match on the next write.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -11219,11 +10771,7 @@
           "version": {
             "description": "The version the answer lands on, 0 when nobody wrote it.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -11253,11 +10801,7 @@
           "total": {
             "description": "How many match in total.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -11314,29 +10858,17 @@
           "applies": {
             "description": "How many a person answered `applies`.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "notApplicable": {
             "description": "How many a person answered `not_applicable`.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "offered": {
             "description": "How many obligations the register offers for it.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "orgUnit": {
             "$ref": "#/components/schemas/NamedRef",
@@ -11345,20 +10877,12 @@
           "toDecide": {
             "description": "How many nobody has answered.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "underAssessment": {
             "description": "How many stand `under_assessment`.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -11438,11 +10962,7 @@
           "applies": {
             "description": "How many answered `applies`.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "instrument": {
             "$ref": "#/components/schemas/RegisterApplicabilityInstrument",
@@ -11451,20 +10971,12 @@
           "notApplicable": {
             "description": "How many answered `not_applicable`.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "offered": {
             "description": "How many obligations are offered.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "through": {
             "$ref": "#/components/schemas/RegisterApplicabilityThrough",
@@ -11473,20 +10985,12 @@
           "toDecide": {
             "description": "How many nobody has answered.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "underAssessment": {
             "description": "How many stand `under_assessment`.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -11513,11 +11017,7 @@
           "total": {
             "description": "How many regulations match in total.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -11572,11 +11072,7 @@
           "count": {
             "description": "How many show it.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "status": {
             "$ref": "#/components/schemas/VocabRef",
@@ -11701,11 +11197,7 @@
           "total": {
             "description": "How many assessments in total.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -11749,29 +11241,17 @@
           "refused": {
             "description": "How many it could not set.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "set": {
             "description": "How many it has set.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "skipped": {
             "description": "How many a person answered in between, left alone.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "startedAt": {
             "description": "When it started, UTC, or null.",
@@ -11795,11 +11275,7 @@
           "total": {
             "description": "How many it set out to decide.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "updatedAt": {
             "description": "When the worker last wrote progress, UTC, or null.",
@@ -12172,11 +11648,7 @@
           "total": {
             "description": "How many decisions the agent may read in total.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -12350,11 +11822,7 @@
           "total": {
             "description": "How many duties in total.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -12559,11 +12027,7 @@
           "version": {
             "description": "The row's version, 0 for a row nobody has written yet. Send it as If-Match.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -12730,11 +12194,7 @@
           "version": {
             "description": "The entry's version, 0 for an entry nobody has written yet. Send it as If-Match.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -12908,11 +12368,7 @@
           "version": {
             "description": "The entry's version, 0 for an entry nobody has written yet. Send it as If-Match.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -13051,11 +12507,7 @@
           "version": {
             "description": "The gap's version. Send it as If-Match.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -13168,11 +12620,7 @@
           "total": {
             "description": "How many gaps match in total.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -13251,11 +12699,7 @@
           "applies": {
             "description": "How many apply.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "companies": {
             "description": "The companies the regulation offers something for, in the organisation's order.",
@@ -13267,20 +12711,12 @@
           "inScope": {
             "description": "How many of its obligations are in the working inventory.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "notApplicable": {
             "description": "How many the bank answered `not_applicable` as a whole.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "statuses": {
             "description": "The applying obligations by the status the inventory shows, in the order of the bank's scale.",
@@ -13292,11 +12728,7 @@
           "underAssessment": {
             "description": "How many nobody has answered.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -13354,11 +12786,7 @@
           "total": {
             "description": "How many active items match in total.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -13539,11 +12967,7 @@
           "total": {
             "description": "How many live links in total.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -13613,11 +13037,7 @@
           "versionNo": {
             "description": "The version number, 1 for the first reading.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "writtenAt": {
             "description": "When it was written, UTC.",
@@ -13982,11 +13402,7 @@
           "total": {
             "description": "How many units the entity has under the standard.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "units": {
             "description": "The entity's live units on this page, by reference.",
@@ -14078,11 +13494,7 @@
           "version": {
             "description": "The unit's version. Send it as If-Match.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -14169,11 +13581,7 @@
           "version": {
             "description": "The unit's version. Send it as If-Match.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -14258,11 +13666,7 @@
           "total": {
             "description": "How many units match in total.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -14277,11 +13681,7 @@
           "created": {
             "description": "How many units were created.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "dryRun": {
             "description": "True when nothing was stored.",
@@ -14367,11 +13767,7 @@
           "line": {
             "description": "The line's position, from 1.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "outcome": {
             "description": "One of `will_create`, `created` or `refused`.",
@@ -14612,11 +14008,7 @@
           "total": {
             "description": "How many there are.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -14987,11 +14379,7 @@
           "score": {
             "description": "The fused reciprocal-rank score, higher is better.",
             "format": "double",
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
-            "type": [
-              "number",
-              "string"
-            ]
+            "type": "number"
           },
           "snippet": {
             "description": "The text around the match, at most SEARCH_SNIPPET_CHARS (240) characters and the ellipses.",
@@ -15035,11 +14423,9 @@
           "versionNo": {
             "description": "The obligation version found, or null.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ]
           }
         },
@@ -15086,11 +14472,7 @@
             "default": 20,
             "description": "How many hits, 1 to 100, 20 by default.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "q": {
             "description": "What to look for, 1 to SEARCH_QUERY_MAX_CHARS (500) characters: an identifier or a phrase.",
@@ -15152,11 +14534,7 @@
           "id": {
             "description": "The entry's number.",
             "format": "int64",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "ip": {
             "description": "The address it came from, or null.",
@@ -15218,11 +14596,7 @@
           "total": {
             "description": "How many rows match in all.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -15237,21 +14611,17 @@
           "sessionAbsoluteHours": {
             "description": "Hours, at least 1 and at most SESSION_ABSOLUTE_HOURS_MAX, or null.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ]
           },
           "sessionIdleMinutes": {
             "description": "Minutes, at least SESSION_IDLE_MINUTES_MIN (15) and at most SESSION_IDLE_MINUTES_MAX, or null.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ]
           }
         },
@@ -15267,58 +14637,38 @@
           "sessionAbsoluteHours": {
             "description": "Hours after which a session always ends, or null for the default.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ]
           },
           "sessionAbsoluteHoursDefault": {
             "description": "The platform's session limit in hours.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "sessionAbsoluteHoursMax": {
             "description": "The largest session limit allowed, SESSION_ABSOLUTE_HOURS_MAX.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "sessionIdleMinutes": {
             "description": "Minutes without use after which a session ends, or null for the default.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ]
           },
           "sessionIdleMinutesDefault": {
             "description": "The platform's idle limit in minutes.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "sessionIdleMinutesMax": {
             "description": "The largest idle limit allowed, SESSION_IDLE_MINUTES_MAX.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "updatedAt": {
             "description": "When the policy was last changed, or null.",
@@ -15403,11 +14753,7 @@
             "default": 20,
             "description": "How many hits, 1 to 100, 20 by default.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "text": {
             "description": "The text, 1 to SEARCH_SIMILAR_MAX_CHARS (8000) characters. Untrusted, never stored.",
@@ -15519,11 +14865,7 @@
           "count": {
             "description": "How many.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "ids": {
             "description": "Their ids.",
@@ -15573,11 +14915,7 @@
           "count": {
             "description": "How many.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -15640,11 +14978,7 @@
           "total": {
             "description": "How many terms were returned.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -15731,11 +15065,7 @@
           "sortOrder": {
             "description": "Its place in its dimension.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "usageNote": {
             "description": "When to use the term.",
@@ -15748,11 +15078,7 @@
           "version": {
             "description": "The term's version: send it in If-Match to propose a change.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -15790,21 +15116,17 @@
           "runHour": {
             "description": "The run hour in the organisation's time zone, 0 to 23, or null.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ]
           },
           "runWeekday": {
             "description": "The run day, 1 (Monday) to 7 (Sunday), or null.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ]
           },
           "scope": {
@@ -15874,21 +15196,17 @@
           "runHour": {
             "description": "The run hour, 0 to 23, or null.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ]
           },
           "runWeekday": {
             "description": "The run day, 1 to 7, or null.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ]
           },
           "scope": {
@@ -15929,11 +15247,7 @@
           "total": {
             "description": "How many there are.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -15999,21 +15313,17 @@
           "runHour": {
             "description": "The run hour, 0 to 23, or null.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ]
           },
           "runWeekday": {
             "description": "The run day, 1 to 7, or null.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ]
           },
           "scope": {
@@ -16095,21 +15405,17 @@
           "runHour": {
             "description": "The new run hour, 0 to 23.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ]
           },
           "runWeekday": {
             "description": "The new run day, 1 to 7. Sending null keeps it unless `runWeekday` is sent explicitly.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ]
           },
           "scope": {
@@ -16190,11 +15496,7 @@
           "count": {
             "description": "How many.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "kind": {
             "description": "register_entry, register_entity, gap, duty_occurrence, internal_item, case, action, participation or team_membership.",
@@ -16331,11 +15633,7 @@
           "total": {
             "description": "How many match.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -16422,11 +15720,7 @@
           "version": {
             "description": "The version; send it in If-Match to approve or reject.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -16533,11 +15827,7 @@
           "memberCount": {
             "description": "How many active members are in it.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "orgUnitId": {
             "description": "The department it sits in, or null.",
@@ -16571,11 +15861,7 @@
           "total": {
             "description": "How many rows match in all.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -16594,11 +15880,7 @@
           "escalateAfterDays": {
             "description": "Days overdue after which work escalates, 1 to 90.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "escalateToRole": {
             "$ref": "#/components/schemas/VocabRef",
@@ -16608,11 +15890,7 @@
             "description": "Days before a due date that reminders go out, largest first.",
             "items": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             },
             "type": "array"
           },
@@ -16620,22 +15898,14 @@
             "description": "Days before a review date that reminders go out, largest first.",
             "items": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             },
             "type": "array"
           },
           "triageTargetHours": {
             "description": "Hours within which a new case should be triaged, 1 to 720.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -16661,11 +15931,9 @@
           "escalateAfterDays": {
             "description": "1 to 90 days.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ]
           },
           "escalateToRole": {
@@ -16679,11 +15947,7 @@
             "description": "1 to 5 lead days, each 1 to 90.",
             "items": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             },
             "type": [
               "null",
@@ -16694,11 +15958,7 @@
             "description": "1 to 5 lead days, each 1 to 90.",
             "items": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             },
             "type": [
               "null",
@@ -16708,11 +15968,9 @@
           "triageTargetHours": {
             "description": "1 to 720 hours.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ]
           }
         },
@@ -16829,11 +16087,7 @@
           "fromVersion": {
             "description": "The older version's number.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "isMachine": {
             "description": "True when either side is a machine translation no person has confirmed.",
@@ -16875,11 +16129,7 @@
           "toVersion": {
             "description": "The newer version's number.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -16962,11 +16212,9 @@
           "sortOrder": {
             "description": "Its place in pickers; after the last value when left out.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ]
           },
           "usageNote": {
@@ -16988,11 +16236,7 @@
           "count": {
             "description": "How many active values the list holds.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "kind": {
             "description": "The name of the fixed kind the list's values carry, or null when they carry none.",
@@ -17019,20 +16263,12 @@
           "retiredCount": {
             "description": "How many retired values the list holds.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "tier": {
             "description": "2 for a shared library list, changed through proposals; 3 for one of the organisation's own lists, changed by holders of `vocab.manage`.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -17059,11 +16295,7 @@
           "total": {
             "description": "How many lists there are.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -17103,20 +16335,12 @@
           "repointed": {
             "description": "How many records move; a record that already carries the kept value keeps one link and is not counted.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "usageCount": {
             "description": "How many records carried the merged-away value.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -17151,11 +16375,9 @@
           "sortOrder": {
             "description": "The new place in pickers.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ]
           },
           "usageNote": {
@@ -17198,11 +16420,7 @@
           "usageCount": {
             "description": "How many records carry it.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -17239,11 +16457,7 @@
           "usageCount": {
             "description": "How many records carry it and keep it.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -17319,20 +16533,12 @@
           "sortOrder": {
             "description": "Its place in pickers, lowest first.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "usageCount": {
             "description": "How many records carry the value.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "usageNote": {
             "description": "When to use the value, as the admin wrote it.",
@@ -17345,11 +16551,7 @@
           "version": {
             "description": "The value's version: send it in If-Match to change it.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -17451,20 +16653,12 @@
           "sortOrder": {
             "description": "Its place in pickers, lowest first.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "usageCount": {
             "description": "How many records carry the value.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "usageNote": {
             "description": "When to use the value, as the admin wrote it.",
@@ -17477,11 +16671,7 @@
           "version": {
             "description": "The value's version: send it in If-Match to change it.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -17518,11 +16708,7 @@
           "total": {
             "description": "How many values were returned.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -17755,11 +16941,7 @@
           "openActionCount": {
             "description": "Live actions not yet done.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "owner": {
             "oneOf": [
@@ -17895,11 +17077,7 @@
           "version": {
             "description": "The case's version, for If-Match.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -17973,11 +17151,7 @@
           "duplicateCount": {
             "description": "How many pages are further sightings.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "events": {
             "description": "Its timeline.",
@@ -18306,11 +17480,7 @@
           "duplicateCount": {
             "description": "How many pages are further sightings.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "events": {
             "description": "Its timeline.",
@@ -18646,11 +17816,7 @@
           "sortOrder": {
             "description": "Its place on the timeline.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "sourceUrl": {
             "description": "Where the source states it, or null.",
@@ -18703,11 +17869,7 @@
             "default": 0,
             "description": "Its place on the timeline, 0 or more.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "sourceUrl": {
             "description": "Where the source states it, http or https, at most 2000 characters.",
@@ -18752,11 +17914,9 @@
           "changeTypeConfidence": {
             "description": "The type's confidence from 0 to 1.",
             "format": "double",
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
             "type": [
               "null",
-              "number",
-              "string"
+              "number"
             ]
           },
           "documents": {
@@ -18924,11 +18084,7 @@
           "total": {
             "description": "How many rows match.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -19200,11 +18356,7 @@
           "total": {
             "description": "How many rows match.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -19297,11 +18449,7 @@
           "unconfirmedCount": {
             "description": "How many facts nobody has confirmed.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -19394,11 +18542,9 @@
           "confidence": {
             "description": "The suggester's confidence from 0 to 1, or null.",
             "format": "double",
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
             "type": [
               "null",
-              "number",
-              "string"
+              "number"
             ]
           },
           "confirmedByAgent": {
@@ -19462,20 +18608,12 @@
           "openCount": {
             "description": "Open cases among every linked change: open work, never non-compliance.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "total": {
             "description": "How many rows match.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -19491,11 +18629,9 @@
           "confidence": {
             "description": "The suggester's confidence from 0 to 1, or null.",
             "format": "double",
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
             "type": [
               "null",
-              "number",
-              "string"
+              "number"
             ]
           },
           "confirmed": {
@@ -19574,11 +18710,9 @@
           "confidence": {
             "description": "The suggester's confidence from 0 to 1.",
             "format": "double",
-            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
             "type": [
               "null",
-              "number",
-              "string"
+              "number"
             ]
           },
           "obligationId": {
@@ -19660,11 +18794,9 @@
           "itemsFound": {
             "description": "How many items the check found, 0 or more; a failed check stores 0.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
               "null",
-              "integer",
-              "string"
+              "integer"
             ]
           },
           "kind": {
@@ -19877,11 +19009,7 @@
           "ownRecordsLeftOut": {
             "description": "How many of the organisation's private obligations are left out.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           },
           "registerRead": {
             "description": "Whether the register could be read: `not_granted` (the principal holds no `tenant:read`), `tenant_reach_off` (tenant reach is off for the organisation or the entry) or `not_included` (it may read the register, which this answer does not carry: read the decisions from the register itself).",
@@ -19898,11 +19026,7 @@
           "total": {
             "description": "How many obligations the whole list holds.",
             "format": "int32",
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ]
+            "type": "integer"
           }
         },
         "required": [
@@ -20156,11 +19280,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -20168,11 +19288,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -20234,11 +19350,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -20246,11 +19358,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -20375,11 +19483,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -20387,11 +19491,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -20584,11 +19684,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -20596,11 +19692,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -20787,7 +19879,6 @@
             "required": true,
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
               "type": "integer"
             }
           }
@@ -20820,11 +19911,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -20832,11 +19919,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -20946,11 +20029,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -20958,11 +20037,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -21188,11 +20263,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -21200,11 +20271,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -21266,11 +20333,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -21278,11 +20341,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -21412,11 +20471,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -21424,11 +20479,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -21660,11 +20711,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -21672,11 +20719,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -21732,11 +20775,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -21744,11 +20783,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -21864,11 +20899,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -21876,11 +20907,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -22210,11 +21237,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -22222,11 +21245,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -22694,11 +21713,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -22706,11 +21721,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -23072,11 +22083,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -23084,11 +22091,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -23483,11 +22486,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -23495,11 +22494,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -23628,11 +22623,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -23640,11 +22631,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -23676,11 +22663,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -23688,11 +22671,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -23901,11 +22880,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -23913,11 +22888,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -23979,11 +22950,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -23991,11 +22958,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -24087,11 +23050,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -24099,11 +23058,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -24245,11 +23200,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -24257,11 +23208,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -24323,11 +23270,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -24335,11 +23278,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -24491,11 +23430,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -24503,11 +23438,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -24741,11 +23672,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -24753,11 +23680,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -24903,11 +23826,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -24915,11 +23834,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -24991,11 +23906,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -25003,11 +23914,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -25154,11 +24061,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -25166,11 +24069,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -25342,11 +24241,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -25354,11 +24249,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -25397,11 +24288,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -25409,11 +24296,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -25596,11 +24479,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -25608,11 +24487,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -25696,11 +24571,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -25708,11 +24579,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -25753,11 +24620,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -25765,11 +24628,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -25810,11 +24669,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -25822,11 +24677,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -25867,11 +24718,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -25879,11 +24726,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -25965,11 +24808,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -25977,11 +24816,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -26277,11 +25112,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -26289,11 +25120,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -26342,11 +25169,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -26354,11 +25177,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -26521,11 +25340,7 @@
             "name": "from",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -26533,11 +25348,7 @@
             "name": "to",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -26667,11 +25478,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -26679,11 +25486,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -26788,11 +25591,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -26800,11 +25599,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -26942,11 +25737,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -26954,11 +25745,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -27221,11 +26008,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -27233,11 +26016,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -27485,11 +26264,7 @@
             "name": "from",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -27497,11 +26272,7 @@
             "name": "to",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -27649,11 +26420,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -27661,11 +26428,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -27730,11 +26493,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -27742,11 +26501,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -28415,11 +27170,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -28427,11 +27178,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -28726,11 +27473,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -28738,11 +27481,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -29010,11 +27749,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -29022,11 +27757,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -29317,11 +28048,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -29329,11 +28056,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -29417,11 +28140,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -29429,11 +28148,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -29564,11 +28279,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -29576,11 +28287,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -29828,11 +28535,7 @@
             "name": "limit",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           },
           {
@@ -29840,11 +28543,7 @@
             "name": "offset",
             "schema": {
               "format": "int32",
-              "pattern": "^-?(?:0|[1-9]\\d*)$",
-              "type": [
-                "integer",
-                "string"
-              ]
+              "type": "integer"
             }
           }
         ],

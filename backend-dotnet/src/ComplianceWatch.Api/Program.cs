@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using ComplianceWatch.Data;
 using ComplianceWatch.Platform;
 using ComplianceWatch.Platform.Adapters;
@@ -51,6 +52,9 @@ builder.Services.ConfigureHttpJsonOptions(o =>
 {
     o.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
     o.SerializerOptions.RespectNullableAnnotations = true;
+    // Numbers are numbers: the web defaults also read "5" as 5, which publishes every integer
+    // as integer-or-string in the contract.
+    o.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
 });
 builder.Services.AddOpenApi(o => o.AddDocumentTransformer((doc, _, _) =>
 {
