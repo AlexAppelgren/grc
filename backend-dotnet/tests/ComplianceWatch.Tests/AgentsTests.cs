@@ -728,6 +728,8 @@ public sealed class AgentsTests(TestApp app)
     {
         var admin = await Person("admin");
         await admin.StepUp();
+        // The summary is drafted only under a monthly cap, so the test sets one and does not count on another test's.
+        Assert.Equal(HttpStatusCode.OK, (await admin.Client.PutAsJsonAsync("/api/v1/tenant/agent-budget", new { monthlyCap = "1000.00" }, Ct)).StatusCode);
         var word = $"router{Guid.NewGuid():N}"[..14];
         var obligations = await Obligations(3, $"Best execution for the {word} service", Securities);
         await Footprint(Securities);

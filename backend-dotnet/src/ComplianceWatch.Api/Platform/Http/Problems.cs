@@ -110,6 +110,9 @@ public static class Problems
         BadHttpRequestException { StatusCode: 413 } => TooLarge(),
         BadHttpRequestException => new ProblemException(400, "bad_request", "The request could not be read."),
         JsonException when error.StackTrace?.Contains(nameof(HttpRequestJsonExtensions), StringComparison.Ordinal) == true => BadBody(),
+        // PostgreSQL stores no NUL character in text (SQLSTATE 22021). Only a caller's text can hold one, so it is the caller's request that is wrong.
+        Npgsql.PostgresException { SqlState: "22021" } or { InnerException: Npgsql.PostgresException { SqlState: "22021" } } =>
+            new ProblemException(400, "bad_request", "The request holds a character that cannot be stored."),
         _ => new ProblemException(500, "internal_error", "Something went wrong on our side. The request id identifies it."),
     };
 

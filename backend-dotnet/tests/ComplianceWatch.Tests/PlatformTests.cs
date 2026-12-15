@@ -124,6 +124,22 @@ public sealed class PlatformTests(TestApp app)
         Assert.Equal("no-store", missing.Headers.CacheControl?.ToString());
     }
 
+    /// <summary>A NUL character in a caller's text, which PostgreSQL does not store, is a bad request and never an internal error; nothing is kept.</summary>
+    [Fact]
+    public async Task Text_with_a_NUL_character_is_refused_as_a_bad_request()
+    {
+        var person = await app.Person("reader");
+        using var client = app.CreateClient();
+        client.DefaultRequestHeaders.Add(TestSignIn.UserHeader, person.Id.ToString());
+        var title = $"nul-{Guid.NewGuid():N}";
+
+        using var write = await client.PostAsJsonAsync("/api/v1/feedback", new { categoryKey = "bug", title, description = "before\0after", pagePath = "/watch", appVersion = "1" }, Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, write.StatusCode);
+        Assert.Equal("bad_request", JsonElement.Parse(await write.Content.ReadAsStringAsync(Ct)).GetProperty("code").GetString());
+        Assert.False(await app.Db(db => db.Feedbacks.AnyAsync(f => f.Title == title, Ct)));
+    }
+
     /// <summary>Quality finding 24: stored JSON that does not parse is our error, never the caller's bad request.</summary>
     [Fact]
     public void A_JSON_error_that_did_not_come_from_reading_the_request_is_an_internal_error()

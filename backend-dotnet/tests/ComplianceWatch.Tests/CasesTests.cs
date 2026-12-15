@@ -806,7 +806,17 @@ public sealed class CasesTests(TestApp app)
     [Fact]
     public async Task The_footprint_verdict_of_open_cases_follows_the_regulatory_scope()
     {
-        var iso = await app.Db(db => db.TaxonomyTerms.Where(t => t.Key == "iso_iec_27001").Select(t => t.Id).SingleAsync(Ct));
+        // A standard of this test's own: the scope is shared by every class, and other tests count on the seeded standards staying out of it.
+        var iso = Guid.CreateVersion7();
+        await app.Db(db => db.InTransaction(async () =>
+        {
+            await db.Database.ExecuteSqlAsync($"SELECT set_config('cw.library_door', 'seed', true)", Ct);
+            return await db.Database.ExecuteSqlAsync($"""
+                INSERT INTO taxonomy_term (id, key, usage_note, sort_order, active, is_system, version, verified_origin, created, dimension_id)
+                SELECT {iso}, {"test_standard_" + iso.ToString("N")[..12]}, 'A standard that only one test names.', 99, true, false, 1, '', now(), d.id
+                FROM term_dimension d WHERE d.key = 'standard'
+                """, Ct);
+        }, Ct));
         var change = await Change(term: iso);
         Assert.False(await app.Db(db => db.ChangeCases.Where(c => c.ChangeId == change).Select(c => c.FootprintMatch).SingleAsync(Ct)));
         var added = Guid.CreateVersion7();
@@ -824,7 +834,7 @@ public sealed class CasesTests(TestApp app)
         }
         finally
         {
-            // The scope is shared by every test: put it back so the standard stays out of scope elsewhere.
+            // The scope is shared by every test: leave it as it was found.
             await app.Db(db => db.FootprintTerms.Where(f => f.Id == added).ExecuteDeleteAsync(Ct));
         }
     }

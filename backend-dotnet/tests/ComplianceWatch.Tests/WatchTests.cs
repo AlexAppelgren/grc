@@ -489,7 +489,9 @@ public sealed class WatchTests(TestApp app)
     {
         var editor = await app.Person("library_editor");
         var reader = await app.Person("reader");
-        var thisWeek = await Registered(editor, Key("this-week"));
+        // The briefing keeps the most urgent cases with the earliest dates, and every class adds cases to the same week:
+        // a date long past puts this one first among them, whatever else the week holds.
+        var thisWeek = await Registered(editor, Key("this-week"), "1900-01-01");
         await Case(thisWeek);
         var current = await reader.Client.GetFromJsonAsync<JsonElement>("/api/v1/briefings/current", Ct);
         Assert.Contains(current.GetProperty("items").EnumerateArray(), i => i.GetProperty("id").GetGuid() == thisWeek);
