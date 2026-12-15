@@ -124,6 +124,20 @@ run "plan" {
   }
 
   assert {
+    condition = ({ for k, m in google_storage_bucket_iam_member.evidence : k => m.role } == {
+      api-create = "roles/storage.objectCreator"
+      api-read   = "roles/storage.objectViewer"
+      worker     = "roles/storage.objectUser"
+    })
+    error_message = "The API may store and read evidence and never delete or overwrite it; only the worker may delete a file."
+  }
+
+  assert {
+    condition     = one(one(google_storage_bucket.evidence.lifecycle_rule).condition).days_since_noncurrent_time == 30 && one(one(google_storage_bucket.evidence.lifecycle_rule).action).type == "Delete"
+    error_message = "A deleted or replaced evidence file can be brought back for 30 days, and the only lifecycle rule removes old versions, never live files."
+  }
+
+  assert {
     condition     = google_compute_forwarding_rule.app.load_balancing_scheme == "INTERNAL_MANAGED"
     error_message = "The load balancer is internal."
   }
@@ -552,4 +566,14 @@ run "client_secret_is_never_read_as_latest" {
   }
 
   expect_failures = [var.entra_client_secret_version]
+}
+
+run "a_deleted_file_can_be_brought_back_for_a_week_at_least" {
+  command = plan
+
+  variables {
+    evidence_noncurrent_days = 1
+  }
+
+  expect_failures = [var.evidence_noncurrent_days]
 }

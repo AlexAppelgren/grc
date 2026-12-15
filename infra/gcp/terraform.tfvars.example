@@ -76,6 +76,9 @@ alert_sql_disk_utilization  = 0.8
 alert_sql_connections       = 320 # 80 percent of the 400 the default sql_tier allows
 uptime_check_period_seconds = 60
 
+# How long a deleted or replaced evidence file can still be brought back.
+evidence_noncurrent_days = 30
+
 # How long a staged agent bundle, and an overwritten one, is kept.
 agent_staging_days = 30
 

@@ -403,6 +403,16 @@ variable "clamav_image" {
   default     = "clamav/clamav:1.5.5"
 }
 
+variable "evidence_noncurrent_days" {
+  description = "How many days a deleted or replaced evidence file or export can still be brought back (a noncurrent object version). After that it is gone for good, which the retention purge relies on. Less than 7 leaves no time to notice a mistake."
+  type        = number
+  default     = 30
+  validation {
+    condition     = var.evidence_noncurrent_days >= 7 && var.evidence_noncurrent_days <= 365 && floor(var.evidence_noncurrent_days) == var.evidence_noncurrent_days
+    error_message = "evidence_noncurrent_days is a whole number of days from 7 to 365."
+  }
+}
+
 variable "agent_staging_days" {
   description = "How many days a staged agent bundle is kept, and how many days an overwritten bundle is kept after it was replaced."
   type        = number

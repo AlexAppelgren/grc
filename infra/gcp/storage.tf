@@ -1,7 +1,8 @@
 # Evidence and exports: CMEK, uniform access, versioning, no public access. The app never
 # overwrites a file; versioning is the second line against an overwrite or a delete by
-# mistake. A noncurrent version is kept 30 days and then deleted, so the retention purge's
-# whole-row deletion (CLAUDE.md section 5) also removes the file for good.
+# mistake. A noncurrent version is kept evidence_noncurrent_days and then deleted, so the
+# retention purge's whole-row deletion (CLAUDE.md section 5) also removes the file for good.
+# Who read and wrote which object is in the Data Access audit logs (logging.tf).
 
 resource "google_storage_bucket" "evidence" {
   name                        = "${var.project_id}-cw-evidence"
@@ -22,7 +23,7 @@ resource "google_storage_bucket" "evidence" {
 
   lifecycle_rule {
     condition {
-      days_since_noncurrent_time = 30
+      days_since_noncurrent_time = var.evidence_noncurrent_days
     }
     action {
       type = "Delete"
@@ -73,11 +74,23 @@ resource "google_storage_bucket" "agent_staging" {
   depends_on = [google_kms_crypto_key_iam_member.gcs_agent_staging]
 }
 
+# What each service does with a file, and no more (Platform/Adapters, GcsStorage):
+#   the API     stores an uploaded file under a new name and reads files back. It never
+#               deletes or overwrites one, and Object Creator cannot do either.
+#   the worker  reads a file to scan it, deletes an infected one, and writes exports.
+locals {
+  evidence_roles = {
+    api-create = { sa = "api", role = "roles/storage.objectCreator" }
+    api-read   = { sa = "api", role = "roles/storage.objectViewer" }
+    worker     = { sa = "worker", role = "roles/storage.objectUser" }
+  }
+}
+
 resource "google_storage_bucket_iam_member" "evidence" {
-  for_each = toset(["api", "worker"])
+  for_each = local.evidence_roles
   bucket   = google_storage_bucket.evidence.name
-  role     = "roles/storage.objectUser"
-  member   = google_service_account.run[each.key].member
+  role     = each.value.role
+  member   = google_service_account.run[each.value.sa].member
 }
 
 # The images: the app's own, and a pull-through cache of Docker Hub for the ClamAV image,

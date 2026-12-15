@@ -110,6 +110,13 @@ redirect URI rules.
 | Secret Manager: with user-managed replication each replica names its own key, which "must be in the same Google Cloud location as the secret version replica it encrypts". The service identity (`service-PROJECT_NUMBER@gcp-sa-secretmanager.iam.gserviceaccount.com`, made with `gcloud beta services identity create`) needs the Encrypter/Decrypter role (checked 2026-12-15) | https://docs.cloud.google.com/secret-manager/docs/cmek |
 | The provider's arguments: `kms_key_name` on `google_artifact_registry_repository`, and `replication.user_managed.replicas.customer_managed_encryption.kms_key_name` on `google_secret_manager_secret` (provider 8.12.0 schema, read with `terraform providers schema -json`, 2026-12-15) | https://registry.terraform.io/providers/hashicorp/google/8.12.0/docs/resources/artifact_registry_repository, https://registry.terraform.io/providers/hashicorp/google/8.12.0/docs/resources/secret_manager_secret |
 
+## Storage roles (checked 2026-12-15)
+
+| Claim | Source |
+|---|---|
+| Storage Object Creator "allows users to create objects. Does not give permission to view, delete, or overwrite objects". Storage Object Viewer "grants access to view objects and their metadata, excluding ACLs. Can also list the objects in a bucket". Storage Object User gives "access to create, read, update and delete objects". The API stores and reads files and never deletes one (`Platform/Adapters`, `Modules/Cases/CaseEvidence.cs`), so it holds the first two; the worker deletes infected files, so it keeps the third | https://docs.cloud.google.com/storage/docs/access-control/iam-roles |
+| A bucket retention policy would stop the worker deleting an infected file, because an object under one cannot be deleted before its time is up. So the bucket has versioning with a lifecycle rule for noncurrent versions (`evidence_noncurrent_days`) and no retention policy | https://docs.cloud.google.com/storage/docs/bucket-lock |
+
 ## Toolchain and versions
 
 | Claim | Source |
