@@ -7,12 +7,16 @@
 #   the worker's subnet   regulator and legislation sites (the source gateway's fetcher),
 #                         the public registers (the worker's register lookups and its
 #                         nightly re-check), and the platform hosts
-#   the API's subnet      the platform hosts
+#   the API's subnet      the platform hosts (the API and the jobs)
+#   the web server's      nothing: no rule names it, and the firewall does not let it reach
+#   subnet                the proxy (network.tf)
 #   the agents' subnet    nothing: the firewall does not let it reach the proxy (network.tf)
 #
 # Provisioning the proxy creates its own Cloud NAT gateway (swg-autogen-nat) that only the
-# proxy may use. Nothing else in the VPC has a NAT or an external address, so a request that
-# does not go through the proxy does not leave.
+# proxy may use. Nothing else in the VPC has a NAT or an external address, so a request to a
+# host that is not Google's leaves through the proxy or not at all. Google's own APIs and
+# services are the other way out: Private Google Access serves them direct, with no
+# allowlist (network.tf; README.md, "Known gaps").
 
 locals {
   egress_proxy_port = 8888

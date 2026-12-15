@@ -1,16 +1,51 @@
 # Cloud Run: services api, worker and web, and the jobs migrate, file-library-baseline and reindex-library. All
 # ingress is internal (the internal load balancer, or this VPC); all egress goes through the VPC
-# (Direct VPC egress, all traffic), so the egress proxy is the only way to the internet.
+# (Direct VPC egress, all traffic). From there the egress proxy is the only way to a host
+# that is not Google's. Google's own APIs and services are reached direct, through Private
+# Google Access, and that path has no allowlist (network.tf; README.md, "Known gaps").
 #
-# Terraform owns everything but the image: the deploy workflow (.github/workflows/deploy-gcp.yml)
-# sets the image, and Terraform ignores it afterwards.
+# Terraform owns everything but the image and the traffic split: the deploy workflow
+# (.github/workflows/deploy-gcp.yml) sets the image and moves the traffic, and Terraform
+# ignores the image afterwards. It does not declare `traffic`, which the provider then
+# leaves as the service has it (VERIFICATION.md).
 
 locals {
-  # Every variable Platform/Settings.cs reads, with its default where Settings.cs has one,
-  # so the set a deployed process runs on is read here and not inferred. APP_VERSION is
-  # baked into the image by the deploy (backend-dotnet/Dockerfile). LOCAL_STORAGE_PATH is
-  # never set: production refuses it.
-  app_settings = merge({
+  # Every variable Platform/Settings.cs reads is set here, so the set a deployed process
+  # runs on is read here and not inferred; a plan test reads Settings.cs and holds this to
+  # it. Three names are left out on purpose: APP_VERSION is baked into the image by the
+  # deploy (backend-dotnet/Dockerfile), LOCAL_STORAGE_PATH is refused by production, and
+  # ENTRA_AUTHORITY is the test provider's address, for E2E only. ENTRA_CLIENT_SECRET is
+  # set on the API from Secret Manager, and only in client secret mode. The modules' own
+  # settings (Modules/*/...Settings.cs) are not listed: they run on the defaults in the
+  # code unless settings_overrides names them.
+  #
+  # The tunable ones, each with the default Settings.cs has. settings_overrides may change
+  # these.
+  setting_defaults = {
+    DB_POOL_MAX_SIZE           = "30" # per process; README.md, "Database connections"
+    STEP_UP_FRESHNESS_MINUTES  = "5"
+    SESSION_IDLE_MINUTES       = "30"
+    SESSION_ABSOLUTE_HOURS     = "10"
+    FORWARDED_TRUSTED_NETWORKS = "" # empty on Cloud Run: the only peer is Google's front end (Settings.cs)
+    REQUEST_BODY_MAX_BYTES     = "2097152"
+    API_BUDGET_MS              = "250"
+    PAGE_SIZE_DEFAULT          = "20"
+    PAGE_SIZE_MAX              = "100"
+    FEEDBACK_PER_HOUR          = "20"
+    OUTBOX_MAX_ATTEMPTS        = "10"
+    OUTBOX_RETRY_BACKOFF_S     = "60"
+    OUTBOX_CONCURRENCY         = "4"
+    WORKER_ERROR_WAIT_SECONDS  = "10"
+    EMBEDDING_DIMENSIONS       = "1024"
+    EMBEDDING_TIMEOUT_MS       = "10000"
+    SCANNER_PORT               = "3310"
+    SCANNER_TIMEOUT_SECONDS    = "60"
+  }
+
+  # The ones Terraform derives from a variable or a resource, and the production switches.
+  # settings_overrides never changes these: its validation refuses them, and they are
+  # merged last.
+  derived_settings = {
     CW_ENVIRONMENT             = var.cw_environment
     APP_BASE_URL               = local.app_url
     DB_IAM_AUTH                = "true"
@@ -20,24 +55,15 @@ locals {
     ENTRA_FEDERATED_CREDENTIAL = var.entra_client_secret_mode ? "false" : "true"
     ENTRA_API_AUDIENCE         = local.entra_api_audience
     STEP_UP_AUTH_CONTEXT       = var.step_up_auth_context
-    STEP_UP_FRESHNESS_MINUTES  = "5"
-    SESSION_IDLE_MINUTES       = "30"
-    SESSION_ABSOLUTE_HOURS     = "10"
     MACHINE_AUDIENCE           = local.machine_audience
-    API_BUDGET_MS              = "250"
-    PAGE_SIZE_DEFAULT          = "20"
-    PAGE_SIZE_MAX              = "100"
-    FEEDBACK_PER_HOUR          = "20"
     MOCK_ADAPTERS              = "false"
     E2E_MODE                   = "false"
     GCP_PROJECT                = var.project_id
     GEMINI_LOCATION            = var.gemini_location
     GEMINI_MODEL               = var.gemini_model
     EMBEDDING_MODEL            = var.embedding_model
-    EMBEDDING_DIMENSIONS       = "1024"
     STORAGE_BUCKET             = google_storage_bucket.evidence.name
     SCANNER_HOST               = ""
-    SCANNER_PORT               = "3310"
     SMTP_HOST                  = var.smtp_host
     SMTP_PORT                  = tostring(var.smtp_port)
     MAIL_FROM                  = var.mail_from
@@ -53,16 +79,31 @@ locals {
     # Where the worker starts each agent's run: "key=resource" pairs separated by ";"
     # (Modules/Agents/AgentsSettings.cs). Empty until the agents are deployed.
     AGENT_RUNTIME_RESOURCES = join(";", [for k in sort(keys(var.agent_runtime_resources)) : "${k}=${var.agent_runtime_resources[k]}"])
-    # The explicit egress proxy. Google APIs that Private Google Access serves go direct.
+    # The explicit egress proxy, for every client that reads the environment. The hosts in
+    # NO_PROXY are the Google APIs the app calls, which Private Google Access serves, and
+    # the app's own addresses. No wildcard for run.app is among them: nothing the API or
+    # the worker calls is there, so a request to a run.app address goes to the proxy, which
+    # refuses it. This binds a client that honours the setting, not a process that was
+    # taken over (network.tf).
     HTTPS_PROXY = local.egress_proxy_url
     NO_PROXY = join(",", [
       "localhost", "127.0.0.1", "169.254.169.254", "metadata.google.internal",
       "www.googleapis.com", "oauth2.googleapis.com", "sts.googleapis.com", "iamcredentials.googleapis.com",
       "storage.googleapis.com", "cloudkms.googleapis.com", "logging.googleapis.com",
       "${var.region}-aiplatform.googleapis.com", "${var.agent_region}-aiplatform.googleapis.com",
-      ".run.app", var.app_host, local.db_host,
+      var.app_host, local.db_host,
     ])
-  }, var.settings_overrides)
+  }
+
+  # What settings_overrides may not name, in upper case: every derived setting, the names
+  # set per process below or left out on purpose above, and the proxy variables a client
+  # reads under another name.
+  settings_not_overridable = concat(keys(local.derived_settings), [
+    "DATABASE_URL", "APP_VERSION", "LOCAL_STORAGE_PATH", "ENTRA_AUTHORITY", "ENTRA_CLIENT_SECRET",
+    "HTTP_PROXY", "ALL_PROXY",
+  ])
+
+  app_settings = merge(local.setting_defaults, var.settings_overrides, local.derived_settings)
 
   entra_api_audience = var.entra_api_audience != "" ? var.entra_api_audience : "api://${var.entra_client_id}"
   # What an agent's Google ID token must name as audience (machine sign-in).
@@ -80,6 +121,7 @@ locals {
     baseline = merge(local.app_settings, { DATABASE_URL = local.database_url["worker"] })
   }
 
+  # The API's and the jobs' subnet. The worker and the web server each have their own.
   vpc_egress = {
     network    = google_compute_network.vpc.id
     subnetwork = google_compute_subnetwork.run.id
@@ -289,12 +331,15 @@ resource "google_cloud_run_v2_service" "web" {
       max_instance_count = var.web_max_instances
     }
     # The Next server passes /api calls on to the API's run.app address (API_INTERNAL_URL,
-    # built into the image), which only answers traffic from this VPC.
+    # built into the image), which only answers traffic from this VPC. That address is
+    # Google's, reached through Private Google Access, so the web server's subnet needs no
+    # private address at all: the firewall denies it every one, the database and the egress
+    # proxy included (network.tf).
     vpc_access {
       egress = "ALL_TRAFFIC"
       network_interfaces {
-        network    = local.vpc_egress.network
-        subnetwork = local.vpc_egress.subnetwork
+        network    = google_compute_network.vpc.id
+        subnetwork = google_compute_subnetwork.web.id
       }
     }
     containers {
@@ -384,8 +429,11 @@ resource "google_cloud_run_v2_job" "migrate" {
 # ---------------------------------------------------------------------- file-library-baseline
 
 # Files the library baseline (backend/apps/library/baseline, baked into the image) as proposals
-# for people to approve, ADR 0065. Never run by the deploy: a person executes it, first with
-# --dry-run, and again after each round of approvals (README.md).
+# of the agent library-baseline, ADR 0065. Each is approved by a second, independent
+# principal, never by this job. The deploy gives the job the new image and never runs it: a
+# person executes it, first with --dry-run, and again after each round of approvals
+# (README.md, step 8). It runs as the worker's account and database user, on the API's
+# subnet, and calls nothing outside the database.
 resource "google_cloud_run_v2_job" "file_library_baseline" {
   name                = "file-library-baseline"
   location            = var.region
