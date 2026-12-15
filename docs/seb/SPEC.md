@@ -385,3 +385,31 @@ has an EU multi-region endpoint for Gemini whose model list changes by model;
 Gemini Enterprise Agent Platform (formerly Vertex AI) offers Agent Runtime and the
 Agent Development Kit; `gemini-embedding-001` returns 3072 dimensions by default and
 truncates to a smaller `output_dimensionality`.
+
+## 15. State of the build (2026-12-15)
+
+The .NET API in `backend-dotnet/` serves 253 operations. Every module of the Django app is
+ported, and `ContractParityTests` holds the published contract to Django's `/openapi.json`
+except for the differences `backend-dotnet/contract-parity.allow` names with a reason. The
+frontend's types are generated from the .NET contract (`generate-types-seb.sh`).
+
+Gates that pass on this branch:
+
+- `dotnet build` with warnings as errors, and `dotnet test`: 214 tests against PostgreSQL
+  with pgvector, four full runs in a row.
+- Frontend: lint, typecheck, 2,315 unit tests with the coverage floors, the message and
+  copy checks, and a production build.
+- The `@seb` journeys (SEB-S1 to SEB-S7) against the real .NET API, a stand-in Entra ID
+  server and a production Next build: `npm run test:e2e -- --grep @seb`.
+- Terraform `fmt`, `validate` and the mocked plan test; the agents' 33 offline tests.
+
+Not yet done or not yet proven:
+
+- Nothing has run in a real GCP project or against SEB's Entra ID tenant (section 13).
+- The Django-stack journeys that use passkeys, invitations, keys or the tenant console are
+  not ported to the SEB stack; the `@seb` journeys cover sign-in, step-up, feedback and
+  agent identities only.
+- No reranker; Ask's log rows carry no token counts; rate limits count per process; a
+  retried job can send a mail twice; the live register readers ran only against their
+  stand-in.
+- Some first reads in the journeys exceed the 250 ms budget on a cold process.
