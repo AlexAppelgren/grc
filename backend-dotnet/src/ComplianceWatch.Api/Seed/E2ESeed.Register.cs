@@ -263,6 +263,111 @@ public static partial class E2ESeed
         return Entries.Length;
     }
 
+    /// <summary>
+    /// The one standard the units journeys answer for (REG-S12 to REG-S16, J-10): ISO/IEC
+    /// 27001:2022 as public facts and one duty to conform in our own words, never its text
+    /// (INV-08, D-35), as backend/apps/library/fixtures/e2e_standard.json holds it. The
+    /// organisation follows no standard as seeded, so it sits outside the scope until a journey
+    /// adds it. Fixed ids and inserts that change nothing when a row is there, so a library
+    /// seed that writes the same standard under the same ids and this one never disagree.
+    /// </summary>
+    private static async Task<int> SeedRegisterStandard(Context seed)
+    {
+        const string instrumentKey = "iso-iec-27001-2022";
+        const string obligationKey = "iso-iec-27001-2022-conformance";
+        const string catalogue = "https://webstore.iec.ch/en/publication/79694";
+        await seed.Sql.Execute("SELECT set_config('cw.library_door', 'seed', true)");
+        var terms = await Terms(seed);
+        var levels = await seed.Sql.Map("SELECT key, id FROM instrument_level");
+        var jurisdictions = await seed.Sql.Map("SELECT key, id FROM jurisdiction");
+        var dutyTypes = await seed.Sql.Map("SELECT key, id FROM duty_type");
+
+        var authority = SeedSql.Id("authority", "iso-iec");
+        await seed.Sql.Insert("authority", new
+        {
+            id = authority, key = "iso-iec", short_name = "ISO/IEC",
+            name = "International Organization for Standardization and International Electrotechnical Commission",
+            url = "https://webstore.iec.ch/", jurisdiction_id = jurisdictions["intl"],
+        });
+        var instrument = SeedSql.Id("instrument", instrumentKey);
+        var verified = seed.Midnight(new DateOnly(2026, 9, 19));
+        await seed.Seeded("instrument", instrument, instrumentKey, new
+        {
+            id = instrument,
+            stable_key = instrumentKey,
+            short_name = "ISO/IEC 27001:2022",
+            official_ref = "ISO/IEC 27001:2022",
+            eli_uri = "",
+            source_url = catalogue,
+            binding = false,
+            in_force_from = new DateOnly(2022, 10, 25),
+            in_force_from_precision = "day",
+            in_force_to = (DateOnly?)null,
+            in_force_to_precision = "day",
+            implements_note = "The Nordic national standards bodies adopt this edition under references of their own. Which adoption a bank certifies against is the bank's to record.",
+            status = "active",
+            created_origin = "user",
+            last_verified_at = verified,
+            verified_origin = "",
+            created_at = seed.Now,
+            authority_id = authority,
+            jurisdiction_id = jurisdictions["intl"],
+            level_id = levels["standard"],
+            regime_id = terms["regime:ai_ict"],
+        }, new { stableKey = instrumentKey });
+        await seed.Sql.Insert("instrument_title", new
+        {
+            id = SeedSql.Id("instrument_title", instrumentKey), text = "ISO/IEC 27001:2022", is_original = true, is_machine = false, instrument_id = instrument, language_id = "en",
+        });
+
+        var obligation = SeedSql.Id("obligation", obligationKey);
+        if (!await seed.Seeded("obligation", obligation, obligationKey, new
+        {
+            id = obligation,
+            stable_key = obligationKey,
+            ref_label = "ISO/IEC 27001:2022",
+            product_scope = "",
+            trigger_frequency = "",
+            retention = "",
+            sanction_exposure = "",
+            status = "active",
+            created_origin = "user",
+            created_model = "",
+            source_url = catalogue,
+            source_label = "ISO/IEC 27001:2022, ISO/IEC 27001:2022",
+            last_verified_at = verified,
+            verified_origin = "",
+            created_at = seed.Now,
+            instrument_id = instrument,
+            duty_type_id = dutyTypes["governance"],
+        }, new { stableKey = obligationKey })) return 0;
+
+        await seed.Sql.Insert("obligation_title", new
+        {
+            id = SeedSql.Id("obligation_title", obligationKey), text = "ISO/IEC 27001:2022 conformance", is_original = true, is_machine = false, language_id = "en", obligation_id = obligation,
+        });
+        await seed.Sql.Insert("obligation_term", new
+        {
+            id = SeedSql.Id("obligation_term", $"{obligationKey}:standard:iso_iec_27001"), obligation_id = obligation, term_id = terms["standard:iso_iec_27001"],
+        });
+        var version = SeedSql.Id("obligation_version", $"{obligationKey}:1");
+        await seed.Sql.Insert("obligation_version", new
+        {
+            id = version, version_number = 1, effective_from = (DateOnly?)null, effective_from_precision = "day", verified_origin = "", created_at = seed.Now, obligation_id = obligation,
+        });
+        (string Language, string Text)[] summaries =
+        [
+            ("en", "A bank that has chosen to follow this edition meets every requirement it sets and can show that it does. The text of the standard is licensed: it is read at the publisher's catalogue, not here."),
+            ("sv", "En bank som har valt att följa den här utgåvan uppfyller varje krav den ställer och kan visa att den gör det. Standardens text är licensierad: den läses i utgivarens katalog, inte här."),
+        ];
+        foreach (var (language, text) in summaries)
+            await seed.Sql.Insert("obligation_summary", new
+            {
+                id = SeedSql.Id("obligation_summary", $"{version}:{language}"), text, is_original = language == "en", is_machine = language != "en", language_id = language, version_id = version,
+            });
+        return 1;
+    }
+
     private sealed record FeedbackSpec(string Key, string From, string Category, string Status, string Title, string Description, string PagePath, int DaysAgo,
         string Response = "", string? RespondedBy = null);
 

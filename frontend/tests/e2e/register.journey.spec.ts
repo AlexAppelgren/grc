@@ -1,24 +1,27 @@
-import { execFileSync } from 'node:child_process';
-import path from 'node:path';
-
 import type { Browser, Locator, Page, TestInfo } from '@playwright/test';
 
 import { expect, test, type ApiGuard } from './support/api-guard';
+import { seededDateText, seededIsoDay } from './support/dates';
 import { allowRegisterEntryPending, openObligation as openPanelObligation, signInElsewhere } from './support/obligation-page';
-import { allowFreshContext, LOGINS, type Person, signInAs } from './support/sign-in';
-import { lockTenantAScope, unlockTenantAScope } from './support/tenant-scope';
+import { allowStepUp, LOGINS, type Person, signInAs, stepUpIfAsked } from './support/sign-in';
+import { followStandard, lockTenantAScope, unlockTenantAScope } from './support/tenant-scope';
 
 // register: the @e2e scenarios from backend/apps/register/app.md (playbook Appendix B).
 // Each stays test.fixme until its chunk builds the journey; the scenario ID in
-// the title is what scripts/requirements_coverage.py looks for. Never delete a
+// the title is what the requirements coverage gates look for. Never delete a
 // stub: un-fixme it when the journey is real.
+
+// The people of the seeded roster (backend-dotnet, Seed/e2e-logins.json), by the name the screens show.
+const OFFICER = LOGINS.complianceOfficer.name;
+const OWNER = LOGINS.owner.name;
+const APPROVER = LOGINS.approver.name;
 
 // --- c8-ui-applicability-status (REG-S1, REG-S3, REG-S4, REG-S12) ------------------------
 // Library titles are rows, so an obligation is found by its stable key and a legal
-// entity by the name the seed gave it (backend/apps/shared/e2e_seed.py). Product
+// entity by the name the seed gave it (backend-dotnet, Seed/E2ESeed.Organisation.cs). Product
 // governance spans Example Bank AB and the insurer, and the seed keeps a status row
-// for the bank and the fund company; the ISO/IEC 27001 duty spans all three and no
-// seeded bank follows it, so it is reached through the inventory's "All" scope.
+// for the bank and the fund company; the ISO/IEC 27001 duty spans all three and the
+// organisation follows no standard as seeded, so it is reached through the inventory's "All" scope.
 const SPANNING = 'obl-product-governance';
 const STANDARD = 'iso-iec-27001-2022-conformance';
 const BANK = 'Example Bank AB';
@@ -102,7 +105,7 @@ function runMark(testInfo: TestInfo): string {
 
 // c8-ui-gaps-risk: the obligations REG-S5 and REG-S6 record their gaps on, each
 // found in the inventory under its instrument (apps/library/fixtures). Both
-// apply to tenant A: the ESMA warnings with status Gap, costs and charges partly.
+// apply to the organisation: the ESMA warnings with status Gap, costs and charges partly.
 const ESMA = 'obl-esma-warnings';
 const ESMA_INSTRUMENT = 'esma-35-43-3006';
 const COSTS = 'obl-costs-charges';
@@ -114,14 +117,6 @@ async function openGapObligation(page: Page, instrument: string, stableKey: stri
   await expect(page.locator('[data-obligation-rows]').or(page.locator('[data-empty-state]')).first()).toBeVisible();
   await page.locator(`[data-obligation="${stableKey}"]`).click();
   await expect(page.locator('[data-gaps-panel]')).toBeVisible();
-}
-
-/** A plain date `days` from today where tenant A is (Europe/Stockholm), as a date input takes it. */
-function localDate(days: number): string {
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-  const at = new Date(`${today}T12:00:00Z`);
-  at.setUTCDate(at.getUTCDate() + days);
-  return at.toISOString().slice(0, 10);
 }
 
 async function recordGap(page: Page, gap: { title: string; severity: string; target: string; plan: string }): Promise<void> {
@@ -164,8 +159,8 @@ async function closeGap(gap: Locator): Promise<void> {
 
 // --- c8-ui-soa-j10 (REG-S13 to REG-S16) --------------------------------------------------
 // Units are the bank's own words, so each run pastes invented references no other run
-// holds. The footprint steps are FP-S16's (taxonomy.journey.spec.ts): the seeded standard's
-// term, which no seeded bank follows, and the same door in and out of the scope.
+// holds. The scope steps are FP-S16's (taxonomy.journey.spec.ts): the seeded standard's
+// term, which the organisation does not follow as seeded, and the same door in and out of the scope.
 const CERTIFIED = 'Certified';
 
 function unitsPanel(page: Page): Locator {
@@ -229,30 +224,6 @@ async function openStatement(page: Page): Promise<Locator> {
   return soa;
 }
 
-/** Tenant A's today plus `days`, as a plain ISO date (the tenant is in Stockholm). */
-function dayFromToday(days: number): string {
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-  const date = new Date(`${today}T00:00:00Z`);
-  date.setUTCDate(date.getUTCDate() + days);
-  return date.toISOString().slice(0, 10);
-}
-
-/** A plain date as the screens render it. */
-function shownDay(iso: string): string {
-  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`));
-}
-
-function todayShown(): string {
-  return shownDay(dayFromToday(0));
-}
-
-/** Tenant A starts or stops following the standard, as WAT-S10 does (`manage.py e2e_follow_standard`). */
-function followTheStandard(state: 'on' | 'off'): void {
-  // Forward slashes: bash opens the script by this path, and a Windows checkout hands path.join backslashes.
-  const script = path.join(test.info().project.testDir, 'support', 'start-backend.sh').split(path.sep).join('/');
-  execFileSync('bash', [script, 'manage', 'e2e_follow_standard', state], { encoding: 'utf8' });
-}
-
 function standardTerm(page: Page): Locator {
   return page.locator('[data-dimension="standard"] [data-term="iso_iec_27001"]');
 }
@@ -278,27 +249,22 @@ async function sendDraft(page: Page, heading: string): Promise<void> {
   await expect(page.getByText('Sent for approval.', { exact: true })).toBeFocused();
 }
 
-/** The second person approves the waiting scope change with a passkey step-up. */
-async function approveWithPasskey(approver: Page): Promise<void> {
+/** The second person approves the waiting scope change with a fresh sign-in at Entra ID. */
+async function approveWithStepUp(approver: Page): Promise<void> {
   await approver.goto('/admin/footprint');
   await approver.locator('[data-pending-request]').getByRole('button', { name: 'Approve' }).click();
   await approver.getByRole('dialog', { name: /^Approve ".+"\?$/ }).getByRole('button', { name: 'Approve and confirm' }).click();
   // Step-up: settle on the prompt or the outcome, since a sign-in moments ago may still count.
-  const prompt = approver.getByRole('dialog', { name: 'Confirm with your passkey' });
-  const done = approver.getByText('Approved. The regulatory scope has changed.');
-  await expect(prompt.or(done).first()).toBeVisible();
-  if (await prompt.isVisible()) await prompt.getByRole('button', { name: 'Use passkey' }).click();
-  await expect(done).toBeVisible();
+  await stepUpIfAsked(approver, LOGINS.approver, approver.getByText('Approved. The regulatory scope has changed.'));
   await expect(approver.locator('[data-pending-request]')).toHaveCount(0);
 }
 // --- end c8-ui-soa-j10 -------------------------------------------------------------------
 
-test.describe('register journeys', () => {
-  test("REG-S1: One compliance person sets applicability after confirming it", async ({ page, apiGuard }, testInfo) => {
+test.describe('register journeys @seb', () => {
+  test("REG-S1: One compliance person sets applicability after confirming it", async ({ page }, testInfo) => {
     // REG-01, D-75, D-141: one person holding applicability.approve answers for the insurer,
     // which product governance spans and nobody answered in the seed, in one dialog with one
-    // step. Nothing is sent before its "Set to" button; there is no request, approver or passkey.
-    allowFreshContext(apiGuard);
+    // step. Nothing is sent before its "Set to" button; there is no request, approver or step-up.
     await signInAs(page, LOGINS.complianceOfficer);
     await openObligation(page, SPANNING);
     const writes: string[] = [];
@@ -337,7 +303,6 @@ test.describe('register journeys', () => {
     // REG-02, with REG-S4's journey half: the bank and the fund company each keep their
     // own status and details, the header shows the worse and names it, a concurrent
     // save is refused and merges nothing, and "does not apply" hides no status.
-    allowFreshContext(apiGuard);
     await signInAs(page, LOGINS.complianceOfficer);
     await openObligation(page, SPANNING);
     const header = page.locator('[data-status-header]');
@@ -391,23 +356,22 @@ test.describe('register journeys', () => {
 
   // c8-ui-gaps-risk: REG-S5 and REG-S6 on the obligation page's Gaps panel,
   // each on a gap it records itself, so a re-run and the seeded gaps never meet.
-  test("REG-S5: A gap has an owner, severity, target date and remediation", async ({ page, apiGuard }, testInfo) => {
+  test("REG-S5: A gap has an owner, severity, target date and remediation", async ({ page }, testInfo) => {
     // REG-S5 (REG-03): the owner records a high gap on an obligation whose
     // status is Gap, sees Open and High in the negative tone with its source,
     // and starts remediation, which reads Remediating as warning. The roadmap
     // lists its target as "Our deadline" (c8-ui-home-register).
-    allowFreshContext(apiGuard);
     await signInAs(page, LOGINS.owner);
     await openGapObligation(page, ESMA_INSTRUMENT, ESMA);
     const title = `The warning choice is not kept with the order, attempt ${testInfo.retry}`;
-    await recordGap(page, { title, severity: 'High', target: localDate(60), plan: 'Store the client\'s choice with the order.' });
+    await recordGap(page, { title, severity: 'High', target: seededIsoDay(60), plan: 'Store the client\'s choice with the order.' });
 
     const gap = gapRow(page, title);
     try {
       await expect(pill(gap, 'Open')).toHaveAttribute('data-pill', 'negative');
       await expect(pill(gap, 'High')).toHaveAttribute('data-pill', 'negative');
       await expect(gap.locator('[data-pill]')).toHaveCount(3);
-      await expect(gap.getByText('Johan Berg', { exact: true }).first()).toBeVisible();
+      await expect(gap.getByText(OWNER, { exact: true }).first()).toBeVisible();
       await expect(gap.locator('[data-target-line]')).toHaveText(/^Target .+, in \d+ days$/);
       await expect(gap.locator('[data-gap-plan]')).toHaveText("Store the client's choice with the order.");
 
@@ -417,7 +381,7 @@ test.describe('register journeys', () => {
 
       await page.goto('/roadmap?kind=internal');
       const target = page.locator('[data-roadmap-card^="gap_target:"]').filter({ hasText: title });
-      await expect(target).toContainText('Our deadline · Gap target date · Johan Berg');
+      await expect(target).toContainText(`Our deadline · Gap target date · ${OWNER}`);
       await target.click();
       const detail = page.locator('[data-roadmap-detail]');
       await expect(detail.locator('[data-pill="brand"]')).toHaveText('Our deadline');
@@ -436,14 +400,13 @@ test.describe('register journeys', () => {
     // does not move. The officer is offered no approval of their own request
     // (the server's 409 four_eyes_violation, and the CHECK behind it, are
     // REG-S6's @integration test). A different holder of risk.accept.approve
-    // approves with a passkey step-up, and the gap reads Risk accepted in the
+    // approves with a fresh sign-in at Entra ID, and the gap reads Risk accepted in the
     // information tone with both names, and Reopen.
-    allowFreshContext(apiGuard);
-    apiGuard.allow(/\/api\/v1\/gaps\/[^/]+\/accept-risk\/approve$/, 403, 'the first attempt answers step_up_required and opens the prompt');
+    allowStepUp(apiGuard, /\/api\/v1\/gaps\/[^/]+\/accept-risk\/approve$/);
     await signInAs(page, LOGINS.complianceOfficer);
     await openGapObligation(page, COSTS_INSTRUMENT, COSTS);
     const title = `Exchange cost is left out of the ex post report, attempt ${testInfo.retry}`;
-    await recordGap(page, { title, severity: 'Medium', target: localDate(90), plan: 'Add the exchange cost to the yearly report.' });
+    await recordGap(page, { title, severity: 'Medium', target: seededIsoDay(90), plan: 'Add the exchange cost to the yearly report.' });
 
     const gap = gapRow(page, title);
     await gap.getByRole('button', { name: 'Accept the risk' }).click();
@@ -463,18 +426,14 @@ test.describe('register journeys', () => {
       const theirs = gapRow(approver, title);
       await theirs.locator('[data-gap-toggle]').click();
       const theirWay = theirs.locator('[data-gap-way-out]');
-      await expect(theirWay.getByText(/^Sara Lindqvist asks to accept the risk, /)).toBeVisible();
+      await expect(theirWay.getByText(new RegExp(`^${OFFICER} asks to accept the risk, `))).toBeVisible();
       await expect(theirWay.getByText('Compensating control')).toBeVisible();
       await theirWay.getByRole('button', { name: 'Approve and confirm' }).click();
       await approver.getByRole('dialog', { name: `Accept the risk of "${title}"?` }).getByRole('button', { name: 'Approve and confirm' }).click();
       // Step-up: settle on the prompt or the outcome, since a sign-in moments ago may still count.
-      const prompt = approver.getByRole('dialog', { name: 'Confirm with your passkey' });
-      const done = theirs.getByText('Risk accepted.');
-      await expect(prompt.or(done).first()).toBeVisible();
-      if (await prompt.isVisible()) await prompt.getByRole('button', { name: 'Use passkey' }).click();
-      await expect(done).toBeVisible();
+      await stepUpIfAsked(approver, LOGINS.approver, theirs.getByText('Risk accepted.'));
       await expect(pill(theirs, 'Risk accepted')).toHaveAttribute('data-pill', 'information');
-      await expect(theirWay.getByText(/^Risk accepted by Maria .+ on .+, asked by Sara Lindqvist\.$/)).toBeVisible();
+      await expect(theirWay.getByText(new RegExp(`^Risk accepted by ${APPROVER} on .+, asked by ${OFFICER}\\.$`))).toBeVisible();
       // Reopening is gaps.edit's, which the approver does not hold and the officer does.
       await expect(theirWay.getByRole('button', { name: 'Reopen' })).toHaveCount(0);
     } finally {
@@ -487,9 +446,8 @@ test.describe('register journeys', () => {
   });
 
   // c8-ui-links-history-participants: the obligation the seed assessed twice over a year and
-  // read in two versions (HISTORY_OBLIGATION in apps/shared/e2e_seed.py).
+  // read in two versions (HistoryObligation in backend-dotnet, Seed/E2ESeed.Register.cs).
   test("REG-S7: Assessment history and \"How we read this rule\" are kept per obligation", async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
     allowRegisterEntryPending(apiGuard);
     await signInAs(page, LOGINS.complianceOfficer);
     await openPanelObligation(page, 'obl-appropriateness');
@@ -499,19 +457,19 @@ test.describe('register journeys', () => {
     // September as "Sept", so it takes three or four letters.
     const current = panel.locator('[data-reading-current]');
     await expect(current).toHaveAttribute('data-reading-current', '2');
-    await expect(current.locator('[data-reading-by]')).toHaveText(/^Version 2, written by Sara Lindqvist, \d{1,2} \w{3,4} \d{4}$/);
+    await expect(current.locator('[data-reading-by]')).toHaveText(new RegExp(`^Version 2, written by ${OFFICER}, \\d{1,2} \\w{3,4} \\d{4}$`));
 
     // Each earlier assessment, unchanged, with who and when; newest first.
     const rows = panel.locator('[data-history] [data-assessment-id]');
-    await expect(rows.first()).toContainText('Sara Lindqvist');
+    await expect(rows.first()).toContainText(OFFICER);
     await expect(rows.first()).toContainText('Second-line review');
-    const older = rows.filter({ hasText: 'Johan Berg' }).filter({ hasText: 'Self-assessment' });
+    const older = rows.filter({ hasText: OWNER }).filter({ hasText: 'Self-assessment' });
     await expect(older).toHaveCount(1);
     await expect(older.locator('p')).not.toBeEmpty();
 
     // The earlier reading stays readable.
     await panel.getByRole('button', { name: 'Earlier versions (1)' }).click();
-    await expect(panel.locator('[data-reading-version="1"]')).toContainText('Johan Berg');
+    await expect(panel.locator('[data-reading-version="1"]')).toContainText(OWNER);
 
     // A new version is written under If-Match and the one before stays readable.
     await panel.getByRole('button', { name: 'Write a new version' }).click();
@@ -529,7 +487,7 @@ test.describe('register journeys', () => {
       expect(put.request().headers()['if-match']).toBe('"2"');
       await expect(editor).toBeHidden();
       await expect(current).toHaveAttribute('data-reading-current', '3');
-      await expect(current.locator('[data-reading-by]')).toContainText('Sara Lindqvist');
+      await expect(current.locator('[data-reading-by]')).toContainText(OFFICER);
       // The earlier versions stay open, now two of them, the one just replaced among them.
       await expect(panel.getByRole('button', { name: 'Earlier versions (2)' })).toHaveAttribute('aria-expanded', 'true');
       await expect(panel.locator('[data-reading-version="2"]')).toContainText(seeded);
@@ -547,7 +505,6 @@ test.describe('register journeys', () => {
   // c8-ui-links-history-participants: the policy and the control the seed leaves unlinked for
   // this journey, picked on the client assets duty, and one item created from the dialog.
   test("REG-S8: Linked internal items carry external references", async ({ page, apiGuard, browser }, testInfo) => {
-    allowFreshContext(apiGuard);
     allowRegisterEntryPending(apiGuard);
     await signInAs(page, LOGINS.complianceOfficer);
     await openPanelObligation(page, 'obl-client-assets');
@@ -636,24 +593,24 @@ test.describe('register journeys', () => {
   });
 
   test.fixme("REG-S9: Yearly attestation and waivers", async () => {
-    // pending: REG-S9 (REG-06)
+    // pending: REG-S9 (REG-06). Yearly attestation and waivers are not built in either edition:
+    // REG-06 is "pending" in backend/apps/register/app.md, with no route and no screen.
   });
 
   test.fixme("REG-S23: AI drafts the reason from the licence facts alone, and the person stands behind it", async () => {
-    // pending: REG-S23 (REG-01, D-143). The call, the prompt and the confirmation are proved by
-    // apps/register/tests_scenarios.py and the dialog by DecideDialog.test.tsx; the journey waits
-    // for a run against the real stack, which this slice did not have, before it asserts the
-    // mock model's draft in REG-S22's dialog.
+    // pending: REG-S23 (REG-01, D-143). The feature is built; this journey was never written.
+    // The call, the prompt and the confirmation are proved by RegisterTests.cs (REG_S23) and the
+    // dialog's button, label and errors by DecideDialog.test.tsx. What is left is a journey
+    // that asserts the stand-in model's draft in REG-S22's dialog and the AI log row behind it.
   });
 
-  test("REG-S22: A compliance officer decides what a company's licences bring in, in one go", async ({ page, apiGuard }, testInfo) => {
+  test("REG-S22: A compliance officer decides what a company's licences bring in, in one go", async ({ page }, testInfo) => {
     // REG-01, AC-REG1: from What applies, the insurer's SFL duties nobody has answered (the
     // ISK control statements span the bank and the insurer, and the seed answers neither
     // company's own row) are set to Applies through one dialog with the reason suggested from
     // the licence facts, by the worker's run. Each row then reads Applies in the officer's
     // name, and the obligation page shows the reason. The teardown answers each row "Not
     // assessed" again, as REG-S1 leaves its row: an answered row never reads as to decide again.
-    allowFreshContext(apiGuard);
     await signInAs(page, LOGINS.complianceOfficer);
     const mark = runMark(testInfo);
     const decided: string[] = [];
@@ -699,7 +656,7 @@ test.describe('register journeys', () => {
       for (const id of decided) {
         const row = sfl.locator(`[data-row="${id}"]`);
         await expect(row.locator('[data-pill]')).toHaveText('Applies');
-        await expect(row).toContainText('Sara Lindqvist');
+        await expect(row).toContainText(OFFICER);
         await expect(row.getByRole('checkbox')).toHaveCount(0);
       }
 
@@ -721,20 +678,19 @@ test.describe('register journeys', () => {
 // PRD 0.3: a legal entity follows a standard and lists its units (REG-01,
 // REG-08, J-10). Each stays test.fixme until the task in
 // docs/plans/briefs/FEATURES_0_3_TASKS.md that builds it lands.
-test.describe('standards per legal entity', () => {
+test.describe('standards per legal entity @seb', () => {
   // Every journey here answers for Example Bank AB on the one seeded standard, and REG-S12
   // takes that answer back, so they run in order in one worker (c8-ui-soa-j10). They reach
-  // the standard through the outside view, and REG-S15 and J-10 put it in tenant A's scope,
-  // so each takes its turn with the scope's other journeys (support/tenant-scope.ts).
+  // the standard through the outside view, and REG-S15 and J-10 put it in the organisation's
+  // scope, so each takes its turn with the scope's other journeys (support/tenant-scope.ts).
   test.describe.configure({ mode: 'default' });
   test.beforeEach(lockTenantAScope);
   test.afterEach(unlockTenantAScope);
 
-  test("REG-S12: A legal entity follows a standard when its applicability is set to \"Applies\"", async ({ page, apiGuard }, testInfo) => {
+  test("REG-S12: A legal entity follows a standard when its applicability is set to \"Applies\"", async ({ page }, testInfo) => {
     // REG-01, REG-02, D-42: the conformance duty offers every legal entity before any row
     // exists; the bank follows the standard ("Applies", "Certified"), the insurer does
     // not, and the header reads the worst of the entities it applies to.
-    allowFreshContext(apiGuard);
     await signInAs(page, LOGINS.complianceOfficer);
     await openObligation(page, STANDARD, true);
     const mark = runMark(testInfo);
@@ -764,13 +720,12 @@ test.describe('standards per legal entity', () => {
     }
   });
 
-  test("REG-S13: A tenant lists its clauses and controls as units in its own words", async ({ page, apiGuard }, testInfo) => {
+  test("REG-S13: A tenant lists its clauses and controls as units in its own words", async ({ page }, testInfo) => {
     // REG-08: only a legal entity that follows the standard is offered, the form asks for
     // the bank's own words, the dry run stores nothing and names each refused line, and a
     // unit with no history is renamed or removed. The audit event per unit, the 422s for an
     // entity that does not follow the standard and a duty that is not one, and the 409 on a
     // unit with history are proved by the backend's REG-S13 test.
-    allowFreshContext(apiGuard);
     await signInAs(page, LOGINS.complianceOfficer);
     await openObligation(page, STANDARD, true);
     const mark = runMark(testInfo);
@@ -821,12 +776,11 @@ test.describe('standards per legal entity', () => {
     }
   });
 
-  test("REG-S14: Unit decisions are set from the paste in one confirmed call", async ({ page, apiGuard }, testInfo) => {
+  test("REG-S14: Unit decisions are set from the paste in one confirmed call", async ({ page }, testInfo) => {
     // REG-01, REG-08, AC-REG1: a paste that carries decisions lists them all in one
     // dialog, stores nothing before its confirmation, and then stores the units and every
     // decision in one call, each in the officer's name with its reason. The cap above which
     // nothing is stored is proved by the backend's REG-S14 test.
-    allowFreshContext(apiGuard);
     await signInAs(page, LOGINS.complianceOfficer);
     await openObligation(page, STANDARD, true);
     const mark = runMark(testInfo);
@@ -856,7 +810,7 @@ test.describe('standards per legal entity', () => {
         const row = unitRow(page, unit.reference);
         await expect(row.locator('[data-pill]').first()).toHaveText(unit.pill);
         await expect(row.getByText(unit.reason, { exact: true })).toBeVisible();
-        await expect(row.getByText('Set by Sara Lindqvist')).toBeVisible();
+        await expect(row.getByText(`Set by ${OFFICER}`)).toBeVisible();
         await expect(row.getByText('Reference and title are fixed: this unit has history.')).toBeVisible();
       }
       await expect(page.getByText('Waiting for approval')).toHaveCount(0);
@@ -865,20 +819,22 @@ test.describe('standards per legal entity', () => {
     }
   });
 
-  test("REG-S15: The register filtered by standard and entity is the Statement of Applicability", async ({ page, apiGuard }, testInfo) => {
+  test("REG-S15: The register filtered by standard and entity is the Statement of Applicability", async ({ page, browser, apiGuard }, testInfo) => {
     // REG-08: the statement of one entity shows each unit's reference, the bank's title,
     // its decision, reason, status, who set it and when, and its history; the conformance
     // row keeps the status assessed on the obligation. Today's count of the standard as one
     // obligation is proved by the backend's REG-S15 test.
-    allowFreshContext(apiGuard);
     await signInAs(page, LOGINS.complianceOfficer);
     await openObligation(page, STANDARD, true);
     const mark = runMark(testInfo);
     const prefix = unitPrefix(testInfo);
     // The statement is read only for a standard inside the regulatory scope (a standard
-    // outside it answers 404), so tenant A follows it for this run, as WAT-S10 does.
-    followTheStandard('on');
+    // outside it answers 404), so the organisation follows it for this run, as WAT-S10 does:
+    // asked for by the officer and approved by a second person.
+    const scope = await followStandard(page, browser, apiGuard, testInfo);
     try {
+      await scope.follow();
+      await openObligation(page, STANDARD);
       await bankFollowsTheStandard(page);
       const dry = await pasteUnits(page, [`${prefix}-01\tOur access reviews every quarter\tapplies\tPayments staff change often`, `${prefix}-02\tOur branch alarm checks\tdoes not apply\tWe have no branches`]);
       await dry.getByRole('button', { name: 'Create 2 units' }).click();
@@ -901,8 +857,8 @@ test.describe('standards per legal entity', () => {
       // Its status pill beside its applicability (the history's pills sit folded away).
       await expect(decided.locator('[data-pill]').nth(1)).toBeVisible();
       await expect(decided).toContainText('Payments staff change often');
-      await expect(decided).toContainText('Sara Lindqvist');
-      await expect(decided.getByText(todayShown(), { exact: true })).toBeVisible();
+      await expect(decided).toContainText(OFFICER);
+      await expect(decided.getByText(seededDateText(0), { exact: true })).toBeVisible();
       await expect(soa.locator(`[data-soa-unit="${prefix}-02"] [data-pill]`).first()).toHaveText('Does not apply');
 
       // The unit's history: its one decision, with who and when.
@@ -910,38 +866,40 @@ test.describe('standards per legal entity', () => {
       await history.getByText('1 decision', { exact: true }).click();
       await expect(history.getByRole('listitem')).toHaveCount(1);
       await expect(history.getByRole('listitem')).toContainText('Payments staff change often');
-      await expect(history.getByText(`Set by Sara Lindqvist, ${todayShown()}`)).toBeVisible();
+      await expect(history.getByText(`Set by ${OFFICER}, ${seededDateText(0)}`)).toBeVisible();
     } finally {
-      await bankLeavesTheStandard(page, mark);
-      followTheStandard('off');
+      try {
+        await bankLeavesTheStandard(page, mark);
+      } finally {
+        await scope.restore();
+      }
     }
   });
 
   test("REG-S16 J-10 @smoke: a legal entity follows a standard from regulatory scope to Statement of Applicability", async ({ page, browser, apiGuard }, testInfo) => {
     // J-10 (FP-02, TEN-02, REG-01, REG-08): the standard enters the regulatory scope with
-    // four eyes and a passkey, the bank records its certificate, follows the standard, lists
+    // four eyes and a fresh sign-in, the bank records its certificate, follows the standard, lists
     // three units with their decisions in one confirmed call, reads them in its Statement of
     // Applicability, and sees the certificate's next audit on the roadmap as its own deadline.
-    // Like FP-S16 it changes tenant A's scope, and it takes every step back afterwards.
+    // Like FP-S16 it changes the organisation's scope, and it takes every step back afterwards.
     // Two people, two scope changes and eight screens: three times the default timeout.
     test.slow();
-    allowFreshContext(apiGuard);
-    apiGuard.allow(/\/api\/v1\/tenant\/footprint\/requests\/[^/]+\/approve$/, 403, 'the first attempt answers step_up_required and opens the prompt');
+    allowStepUp(apiGuard, /\/footprint\/requests\/[^/]+\/approve$/);
     await signInAs(page, LOGINS.complianceOfficer);
     const approver = await secondPerson(browser, apiGuard, testInfo, LOGINS.approver);
     const mark = runMark(testInfo);
     const prefix = unitPrefix(testInfo);
     const number = `EC-J10-${Date.now()}-${testInfo.retry}`;
-    const nextAudit = dayFromToday(47);
+    const nextAudit = seededIsoDay(47);
     const writes = unitWrites(page);
     try {
-      // 1. The officer adds the standard to the regulatory scope; the approver approves with a passkey.
+      // 1. The officer adds the standard to the regulatory scope; the approver approves with a fresh sign-in.
       await officerStartsClean(page);
       await expect(standardTerm(page)).toHaveCount(0);
       await page.getByRole('button', { name: 'Propose a change' }).click();
       await page.locator('[data-dimension="standard"]').getByRole('checkbox', { name: /^ISO\/IEC 27001$/ }).check();
       await sendDraft(page, 'Your change: Add ISO/IEC 27001');
-      await approveWithPasskey(approver);
+      await approveWithStepUp(approver);
       await page.goto('/admin/footprint');
       await expect(standardTerm(page)).toHaveText(/^ISO\/IEC 27001 In our scope$/);
 
@@ -955,10 +913,10 @@ test.describe('standards per legal entity', () => {
       await dialog.getByLabel('Issuer').fill('Example Certification AB');
       await dialog.getByLabel('Certificate number').fill(number);
       await dialog.getByLabel('Scope statement').fill('The information security management system for the bank');
-      await dialog.getByLabel('Issued').fill(dayFromToday(-200));
-      await dialog.getByLabel('Valid until').fill(dayFromToday(900));
+      await dialog.getByLabel('Issued').fill(seededIsoDay(-200));
+      await dialog.getByLabel('Valid until').fill(seededIsoDay(900));
       await dialog.getByLabel('Next audit').fill(nextAudit);
-      await dialog.getByLabel('Owner').selectOption({ label: 'Sara Lindqvist' });
+      await dialog.getByLabel('Owner').selectOption({ label: OFFICER });
       await dialog.getByRole('button', { name: 'Save' }).click();
       await expect(dialog).toBeHidden();
       await expect(licences.locator('[data-licence]').filter({ hasText: number })).toBeVisible();
@@ -988,12 +946,12 @@ test.describe('standards per legal entity', () => {
         const row = soa.locator(`[data-soa-unit="${unit?.reference ?? ''}"]`);
         await expect(row.locator('[data-pill]').first()).toHaveText(pill);
         await expect(row).toContainText(unit?.reason ?? '');
-        await expect(row).toContainText('Sara Lindqvist');
+        await expect(row).toContainText(OFFICER);
       }
 
       // 6. The roadmap shows the certificate's next audit as our own deadline.
       await page.goto('/roadmap?kind=internal');
-      const audit = page.locator('[data-roadmap-card^="certificate_audit:"]').filter({ hasText: shownDay(nextAudit) });
+      const audit = page.locator('[data-roadmap-card^="certificate_audit:"]').filter({ hasText: seededDateText(47) });
       await expect(audit.first()).toBeVisible();
       await expect(audit.first()).toContainText('Our deadline');
     } finally {
@@ -1005,7 +963,7 @@ test.describe('standards per legal entity', () => {
       if ((await certificate.count()) > 0) {
         await certificate.getByRole('button', { name: /^Edit / }).click();
         const edit = page.getByRole('dialog');
-        await edit.getByLabel('Withdrawn').fill(dayFromToday(0));
+        await edit.getByLabel('Withdrawn').fill(seededIsoDay(0));
         await edit.getByRole('button', { name: 'Save' }).click();
         await expect(edit).toBeHidden();
       }
@@ -1015,7 +973,7 @@ test.describe('standards per legal entity', () => {
         await page.getByRole('button', { name: 'Propose a change' }).click();
         await page.locator('[data-dimension="standard"]').getByRole('checkbox', { name: /^ISO\/IEC 27001$/ }).uncheck();
         await sendDraft(page, 'Your change: Remove ISO/IEC 27001');
-        await approveWithPasskey(approver);
+        await approveWithStepUp(approver);
       }
       await approver.context().close();
     }
