@@ -92,19 +92,31 @@ public static class Problems
         return http.Response.WriteAsync(node.ToJsonString(JsonOptions.Api), http.RequestAborted);
     }
 
+    /// <summary>A body that is not JSON, or not the JSON its operation reads.</summary>
+    public static ProblemException BadBody() => new(400, "bad_request", "The request body is not valid JSON for this operation.");
+
+    /// <summary>
+    /// The problem an exception is answered with. A JSON error is the caller's only when it came
+    /// from reading the request body: stored JSON that does not parse is ours, and a 400 would
+    /// blame the caller and leave no error line. The frame check covers the one route that
+    /// reads its body by hand (PATCH /agents/{id}); every other body is bound by the framework,
+    /// which answers 400 itself.
+    /// </summary>
+    public static ProblemException From(Exception? error) => error switch
+    {
+        ProblemException p => p,
+        BadHttpRequestException bad => new ProblemException(bad.StatusCode == 413 ? 413 : 400, "bad_request", "The request could not be read."),
+        JsonException when error.StackTrace?.Contains(nameof(HttpRequestJsonExtensions), StringComparison.Ordinal) == true => BadBody(),
+        _ => new ProblemException(500, "internal_error", "Something went wrong on our side. The request id identifies it."),
+    };
+
     /// <summary>Turns every exception into a problem. An unexpected one is logged by type, stack frames and request id, never with its message, which can hold tenant content.</summary>
     public static void UseProblems(this WebApplication app)
     {
         app.UseExceptionHandler(handler => handler.Run(async http =>
         {
             var error = http.Features.Get<IExceptionHandlerFeature>()?.Error;
-            var problem = error switch
-            {
-                ProblemException p => p,
-                BadHttpRequestException bad => new ProblemException(bad.StatusCode == 413 ? 413 : 400, "bad_request", "The request could not be read."),
-                JsonException => new ProblemException(400, "bad_request", "The request body is not valid JSON for this operation."),
-                _ => new ProblemException(500, "internal_error", "Something went wrong on our side. The request id identifies it."),
-            };
+            var problem = From(error);
             if (problem.Status >= 500)
             {
                 http.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("ComplianceWatch.Errors")

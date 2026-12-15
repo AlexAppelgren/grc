@@ -199,6 +199,10 @@ public sealed class AgentsTests(TestApp app)
         var admin = await Person("admin");
         var id = await OwnAgent(admin);
         Assert.Equal("above_plan_limit", await Code(await admin.Client.PatchAsJsonAsync($"/api/v1/agents/{id}", new { cadence = "daily" }, Ct), (HttpStatusCode)422));
+        // This route reads its body by hand: a body that is not JSON, or not the JSON it reads, is the caller's to fix.
+        using var notJson = new StringContent("{\"enabled\": tru", System.Text.Encoding.UTF8, "application/json");
+        Assert.Equal("bad_request", await Code(await admin.Client.PatchAsync($"/api/v1/agents/{id}", notJson, Ct), HttpStatusCode.BadRequest));
+        Assert.Equal("bad_request", await Code(await admin.Client.PatchAsJsonAsync($"/api/v1/agents/{id}", new { runHour = "noon" }, Ct), HttpStatusCode.BadRequest));
         var changed = await admin.Client.PatchAsJsonAsync($"/api/v1/agents/{id}", new { enabled = true, cadence = "weekly", scope = new { jurisdictions = new[] { "se", "fi" } } }, Ct);
         Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
 

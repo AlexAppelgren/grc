@@ -5,6 +5,7 @@ using ComplianceWatch.Platform.Audit;
 using ComplianceWatch.Platform.Auth;
 using ComplianceWatch.Platform.Http;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace ComplianceWatch.Modules.Register;
 
@@ -116,7 +117,7 @@ public sealed class UnitsLogic(
         {
             await db.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             var listed = lines.Count == 1 ? lines[0].Reference : "one of these references";
             throw Problems.Of("duplicate_key", $"This entity already lists {listed}.");
@@ -150,7 +151,7 @@ public sealed class UnitsLogic(
         {
             await db.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             throw Problems.Of("duplicate_key", $"This entity already lists {unit.Reference}.");
         }

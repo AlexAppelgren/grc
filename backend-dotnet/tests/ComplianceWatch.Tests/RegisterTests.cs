@@ -221,6 +221,9 @@ public sealed class RegisterTests(TestApp app) : IAsyncLifetime
             new { complianceStatus = "partly_compliant", statusNote = "Two checks missing.", process = "Onboarding" }, financeVersion));
         Assert.Equal("stale_write", await Refused(await Send(officer, HttpMethod.Patch, $"/obligations/{duty}/register/entities/{bank}",
             new { statusNote = "Stale." }, bankVersion), HttpStatusCode.Conflict));
+        // Only a write someone else made first is stale. Any other database error is ours to fix, and says so.
+        Assert.Equal("internal_error", await Refused(await Send(officer, HttpMethod.Patch, $"/obligations/{duty}/register/entities/{bank}",
+            new { statusNote = "Late\0." }, bankVersion + 1), HttpStatusCode.InternalServerError));
 
         var read = await Get(officer, $"/obligations/{duty}/register");
         var rows = read.GetProperty("entities").EnumerateArray().ToDictionary(e => e.GetProperty("orgUnitId").GetGuid());
@@ -309,6 +312,9 @@ public sealed class RegisterTests(TestApp app) : IAsyncLifetime
         await Ok(await Send(owner, HttpMethod.Post, $"/obligations/{duty}/internal-links", new { kind = "control", label = "Daily reconciliation" }), HttpStatusCode.Created);
         Assert.Equal("unknown_key", await Refused(await Send(owner, HttpMethod.Post, $"/obligations/{duty}/internal-links", new { kind = "wiki", label = "x" }),
             HttpStatusCode.UnprocessableEntity));
+        // Only the same item linked twice is "already linked". Any other database error is ours to fix, and says so.
+        Assert.Equal("internal_error", await Refused(await Send(owner, HttpMethod.Post, $"/obligations/{duty}/internal-links", new { kind = "policy", label = "Client\0asset" }),
+            HttpStatusCode.InternalServerError));
         Assert.Equal(HttpStatusCode.Forbidden, (await Send(reader, HttpMethod.Post, $"/obligations/{duty}/internal-links", new { kind = "policy", label = "x" })).StatusCode);
 
         var links = await Get(reader, $"/obligations/{duty}/internal-links");
@@ -381,6 +387,11 @@ public sealed class RegisterTests(TestApp app) : IAsyncLifetime
             HttpStatusCode.Created);
         Assert.Equal("duplicate_key", await Refused(await Send(owner, HttpMethod.Post, $"/obligations/{conformance}/units",
             new { orgUnitId = bank, reference = "A.5.1", title = "Again" }), HttpStatusCode.Conflict));
+        // Only a second unit under the same reference is a duplicate. Any other database error is ours to fix, and says so.
+        Assert.Equal("internal_error", await Refused(await Send(owner, HttpMethod.Post, $"/obligations/{conformance}/units",
+            new { orgUnitId = bank, reference = "A.5.2", title = "Our\0policies" }), HttpStatusCode.InternalServerError));
+        Assert.Equal("internal_error", await Refused(await Send(owner, HttpMethod.Patch, $"/units/{unit.GetProperty("id").GetGuid()}",
+            new { title = "Our\0policies" }, unit.GetProperty("version").GetInt32()), HttpStatusCode.InternalServerError));
         Assert.Equal("scope_not_applicable", await Refused(await Send(owner, HttpMethod.Post, $"/obligations/{conformance}/units",
             new { orgUnitId = liv, reference = "A.5.1", title = "Our policies" }), HttpStatusCode.UnprocessableEntity));
         Assert.Equal("units_only_under_standards", await Refused(await Send(owner, HttpMethod.Post, $"/obligations/{notStandard}/units",

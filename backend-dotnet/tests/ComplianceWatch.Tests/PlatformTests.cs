@@ -93,6 +93,21 @@ public sealed class PlatformTests(TestApp app)
         Assert.DoesNotContain("Board minutes", string.Concat(lines.Written) + body, StringComparison.Ordinal);
     }
 
+    /// <summary>Quality finding 24: stored JSON that does not parse is our error, never the caller's bad request.</summary>
+    [Fact]
+    public void A_JSON_error_that_did_not_come_from_reading_the_request_is_an_internal_error()
+    {
+        JsonException stored;
+        try { throw new JsonException("'x' is an invalid start of a value in a stored column"); }
+        catch (JsonException e) { stored = e; }
+
+        var problem = Problems.From(stored);
+
+        Assert.Equal(500, problem.Status);
+        Assert.Equal("internal_error", problem.Code);
+        Assert.DoesNotContain("stored column", problem.Detail, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Me_lists_the_permissions_of_the_roles_Entra_ID_assigned()
     {
