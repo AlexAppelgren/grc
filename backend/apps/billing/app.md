@@ -23,9 +23,9 @@ Deliberately simplified: the whole app is R3 and a Could (chunk 14).
 
 Priority: MoSCoW (PRD §6). Status: `pending` | `in_progress` | `built` | `verified`.
 
-| ID | Requirement (condensed; full text in PRD) | Priority | Release | Status |
-|----|----|----|----|----|
-| NFR-05 | Billing: plans, limits, usage | C | R3 | pending |
+| ID | Requirement (condensed; full text in PRD) | Priority | Release | Status | SEB edition |
+|----|----|----|----|----|----|
+| NFR-05 | Billing: plans, limits, usage | C | R3 | pending | removed (SPEC 10) |
 
 ## 3. Acceptance criteria (from PRD, condensed)
 
@@ -47,6 +47,7 @@ Stubs stay skipped until the feature lands; never delete a scenario without
 updating this file.
 
 ### NFR-S17 — A plan holds limits and a price as an integer minor unit `@integration` `@e2e` (NFR-05)
+Not in the SEB edition: SPEC 10.
 ```gherkin
 Given a platform admin with tenants.manage
 When they create the plan "Nordic" with 50 members, 3 agents, a weekly cadence floor, a monthly AI budget and a price of 250000 SEK minor units
@@ -55,6 +56,7 @@ And a price sent as a decimal answers 422
 ```
 
 ### NFR-S18 — Plan limits are enforced where the tenant acts `@integration` (NFR-05)
+Not in the SEB edition: SPEC 10.
 ```gherkin
 Given a tenant on a plan with 3 agents and a weekly cadence floor
 When an admin switches on a fourth agent or sets a daily cadence
@@ -64,6 +66,7 @@ Then the same request succeeds without a deploy
 ```
 
 ### NFR-S19 — Usage is metered and visible to the tenant and the platform `@integration` `@e2e` (NFR-05)
+Not in the SEB edition: SPEC 10.
 ```gherkin
 Given a month of runs, model calls and evidence uploads
 When the tenant admin opens the usage screen

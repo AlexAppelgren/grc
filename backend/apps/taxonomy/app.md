@@ -59,25 +59,25 @@ the bank's agents look out for, not a term records are matched against.
 
 Priority: MoSCoW (PRD §6). Status: `pending` | `in_progress` | `built` | `verified`.
 
-| ID | Requirement (condensed; full text in PRD) | Priority | Release | Status |
-|----|----|----|----|----|
-| VOC-01 | Every extendable list is rows in three tiers; only kinds are code | M | R1 | built |
-| VOC-02 | One vocabulary screen per surface: real pill in light and dark, usage count, inline rename, drag to reorder, retire, merge | M | R1 | built |
-| VOC-03 | Create where you use it: "Create" with `vocab.manage`, "Suggest" without, both with a near-duplicate hint | S | R2 | built |
-| VOC-04 | Statuses are tenant-defined inside fixed categories; a category never goes empty | M | R2 | built |
-| VOC-05 | Tenant scales for compliance status and risk mapped to fixed ordinals | S | R2 | built |
-| VOC-06 | Reason lists for dismissal, closure and risk acceptance | S | R2 | built |
-| VOC-07 | Library vocabulary changes go through the proposal queue | M | R1 | built |
-| VOC-08 | Bulk tagging from list views with preview and one audit entry | S | R2 | built |
-| VOC-09 | Tenant configuration is versioned, exportable and importable | S | R3 | pending |
-| FP-01 | Footprint across all dimensions; a record matches when every dimension it carries has a term in the footprint; an empty dimension does not restrict, except an opt-in dimension (standards), which matches only what the scope names; an obligation also needs its instrument's regime | M | R1 | built |
-| FP-02 | A footprint change previews what it hides and reveals, needs a second person and step-up, one audit event per term. Until hardened, a bank whose only member able to approve is the requester may approve its own request, with the step-up, marked and audited (D-125) | M | R1 | built |
-| FP-03 | Feed, inventory, roadmap, briefing and reports respect the footprint, with a visible way to look outside it. R1 covers the feed, inventory, roadmap, briefing and search; reports apply it in chunk 12 | M | R1 | built |
-| FP-04 | Markets: each covered country is operating, watching or not followed; operating markets are the footprint's jurisdictions; a record's jurisdiction comes from its instrument or authority and EU rules reach every member country and Norway, and neither the United Kingdom nor Switzerland; watching hides nothing and adds a view | M | R1 | built |
-| FP-05 | The regulatory scope suggested from the register facts: the terms the companies' businesses, licences and branches give the group, and each company's licence-bound exclusions; filed as an ordinary change request and approved by a second person with step-up; exclusions narrow only what the register offers for that company (`docs/plans/briefs/PUBLIC_REGISTERS.md`) | S | R3 | built |
-| I18N-01 | Content in `en`, `sv`, `da`, `nb`, `fi`, `et`, `lv`, `lt`, `de`, `nl` as translation rows; jurisdictions EU, SE, DK, NO, FI, EE, LV, LT, DE, GB, NL, AT, CH as data (D-145) | M | R1 | built |
-| OWN-01 | A scope item (name, jurisdiction and regime terms, official reference, public source addresses) is added through the regulatory scope request: `footprint.request` asks, a different person with `footprint.approve` approves with a passkey; no API key reaches it, approving widens no term, and no agent ever writes one (D-89, D-91) | M | R2 | built |
-| ACC-02 | An agent access entry's scope is the terms of its departments and products intersected with the tenant footprint, computed per request. It can only narrow; an empty dimension does not restrict; a record outside it answers 404, never a filtered result | M | R2 | built |
+| ID | Requirement (condensed; full text in PRD) | Priority | Release | Status | SEB edition |
+|----|----|----|----|----|----|
+| VOC-01 | Every extendable list is rows in three tiers; only kinds are code | M | R1 | built | kept |
+| VOC-02 | One vocabulary screen per surface: real pill in light and dark, usage count, inline rename, drag to reorder, retire, merge | M | R1 | built | kept |
+| VOC-03 | Create where you use it: "Create" with `vocab.manage`, "Suggest" without, both with a near-duplicate hint | S | R2 | built | kept |
+| VOC-04 | Statuses are tenant-defined inside fixed categories; a category never goes empty | M | R2 | built | kept |
+| VOC-05 | Tenant scales for compliance status and risk mapped to fixed ordinals | S | R2 | built | kept |
+| VOC-06 | Reason lists for dismissal, closure and risk acceptance | S | R2 | built | kept |
+| VOC-07 | Library vocabulary changes go through the proposal queue | M | R1 | built | kept |
+| VOC-08 | Bulk tagging from list views with preview and one audit entry | S | R2 | built | kept |
+| VOC-09 | Tenant configuration is versioned, exportable and importable | S | R3 | pending | kept |
+| FP-01 | Footprint across all dimensions; a record matches when every dimension it carries has a term in the footprint; an empty dimension does not restrict, except an opt-in dimension (standards), which matches only what the scope names; an obligation also needs its instrument's regime | M | R1 | built | kept |
+| FP-02 | A footprint change previews what it hides and reveals, needs a second person and step-up, one audit event per term. Until hardened, a bank whose only member able to approve is the requester may approve its own request, with the step-up, marked and audited (D-125) | M | R1 | built | kept |
+| FP-03 | Feed, inventory, roadmap, briefing and reports respect the footprint, with a visible way to look outside it. R1 covers the feed, inventory, roadmap, briefing and search; reports apply it in chunk 12 | M | R1 | built | kept |
+| FP-04 | Markets: each covered country is operating, watching or not followed; operating markets are the footprint's jurisdictions; a record's jurisdiction comes from its instrument or authority and EU rules reach every member country and Norway, and neither the United Kingdom nor Switzerland; watching hides nothing and adds a view | M | R1 | built | kept |
+| FP-05 | The regulatory scope suggested from the register facts: the terms the companies' businesses, licences and branches give the group, and each company's licence-bound exclusions; filed as an ordinary change request and approved by a second person with step-up; exclusions narrow only what the register offers for that company (`docs/plans/briefs/PUBLIC_REGISTERS.md`) | S | R3 | built | kept |
+| I18N-01 | Content in `en`, `sv`, `da`, `nb`, `fi`, `et`, `lv`, `lt`, `de`, `nl` as translation rows; jurisdictions EU, SE, DK, NO, FI, EE, LV, LT, DE, GB, NL, AT, CH as data (D-145) | M | R1 | built | kept |
+| OWN-01 | A scope item (name, jurisdiction and regime terms, official reference, public source addresses) is added through the regulatory scope request: `footprint.request` asks, a different person with `footprint.approve` approves with a passkey; no API key reaches it, approving widens no term, and no agent ever writes one (D-89, D-91) | M | R2 | built | changed (SPEC 2) |
+| ACC-02 | An agent access entry's scope is the terms of its departments and products intersected with the tenant footprint, computed per request. It can only narrow; an empty dimension does not restrict; a record outside it answers 404, never a filtered result | M | R2 | built | kept |
 ## 3. Acceptance criteria (from PRD, condensed)
 
 - **AC-VOC1** An admin adds a change type, a tag and a sub-status with no deploy:
@@ -121,6 +121,7 @@ Stubs stay skipped until the feature lands; never delete a scenario without
 updating this file.
 
 ### VOC-S1 — Extendable lists are rows in three tiers and kinds stay in code `@integration` (VOC-01)
+SEB edition reads: There is no row-level security. Every tier 3 list is the organisation's own vocabulary.
 ```gherkin
 Given the vocabulary registry
 Then every list in INPUT_DELTAS §1 tier 2 is a library vocabulary and every tier 3 list a tenant vocabulary under row-level security
@@ -267,6 +268,7 @@ Then the tag is linked to each obligation and one audit event records the batch 
 ```
 
 ### VOC-S13 — Tenant configuration is versioned, exportable and importable `@integration` (VOC-09)
+SEB edition reads: There is one organisation, so "another tenant" has no meaning. SPEC does not say where an export is imported, and the .NET backend holds neither the export nor the import yet.
 ```gherkin
 Given a tenant's vocabularies, roles, scales and policies
 When an admin exports the configuration
@@ -311,6 +313,7 @@ Then it matches only a footprint that names that term
 ```
 
 ### FP-S2 — A regulatory scope change previews, waits for a second person and audits per term `@integration` `@e2e` (FP-02, AC-FP1)
+SEB edition reads: An approver with footprint.approve approves with a fresh Entra ID step-up, and each term's audit event names the step-up event.
 ```gherkin
 Given a compliance officer with footprint.request
 When they choose "Propose a change" and remove "Advice"
@@ -388,6 +391,7 @@ Reports are the note below.
 > default and appears marked as outside it when a reader asks to see past the scope.
 
 ### FP-S5 — J-6: regulatory scope change with preview and second-person approval `@e2e` (FP-01, FP-02, FP-03, AC-FP1, J-6)
+SEB edition reads: The approver approves with a fresh Entra ID step-up. The rest of the journey is unchanged.
 ```gherkin
 Given the seeded compliance officer and approver
 When the officer proposes a change removing "Advice", reads the preview and sends it for approval
@@ -446,6 +450,7 @@ And the code that decides this names no country and no dimension
 ```
 
 ### FP-S10 — Watching a market is one audited write that hides nothing `@integration` `@e2e` (FP-04, AC-FP2)
+SEB edition reads: The organisation operates in Sweden. Watching a market is one audited write with no second person and no step-up, as written.
 ```gherkin
 Given a tenant operating in Sweden and an admin with footprint.request
 When they switch on "Watching" for Norway
@@ -525,6 +530,7 @@ And the list takes one footprint filter value, so no contradictory pair can be s
 > boolean `outsideFootprint` (D-84).
 
 ### FP-S14 — Markets stay inside the tenant and out of logs and error reports `@integration` (FP-04, NFR-01, AC-NFR1)
+SEB edition reads: There is one organisation, so the steps about tenant B go. No request line, application log line or error report holds a jurisdiction key; logs go to Cloud Logging and there is no Sentry.
 ```gherkin
 Given tenant A watches Norway and tenant B watches nothing
 When tenant B reads its footprint
@@ -547,6 +553,7 @@ And its case gets no urgency from the market and nobody is notified
 ```
 
 ### FP-S16 — A standard shows only to tenants whose regulatory scope names it `@integration` `@e2e` (FP-01, FP-02, INV-08, AC-FP3)
+SEB edition reads: A standard shows only when the organisation's regulatory scope names it. An approver with footprint.approve approves the change with a fresh Entra ID step-up, and the audit event names the step-up event.
 ```gherkin
 Given the dimension "Standards followed" of kind opt_in with the term "ISO/IEC 27001"
 And the obligation "ISO/IEC 27001:2022 conformance" carrying that term under an instrument whose regime is "AI and ICT"
@@ -575,6 +582,7 @@ And calling in_footprint without restricting_dimensions()'s answer, which names 
 ```
 
 ### FP-S18 — A scope item the library does not cover is requested by one person and approved by another with a passkey `@integration` `@e2e` (OWN-01, FP-02, AC-OWN2)
+SEB edition reads: A second person with footprint.approve approves with a fresh Entra ID step-up, and the audit event names the approver and the step-up event. No machine principal can ask for, approve or edit a scope item, and the step about tenant B goes.
 ```gherkin
 Given a compliance officer in tenant A with footprint.request
 When they propose a scope item with a name, the jurisdiction "Sweden", a regime term, an official reference and a public https source address
@@ -609,6 +617,7 @@ And tenant B's fetch of the item answers 404
 > journey takes the item out again through the same door. OWN-01 is `built`.
 
 ### FP-S19 — J-12: the bank's own regulation, from scope item to "Private to us" `@e2e` (OWN-01, OWN-02, OWN-03, OWN-04, AC-OWN1, AC-OWN2, J-12)
+SEB edition reads: The officer and the approver sign in with Entra ID, and each approval needs a fresh Entra ID step-up. The organisation's own agent files into the organisation's own queue, and the step about tenant B goes.
 ```gherkin
 Given a compliance officer and an approver in tenant A, each signed in with a passkey
 When the officer adds a regulation the library does not cover to the regulatory scope
@@ -663,6 +672,7 @@ Then its effective scope is the tenant footprint exactly, through the same code 
 ```
 
 ### FP-S20 — The regulatory scope suggested from the register facts, approved by a second person `@integration` `@e2e` (FP-05, FP-02, AC-FP4, J-13)
+SEB edition reads: There is one waiting request for the organisation. An approver who holds footprint.approve approves it with a fresh Entra ID step-up.
 ```gherkin
 Given Example Bank AB, Example Fonder AB and Example Liv Försäkring AB carry register facts and the scope names no legal-entity type, regime, service type or market
 When an officer holding footprint.request reads the suggestions

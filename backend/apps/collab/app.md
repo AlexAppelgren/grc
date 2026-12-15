@@ -31,12 +31,12 @@ ADR 0028).
 
 Priority: MoSCoW (PRD §6). Status: `pending` | `in_progress` | `built` | `verified`.
 
-| ID | Requirement (condensed; full text in PRD) | Priority | Release | Status |
-|----|----|----|----|----|
-| COL-01 | Comments and mentions on any record, and a person's own comments and mentions on My work, limited to records they can read. These shared comments are the notes on My work; there are no private notes (D-60). Comment retention is AUD-04's purge, R3 | S | R2 | built |
-| COL-02 | Notifications, reminders before due dates including next reviews, notice when a change is linked to an involved obligation or a new version applies, escalation to the head of the owner's department, a weekly digest in the user's language, once per person per event | M | R2 | built |
-| COL-03 | Follow a record | C | R3 | pending |
-| COL-04 | Participants: people or teams added to a register entry or a case by someone who can edit it; participation lists and notifies, grants no access, and a participant can leave. Built for register entries (c8-participants: `participant` table, `collab/participants.py`, `/obligations/{obligationId}/participants`) and for cases through the same logic (c9-case-participants: `/changes/{changeId}/participants`, `cases.contribute` to add or remove, a closed case refused); the change page's Participants panel and the COL-S9 journey built by c9-fe-case-participants. An add tells the person or the team's members (`participant_added`, c10-producers) | M | R2 | built |
+| ID | Requirement (condensed; full text in PRD) | Priority | Release | Status | SEB edition |
+|----|----|----|----|----|----|
+| COL-01 | Comments and mentions on any record, and a person's own comments and mentions on My work, limited to records they can read. These shared comments are the notes on My work; there are no private notes (D-60). Comment retention is AUD-04's purge, R3 | S | R2 | built | kept |
+| COL-02 | Notifications, reminders before due dates including next reviews, notice when a change is linked to an involved obligation or a new version applies, escalation to the head of the owner's department, a weekly digest in the user's language, once per person per event | M | R2 | built | changed (SPEC 11) |
+| COL-03 | Follow a record | C | R3 | pending | kept |
+| COL-04 | Participants: people or teams added to a register entry or a case by someone who can edit it; participation lists and notifies, grants no access, and a participant can leave. Built for register entries (c8-participants: `participant` table, `collab/participants.py`, `/obligations/{obligationId}/participants`) and for cases through the same logic (c9-case-participants: `/changes/{changeId}/participants`, `cases.contribute` to add or remove, a closed case refused); the change page's Participants panel and the COL-S9 journey built by c9-fe-case-participants. An add tells the person or the team's members (`participant_added`, c10-producers) | M | R2 | built | kept |
 
 ## 3. Acceptance criteria (from PRD, condensed)
 
@@ -85,6 +85,7 @@ Then each user receives one digest in their language listing their open items as
 ```
 
 ### COL-S3 — Schedules run in the tenant's timezone `@integration` (COL-02)
+SEB edition reads: The timezone is the organisation's, and the worker's own schedule runs the job. There is no Celery beat.
 ```gherkin
 Given a tenant in Europe/Helsinki, reminders sent at the REMINDER_SEND_HOUR of 07:00 and a lead of three days
 And a case awaiting triage, due three days after the tenant-local date
@@ -137,6 +138,7 @@ Then the answer is 403
 ```
 
 ### COL-S8 — Register-entry participant routes refuse other tenants, strangers and people who cannot read `@integration` (COL-04, AC-COL1, NFR-01, AC-NFR1)
+SEB edition reads: There is one organisation, so the steps about tenant B go. A person who is not an active member answers 422 `unknown_member`, an unknown team answers `unknown_key`, a member whose roles lack register.read answers `participant_cannot_read`, an unknown record answers 404, and the participant maximum still holds.
 ```gherkin
 Given an obligation private to tenant A and a shared obligation
 When tenant B's owner adds a participant to A's private obligation
@@ -157,6 +159,7 @@ And the database refuses a participant row whose user, team or register entry be
 ```
 
 ### COL-S9 — Case participants are managed by those who contribute, and refused across tenants `@integration` `@e2e` (COL-04, AC-COL1, NFR-01)
+SEB edition reads: There is one organisation, so the steps about tenant A and tenant B go. The steps about who may add, remove and leave, and the refusal on a closed case, stay as written.
 ```gherkin
 Given Erik holds cases.contribute but not register.edit
 When he adds Anna to a case

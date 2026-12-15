@@ -38,16 +38,16 @@ workflow from triage to sign-off is R2 (chunk 9).
 
 Priority: MoSCoW (PRD §6). Status: `pending` | `in_progress` | `built` | `verified`.
 
-| ID | Requirement (condensed; full text in PRD) | Priority | Release | Status |
-|----|----|----|----|----|
-| CAS-01 | One case per tenant per change, created in "needs triage" with its footprint match | M | R1 | built |
-| CAS-02 | Triage needs urgency and owner; dismissal needs a reason and can be restored | M | R2 | built |
-| CAS-03 | Impact assessment: applies, why, what must change, internal deadline, effort, and contributor teams, recorded as the case's team participants (backend built by c9-assessment and c9-case-participants; the contributor-teams picker, one add or remove call per team, by c9-fe-case-participants) | M | R2 | built |
-| CAS-04 | Actions with owner and due date, locked while sign-off is pending, exportable as tickets. Chunk 9 builds the actions; the ticket export is `c13-tickets-export` (INT-S3), R3 | M | R2 | built |
-| CAS-05 | Evidence as file, link or reference, scanned, hashed, streamed through permission checks | M | R2 | built |
-| CAS-06 | Sign-off only with no open action and at least one piece of evidence, only by a second person, with step-up | M | R2 | built |
-| CAS-07 | A case file that stands alone, as text and as an export | M | R2 | built |
-| CAS-08 | Every response lists allowed transitions; concurrent edits are refused, never merged silently | M | R2 | built |
+| ID | Requirement (condensed; full text in PRD) | Priority | Release | Status | SEB edition |
+|----|----|----|----|----|----|
+| CAS-01 | One case per tenant per change, created in "needs triage" with its footprint match | M | R1 | built | kept |
+| CAS-02 | Triage needs urgency and owner; dismissal needs a reason and can be restored | M | R2 | built | kept |
+| CAS-03 | Impact assessment: applies, why, what must change, internal deadline, effort, and contributor teams, recorded as the case's team participants (backend built by c9-assessment and c9-case-participants; the contributor-teams picker, one add or remove call per team, by c9-fe-case-participants) | M | R2 | built | kept |
+| CAS-04 | Actions with owner and due date, locked while sign-off is pending, exportable as tickets. Chunk 9 builds the actions; the ticket export is `c13-tickets-export` (INT-S3), R3 | M | R2 | built | kept |
+| CAS-05 | Evidence as file, link or reference, scanned, hashed, streamed through permission checks | M | R2 | built | kept |
+| CAS-06 | Sign-off only with no open action and at least one piece of evidence, only by a second person, with step-up | M | R2 | built | kept |
+| CAS-07 | A case file that stands alone, as text and as an export | M | R2 | built | kept |
+| CAS-08 | Every response lists allowed transitions; concurrent edits are refused, never merged silently | M | R2 | built | kept |
 
 ## 3. Acceptance criteria (from PRD, condensed)
 
@@ -75,6 +75,7 @@ Stubs stay skipped until the feature lands; never delete a scenario without
 updating this file.
 
 ### CAS-S1 — A change creates one case per tenant in "Needs triage" with its footprint match `@integration` (CAS-01)
+SEB edition reads: There is one organisation, so a registered change opens exactly one case in the category new, with its footprint match cached. Registering the same change again opens no second case.
 ```gherkin
 Given two tenants with different footprints
 When a change scoped to "Custody" is registered
@@ -172,6 +173,7 @@ And the screen says a second person has to sign off
 ```
 
 ### CAS-S10 — A second person signs off with step-up and the inventory is untouched `@integration` `@e2e` (CAS-06)
+SEB edition reads: Without a fresh Entra ID step-up the sign-off answers 403 `step_up_required`. After the step-up the case closes, and the audit event names the step-up event.
 ```gherkin
 Given a case waiting for sign-off and an approver with cases.signoff
 When the approver chooses "Sign off and close" without a fresh assertion
@@ -215,6 +217,7 @@ And no undeclared API error occurred
 ```
 
 ### CAS-S15 — J-3: assessment to sign-off and the case file `@e2e` (CAS-03, CAS-04, CAS-05, CAS-06, CAS-07, AC-CAS1, J-3)
+SEB edition reads: The approver signs off after a fresh Entra ID step-up. The rest of the journey is unchanged.
 ```gherkin
 Given the seeded owner and approver and an assigned case
 When the owner records the assessment, adds two actions, completes them, attaches evidence and requests sign-off
@@ -225,6 +228,7 @@ And the guard declares the one expected 409 on the self sign-off
 ```
 
 ### CAS-S16 — Another tenant's case and evidence answer 404 `@integration` (CAS-05, CAS-07, NFR-01)
+Not in the SEB edition: SPEC 2.
 ```gherkin
 Given a case with actions and evidence in tenant A, and tenant B's own case for the same change
 When tenant B fetches the case file of that change

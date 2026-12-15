@@ -32,13 +32,13 @@ a regulatory scope change (D-24).
 
 Priority: MoSCoW (PRD §6). Status: `pending` | `in_progress` | `built` | `verified`.
 
-| ID | Requirement (condensed; full text in PRD) | Priority | Release | Status |
-|----|----|----|----|----|
-| HOM-01 | Timeline home: next dates as a short list on every screen size, the lead item, what needs a decision, compliance standing, source health. R1 built every part but compliance standing, which `c8-home-standing-roadmap` added with the register | M | R1 | built |
-| HOM-02 | Weekly briefing, reachable from home with part of it shown there, snapshotted when emailed | M | R1 | built |
-| HOM-03 | Roadmap page by quarter, regulatory dates and our own deadlines, a card expanding in place; from R2 a certificate's expiry and next audit are our deadlines and never reach the calendar feed. R1 built the regulatory branch; `c8-home-standing-roadmap` added next reviews, gap targets and certificates (HOM-S15); `x-roadmap-case-deadlines` added duty occurrences, an open case's internal deadline and its actions' due dates, and keeps a month, quarter or year date until its period ends (H22) | M | R1 | built |
-| HOM-04 | Upcoming changes as public facts for agents and newsletters, and a revocable calendar feed | S | R1 | built |
-| HOM-05 | My work: what a person or their teams are responsible for or take part in, as overdue, due soon, changes on those items and the rest, with next reviews and a department head's view; permission-filtered rows and counts; the footprint never hides a person's own items. The service reads every source: owned and taken-part cases, live actions and duty occurrences joined it with c9-mywork-cases (HOM-S14) | M | R2 | built |
+| ID | Requirement (condensed; full text in PRD) | Priority | Release | Status | SEB edition |
+|----|----|----|----|----|----|
+| HOM-01 | Timeline home: next dates as a short list on every screen size, the lead item, what needs a decision, compliance standing, source health. R1 built every part but compliance standing, which `c8-home-standing-roadmap` added with the register | M | R1 | built | kept |
+| HOM-02 | Weekly briefing, reachable from home with part of it shown there, snapshotted when emailed | M | R1 | built | kept |
+| HOM-03 | Roadmap page by quarter, regulatory dates and our own deadlines, a card expanding in place; from R2 a certificate's expiry and next audit are our deadlines and never reach the calendar feed. R1 built the regulatory branch; `c8-home-standing-roadmap` added next reviews, gap targets and certificates (HOM-S15); `x-roadmap-case-deadlines` added duty occurrences, an open case's internal deadline and its actions' due dates, and keeps a month, quarter or year date until its period ends (H22) | M | R1 | built | kept |
+| HOM-04 | Upcoming changes as public facts for agents and newsletters, and a revocable calendar feed | S | R1 | built | changed (SPEC 10) |
+| HOM-05 | My work: what a person or their teams are responsible for or take part in, as overdue, due soon, changes on those items and the rest, with next reviews and a department head's view; permission-filtered rows and counts; the footprint never hides a person's own items. The service reads every source: owned and taken-part cases, live actions and duty occurrences joined it with c9-mywork-cases (HOM-S14) | M | R2 | built | kept |
 
 ## 3. Acceptance criteria (from PRD, condensed)
 
@@ -71,6 +71,7 @@ Stubs stay skipped until the feature lands; never delete a scenario without
 updating this file.
 
 ### HOM-S1 — Today shows the next dates, the lead item, what needs a decision and source health `@integration` `@e2e` (HOM-01)
+SEB edition reads: The decisions line counts sign-offs, risk acceptances and reach requests. It holds no support access requests, because there is no vendor support access.
 ```gherkin
 Given the seeded tenant with open changes and cases
 When a user opens Today
@@ -125,6 +126,7 @@ Then it expands in place with the change summary and the next step, without navi
 Our own deadlines with the "Our deadline" pill are the note below.
 
 ### HOM-S5 — Upcoming changes are public facts and the calendar feed is revocable `@integration` `@e2e` (HOM-04)
+SEB edition reads: The agent is a machine principal that holds `upcoming:read`. In the .NET backend the person creates the feed with a fresh Entra ID step-up and gets a token address they can revoke, while SPEC 10 calls the feed a download; the two are not yet reconciled.
 ```gherkin
 Given an agent key and a user
 When the agent reads /upcoming

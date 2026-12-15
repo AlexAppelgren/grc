@@ -126,8 +126,14 @@ module-local `DbContext`-free way (raw SQL) or ask for a re-scaffold in your rep
   `LIB_S3_an_obligation_lists_its_versions_in_order`), in
   `tests/ComplianceWatch.Tests/<Name>Tests.cs`, plus tests for the rule branches
   that guard an invariant (four eyes, step-up, library door, stale write,
-  permission refusals). Scenarios that no longer apply: list them in your report
-  with the reason.
+  permission refusals). A scenario the edition drops carries the line
+  `Not in the SEB edition: SPEC <section>.` below its heading in `app.md`. If
+  SPEC drops one that `app.md` does not mark, mark it and say so in your report.
+- `python backend-dotnet/scripts/requirements_coverage_seb.py` checks this. A
+  scenario that applies needs a test whose name starts with its ID (`ID_S3_...`,
+  `CAS_S9_and_S10_...`, `REG_S12_to_REG_S15_...`) or a line in
+  `backend-dotnet/requirements-coverage.allow`. When you write the test, delete
+  the line: the gate fails on a line whose scenario has a test.
 - Use the assembly fixture `TestApp` (`app.Person("compliance_officer")`,
   `person.StepUp()`, `app.Db(...)`, `WithIfMatch`). Tests run against a real
   PostgreSQL 16 with pgvector on the mock adapters. Never mock the database.

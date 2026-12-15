@@ -76,14 +76,14 @@ content or the question.
 
 Priority: MoSCoW (PRD §6). Status: `pending` | `in_progress` | `built` | `verified`.
 
-| ID | Requirement (condensed; full text in PRD) | Priority | Release | Status |
-|----|----|----|----|----|
-| AUD-01 | Append-only audit log written with every change: actor (user, agent, system), action, subject with its title at the time, summary, before and after | M | R1 | built |
-| AUD-02 | AI output log with model, version, purpose, citations, review state and feedback | M | R1 | built |
-| AUD-03 | A problem report stays inside the bank that filed it and nobody outside reads it; the loop to the library is closed by the watch agents' re-check, which proposes the correction (D-50) | S | R1 | built |
-| AUD-04 | Retention: a record is deleted ten years after its last use. The purge never updates an append-only row, deletes one only past that age, and runs through one database-guarded path (D-53) | S | R3 | pending |
-| ADM-02 | Platform console: library vocabularies, sources, languages and jurisdictions, agent definitions, proposal queue, evaluation sets, tenants and plans, support access, system health (coverage, runs, outbox lag, failed jobs with retry, and each bank's usage figures through one audited read of numbers only). No problem-report surface (D-50, D-59). R1 built the proposal queue, library vocabularies, Change facts, sources, evaluation sets, tenants and agent keys; agent definitions come in chunk 11 and support access in chunk 8 (R2), jurisdictions in R2, proposed on the vocabularies screen (ADM-S18) while languages stay a read-only list the seed files (D-94), plans and system health in chunk 14 (R3) | M | R1 to R3 | in_progress |
-| ACC-08 | Tenant reach is requested and approved by two different people holding `security.manage`, each with a passkey; a tenant admin then enables it per entry. Off means off for every entry. Every call is logged with its credential, entry, tool, filters, record count, scope and timing, never content | M | R2 | built |
+| ID | Requirement (condensed; full text in PRD) | Priority | Release | Status | SEB edition |
+|----|----|----|----|----|----|
+| AUD-01 | Append-only audit log written with every change: actor (user, agent, system), action, subject with its title at the time, summary, before and after | M | R1 | built | kept |
+| AUD-02 | AI output log with model, version, purpose, citations, review state and feedback | M | R1 | built | changed (SPEC 2) |
+| AUD-03 | A problem report stays inside the bank that filed it and nobody outside reads it; the loop to the library is closed by the watch agents' re-check, which proposes the correction (D-50) | S | R1 | built | kept |
+| AUD-04 | Retention: a record is deleted ten years after its last use. The purge never updates an append-only row, deletes one only past that age, and runs through one database-guarded path (D-53) | S | R3 | pending | kept |
+| ADM-02 | Platform console: library vocabularies, sources, languages and jurisdictions, agent definitions, proposal queue, evaluation sets, tenants and plans, support access, system health (coverage, runs, outbox lag, failed jobs with retry, and each bank's usage figures through one audited read of numbers only). No problem-report surface (D-50, D-59). R1 built the proposal queue, library vocabularies, Change facts, sources, evaluation sets, tenants and agent keys; agent definitions come in chunk 11 and support access in chunk 8 (R2), jurisdictions in R2, proposed on the vocabularies screen (ADM-S18) while languages stay a read-only list the seed files (D-94), plans and system health in chunk 14 (R3) | M | R1 to R3 | in_progress | changed (SPEC 11) |
+| ACC-08 | Tenant reach is requested and approved by two different people holding `security.manage`, each with a passkey; a tenant admin then enables it per entry. Off means off for every entry. Every call is logged with its credential, entry, tool, filters, record count, scope and timing, never content | M | R2 | built | changed (SPEC 2) |
 
 ## 3. Acceptance criteria (from PRD, condensed)
 
@@ -124,6 +124,7 @@ And a mutating route with no scenario, or one that wrote no audit row, fails the
 ```
 
 ### AUD-S2 — The audit table rejects update and delete `@integration` (AUD-01, AC-AUD1)
+SEB edition reads: The .NET backend has no ORM guard. The database trigger refuses update and delete from the application role, and only the migrator may set `cw.maintenance`, inside a migration.
 ```gherkin
 Given an audit event row
 When the ORM updates or deletes it
@@ -137,6 +138,7 @@ Then update and delete are still refused
 ```
 
 ### AUD-S3 — The audit log screen shows who did what, with before and after `@e2e` (AUD-01)
+SEB edition reads: An event completed with a step-up shows that an Entra ID step-up was used.
 ```gherkin
 Given a tenant member with audit.read and a record changed with step-up
 When they open the audit log and filter by that record (a case, once chunk 9 exists)
@@ -166,6 +168,7 @@ review state is computed for the reading bank from that bank's own `change_case`
 answer. AUD-S4's journey on the AI log screen is green, so AUD-02 is `built` (R1 close, 2026-09-24).
 
 ### AUD-S5 — A problem report stays inside the bank that filed it `@integration` `@e2e` (AUD-03)
+SEB edition reads: A problem report stays inside SEB and its text reaches no log, no outbox payload and no model. In the .NET backend the reporter reads their own report and a holder of proposals.create reads and closes every report; SPEC does not yet say who in SEB may read one.
 ```gherkin
 Given a reader in tenant A reported "This looks wrong" on an obligation
 Then the report is readable by tenant A only, and the dialog says so: bleqq is not told, and the watch corrects the library
@@ -177,6 +180,7 @@ Then tenant A sees the corrected record under "Library updates"
 ```
 
 ### AUD-S6 — The purge deletes ten years after a record's last use and never updates a ledger row `@integration` (AUD-04)
+SEB edition reads: The rows are the organisation's. The .NET backend does not hold the purge yet.
 ```gherkin
 Given a case closed eleven years ago, evidence removed eleven years ago, audit rows of both ages, and footprint history
 When the daily purge runs
@@ -187,6 +191,7 @@ And the run writes one retention run row and one audit row with counts only, and
 ```
 
 ### AUD-S7 — Mixed tables show library rows to everyone and tenant rows to their tenant `@integration` (AUD-01)
+Not in the SEB edition: SPEC 2.
 ```gherkin
 Given audit events for a library change an approved proposal applied and for tenant A's own work
 When tenant B reads the audit log
@@ -197,6 +202,7 @@ And each accepts a write only in the zone the session is in
 ```
 
 ### ADM-S4 — The platform console offers each surface to the platform role that owns it `@integration` `@e2e` (ADM-02)
+SEB edition reads: The library editor and the platform admin are roles of SEB's library team, and each surface answers to the role that owns it, as written. The tenants list, creating a tenant and re-issuing an enrolment do not exist.
 ```gherkin
 Given a library editor and a platform admin
 When each of them calls every console destination and endpoint that exists
@@ -246,6 +252,7 @@ Then /health/ answers 200 with every component ok and the worker ping bounded
 ```
 
 ### ADM-S6 — A tenant is created from the console with its first administrator invited `@integration` `@e2e` (ADM-02, ID-01, TEN-01)
+Not in the SEB edition: SPEC 7.
 ```gherkin
 Given a platform admin with tenants.manage
 When they create a tenant with only a name and the first administrator's address
@@ -259,6 +266,7 @@ Then the second tenant's short name carries a numeric suffix, and both are creat
 ```
 
 ### ADM-S19 — The console shows whether a bank's first administrator has joined, and sends the invitation again `@integration` `@e2e` (ADM-02, ID-01)
+Not in the SEB edition: SPEC 7.
 ```gherkin
 Given a platform admin with tenants.manage who created a bank from the console
 Then the bank's row names the first administrator's address, the invitation pending and when its link stops working
@@ -276,6 +284,7 @@ And without tenants.manage sending again is refused
 ```
 
 ### ADM-S17 — A bank sets its own timezone and languages, not the platform on its behalf `@integration` (ADM-02, TEN-01)
+Not in the SEB edition: SPEC 7.
 ```gherkin
 Given a tenant just created from the console, before anyone has touched its profile
 When its administrator opens Organisation
@@ -289,6 +298,7 @@ a console-created tenant starts with the step open, which a second journey throu
 identical screen would not show any differently.
 
 ### AUD-S8 — The ledger purge refuses a cutoff inside the floor and a paused tenant `@integration` (AUD-04)
+SEB edition reads: There is one organisation and it is never paused, so those steps go, and the one-year floor and the database's refusals stay. The .NET backend does not hold the purge yet.
 ```gherkin
 Given the purge function owned by the schema owner
 When it is called with a cutoff younger than one year
@@ -302,6 +312,7 @@ Then the run deletes nothing and says so
 ```
 
 ### ADM-S7 — The console reads each bank's figures through one audited window `@integration` (ADM-02)
+Not in the SEB edition: SPEC 11.
 ```gherkin
 Given usage rows and a failed job for two banks
 When a platform admin with system.health opens the console
@@ -318,6 +329,7 @@ TEN-S6. The address must be the administrator's own: platform staff are separate
 accounts, as `bootstrap_platform` requires from the other side.
 
 ### ADM-S8 — A deploy's own seeds carry an empty database to a working bank `@e2e` (ADM-01, ADM-02, ID-01, ID-02, TEN-01, FP-02)
+Not in the SEB edition: SPEC 4.3.
 ```gherkin
 Given a database a deploy has migrated and seeded reference data into, and nothing else
 When the owner runs bootstrap_platform and the first platform admin opens the emailed link, enters the code and enrols a passkey
@@ -336,6 +348,7 @@ runs on its own stack, booted with `seed_reference` alone (`E2E_COLD_START=1` in
 `tests/e2e/support/start-backend.sh`).
 
 ### AUD-S9 — An agent's approval is in the audit trail with the agent named `@integration` (AUD-01, AUD-02)
+SEB edition reads: The audit event names the agent, its definition version and the machine principal it signed in as. It carries no step-up event, because a machine principal cannot step up.
 ```gherkin
 Given a proposal an independent agent approved with its review scope
 Then the audit event names the agent, its definition version and the key it used, not the key's id alone
@@ -346,6 +359,7 @@ And the audit rows stay append-only: the decision cannot be edited afterwards
 ```
 
 ### ACC-S11 — Tenant reach needs two people, and off means off `@integration` `@e2e` (ACC-08, AC-ACC2)
+SEB edition reads: The second person approves with a fresh Entra ID step-up, and the audit rows name each person and the step-up event. Reach is the organisation's one switch.
 ```gherkin
 Given two members holding security.manage and an agent access entry whose own toggle is on
 When one of them requests tenant reach and tries to approve it themselves
@@ -359,6 +373,7 @@ Then every register route answers 403 "tenant_reach_off" for every entry, whatev
 ```
 
 ### ACC-S12 — The access log records the call and holds no content `@integration` (ACC-08)
+SEB edition reads: Each row carries the machine principal or, for a person's own Entra ID token, the person. There are no service keys and no personal tokens.
 ```gherkin
 Given an entry that asked what applies to a described feature and listed its register entries
 When the tenant reads the entry's access log
@@ -368,6 +383,7 @@ And no row holds the description that was asked, an obligation's text, or any re
 ```
 
 ### ADM-S18 — A jurisdiction is relabelled, retired and restored by proposal, and the market that mirrors it follows `@integration` `@e2e` (ADM-02, VOC-07, FP-04, I18N-01)
+SEB edition reads: A second editor of SEB's library team approves with a fresh Entra ID step-up. The confirming agent is a machine principal of another definition.
 ```gherkin
 Given the seeded jurisdictions and the footprint's jurisdiction terms that mirror them
 When a library editor proposes the Swedish label "Konungariket Sverige" for Sweden
@@ -391,6 +407,7 @@ scope still reads the old one, a second editor approves with a passkey, and the 
 the new one; the labels are put back afterwards, on failure too.
 
 ### ACC-S14 — Tenant reach is switched on by two people and off by one `@integration` (ACC-08)
+SEB edition reads: Each request, approval and switch-off needs a fresh Entra ID step-up, and each audit row names its person and the step-up event.
 ```gherkin
 Given two members holding security.manage and a bank whose tenant reach is off
 When one of them requests tenant reach with a fresh passkey assertion and tries to approve it themselves

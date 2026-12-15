@@ -169,21 +169,21 @@ is decided the same day.
 
 Priority: MoSCoW (PRD §6). Status: `pending` | `in_progress` | `built` | `verified`.
 
-| ID | Requirement (condensed; full text in PRD) | Priority | Release | Status |
-|----|----|----|----|----|
-| AGT-01 | Agent API: open a run, log source checks, find similar, register changes idempotently, submit proposals, close the run | M | R1 | built |
-| AGT-02 | Agents read vocabularies at run start and may use existing keys only | M | R1 | built |
-| AGT-03 | Versioned agent definitions owned by the platform. bleqq's agents are part of the base package: a tenant cannot switch them off, pause them, re-scope them, change their cadence or budget, or edit their definitions (D-61) | M | R2 | built |
-| AGT-04 | Tenant controls over the agents a bank adds for itself: on and off, cadence, scope (by default the operating markets first, then the watched ones), run now, pause, interrupt, history with findings and cost, monthly budget cap, AI off switch. Such an agent writes only in its own tenant's zone (D-61); what it files for a scope item is OWN-02 | M | R2 | built |
-| AGT-05 | Research requests: check a source now, research a topic, re-tag existing records. A bank asks its own agents; re-tagging library records is asked in the platform console (D-61); an approved scope item opens a research request (OWN-02) | S | R2 | built |
-| AGT-06 | Runner adapter with a mock, the app as scheduler of record. R2 builds the adapter, the mock and the scheduling; the real runner, and the worker leg that applies its events (H80), wait for the D-07 EU model path | M | R2 | built |
-| AGT-07 | Fetched content screened for embedded instructions | M | R1 | built |
-| AGT-08 | Agents stay inside the sector scope: an out-of-scope document is a counted source check and nothing else; a standard's text is never fetched, quoted, summarised, translated or restated; a blocked page is a failed check; a law that cites a standard never carries its term | M | R1 | built |
-| ACC-01 | A tenant registers each agent it runs itself: name, purpose, owning team, and the departments and products it serves. `agent_access.manage` and a step-up; revoking stops every credential under it on the next request | M | R2 | built |
-| ACC-06 | One call takes a description of what is being built and returns a labelled, logged summary above the deterministic full list of register entries and obligations in scope; the model never shortens the list and the list survives the model failing or AI being switched off | M | R2 | built |
-| ACC-07 | A narrowed entry never narrows silently: every answer states the scope it was answered in, and an answer touching the footprint outside that scope names the dimensions and terms it could not see, from labels and never from records | M | R2 | built |
-| ACC-10 | An entry records that a named application or system touches a register entry and how, as a linked internal item under REG-05 | C | R3 | pending |
-| OWN-02 | The bank's own agent researches an approved scope item from public sources and files the bank's own instruments and obligations as proposals, a source per field, only as runner events applied in the worker; never the shared library, never the regulatory scope, never reading the bank's own records back; a duplicate by official reference answers 409 `already_in_our_library` (D-89, D-91) | M | R2 | built |
+| ID | Requirement (condensed; full text in PRD) | Priority | Release | Status | SEB edition |
+|----|----|----|----|----|----|
+| AGT-01 | Agent API: open a run, log source checks, find similar, register changes idempotently, submit proposals, close the run | M | R1 | built | kept |
+| AGT-02 | Agents read vocabularies at run start and may use existing keys only | M | R1 | built | kept |
+| AGT-03 | Versioned agent definitions owned by the platform. bleqq's agents are part of the base package: a tenant cannot switch them off, pause them, re-scope them, change their cadence or budget, or edit their definitions (D-61) | M | R2 | built | changed (SPEC 11) |
+| AGT-04 | Tenant controls over the agents a bank adds for itself: on and off, cadence, scope (by default the operating markets first, then the watched ones), run now, pause, interrupt, history with findings and cost, monthly budget cap, AI off switch. Such an agent writes only in its own tenant's zone (D-61); what it files for a scope item is OWN-02 | M | R2 | built | changed (SPEC 11) |
+| AGT-05 | Research requests: check a source now, research a topic, re-tag existing records. A bank asks its own agents; re-tagging library records is asked in the platform console (D-61); an approved scope item opens a research request (OWN-02) | S | R2 | built | kept |
+| AGT-06 | Runner adapter with a mock, the app as scheduler of record. R2 builds the adapter, the mock and the scheduling; the real runner, and the worker leg that applies its events (H80), wait for the D-07 EU model path | M | R2 | built | kept |
+| AGT-07 | Fetched content screened for embedded instructions | M | R1 | built | kept |
+| AGT-08 | Agents stay inside the sector scope: an out-of-scope document is a counted source check and nothing else; a standard's text is never fetched, quoted, summarised, translated or restated; a blocked page is a failed check; a law that cites a standard never carries its term | M | R1 | built | kept |
+| ACC-01 | A tenant registers each agent it runs itself: name, purpose, owning team, and the departments and products it serves. `agent_access.manage` and a step-up; revoking stops every credential under it on the next request | M | R2 | built | kept |
+| ACC-06 | One call takes a description of what is being built and returns a labelled, logged summary above the deterministic full list of register entries and obligations in scope; the model never shortens the list and the list survives the model failing or AI being switched off | M | R2 | built | kept |
+| ACC-07 | A narrowed entry never narrows silently: every answer states the scope it was answered in, and an answer touching the footprint outside that scope names the dimensions and terms it could not see, from labels and never from records | M | R2 | built | kept |
+| ACC-10 | An entry records that a named application or system touches a register entry and how, as a linked internal item under REG-05 | C | R3 | pending | kept |
+| OWN-02 | The bank's own agent researches an approved scope item from public sources and files the bank's own instruments and obligations as proposals, a source per field, only as runner events applied in the worker; never the shared library, never the regulatory scope, never reading the bank's own records back; a duplicate by official reference answers 409 `already_in_our_library` (D-89, D-91) | M | R2 | built | changed (SPEC 2) |
 
 AGT-05 is `built` (c11-research-requests, 2026-09-27): a person holding `agents.manage`
 asks one of the bank's own agents to run now, check a registered source, check a web
@@ -239,6 +239,7 @@ Stubs stay skipped until the feature lands; never delete a scenario without
 updating this file.
 
 ### AGT-S1 — A run opens, logs checks, finds similar, registers, proposes and closes `@integration` (AGT-01)
+SEB edition reads: An agent's machine principal that holds the run scopes opens a run of its own definition, logs each step and closes it. A call without the scope answers 403 `scope_missing`, another principal's run answers 404, and the principal of one of the organisation's own agents is refused with `tenant_agents_not_available`.
 ```gherkin
 Given an agent key with the watch and proposal scopes
 When it opens a run, logs a source check, calls POST /search/similar, registers a change, submits a proposal and closes the run
@@ -269,6 +270,7 @@ And a new term arrives only as a proposal, never as free text
 ```
 
 ### AGT-S4 — Agent definitions are versioned and owned by the platform `@integration` `@e2e` (AGT-03)
+SEB edition reads: A person of SEB's library team who holds agent_definitions.manage publishes version 4 from the shipped folder with a fresh Entra ID step-up, and "bleqq's agents" are the library team's agents. An organisation administrator gets 403 naming agent_definitions.manage on every definition route except the list.
 ```gherkin
 Given a definition "nordic-watch" at version 3 in the console
 When a platform admin publishes version 4 with a changed prompt, from the folder the build ships, with a fresh passkey
@@ -293,6 +295,7 @@ console entry, the client gate by address and the server's 403 naming
 the integration test's, since no journey drives the beat.
 
 ### AGT-S5 — A tenant controls its agents without touching their instructions `@integration` `@e2e` (AGT-04)
+SEB edition reads: An organisation administrator steers one of the organisation's own agents, and settings limit the cadence because there are no plans (the code `above_plan_limit` stays). The same calls against one of the library team's agents answer 403 naming agent_definitions.manage.
 ```gherkin
 Given a tenant admin with agents.manage and an agent the bank added for itself from a tenant-scoped definition
 When they switch it on, set a weekly cadence within the plan limit, restrict scope to SE and FI, and choose "Run now"
@@ -306,6 +309,7 @@ Then each answers 403 naming agent_definitions.manage and nothing about that age
 ```
 
 ### AGT-S6 — The budget cap pauses runs and the AI off switch stops every model call `@integration` `@e2e` (AGT-04)
+SEB edition reads: The cap and the AI off switch govern the organisation's own agents only. The library team's agents keep their schedule and their runs never count toward "Spend this month".
 ```gherkin
 Given a monthly cap on the bank's own agents set with "Set cap" and "Spend this month" close to it
 When a run of one of the bank's own agents would exceed the cap
@@ -317,6 +321,7 @@ And bleqq's watch is unaffected: its agents keep their schedule, because they re
 ```
 
 ### AGT-S7 — Research requests ask an agent to check, research or re-tag `@integration` `@e2e` (AGT-05)
+SEB edition reads: An organisation administrator asks the organisation's own agent, and a library editor of SEB's library team asks one of the library team's agents for the re-tag. The re-tag arrives as one batch proposal.
 ```gherkin
 Given a tenant admin holding agents.manage and a library editor in the platform console
 When the admin asks the bank's own agent to "check this source now" and "research DORA subcontracting"
@@ -326,6 +331,7 @@ And the re-tag request produces one batch proposal with a preview, never direct 
 ```
 
 ### AGT-S8 — The runner is an adapter with a mock and the app is the scheduler of record `@integration` (AGT-06)
+SEB edition reads: The worker's schedule opens each due agent's run with its version, trigger, scope and budget limit before the adapter is called, with no Celery beat and no tenant to activate. A production boot with MOCK_ADAPTERS set is refused.
 ```gherkin
 Given AGENT_RUNNER=mock
 When the beat schedule fires for a tenant with one of its own agents due
@@ -351,6 +357,7 @@ And the text is stored as data, never executed and never rendered as HTML
 ```
 
 ### AGT-S10 — J-4: an agent registers a change and a proposal, an editor approves, the tenant sees what changed `@e2e` (AGT-01, WAT-02, PRO-02, INV-04, J-4)
+SEB edition reads: A person of SEB's library team registers the watch agent's machine principal with a fresh Entra ID step-up, and no key is minted. The agent files under that identity, a library editor approves with an Entra ID step-up, and the organisation's officer sees the new version.
 ```gherkin
 Given a watch-sweeper key a platform administrator minted in the console with a passkey step-up
 When the key opens a run, registers a change with its regime term, files a new version of an obligation's summary under that change and run with a source per field, and closes the run
@@ -388,6 +395,7 @@ Then the run history shows two source checks, no change and no proposal from the
 ```
 
 ### AGT-S13 — A bank cannot switch off, pause or re-scope one of bleqq's agents `@integration` `@e2e` (AGT-03, AGT-04)
+SEB edition reads: An organisation administrator cannot add, steer or stop one of the library team's agents. Each request answers 403 naming agent_definitions.manage, and the organisation's AI off switch leaves those agents running.
 ```gherkin
 Given a tenant admin with agents.manage and one of bleqq's base-package agents
 When they add it as one of the bank's own, change its cadence, scope or budget, or stop one of its runs
@@ -412,6 +420,7 @@ released (`status: active` in its copy of the definitions), as a deploy does onc
 evaluation passes.
 
 ### AGT-S14 — A bank's own agent writes only in its own zone `@integration` (AGT-04, AGT-05, OWN-02)
+SEB edition reads: The worker opens the run of the organisation's own agent and no machine principal takes part. What the run reports against a shared library record is refused, and what it finds for an approved scope item arrives as the organisation's own proposals.
 ```gherkin
 Given an agent tenant A switched on for itself, whose run the worker opened with no API key
 When the run's runner events carry a change or a proposal against a shared library record
@@ -423,6 +432,7 @@ Then the request is refused, because re-tagging the library is asked in the cons
 ```
 
 ### AGT-S15 — The confirming agent is independent of the proposing agent `@integration` (AGT-01, AGT-03, PRO-02)
+SEB edition reads: The filing agent and the confirming agent are machine principals bound to different definitions. A principal of the proposing definition that tries to confirm the proposal gets 409 `four_eyes_violation`.
 ```gherkin
 Given the sweeper agent's key files a proposal in a platform run
 And a confirming agent whose definition, key and prompt differ from the sweeper's
@@ -435,6 +445,7 @@ And no confirming-agent path writes a library row except through the approved pr
 ```
 
 ### AGT-S16 — An approved scope item opens research, and the findings arrive as the bank's own proposals `@integration` (OWN-02, AGT-04, AGT-05, AGT-06)
+SEB edition reads: The organisation switched on its own agent, and the worker starts the run with no machine principal. The findings arrive as the organisation's own proposals in its own queue, and no machine principal of any scope files into that queue.
 ```gherkin
 Given tenant A switched on its own agent, a bleqq-authored tenant-scoped definition
 When a scope item in tenant A's regulatory scope is approved
@@ -450,6 +461,7 @@ And no API key of any scope files a proposal into tenant A's own queue
 ```
 
 ### ACC-S1 — An entry is registered, narrowed to a department, and revoking it stops its credentials `@integration` `@e2e` (ACC-01, J-11)
+SEB edition reads: No key is issued: the administrator registers an identity (a Google service account or an Entra ID application) on the entry with a fresh Entra ID step-up, and the agent calls with that identity's own token. An obligation outside the entry's department answers 404, and revoking the entry makes the principal's next call answer 401.
 ```gherkin
 Given a tenant admin with agent_access.manage and a Trading department with its products
 When they register "Trading platform coding agent", name that department, and issue a service key with a step-up
@@ -492,6 +504,7 @@ And the same record sent twice writes one item
 ```
 
 ### ACC-S13 — J-11: a bank's coding agent reads what applies to it `@e2e` (ACC-01 to ACC-08, AC-ACC1, AC-ACC2, AC-ACC4, J-11)
+SEB edition reads: The administrator registers the coding agent's machine principal on the entry with an Entra ID step-up, and no key is issued. Two different people holding security.manage switch reach on, each with an Entra ID step-up.
 ```gherkin
 Given a tenant admin with agent_access.manage and a Trading department with its products
 When they register an agent access entry for the Trading team's coding agent, narrowed to that department's products, and issue it a key with a step-up

@@ -10,7 +10,7 @@ import { allowNoSession, chooseFromAccountMenu, SEB_PEOPLE, signInWithEntra } fr
 // files a new item with a title of its own and works only on that one.
 
 test.describe('SEB feedback @seb', () => {
-  test('SEB-S5 a person sends feedback, an administrator answers it, and the sender reads the answer', async ({ page, browser, apiGuard }) => {
+  test('FBK-S1, FBK-S2, FBK-S3 a person sends feedback, an administrator answers it, and the sender reads the answer', async ({ page, browser, apiGuard }) => {
     allowNoSession(apiGuard);
     const title = `The briefing date reads in the wrong order ${Date.now()}`;
     const answer = 'Thank you. Dates now follow your language setting.';

@@ -13,7 +13,7 @@ import { allowNoSession, answerEntra, SEB_PEOPLE, signInWithEntra } from './supp
 const ACCESS = '/api/v1/agent-access';
 
 test.describe('SEB agent identities @seb', () => {
-  test('SEB-S7 an administrator registers an identity for their own agent, sees it listed, and revokes it', async ({ page, apiGuard }) => {
+  test('ACC-S1 an administrator registers an identity for their own agent, sees it listed, and revokes it', async ({ page, apiGuard }) => {
     allowNoSession(apiGuard);
     await signInWithEntra(page, SEB_PEOPLE.admin, '/admin/agents/access');
 

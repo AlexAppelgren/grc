@@ -42,15 +42,15 @@ R3.
 
 Priority: MoSCoW (PRD §6). Status: `pending` | `in_progress` | `built` | `verified`.
 
-| ID | Requirement (condensed; full text in PRD) | Priority | Release | Status |
-|----|----|----|----|----|
-| WAT-01 | Source registry and coverage log: what was checked, when, with what result. Every run also re-checks the library records of the sources it checked and proposes a correction where a record has drifted (D-50) | M | R1 | built |
-| WAT-02 | One record per reform with a timeline from consultation to in force, partial dates, duplicates merged | M | R1 | built |
-| WAT-03 | Change types, flags and scope from vocabularies, with at least one regime on every change and a standard term only on a change from a standards body; agent classifications shown as suggestions until confirmed | M | R1 | built |
-| WAT-04 | Links to affected obligations with confidence, confirmed by a person | M | R1 | built |
-| WAT-05 | A drafted "So what?" per change, labelled AI-drafted until a person confirms or rewrites it per tenant | M | R1 | built |
-| WAT-06 | Tenants can request a source; private sources are visible to that tenant only, are public pages checked at the request and again at each run, and run only on an approved EU model endpoint (D-57) | S | R3 | pending |
-| WAT-07 | Standards watched from public metadata: one change per edition or amendment, a timeline from draft to publication, a key date for the end of the transition, no snapshot of a publisher's page, and automated checks only where the terms allow | S | R1 | built |
+| ID | Requirement (condensed; full text in PRD) | Priority | Release | Status | SEB edition |
+|----|----|----|----|----|----|
+| WAT-01 | Source registry and coverage log: what was checked, when, with what result. Every run also re-checks the library records of the sources it checked and proposes a correction where a record has drifted (D-50) | M | R1 | built | kept |
+| WAT-02 | One record per reform with a timeline from consultation to in force, partial dates, duplicates merged | M | R1 | built | kept |
+| WAT-03 | Change types, flags and scope from vocabularies, with at least one regime on every change and a standard term only on a change from a standards body; agent classifications shown as suggestions until confirmed | M | R1 | built | kept |
+| WAT-04 | Links to affected obligations with confidence, confirmed by a person | M | R1 | built | kept |
+| WAT-05 | A drafted "So what?" per change, labelled AI-drafted until a person confirms or rewrites it per tenant | M | R1 | built | kept |
+| WAT-06 | Tenants can request a source; private sources are visible to that tenant only, are public pages checked at the request and again at each run, and run only on an approved EU model endpoint (D-57) | S | R3 | pending | kept |
+| WAT-07 | Standards watched from public metadata: one change per edition or amendment, a timeline from draft to publication, a key date for the end of the transition, no snapshot of a publisher's page, and automated checks only where the terms allow | S | R1 | built | kept |
 
 ## 3. Acceptance criteria (from PRD, condensed)
 
@@ -104,6 +104,7 @@ And no second change row exists
 ```
 
 ### WAT-S4 — Types, flags and scope come from vocabularies and stay suggestions until confirmed `@integration` `@e2e` (WAT-03)
+SEB edition reads: The confirming agent is a machine principal of another definition, and the suggesting agent's own principals cannot confirm. A person holding proposals.review confirms only with a fresh Entra ID step-up, and it then reads confirmed by a person.
 ```gherkin
 Given an agent classifies a change as type "adopted" with confidence 0.91, with the flag "advice_perimeter" and the scope "securities"
 Then each is stored as a key, marked suggested and naming the agent that suggested it, the type with the agent's confidence
@@ -138,6 +139,7 @@ And nothing is stored
 ```
 
 ### WAT-S6 — Links to affected obligations carry a confidence, and the library and the bank decide separately `@integration` `@e2e` (WAT-04)
+SEB edition reads: An agent's machine principal of another definition confirms the link for the shared library, and the organisation's officer accepts or removes links on the organisation's own case. There is no other bank, and no library row changes.
 ```gherkin
 Given an agent linked a change to two obligations with confidence 0.9 and 0.4
 Then the change screen's "Obligations affected" shows both with the confidence as a suggestion
@@ -170,6 +172,7 @@ Still pending in this scenario:
   removed the panel says so rather than that nothing is linked.
 
 ### WAT-S7 — The "So what?" is AI-drafted until a person confirms or rewrites it per tenant `@integration` `@e2e` (WAT-05)
+SEB edition reads: The organisation has one copy of the "So what?", which shows "AI draft" until the compliance officer confirms or rewrites it. The step about another tenant's copy goes.
 ```gherkin
 Given a change whose registering run filed a drafted "So what?" with it
 Then the tenant's copy shows "AI draft" beside it and an ai_generation row exists with model, version and purpose
@@ -193,6 +196,7 @@ obligation's related-changes panel for this bank: that change is out of its item
 total and its open count.
 
 ### WAT-S8 — A tenant requests a source and private sources stay private `@integration` `@e2e` (WAT-06)
+SEB edition reads: The organisation requests the source, the source is marked as its own, one cap applies, and the step about tenant B goes. The .NET backend does not hold source requests yet.
 ```gherkin
 Given tenant A uses "Request a source" for a public page of a market it watches
 Then the address is checked for https, no credentials, a public host, not a standards publisher's host and not an existing shared source
@@ -215,6 +219,7 @@ And the header adds "Needs triage" as information, then the authority and date a
 tone-by-ordinal rule holds for either.
 
 ### WAT-S10 — A new edition of a standard is one change, and only tenants that follow it see it `@integration` `@e2e` (WAT-02, WAT-07, CAS-01, AC-FP3)
+SEB edition reads: One change exists with both timeline entries and the organisation has exactly one case for it. The change shows in the feed and the roadmap only when the organisation follows the standard.
 ```gherkin
 Given tenant A follows "ISO/IEC 27001" and tenant B follows no standard
 When an agent registers the change "ISO/IEC 27001 amendment" with the authority "ISO/IEC", the term "ISO/IEC 27001", the regime "AI and ICT", a draft-for-comment timeline entry and a key date labelled "Transition ends"
@@ -225,6 +230,7 @@ And the change and the transition date appear in tenant A's feed and roadmap and
 ```
 
 ### WAT-S11 — Every change carries a regime, a standard term needs a standards body, and a publisher's page keeps no snapshot `@integration` (WAT-01, WAT-03, WAT-07, AC-AGT1)
+SEB edition reads: Read "an agent key" as an agent's machine principal. The .NET backend refuses a snapshot field with 400 `bad_request` where this scenario says 422 `validation_error`.
 ```gherkin
 Given an agent key with changes:write
 When it registers a change with no regime term

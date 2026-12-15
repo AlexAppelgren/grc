@@ -65,26 +65,38 @@ that reaches a tenant's register decisions and nothing else; its published
 description, which still sets it aside for reading the bank's own profile, changes
 when chunk 11 first gates a route with it.
 
+The SEB edition (`docs/seb/SPEC.md` section 4, D-151, D-152, ADRs 0072 and 0074) replaces
+most of the above. SEB is the only organisation, and Entra ID is the only way in: the app
+holds no password, passkey, emailed code or invitation. A person becomes a member at their
+first Entra ID sign-in, and at every sign-in their system roles become exactly the app roles
+SEB assigned them in Entra ID. The session lives on the server in `user_session`. A step-up
+is a fresh Entra ID sign-in under a Conditional Access authentication context, stored as a
+`step_up_event`. Agents and integrations hold no key: a machine principal names the Google
+service account or the Entra application whose tokens the API accepts, with scopes, and no
+scope reaches the library. A person's own Entra ID token from a tool acts as that person and
+never steps up. Section 2 marks each requirement for this edition, and ID-S42 to ID-S51 are
+its scenarios. The code is `backend-dotnet/src/ComplianceWatch.Api/Platform/Auth/`.
+
 ## 2. Requirements
 
 Priority: MoSCoW (PRD §6). Status: `pending` | `in_progress` | `built` | `verified`.
 
-| ID | Requirement (condensed; full text in PRD) | Priority | Release | Status |
-|----|----|----|----|----|
-| ID-01 | Invitation only, roles set at invite | M | R1 | built |
-| ID-02 | First sign-in by one-time emailed code straight into passkey enrolment; the enrolment session can do nothing else | M | R1 | built |
-| ID-03 | After the first passkey, passkey only; the code stops working for that account; no password anywhere | M | R1 | built |
-| ID-04 | Users manage passkeys (add, rename, remove, never the last) and see and revoke sessions; a device that holds no passkey is let in by its code and a passkey on another device, then adds its own (D-135) | M | R1 | built |
-| ID-05 | Recovery: tenant admin re-issues enrolment behind step-up, audited, with notices; the last admin goes through platform support with an out-of-band check | M | R1 | built |
-| ID-06 | Step-up by fresh passkey assertion on the sensitive actions of playbook 4.2, recorded on the audit event | M | R1 | built |
-| ID-07 | Tenant credential policy: synced passkeys allowed, or attested device-bound authenticators required. It binds new registrations at once and existing passkeys from the admin's notice date; loosening applies at once (D-55) | S | after R2 (D-100) | pending |
-| ID-08 | Tenant session policy: idle and absolute limits within platform maximums | S | R2 | built |
-| ID-09 | Permissions are code, roles are rows: seeded system roles plus tenant-defined roles; a tenant always keeps one admin | M | R1 | built |
-| ID-10 | Scoped API keys for agents and integrations, shown once, stored hashed, revocable, with last use. A bank's key holds reads and `proposals:write` only; a key bound to one of the platform's agents is minted in the console and alone holds the watch writes and `proposals:review` (D-61, D-62) | M | R1 | built |
-| ID-11 | Security log of sign-ins, failures, enrolments, recoveries and key use | M | R1 | built |
-| ID-12 | SSO (OIDC, SAML), verified domains and SCIM as a tenant option. SSO proves identity and never opens a session on its own; with enforcement on it is asked after the passkey at every sign-in (D-58) | C | R3 | pending |
-| ID-13 | Optional IP allow-list per tenant | C | R3 | pending |
-| ACC-03 | Two credential kinds on one table: a service key bound to an agent access entry, and a personal access token minted under `tokens.create` behind a step-up that acts as the person. Both shown once, hashed, expiring, revocable, with a last use and a security log row. A token cannot open a session or step up, and dies with the person | M | R2 | built |
+| ID | Requirement (condensed; full text in PRD) | Priority | Release | Status | SEB edition |
+|----|----|----|----|----|----|
+| ID-01 | Invitation only, roles set at invite | M | R1 | built | changed (SPEC 4.3) |
+| ID-02 | First sign-in by one-time emailed code straight into passkey enrolment; the enrolment session can do nothing else | M | R1 | built | changed (SPEC 4.3) |
+| ID-03 | After the first passkey, passkey only; the code stops working for that account; no password anywhere | M | R1 | built | changed (SPEC 4.3) |
+| ID-04 | Users manage passkeys (add, rename, remove, never the last) and see and revoke sessions; a device that holds no passkey is let in by its code and a passkey on another device, then adds its own (D-135) | M | R1 | built | changed (SPEC 4.3) |
+| ID-05 | Recovery: tenant admin re-issues enrolment behind step-up, audited, with notices; the last admin goes through platform support with an out-of-band check | M | R1 | built | removed (SPEC 4.3) |
+| ID-06 | Step-up by fresh passkey assertion on the sensitive actions of playbook 4.2, recorded on the audit event | M | R1 | built | changed (SPEC 4.3) |
+| ID-07 | Tenant credential policy: synced passkeys allowed, or attested device-bound authenticators required. It binds new registrations at once and existing passkeys from the admin's notice date; loosening applies at once (D-55) | S | after R2 (D-100) | pending | removed (SPEC 4.3) |
+| ID-08 | Tenant session policy: idle and absolute limits within platform maximums | S | R2 | built | kept |
+| ID-09 | Permissions are code, roles are rows: seeded system roles plus tenant-defined roles; a tenant always keeps one admin | M | R1 | built | kept |
+| ID-10 | Scoped API keys for agents and integrations, shown once, stored hashed, revocable, with last use. A bank's key holds reads and `proposals:write` only; a key bound to one of the platform's agents is minted in the console and alone holds the watch writes and `proposals:review` (D-61, D-62) | M | R1 | built | changed (SPEC 4.3) |
+| ID-11 | Security log of sign-ins, failures, enrolments, recoveries and key use | M | R1 | built | kept |
+| ID-12 | SSO (OIDC, SAML), verified domains and SCIM as a tenant option. SSO proves identity and never opens a session on its own; with enforcement on it is asked after the passkey at every sign-in (D-58) | C | R3 | pending | changed (SPEC 4.3) |
+| ID-13 | Optional IP allow-list per tenant | C | R3 | pending | removed (SPEC 4.3) |
+| ACC-03 | Two credential kinds on one table: a service key bound to an agent access entry, and a personal access token minted under `tokens.create` behind a step-up that acts as the person. Both shown once, hashed, expiring, revocable, with a last use and a security log row. A token cannot open a session or step up, and dies with the person | M | R2 | built | changed (SPEC 4.2) |
 
 ## 3. Acceptance criteria (from PRD, condensed)
 
@@ -111,7 +123,13 @@ Integration scenarios live in `tests_scenarios.py`; E2E scenarios in
 Stubs stay skipped until the feature lands; never delete a scenario without
 updating this file.
 
+ID-S42 to ID-S51 belong to the SEB edition and are not built in Django. Their tests are
+xUnit tests named by the same IDs in `backend-dotnet/tests/ComplianceWatch.Tests/`, their
+journeys are in `frontend/tests/e2e/seb-identity.journey.spec.ts`, and `tests_scenarios.py`
+holds a skipped stub for each.
+
 ### ID-S1 — An invitation carries roles and a single-use token that expires `@integration` (ID-01)
+Not in the SEB edition: SPEC 4.3.
 ```gherkin
 Given a tenant admin with members.manage
 When they invite "anna@bank.example" with the roles "Compliance officer" and "Reader"
@@ -122,6 +140,7 @@ And opening a consumed link answers 410 as well
 ```
 
 ### ID-S2 — Opening the invitation sends a six-digit code within its limits `@integration` (ID-02)
+Not in the SEB edition: SPEC 4.3.
 ```gherkin
 Given a valid invitation link
 When the invitee opens it
@@ -133,6 +152,7 @@ And a sixth request for the same address within the window answers 429
 ```
 
 ### ID-S3 — A wrong code is refused and locks after five attempts `@integration` (ID-02)
+Not in the SEB edition: SPEC 4.3.
 ```gherkin
 Given a pending code for "anna@bank.example"
 When five wrong codes are submitted
@@ -142,6 +162,7 @@ And a security log row records the failures
 ```
 
 ### ID-S4 — The enrolment session reaches only passkey registration and GET /me `@integration` `@e2e` (ID-02, AC-ID2)
+Not in the SEB edition: SPEC 4.3.
 ```gherkin
 Given Anna has verified her code and holds an enrolment session
 When she calls the passkey registration options and verify endpoints
@@ -153,6 +174,7 @@ Then it answers 403 with code "enrolment_only"
 ```
 
 ### ID-S5 — The first passkey activates the account and asks for a second one `@integration` `@e2e` (ID-02, ID-03)
+Not in the SEB edition: SPEC 4.3.
 ```gherkin
 Given Anna holds an enrolment session and registers a passkey with user verification
 And she is not asked to name it
@@ -165,6 +187,7 @@ And the screen prompts her to add a second passkey, which she may skip
 ```
 
 ### ID-S6 — A code request for an enrolled account looks normal and sends nothing `@integration` `@e2e` (ID-03, AC-ID1)
+Not in the SEB edition: SPEC 4.3.
 ```gherkin
 Given Anna holds a passkey
 When anyone requests a code for "anna@bank.example"
@@ -182,6 +205,7 @@ And the structural guard fails the build if either becomes false
 ```
 
 ### ID-S8 — Passkey sign-in issues a session `@integration` `@e2e` (ID-03)
+Not in the SEB edition: SPEC 4.3.
 ```gherkin
 Given Anna holds a passkey
 When she signs in through the passkey ceremony on the sign-in page
@@ -192,6 +216,7 @@ And the security log records "signin_passkey"
 ```
 
 ### ID-S9 — Refresh rotates and a replayed refresh is refused after the grace window `@integration` (ID-03)
+Not in the SEB edition: SPEC 7.
 ```gherkin
 Given Anna holds a refresh cookie
 When she refreshes
@@ -203,6 +228,7 @@ Then it answers 401 and the whole session is revoked
 ```
 
 ### ID-S10 — A user adds and renames passkeys and can never remove the last one `@integration` `@e2e` (ID-04)
+Not in the SEB edition: SPEC 4.3.
 ```gherkin
 Given Anna enrolled a passkey from Chrome on Windows, named "Chrome on Windows"
 When she adds a second passkey from the same browser without naming it
@@ -217,6 +243,7 @@ Then the request answers 409 with code "last_passkey"
 ```
 
 ### ID-S11 — A user sees and revokes their sessions `@integration` `@e2e` (ID-04)
+SEB edition reads: The person lists their sessions and ends the other one. That device's next request answers 401, because there is no refresh call.
 ```gherkin
 Given Anna is signed in on two devices
 When she opens "My sessions"
@@ -226,6 +253,7 @@ Then the next refresh on that device answers 401
 ```
 
 ### ID-S12 — A tenant admin re-issues enrolment behind step-up `@integration` `@e2e` (ID-05)
+Not in the SEB edition: SPEC 4.3.
 ```gherkin
 Given Anna lost every passkey
 And an admin with members.manage and a fresh step-up assertion
@@ -237,6 +265,7 @@ And the audit event records the admin, Anna and the step-up assertion reference
 ```
 
 ### ID-S13 — The last admin recovers through platform support `@integration` (ID-05)
+Not in the SEB edition: SPEC 4.3.
 ```gherkin
 Given a tenant whose only admin lost every passkey
 When platform support re-issues enrolment after an out-of-band check
@@ -246,6 +275,7 @@ And the re-issued enrolment prompts for a second passkey
 ```
 
 ### ID-S14 — A sensitive action without a fresh assertion answers step_up_required `@integration` `@e2e` (ID-06, AC-ID3)
+SEB edition reads: The screen opens the Entra ID step-up and retries after a fresh sign-in under the authentication context.
 ```gherkin
 Given an approver signed in an hour ago without a step-up
 When they approve a case sign-off
@@ -254,6 +284,7 @@ And the screen opens the passkey prompt and retries after a successful assertion
 ```
 
 ### ID-S15 — A completed sensitive action references its assertion on the audit event `@integration` (ID-06, AC-ID3)
+SEB edition reads: The approver holds an Entra ID step-up younger than the window. The audit event carries `step_up_event_id`, which points at that step-up.
 ```gherkin
 Given an approver with a step-up assertion younger than the step-up window (a setting)
 When they approve a case sign-off
@@ -262,6 +293,7 @@ And the audit event carries step_up_assertion_id pointing at that assertion
 ```
 
 ### ID-S16 — A tenant can require attested device-bound authenticators `@integration` (ID-07)
+Not in the SEB edition: SPEC 4.3.
 ```gherkin
 Given a tenant whose credential policy is "device-bound from the allow-list"
 When a user registers a synced passkey whose AAGUID is not on the list
@@ -271,6 +303,7 @@ Then it succeeds
 ```
 
 ### ID-S17 — Session limits are tenant policy within platform maximums `@integration` (ID-08)
+SEB edition reads: The limits are the organisation's policy, changed with a fresh Entra ID step-up and held within the platform maximums. An idle session's next request answers 401.
 ```gherkin
 Given a tenant whose session policy is idle 15 minutes and absolute 8 hours
 When a session is idle for 16 minutes
@@ -289,6 +322,7 @@ And no endpoint or component compares a role name
 ```
 
 ### ID-S19 — A tenant always keeps one admin `@integration` (ID-09)
+SEB edition reads: The organisation always keeps one member who holds members.manage: removing that member's custom admin role in the app, or deactivating the member, answers 409 `last_admin`. SPEC does not say what happens when Entra ID takes the role from the last administrator.
 ```gherkin
 Given a tenant with exactly one member holding members.manage
 When that member's admin role is removed or the member is deactivated
@@ -296,6 +330,7 @@ Then the request answers 409 with code "last_admin"
 ```
 
 ### ID-S20 — An API key is shown once, stored hashed and revocable `@integration` `@e2e` (ID-10)
+SEB edition reads: No key exists: a holder of agents.manage or agent_access.manage registers a machine principal (a Google service account or an Entra ID application) with a fresh Entra ID step-up, and the row stores the identity, its scopes and its last use, and no secret. A scope the kind may not hold is refused at registration, a revoked principal's next call answers 401, and the security log records `principal_registered` and `principal_revoked`.
 ```gherkin
 Given an admin with integrations.manage and a fresh step-up assertion
 When they create a key with the scopes "library:read" and "proposals:write"
@@ -321,6 +356,7 @@ Then the next call with it answers 401
 ```
 
 ### ID-S21 — No API key scope allows a library edit `@integration` (ID-10, AC-PRO1)
+SEB edition reads: No machine principal scope allows a library edit. A principal that holds every scope gets 403 on a direct write to an instrument, provision or obligation, or finds no such route, and the only library-bound write it can make is a proposal.
 ```gherkin
 Given a platform key bound to an agent, holding every scope that exists
 And a bank's key holding every scope a bank's key may hold
@@ -330,6 +366,7 @@ And the only library-bound write it can make is a proposal
 ```
 
 ### ID-S22 — The security log records sign-ins, failures, enrolments, recoveries and key use `@integration` (ID-11)
+SEB edition reads: The log holds Entra ID sign-ins, refused sign-ins, step-ups, ended sessions and the registering and revoking of machine principals. There are no enrolments, recoveries or keys.
 ```gherkin
 Given the flows of ID-S3, ID-S5, ID-S8, ID-S12 and ID-S20 have run
 When an admin with security.manage reads the security log
@@ -338,6 +375,7 @@ And the log table refuses update and delete
 ```
 
 ### ID-S23 — SSO and SCIM never introduce a password `@integration` (ID-12)
+Not in the SEB edition: SPEC 4.3.
 ```gherkin
 Given a tenant that switched on an OIDC provider with a verified domain
 When a member enrols through it
@@ -347,6 +385,7 @@ And step-up still asks for a fresh passkey assertion
 ```
 
 ### ID-S24 — A tenant IP allow-list blocks other addresses `@integration` (ID-13)
+Not in the SEB edition: SPEC 4.3.
 ```gherkin
 Given a tenant whose allow-list holds one range
 When a member signs in from outside it
@@ -354,6 +393,7 @@ Then the request answers 403 with code "ip_not_allowed" and the security log rec
 ```
 
 ### ID-S25 — J-1: invitation to passkey sign-in `@e2e` (ID-01, ID-02, ID-03, AC-ID1, J-1)
+Not in the SEB edition: SPEC 4.3.
 ```gherkin
 Given the seeded user awaiting enrolment and the E2E flag making the code deterministic
 When they open the invitation link, enter only the code, enrol a passkey through the virtual authenticator, sign out and sign in with the passkey
@@ -371,6 +411,7 @@ And the Restricted screen shows the server's detail and the missing grant in pla
 ```
 
 ### ID-S27 — SSO proves who a person is and never opens a session on its own `@integration` (ID-12)
+Not in the SEB edition: SPEC 4.3.
 ```gherkin
 Given a tenant with enforcement on and a member whose account is linked
 When the member signs in
@@ -383,6 +424,7 @@ And on a verified domain the provider replaces the emailed code at enrolment and
 ```
 
 ### ID-S28 — A SCIM key carries one scope and its default role holds no admin permission `@integration` (ID-12)
+Not in the SEB edition: SPEC 4.3.
 ```gherkin
 Given an admin with security.manage, members.manage and a fresh step-up assertion
 When they create a SCIM key on the SSO route
@@ -394,6 +436,7 @@ Then the request is refused, and a SCIM create with such a role is refused too
 ```
 
 ### ID-S29 — A stricter passkey policy binds new passkeys now and old ones from its notice date `@integration` (ID-07)
+Not in the SEB edition: SPEC 4.3.
 ```gherkin
 Given a tenant whose policy becomes device-bound with a notice date 14 days ahead
 When a member registers a synced passkey today
@@ -406,6 +449,7 @@ When an admin sets a date or an allow-list that would refuse their own passkeys
 Then the request answers 409
 
 ### ID-S30 — Platform staff may be a bank's member too `@integration` (ID-01, ID-02, ID-03, D-122)
+Not in the SEB edition: SPEC 4.3.
 ```gherkin
 Given an address that holds a platform role
 When a tenant admin invites it into the bank
@@ -417,6 +461,7 @@ And that session holds the membership's permissions and no platform permission
 ```
 
 ### ID-S31 — The review scope reaches the queue and never a library row `@integration` (ID-10, AC-PRO1, AC-ID3)
+SEB edition reads: A machine principal bound to a library team agent and holding `proposals:review` reads the queue and approves or rejects a proposal it did not file, and a principal without the scope gets 403 naming it. A principal can never step up, and an agent access principal can never hold the scope.
 ```gherkin
 Given a platform key bound to an agent definition and holding "proposals:review"
 When it reads the proposal queue and approves, corrects or rejects a proposal it did not file
@@ -432,6 +477,7 @@ And a tenant key carrying "proposals:review" is refused: the scope is platform-o
 ```
 
 ### ID-S32 — A member marks the library as seen and only their own bookmark moves `@integration` (PRO-03, AUD-01, AC-AUD1)
+SEB edition reads: There is one kind of session. A person who holds only library team roles has no membership, so their visit answers 404 and writes nothing.
 ```gherkin
 Given a member of a bank whose library bookmark stands at an earlier date
 When the tenant app records their visit
@@ -442,6 +488,7 @@ Then the answer is 404 and nothing is written
 ```
 
 ### ID-S33 — Platform staff re-enrol through the owner's shell `@integration` (ID-05)
+Not in the SEB edition: SPEC 4.3.
 ```gherkin
 Given a platform admin whose passkeys no longer work, with a live session
 When the owner runs bootstrap_platform with --reenrol for their address
@@ -454,6 +501,7 @@ Then it is refused and nothing is written
 ```
 
 ### ID-S34 — A person who works in a bank and the console switches between them with a passkey `@integration` `@e2e` (ID-04, ID-06, ID-11, D-122)
+Not in the SEB edition: SPEC 7.
 ```gherkin
 Given an account that is a member of a bank and holds a platform role
 When it signs in with its passkey
@@ -476,6 +524,7 @@ And the first bank's session is revoked, with session.revoked in the first bank 
 ```
 
 ### ID-S35 — Each session of an account in both zones holds its own zone's grants only `@integration` (ID-09, D-122)
+Not in the SEB edition: SPEC 7.
 ```gherkin
 Given an account that is a bank's admin and a platform admin
 When it calls a console route from its bank session
@@ -485,6 +534,7 @@ Then the answer is 404, or 403 where the route asks for a bank permission first,
 ```
 
 ### ID-S36 — A switch reaches only a place the person holds `@integration` (ID-06, D-122)
+Not in the SEB edition: SPEC 7.
 ```gherkin
 Given a bank member without a platform role, with a fresh step-up
 When they ask to switch to the console, to a bank they do not belong to, to a bank whose membership was deactivated, or to the bank they are in
@@ -493,6 +543,7 @@ And GET /me lists the one bank they hold, so no switch is offered
 ```
 
 ### ID-S37 — The bank sees a member who is platform staff `@integration` `@e2e` (ID-09, ID-11, AUD-01, D-122)
+Not in the SEB edition: SPEC 4.1.
 ```gherkin
 Given a member of the bank who holds a passkey
 When the owner grants them a platform role with bootstrap_platform
@@ -503,6 +554,7 @@ Then their sessions in the bank are revoked too and the bank's audit log records
 ```
 
 ### ID-S38 — Four eyes holds across the two zones of one account `@integration` (ID-06, TEN-06, PRO-02, D-122)
+SEB edition reads: The support access half goes. A person who holds both an organisation role and a library team role files a library proposal and cannot approve it: the approval answers 409 `four_eyes_violation`.
 ```gherkin
 Given an account that is a bank's admin and compliance officer, and a platform admin and library editor
 When it asks for support access to its own bank from the console and approves the request from its bank session
@@ -512,6 +564,7 @@ Then the approval answers 409 "four_eyes_violation" and the proposal stays open
 ```
 
 ### ID-S39 — A person who already holds a passkey joins a bank that invited them `@integration` `@e2e` (ID-01, ID-03, ID-06, AC-ID1, D-122)
+Not in the SEB edition: SPEC 4.3.
 ```gherkin
 Given a platform admin who holds a passkey and no bank, invited into a bank as a reader
 When the invitation link is opened, or a code is asked for the address
@@ -529,6 +582,7 @@ Then each answers 410 "invitation_expired"
 ```
 
 ### ID-S40 — A person lets a new device in with the code it shows and their passkey `@integration` `@e2e` (ID-04, ID-06, D-135)
+Not in the SEB edition: SPEC 7.
 ```gherkin
 Given a bank admin who holds a passkey on one device only, and a second device that holds none
 When the second device asks to be let in
@@ -553,6 +607,7 @@ Then each answers 410 "device_link_expired"
 ```
 
 ### ID-S41 — With the single-role setting on, a bank has one role to give `@integration` (ID-09, D-136)
+Not in the SEB edition: SPEC 5.
 ```gherkin
 Given a bank with an admin and a member holding the reader role, and the single-role setting on
 When the system roles are seeded
@@ -565,7 +620,142 @@ When the setting is off and the system roles are seeded again
 Then the bank lists the seven system roles, and the admin role holds the PRD's admin permissions
 ```
 
+### ID-S42 — The first sign-in creates the member and sets their roles from Entra ID, with an audit row `@integration` `@e2e` (ID-01, ID-02, ID-03, ID-09, ID-11, ID-12)
+```gherkin
+Given a person SEB gave the Entra ID app role "ComplianceWatch.compliance_officer", who has never signed in
+When they finish the Entra ID sign-in with a token of SEB's tenant
+Then an account exists with their Entra object id, name and email, and a membership
+And the membership holds the system role "compliance_officer" and no other system role
+And one audit row "membership.roles_synced" names the actor "Entra ID" and the roles before and after
+And the security log holds a successful "sign_in" by the method "entra"
+And they hold a session and land on the path in the app they asked for
+When SEB changes their app roles in Entra ID and they sign in again
+Then their system roles are exactly the app roles of the new token, with one more audit row
+And a custom role an admin gave them in the app is still theirs
+When a person whose token holds "ComplianceWatch.library_editor" signs in
+Then they hold that library role, with an audit row "platform_role.assignments_synced"
+```
+
+### ID-S43 — A person with no role is sent back with no_access and holds no session `@integration` `@e2e` (ID-01, ID-09, ID-11)
+```gherkin
+Given a person in SEB's Entra ID tenant whose token holds no app role of the app
+When they finish the Entra ID sign-in
+Then the browser is sent to "/sign-in?error=no_access"
+And no account is created and no session is opened
+And the security log holds a failed "sign_in" with the reason "no_access"
+And a gated screen still sends them to sign in
+```
+
+### ID-S44 — A token from another Entra tenant is refused `@integration` (ID-02, ID-03, ID-12)
+```gherkin
+Given ENTRA_TENANT_ID names SEB's tenant
+When a sign-in returns a token whose "tid" names another tenant, with an app role of the app in it
+Then the browser is sent to "/sign-in?error=no_access"
+And no account, membership, role or session is created
+```
+
+### ID-S45 — A removed or deactivated person cannot sign in `@integration` `@e2e` (ID-09, ID-11, ID-12)
+```gherkin
+Given a person an admin deactivated in the app, who still holds an app role in Entra ID
+When they finish the Entra ID sign-in
+Then the browser is sent to "/sign-in?error=no_access" and no session is opened
+And the security log holds a failed "sign_in" with the reason "no_access" under their account
+And their roles are as they were
+Given a person an admin removed from the organisation, who still holds an app role in Entra ID
+When they finish the Entra ID sign-in
+Then they are refused the same way, and their membership stays ended
+Given a signed-in person
+When an admin deactivates them
+Then their next request answers 401
+```
+
+### ID-S46 — A step-up opens the window only for a fresh sign-in under the authentication context by the same person `@integration` `@e2e` (ID-06, ID-11, AC-ID3)
+```gherkin
+Given a signed-in person and a route that needs a step-up
+When they call it with no step-up on their session
+Then the answer is 403 "step_up_required" with the stepUpUrl "/api/v1/auth/step-up"
+When they open that address
+Then Entra ID is asked to authenticate them again (prompt "login", max_age 0) with a claims request for the context STEP_UP_AUTH_CONTEXT (default "c1")
+When Entra ID returns a token of the same person whose "acrs" holds the context and whose "auth_time" is within STEP_UP_FRESHNESS_MINUTES (default 5)
+Then one step_up_event row names the person, their session, the context and the authentication time
+And the same session carries the step-up, and the security log holds a successful "step_up"
+And the route succeeds until STEP_UP_FRESHNESS_MINUTES after the authentication time, and its audit row names the step-up event
+When the returned token lacks the context, or its "auth_time" is older than the window, or its object id is another person's
+Then no step_up_event row is written and the security log holds a failed "step_up" with the reason "step_up_failed"
+And the browser is sent to "/step-up-done?error=step_up_failed", and the route still answers 403 "step_up_required"
+```
+
+### ID-S47 — A session ends at the idle limit and at the absolute limit `@integration` (ID-04, ID-08)
+```gherkin
+Given SESSION_IDLE_MINUTES is 30 and SESSION_ABSOLUTE_HOURS is 10, and the organisation has set no limits of its own
+And a signed-in person
+When 31 minutes pass with no request
+Then the next request answers 401, and the session is revoked with the reason "idle"
+Given a session that is used every few minutes
+When 10 hours have passed since it was opened
+Then the next request answers 401
+And the session is no longer in the person's list of sessions
+Given the organisation's security policy sets an absolute limit of 8 hours
+When 8 hours have passed since a session was opened
+Then the next request answers 401, and the session is revoked with the reason "expired"
+```
+
+### ID-S48 — A person lists and revokes their own sessions `@integration` (ID-04, ID-11)
+```gherkin
+Given a person signed in on two browsers
+When they list their sessions (GET /api/v1/auth/sessions)
+Then both are listed, the last used first, each with when it was opened, when it was last used, when it ends and its browser
+And the session they call from is marked as the current one
+And no session of another person is listed
+When they end the other session (DELETE /api/v1/auth/sessions/{id})
+Then the answer is 204, and the next request from that browser answers 401
+And the security log holds "session_revoked" and one audit row "session.revoked" names them
+When they end it a second time, or another person tries to end it
+Then the answer is 404 and no more rows are written
+```
+
+### ID-S49 — Sign-out ends the session `@integration` `@e2e` (ID-04)
+```gherkin
+Given a signed-in person
+When they sign out (POST /api/v1/auth/sign-out)
+Then the answer is 204, the session cookie is removed and the session is revoked with the reason "signed_out"
+And a request that sends the old cookie again answers 401
+And a gated screen sends them to sign in
+```
+
+### ID-S50 — A machine principal's Google token maps to its scopes and a revoked principal is refused `@integration` (ID-10)
+```gherkin
+Given a machine principal with the issuer "google", an agent's service account email as subject, and the scopes "agent-runs:write" and "changes:write"
+When a Google ID token for that verified email and the audience MACHINE_AUDIENCE calls a route that needs "agent-runs:write"
+Then the call is let in as that agent, and the principal's last use is stamped
+When the same token calls a route that needs "proposals:review"
+Then the answer is 403 "scope_missing" and names the scope
+When a token names an email that is not verified, or an email no principal is registered for
+Then the answer is 401 "unauthenticated"
+When a person revokes the principal
+Then the next call with the same token answers 401 "unauthenticated"
+```
+
+### ID-S51 — A person's bearer token reads only and never steps up `@integration` (ID-06, ACC-03, AC-ACC3)
+```gherkin
+Given a compliance officer and an Entra ID delegated token of theirs for the API's audience
+When the token reads a route behind a permission they hold
+Then the answer is 200, as that person
+When it reads a route behind a permission they lack
+Then the answer is 403 "permission_denied"
+When it writes on a route behind a permission they hold
+Then the answer is 403 "read_only_credential" and nothing is stored
+When it calls a route that needs a step-up
+Then the answer is 403, because every such route is a write and no step-up window ever opens for a token
+When the person loses the role
+Then the next call answers 403 "permission_denied"
+When the person is deactivated
+Then the next call answers 401
+And a token whose object id matches no account answers 401
+```
+
 ### ACC-S3 — A service key acts as the entry and a personal token acts as the person `@integration` `@e2e` (ACC-03)
+SEB edition reads: The entry's machine principal acts as the entry, and a person's own Entra ID token acts as the person with that person's permissions and only reads. Nothing is minted, shown once or listed, and there is no tokens.create permission.
 ```gherkin
 Given an agent access entry and a member holding tokens.create
 When an admin issues a service key for the entry with a step-up
@@ -586,6 +776,7 @@ Then its next request answers 401 and the security log records the revocation as
 ```
 
 ### ACC-S9 — A personal token can never step up and dies with the person `@integration` (ACC-03, AC-ACC3)
+SEB edition reads: A person's own Entra ID token never steps up, so a route that needs a step-up answers 403. When the person is deactivated the token's next request answers 401, and Entra ID sets the token's expiry.
 ```gherkin
 Given a personal access token held by a compliance officer
 When it calls any route carrying @requires_step_up

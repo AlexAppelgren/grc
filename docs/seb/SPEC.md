@@ -285,6 +285,7 @@ Table disposition:
 
 The people who use Compliance Watch tell the product team what they want and what
 looks wrong, without leaving the screen they are on.
+The app spec with the scenarios in full is `backend/apps/feedback/app.md`.
 
 ### 9.1 Requirements
 
@@ -447,8 +448,9 @@ Gates that pass on this branch:
   place of the outside world.
 - Frontend: lint, typecheck, 2,315 unit tests with the coverage floors, the message and
   copy checks, and a production build.
-- The `@seb` journeys (SEB-S1 to SEB-S7) against the real .NET API, a stand-in Entra ID
-  server and a production Next build: `npm run test:e2e -- --grep @seb`.
+- The `@seb` journeys, each titled by the scenario it proves (ID-S42, ID-S43, ID-S45, ID-S46,
+  ID-S49, ACC-S1, and FBK-S1 to FBK-S3 in one journey), against the real .NET API, a stand-in
+  Entra ID server and a production Next build: `npm run test:e2e -- --grep @seb`.
 - Terraform `fmt`, `validate` and the mocked plan test, which also holds that the agents'
   subnet reaches only the load balancer and that only the worker's subnet reaches a
   regulator's site; the agents' 29 offline tests.
