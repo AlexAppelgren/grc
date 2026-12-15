@@ -30353,7 +30353,7 @@
     },
     "/api/v1/tenant/members/{userId}": {
       "patch": {
-        "description": "Sets the custom roles a member holds and their title. System roles come from Entra ID app roles and stay as Entra ID sets them. Sending `roleKeys` needs a fresh step-up; the title alone needs none. Errors: `step_up_required` (403); `unknown_key` (422) for a role that is not active; `system_role` (422) for a system role; `last_admin` (409) when nobody else would hold `members.manage`; `not_found` (404) for a person who is not a current member.",
+        "description": "Sets the custom roles a member holds and their title. System roles come from Entra ID app roles and stay as Entra ID sets them. Sending `roleKeys` needs a fresh step-up; the title alone needs none. Nobody changes their own roles. Errors: `step_up_required` (403); `own_roles` (422) for the caller's own roles; `unknown_key` (422) for a role that is not active; `system_role` (422) for a system role; `last_admin` (409) when nobody else would hold `members.manage`; `not_found` (404) for a person who is not a current member.",
         "operationId": "updateMember",
         "parameters": [
           {
@@ -31200,7 +31200,7 @@
     },
     "/api/v1/tenant/roles/{key}": {
       "patch": {
-        "description": "Sending `permissions` needs a fresh step-up; relabelling needs none. Errors: `step_up_required` (403); `system_role` (422) for a change of the permissions of a system role or a role an Entra ID app role grants; `label_required` (422); `unknown_key` (422); `not_found` (404).",
+        "description": "Sending `permissions` needs a fresh step-up; relabelling needs none. Nobody changes the permissions of a role they hold themselves. Errors: `step_up_required` (403); `own_roles` (422) for a role the caller holds; `system_role` (422) for a change of the permissions of a system role or a role an Entra ID app role grants; `label_required` (422); `unknown_key` (422); `not_found` (404).",
         "operationId": "updateRole",
         "parameters": [
           {

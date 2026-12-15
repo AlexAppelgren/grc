@@ -123,6 +123,8 @@ public sealed class MembersLogic(AppDb db, Caller caller, Auditor auditor, Sessi
         if (body.Title is { Length: > 200 }) throw Problems.Invalid("title", "length", "Give a title of at most 200 characters.");
         if (body.RoleKeys is not null)
         {
+            // Nobody decides what they may do themselves: another administrator gives the roles.
+            if (userId == caller.UserId) throw Problems.Of("own_roles", "Another administrator changes your roles.");
             var wanted = body.RoleKeys.Select(k => k.Trim().ToLowerInvariant()).Distinct().ToList();
             var found = await db.TenantRoles.Where(r => r.Active && wanted.Contains(r.Key)).ToListAsync(ct);
             var unknown = wanted.Where(k => found.All(r => r.Key != k)).ToList();
@@ -221,6 +223,9 @@ public sealed class MembersLogic(AppDb db, Caller caller, Auditor auditor, Sessi
         var before = RoleSnapshot(role);
         if (body.Permissions is not null && (role.IsSystem || role.EntraAppRole is not null))
             throw new ProblemException(422, "system_role", "A role granted through an Entra ID app role keeps its permissions; relabel it instead.");
+        // The same rule as for a member's roles: nobody widens a role they hold themselves.
+        if (body.Permissions is not null && await db.MembershipRoles.AnyAsync(mr => mr.RoleId == role.Id && mr.Membership.UserId == caller.UserId, ct))
+            throw Problems.Of("own_roles", "Another administrator changes the permissions of a role you hold.");
         if (body.UsageNote is { Length: > 1000 }) throw Problems.Invalid("usageNote", "length", "Write at most 1000 characters.");
         if (body.Permissions is not null) role.Permissions = ValidPermissions(body.Permissions);
         if (body.UsageNote is not null) role.UsageNote = body.UsageNote.Trim();
