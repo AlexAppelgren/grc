@@ -1,15 +1,21 @@
 """One run of one agent definition: the prompt and budgets of the definition's version,
-the counters a run reports, and the guard that opens the run, hands it to the model and
-closes it as failed whatever happened, unless the agent closed it itself."""
+the counters a run reports, and the guard that takes the run the app opened, hands it to
+the model and closes it as failed whatever happened, unless the agent closed it itself."""
 
+import asyncio
+import contextlib
 import hashlib
 import json
 import logging
+import math
+import time
+import uuid
 from collections.abc import AsyncGenerator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+import httpx
 from google.adk.agents import BaseAgent, LlmAgent
 from google.adk.agents.callback_context import CallbackContext
 from google.adk.agents.invocation_context import InvocationContext
@@ -18,7 +24,7 @@ from google.adk.models import Gemini, LlmRequest, LlmResponse
 from google.genai import types
 from pydantic import ConfigDict
 
-from .api import MachineApi, RunStopped
+from .api import ApiError, MachineApi, RunStopped
 from .settings import Settings
 
 log = logging.getLogger("cw_agents")
@@ -31,9 +37,10 @@ class Definition:
 
     key: str
     version: int
+    status: str  # draft, active or retired; deploy.py deploys an active one
     prompt: str
     budgets: dict[str, int]
-    opens_run: bool  # the definition holds startAgentRun and finishAgentRun
+    closes_run: bool  # the definition holds finishAgentRun; else the app closes the run from the report
 
     @property
     def pipeline_version(self) -> str:
@@ -60,14 +67,43 @@ class Definition:
         return cls(
             key=spec["id"],
             version=int(spec["version"]),
+            status=str(spec["status"]),
             prompt=prompt,
-            budgets={k: int(v) for k, v in spec["budget_defaults"].items()},
-            opens_run={"startAgentRun", "finishAgentRun"} <= tools,
+            budgets={k: int(v) for k, v in (spec.get("budget_defaults") or {}).items()},
+            closes_run="finishAgentRun" in tools,
         )
 
 
 class BudgetSpent(Exception):
     pass
+
+
+class BudgetMissing(Exception):
+    """The definition sets no limit for something the run counts. Never read as "no limit"."""
+
+
+class ModelCallNotLogged(Exception):
+    """The app did not take the log row of a model call. The run stops: no call goes unlogged."""
+
+
+# What a run counts, as (the counter, the definition's budget it is held to): model calls,
+# and each tool call that spends something. The app holds fetches, changes, proposals and
+# re-checks to limits of its own as well; the runner's count stops the run's own model first.
+SPENDS = {
+    "modelCall": ("modelCalls", "max_model_calls_per_run"),
+    "fetch": ("fetches", "max_fetches_per_run"),
+    "recordSourceCheck": ("rechecks", "max_rechecks_per_run"),  # a re-check; a sweep is not counted
+    "createChange": ("changesRegistered", "max_changes_per_run"),
+    "createProposal": ("proposalsSubmitted", "max_proposals_per_run"),
+    "proposeInstrument": ("proposalsSubmitted", "max_proposals_per_run"),
+    "proposeObligation": ("proposalsSubmitted", "max_proposals_per_run"),
+    "approveProposal": ("decisions", "max_decisions_per_run"),
+    "rejectProposal": ("decisions", "max_decisions_per_run"),
+}
+
+
+def budgets_needed(tool_names: set[str]) -> set[str]:
+    return {budget for what, (_, budget) in SPENDS.items() if what == "modelCall" or what in tool_names}
 
 
 @dataclass
@@ -81,12 +117,16 @@ class RunState:
     model_version: str = ""
     finished: bool = False
     report: dict[str, Any] = field(default_factory=dict)  # scope-researcher: what the app reads back
+    flagged: dict[str, list[str]] = field(default_factory=dict)  # pages this run fetched that came back flagged
 
-    def spend(self, stat: str, budget: str) -> None:
-        """Count one unit; refuse it once the definition's budget is used up."""
-        limit = self.budgets.get(budget)
-        if limit is not None and self.stats.get(stat, 0) >= limit:
-            raise BudgetSpent(f"{budget} ({limit}) is used up; finish the run")
+    def spend(self, what: str) -> None:
+        """Count one unit of `what` (a key of SPENDS); refuse it once the definition's budget
+        is used up. A budget the definition does not set stops the run."""
+        stat, budget = SPENDS[what]
+        if budget not in self.budgets:
+            raise BudgetMissing(f"the definition sets no {budget}; the run stops")
+        if self.stats.get(stat, 0) >= self.budgets[budget]:
+            raise BudgetSpent(f"{budget} ({self.budgets[budget]}) is used up; finish the run")
         self.stats[stat] = self.stats.get(stat, 0) + 1
 
 
@@ -113,22 +153,56 @@ def run_of(invocation_id: str) -> RunState:
     return RUNS[invocation_id]
 
 
-def _run_id_from_message(ctx: InvocationContext) -> str:
-    """The app may pass the run it opened as {"runId": ...} in the message text."""
-    content = ctx.user_content
-    for part in (content.parts or []) if content else []:
-        try:
-            value = json.loads(part.text or "")
-        except json.JSONDecodeError:
-            continue
-        if isinstance(value, dict) and isinstance(value.get("runId"), str):
-            return value["runId"]
-    return ""
+class RunRefused(Exception):
+    """What started the agent is not a run the app handed over. No model saw it."""
+
+
+# The message the app starts a run with (backend-dotnet, AgentsCore.Instructions): exactly
+# these fields. `request` is null or a research request with exactly its own.
+_START_FIELDS = frozenset({"runId", "agent", "agentVersion", "trigger", "model", "scope", "request"})
+_REQUEST_FIELDS = frozenset({"id", "kind", "sourceId", "url", "topic", "fetchedText", "riskFlags", "scopeItem", "untrusted"})
+_TRIGGERS = frozenset({"schedule", "manual", "request"})
+
+
+def run_of_start(ctx: InvocationContext, definition: Definition, max_chars: int) -> str:
+    """The id of the run the app opened, or RunRefused. The app is the scheduler of record:
+    it opens every run and starts the agent with one message, a JSON object naming the run,
+    this definition and the version the app pinned. Anyone allowed to query the deployed
+    agent can send it a message, so anything else is refused here, before a model call:
+    other text, other fields, earlier events put into the session, another definition, or
+    a version this agent was not built from."""
+    parts = (ctx.user_content.parts or []) if ctx.user_content else []
+    if len(ctx.session.events) > 1 or len(parts) != 1 or not parts[0].text:
+        raise RunRefused("a run starts with one text message from the app and nothing else")
+    if len(parts[0].text) > max_chars:
+        raise RunRefused(f"the start message is longer than {max_chars} characters (CW_RUN_MESSAGE_MAX_CHARS)")
+    try:
+        start = json.loads(parts[0].text)
+    except json.JSONDecodeError:
+        raise RunRefused("the start message is not JSON") from None
+    if not isinstance(start, dict) or set(start) != _START_FIELDS:
+        raise RunRefused("the start message does not hold exactly the fields the app sends")
+    request = start["request"]
+    if (
+        not all(isinstance(start[name], str) for name in ("runId", "agent", "agentVersion", "trigger", "model"))
+        or start["trigger"] not in _TRIGGERS
+        or not isinstance(start["scope"], dict)
+        or not (request is None or (isinstance(request, dict) and set(request) == _REQUEST_FIELDS))
+    ):
+        raise RunRefused("a field of the start message is not what the app sends")
+    if start["agent"] != definition.key:
+        raise RunRefused(f"the start message is not for {definition.key}")
+    if start["agentVersion"] != str(definition.version):
+        raise RunRefused(f"the app pinned another version; this agent is built from version {definition.version}")
+    try:
+        return str(uuid.UUID(start["runId"]))
+    except ValueError:
+        raise RunRefused("runId is not a UUID") from None
 
 
 class RunGuard(BaseAgent):
-    """The deployed root agent. Opens the run (or takes the one the app opened), runs the
-    model agent, and closes the run as failed if the model agent did not close it."""
+    """The deployed root agent. Takes the run the app opened and refuses anything else,
+    runs the model agent, and closes the run as failed if the model agent did not close it."""
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
@@ -136,21 +210,9 @@ class RunGuard(BaseAgent):
     model_name: str
 
     async def _run_async_impl(self, ctx: InvocationContext) -> AsyncGenerator[Event, None]:
+        settings = Settings.from_env()
+        run_id = run_of_start(ctx, self.definition, settings.run_message_max_chars)
         api = machine_api()
-        run_id = str(ctx.session.state.get("run_id") or _run_id_from_message(ctx))
-        if not run_id:
-            if not self.definition.opens_run:
-                raise RuntimeError(f"{self.definition.key} runs are opened by the app, never by the agent")
-            opened = await api.call(
-                "POST",
-                "/agent-runs",
-                body={
-                    "agent": self.definition.key,
-                    "model": self.model_name,
-                    "pipelineVersion": self.definition.pipeline_version,
-                },
-            )
-            run_id = str(opened["id"])
         state = RunState(
             run_id=run_id,
             budgets=self.definition.budgets,
@@ -160,29 +222,44 @@ class RunGuard(BaseAgent):
         )
         RUNS[ctx.invocation_id] = state
         error = ""
+        ends_at = time.monotonic() + settings.run_max_seconds
         try:
-            async for event in self.sub_agents[0].run_async(ctx):
-                yield event
+            async with contextlib.aclosing(self.sub_agents[0].run_async(ctx)) as events:
+                while True:
+                    # Each step gets what is left of the run's time, so a step that hangs
+                    # is cut off too.
+                    try:
+                        event = await asyncio.wait_for(anext(events), max(0.0, ends_at - time.monotonic()))
+                    except StopAsyncIteration:
+                        break
+                    yield event
         except RunStopped as stopped:
             state.finished = True  # the server closed it; nothing left to close
             log.info("run %s stopped by the server: %s", run_id, stopped)
-        except BudgetSpent as spent:
-            error = str(spent)
+        except (BudgetSpent, BudgetMissing, ModelCallNotLogged) as stop:
+            error = str(stop)
+        except TimeoutError:
+            # Also a timeout from inside a step; then the run's own time is not the reason.
+            error = "TimeoutError: the agent stopped on an error"
+            if time.monotonic() >= ends_at:
+                error = f"the run passed its {settings.run_max_seconds:g} seconds (CW_RUN_MAX_SECONDS)"
         except Exception as failure:  # noqa: BLE001 - any failure must still close the run
             error = f"{type(failure).__name__}: the agent stopped on an error"
             # The type only: a message or a trace could carry page or bank text into the logs.
             log.error("run %s failed: %s", run_id, type(failure).__name__)
         finally:
             RUNS.pop(ctx.invocation_id, None)
-            if not state.finished and self.definition.opens_run:
+            if not state.finished and self.definition.closes_run:
                 await finish(api, state, "failed", error or "the agent ended without finishing the run")
             elif not state.finished:
                 state.report.setdefault("status", "failed")
                 state.report.setdefault("error", error or "the agent ended without a report")
-        if not self.definition.opens_run:
-            # The app opened this run and closes it from this last event: the counters,
+        if not self.definition.closes_run:
+            # The app closes this run from this last event: the counters,
             # how it ended and the proposal events it validates and files (AGT-06).
-            report = {"runId": run_id, **state.report, "counters": {**state.report.get("counters", {}), **state.stats}}
+            # The guard's own counts and the run's id are written last: the model's cannot replace them.
+            counted = {k: v for k, v in state.stats.items() if k in ("modelCalls", "fetches", "proposalsSubmitted")}
+            report = {**state.report, "counters": {**state.report.get("counters", {}), **counted}, "runId": run_id}
             yield Event(
                 author=self.name,
                 invocation_id=ctx.invocation_id,
@@ -210,14 +287,75 @@ async def finish(api: MachineApi, state: RunState, status: str, error: str | Non
 
 
 def count_model_call(callback_context: CallbackContext, llm_request: LlmRequest) -> LlmResponse | None:
-    """Every model call is counted against the definition's budget before it is made."""
-    run_of(callback_context.invocation_id).spend("modelCalls", "max_model_calls_per_run")
+    """Every model call is counted against the definition's budget before it is made. Once
+    the run is closed no further call is made: the answer given here takes its place, since
+    a call after the close could not be logged under the run."""
+    state = run_of(callback_context.invocation_id)
+    if state.finished:
+        return LlmResponse(content=types.Content(role="model", parts=[types.Part(text="The run is closed.")]))
+    state.spend("modelCall")
     return None
 
 
-def keep_model_version(callback_context: CallbackContext, llm_response: LlmResponse) -> LlmResponse | None:
+_LOG_RETRY_SECONDS = 1.0
+
+
+def _kept_of(response: LlmResponse) -> str:
+    """What the AI log keeps of a model call: its text and its tool calls, never its thinking."""
+    kept: list[dict[str, Any]] = []
+    for part in (response.content.parts or []) if response.content else []:
+        if part.thought:
+            continue
+        if part.function_call:
+            kept.append({"tool": part.function_call.name, "args": part.function_call.args})
+        elif part.text:
+            kept.append({"text": part.text})
+    return json.dumps(kept, ensure_ascii=False, default=str)
+
+
+async def log_model_call(callback_context: CallbackContext, llm_response: LlmResponse) -> LlmResponse | None:
+    """Every model call is logged (POST /agent-runs/{runId}/model-calls): the model and the
+    version Vertex AI reported, the tokens, the cost at the configured prices and what the
+    model answered. The app adds it to the run's spend and stops a run over the cap.
+
+    A call the app did not log stops the run. A lost connection or a 5xx answer is tried
+    again first, CW_MODEL_CALL_LOG_ATTEMPTS times in all; the route takes no idempotency
+    key, so a retry whose first answer was lost can log a call twice, which errs on the
+    side of the cap."""
+    if llm_response.partial:
+        return None  # a streamed fragment; the whole response follows with the usage
+    state = run_of(callback_context.invocation_id)
     if llm_response.model_version:
-        run_of(callback_context.invocation_id).model_version = llm_response.model_version
+        state.model_version = llm_response.model_version
+    settings = Settings.from_env()
+    usage = llm_response.usage_metadata
+    tokens_in = (usage.prompt_token_count or 0) if usage else 0
+    # Thinking tokens are output the model produced and are billed as output.
+    tokens_out = (usage.candidates_token_count or 0) + (usage.thoughts_token_count or 0) if usage else 0
+    cost = (tokens_in * settings.price_input_minor_per_mtok + tokens_out * settings.price_output_minor_per_mtok) / 1_000_000
+    body = {
+        "model": state.model,
+        "modelVersion": state.model_version or state.model,
+        "inputTokens": tokens_in,
+        "outputTokens": tokens_out,
+        "costMinor": math.ceil(cost),
+        "promptTemplate": state.prompt_template,
+        "promptHash": state.prompt_hash,
+        "stopReason": str(getattr(llm_response.finish_reason, "name", llm_response.finish_reason or ""))[:40] or None,
+        "output": _kept_of(llm_response),
+    }
+    for attempt in range(1, settings.model_call_log_attempts + 1):
+        try:
+            logged = await machine_api().call("POST", f"/agent-runs/{state.run_id}/model-calls", body=body)
+            break
+        except (ApiError, httpx.TransportError) as failure:
+            # The code or the error's type only: never a message that could carry content.
+            why = failure.code if isinstance(failure, ApiError) else type(failure).__name__
+            if (isinstance(failure, ApiError) and failure.status < 500) or attempt == settings.model_call_log_attempts:
+                raise ModelCallNotLogged(f"a model call could not be logged ({why}); the run stops") from None
+            await asyncio.sleep(_LOG_RETRY_SECONDS * attempt)
+    if logged["run"]["status"] != "running":
+        raise RunStopped("the app stopped the run when it logged a model call")
     return None
 
 
@@ -236,13 +374,17 @@ def build_root(
     model_location: str,
     llm: Any = None,
 ) -> RunGuard:
+    missing = budgets_needed({tool.__name__ for tool in tools}) - set(definition.budgets)
+    if missing:
+        # Refused at build time, so a definition without a limit is never deployed.
+        raise ValueError(f"{definition.pipeline_version} sets no {', '.join(sorted(missing))} under budget_defaults")
     worker = LlmAgent(
         name=definition.key.replace("-", "_") + "_model",
         model=llm or eu_gemini(model, project, model_location),
         static_instruction=definition.prompt,
         tools=tools,
         before_model_callback=count_model_call,
-        after_model_callback=keep_model_version,
+        after_model_callback=log_model_call,
     )
     return RunGuard(
         name=definition.key.replace("-", "_"),

@@ -42,6 +42,16 @@ does what `tenant-source-watch` did: it watches the bank's sources and topics an
 counted. `tenant-source-watch` is retired: no bank may add it (`RETIRED_FOR_BANKS`), and it stays
 shipped only so the agents banks already hold, and their runs, still name it.
 
+The SEB edition (`docs/seb/SPEC.md`, ADR 0077) runs `watch-sweeper` v4, `library-confirmer`
+v6 and `scope-researcher` v4 on Agent Runtime (`agents-adk/`). They keep the rules of the
+version before and say how a run works there: the app opens the run, the app's source
+gateway fetches every page and only from hosts on its allowlist, so no agent reaches the
+internet and none sweeps the open web, and `model` names a Gemini model. In that edition
+`scope-researcher` asks the app to write two things, its page fetches and the log of its
+model calls. All three are drafts until their evaluation is recorded against the model SEB
+approves; `agents-adk/README.md` says how one is released. The paragraphs below describe
+the versions before them.
+
 `scope-researcher` calls no write operation at all: its proposals and its
 report are the runner's own tools, which reach the bank's queue only as runner
 events the worker validates and applies, owned by the run's bank. Its

@@ -10,12 +10,19 @@ version from backend/agents/<key>/, builds the agent with that prompt and those 
 prints the deployed resource name, which goes in the app's AGENT_RUNTIME_RESOURCES setting so the worker can start
 runs on it. Nothing here creates a credential: the agent signs in to the API with its
 service account's Google ID token.
+
+A definition is deployed when its status is active. A draft has not been evaluated against
+the model it would run on, so it is refused unless --allow-draft is given; a retired one is
+always refused. --dry-run builds any of them and deploys nothing.
 """
 
 import argparse
 import importlib
 import json
+import sys
 from pathlib import Path
+
+from cw_agents.settings import LIMITS, Settings
 
 HERE = Path(__file__).resolve().parent
 DEFINITIONS = HERE.parent / "backend" / "agents"
@@ -39,6 +46,7 @@ def main() -> None:
     parser.add_argument("--update", help="the resource name of the deployed agent to replace")
     parser.add_argument("--definition", type=Path, help="a definition folder; default: the newest version")
     parser.add_argument("--dry-run", action="store_true", help="build the agent and print the config, deploy nothing")
+    parser.add_argument("--allow-draft", action="store_true", help="deploy a definition whose status is draft")
     args = parser.parse_args()
 
     s = json.loads(args.settings.read_text(encoding="utf-8"))
@@ -46,6 +54,11 @@ def main() -> None:
     package = PACKAGES[args.agent]
     module = importlib.import_module(f"{package}.agent")
     root = module.build(folder, model=s["model"], project=s["project"], model_location=s["model_location"])
+    version, status = root.definition.version, root.definition.status
+    print(f"{args.agent} version {version}, status {status}", file=sys.stderr)
+    if not args.dry_run and status != "active" and not (status == "draft" and args.allow_draft):
+        hint = "; --allow-draft deploys it all the same" if status == "draft" else ""
+        raise SystemExit(f"{args.agent} version {version} is {status}, not active, and is not deployed{hint}")
 
     env = {
         "CW_API_BASE_URL": s["api_base_url"],
@@ -56,6 +69,12 @@ def main() -> None:
     }
     if args.ca_pem:
         env["CW_CA_PEM"] = args.ca_pem.read_text(encoding="utf-8")
+    # The runner's own limits, when the settings file sets any.
+    limits = {name: str(value) for name, value in s.get("runner_env", {}).items()}
+    if refused := sorted(set(limits) - set(LIMITS)):
+        raise SystemExit(f"runner_env sets the runner's limits only ({', '.join(LIMITS)}), not {', '.join(refused)}")
+    env.update(limits)
+    Settings.from_env(env)  # a value out of bounds stops the deploy, not the first run
     config = {
         "display_name": f"cw-{args.agent}-{folder.name}",
         "description": root.description,
@@ -75,7 +94,8 @@ def main() -> None:
     }
     if args.dry_run:
         shown = {**config, "env_vars": {k: ("<pem>" if k == "CW_CA_PEM" else v) for k, v in env.items()}}
-        print(json.dumps({"agent": root.name, "definition": str(folder), "config": shown}, indent=2))
+        about = {"agent": root.name, "definition": str(folder), "version": version, "status": status}
+        print(json.dumps({**about, "config": shown}, indent=2))
         return
 
     import vertexai
