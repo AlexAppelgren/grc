@@ -175,6 +175,8 @@ describe('My feedback', () => {
     expect(row).toHaveTextContent('/roadmap');
     expect(row.querySelector('[data-feedback-response]')).toBeNull();
     expect(row).not.toHaveTextContent('Sara Lindqvist');
+    // The sender reads back what they wrote, not only its title.
+    expect(row.querySelector('[data-feedback-description]')).toHaveTextContent('A PDF of the roadmap would help the board.');
 
     const second = screen.getByRole('heading', { name: '8. Dark mode' }).closest('[data-feedback-id]') as HTMLElement;
     expect(second.querySelector('[data-pill]')).toHaveAttribute('data-pill', 'information');
