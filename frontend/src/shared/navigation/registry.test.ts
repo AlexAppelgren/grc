@@ -51,6 +51,7 @@ describe('navigation registry (playbook 6.2)', () => {
       'console-sources',
       'console-agents',
       'console-evaluation',
+      'console-system-health',
     ]);
     // Each console destination answers to the one platform role that holds
     // its permission, so neither platform role sees the other's (ADM-S4).
@@ -65,6 +66,8 @@ describe('navigation registry (playbook 6.2)', () => {
     // The agents' identities answer to the API's own grant for them, agents.manage.
     expect(visibleDestinations('console', ['agents.manage']).map((d) => d.id)).toEqual(['console-agent-identities']);
     expect(visibleDestinations('console', ['eval.manage']).map((d) => d.id)).toEqual(['console-evaluation']);
+    // System health answers to its own grant, which only the platform admin holds.
+    expect(visibleDestinations('console', ['system.health']).map((d) => d.id)).toEqual(['console-system-health']);
   });
 
   it('registers a console destination only once its page exists, so none renders "coming soon"', () => {
@@ -114,7 +117,7 @@ describe('navigation registry (playbook 6.2)', () => {
   it('puts every visible destination that is not a tab in More, and never promotes an unranked one', () => {
     const all = destinations.flatMap((d) => d.anyOfPermissions);
     expect(moreDestinations('tenant', all).map((d) => d.id)).toEqual(['my-work', 'roadmap', 'gaps', 'applies', 'private-records', 'admin']);
-    expect(moreDestinations('console', all).map((d) => d.id)).toEqual(['console-change-facts', 'console-agent-identities', 'console-agents', 'console-evaluation']);
+    expect(moreDestinations('console', all).map((d) => d.id)).toEqual(['console-change-facts', 'console-agent-identities', 'console-agents', 'console-evaluation', 'console-system-health']);
 
     expect(dockDestinations('tenant', []).map((d) => d.id)).toEqual(['today']);
     // My work needs no permission (HOM-05), so even an empty list has it in More.
