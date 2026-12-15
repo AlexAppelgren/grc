@@ -35,6 +35,31 @@ Without Docker: install PostgreSQL 16 with the pgvector package and Redis, run
 `infra/db/init.sql` as the superuser against a database named
 `compliance_watch`, keep the same roles and passwords. There is no SQLite.
 
+## SEB edition (this branch)
+
+This branch builds Compliance Watch for SEB only, in SEB's own Google Cloud project:
+Entra ID sign-in, a .NET 11 backend in `backend-dotnet/` on the same API contract, agents on
+Gemini Enterprise Agent Platform. The quick start above is the Django edition's. For this
+edition (PostgreSQL 16 with pgvector on localhost, the .NET SDK of
+`backend-dotnet/global.json`, Node 22):
+
+```bash
+cd backend-dotnet && dotnet build && dotnet test    # the API, the worker and their suite
+bash generate-types-seb.sh                          # backend-dotnet/openapi.json -> frontend/src/types/api.generated.ts
+cd frontend && npm ci && npm run test:e2e -- --grep @seb   # the journeys on the .NET stack, Entra ID stand-in
+bash scripts/prepush-seb.sh                         # every gate of the edition, as .github/workflows/dotnet.yml runs them
+```
+
+| Read | For |
+|---|---|
+| `docs/seb/SPEC.md` | What the edition changes in the PRD and in `CLAUDE.md`, and what is not yet done |
+| `docs/seb/ARCHITECTURE.md`, `docs/seb/architecture.excalidraw` | The diagrams |
+| `backend-dotnet/PORTING.md` | How a Django app is ported, and the .NET conventions |
+| `infra/gcp/README.md`, `infra/gcp/ENTRA.md` | The Google Cloud and Entra ID runbooks |
+| `agents-adk/README.md` | The agents on Agent Runtime |
+| `docs/runbooks/SEB_EDITION.md` | Index of the edition's runbooks |
+| `.claude/skills/`, `.claude/agents/` | Skills and review subagents for work on the edition |
+
 ## Where things are
 
 | Read | For |

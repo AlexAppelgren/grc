@@ -7,6 +7,13 @@ file. Every rule here is enforced somewhere (a guard test, a lint rule, a CI
 gate, a check constraint); a rule with no enforcement is a rule waiting for
 its first incident.
 
+> **SEB edition.** Section 1 describes the Django backend. The .NET backend of the SEB
+> edition follows the same rules under other names (`Auditor.Record` for `record()`, the
+> `RequirePermission` and `RequireStepUp` gates for the decorators, `IScheduledJob` and
+> `IOutboxHandler` for Celery tasks, no `tenancy.activate()` because there is one
+> organisation). `backend-dotnet/PORTING.md` holds them, and `docs/seb/SPEC.md` says what the
+> edition changes. Sections 3 to 15 apply to both editions unless the SPEC amends them.
+
 ## 1. Backend (playbook 4)
 
 ### 1.1 App layout

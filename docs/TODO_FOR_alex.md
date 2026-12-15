@@ -2,6 +2,40 @@
 
 Ordered by what blocks testing first. Nothing here is blocked on code.
 
+## SEB edition (branch `claude/magical-goodall-g2kekl`, 2026-12-15)
+
+The sections below this one are for the multi-bank product on Railway. For the SEB edition
+`ANTHROPIC_API_KEY` and Railway do not apply: the model is Gemini on Vertex AI and the app
+runs in SEB's Google Cloud project. What needs you or SEB, most urgent first.
+
+- [ ] **Answer SEB's eighteen open points, O-01 to O-18 (`docs/seb/SPEC.md` section 13).**
+      Each has a default that the code and Terraform already use. The ones that block a
+      first deploy are O-01 (project, region, how SEB's network reaches the load balancer),
+      O-02 (the Entra ID tenant and app registration), O-03 (which Gemini model SEB approves
+      on the EU endpoint; production refuses to start without `GEMINI_MODEL`), O-13 (host
+      name and certificate) and O-14 (the SMTP relay).
+- [ ] **Release the agents.** Every agent definition is a draft and is seeded inactive, so
+      no agent runs on a schedule until a version says `status: active`. The sweeper needs
+      its classification baseline recorded against the Gemini model SEB approves, and the
+      confirmer needs its labelled cases (`backend/agents/library-confirmer/v5/evals/README.md`).
+      This needs a real model endpoint, which this branch never had.
+- [ ] **Measure search and Ask on Gemini.** The search evaluation ran only against the
+      Django stack and its embedder. Run it against the .NET API with SEB's model before
+      anyone relies on the answers.
+- [ ] **Decide the calendar feed.** The code keeps the private feed address (a revocable
+      token in the URL, usable only inside SEB's network). The SPEC's default was a plain
+      `.ics` download. Keep the feed, or remove it for this edition.
+- [ ] **Lithuania and the missing rulebooks.** The library baseline has no inventory for
+      Lithuania, and the FCA Handbook, the PRA Rulebook text and the circulars are absent
+      (see "Every home market" below). The SEB edition starts from the same baseline.
+- [ ] **`main` needs Django 6.1.4.** This branch moved the Django edition's pin from 6.1.1
+      to 6.1.4 for nine published advisories (the suite passes). Nothing on this branch
+      ships to `main`, so the same change must go through `scripts/ship.sh` there.
+- [ ] **A trial deploy.** You asked for a run on Railway meanwhile. It needs two answers
+      first: how people sign in there (your own Entra ID app registration, or the stand-in
+      provider of the journeys, which is not safe on a public address), and where (a new
+      Railway project, or a new environment of the `bleqq` project).
+
 ## Switching agents on (2026-11-21, agent review, D-146)
 
 The review's six defects are fixed; nothing below blocks the build. What switching an agent on
