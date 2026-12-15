@@ -49,7 +49,10 @@ public sealed record Settings
 
     /// <summary>The audience a Google ID token from an agent must carry (machine sign-in, ADR 0074).</summary>
     public string MachineAudience { get; init; } = "";
-    /// <summary>The Entra application ID URI that integration tokens name as audience.</summary>
+    /// <summary>
+    /// The Entra Application ID URI of the API, `api://client-id` by default. A v2.0 access token
+    /// names the API's client id as audience, so for any other form of URI give the client id here.
+    /// </summary>
     public string EntraApiAudience { get; init; } = "";
 
     public int ApiBudgetMs { get; init; } = 250;

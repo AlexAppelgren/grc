@@ -1,15 +1,28 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Net.Sockets;
+using System.Text;
 using System.Text.Json;
+using ComplianceWatch.Modules.Agents;
 using ComplianceWatch.Platform;
+using ComplianceWatch.Platform.Adapters;
 using ComplianceWatch.Platform.Auth;
 using ComplianceWatch.Platform.Db;
 using ComplianceWatch.Platform.Http;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting.Internal;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.JsonWebTokens;
+using Microsoft.IdentityModel.Tokens;
 using Npgsql;
 
 namespace ComplianceWatch.Tests;
@@ -156,6 +169,50 @@ public sealed class PlatformTests(TestApp app)
         await using var update = new NpgsqlCommand("UPDATE jurisdiction SET sort_order = sort_order", conn);
         var error = await Assert.ThrowsAsync<PostgresException>(() => update.ExecuteNonQueryAsync(Ct));
         Assert.Contains("library", error.MessageText, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData("https://accounts.google.com")]
+    [InlineData("https://login.microsoftonline.com/7c9e6679-7425-40de-944b-e07fc1f90ae7/v2.0")]
+    [InlineData(null)]
+    public async Task A_bearer_token_whose_issuer_is_not_set_up_here_names_nobody(string? issuer)
+    {
+        static string Part(string json) => Base64UrlEncoder.Encode(json);
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/v1/me");
+        request.Headers.Authorization = new("Bearer", issuer is null ? "not-a-token" : $"{Part("{\"alg\":\"none\"}")}.{Part($"{{\"iss\":\"{issuer}\"}}")}.x");
+        var response = await app.CreateClient().SendAsync(request, Ct);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("unauthenticated", (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task An_Entra_ID_token_is_for_the_API_and_one_issued_to_the_sign_in_client_alone_is_refused()
+    {
+        const string Tenant = "7c9e6679-7425-40de-944b-e07fc1f90ae7", Api = "0b9a3f0e-0f7c-4c58-9f0d-6c6f6a0f2a11", Web = "5d2f1c7a-1111-4b6e-8a55-2f0f3f8f9c02";
+        var settings = new Settings
+        {
+            Environment = "test", DatabaseUrl = "", MigratorDatabaseUrl = "", AppBaseUrl = "https://cw.example",
+            EntraTenantId = Tenant, EntraClientId = Web, EntraApiAudience = $"api://{Api}",
+        };
+        Assert.Equal([$"api://{Api}", Api], EntraAuth.ApiAudiences(settings));
+        Assert.Equal(["https://cw.example/api"], EntraAuth.ApiAudiences(settings with { EntraApiAudience = "https://cw.example/api" }));
+
+        // The bearer scheme as the app sets it up, checked with a key of our own in place of Entra ID's.
+        await using var services = new ServiceCollection().AddLogging().AddSingleton(settings).AddSingleton(TimeProvider.System)
+            .AddHttpContextAccessor().AddEntraAuth(settings).BuildServiceProvider();
+        var parameters = services.GetRequiredService<IOptionsMonitor<JwtBearerOptions>>().Get(EntraAuth.EntraBearer).TokenValidationParameters.Clone();
+        var key = new SymmetricSecurityKey(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+        parameters.IssuerSigningKey = key;
+        var handler = new JsonWebTokenHandler();
+        async Task<bool> Accepted(string audience) => (await handler.ValidateTokenAsync(handler.CreateToken(new SecurityTokenDescriptor
+        {
+            Issuer = settings.EntraAuthority, Audience = audience, Expires = DateTime.UtcNow.AddMinutes(5),
+            SigningCredentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256),
+        }), parameters)).IsValid;
+        Assert.True(await Accepted($"api://{Api}")); // a v1.0 token names the Application ID URI
+        Assert.True(await Accepted(Api));            // a v2.0 token names the API's client id
+        Assert.False(await Accepted(Web));           // a token for the sign-in client is not a token for the API
+        Assert.False(await Accepted("api://another-api"));
     }
 
     [Fact]
