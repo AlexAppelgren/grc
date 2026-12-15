@@ -1,6 +1,6 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient, type UseMutationResult, type UseQueryResult } from '@tanstack/react-query';
+import { useMutation, useMutationState, useQuery, useQueryClient, type UseMutationResult, type UseQueryResult } from '@tanstack/react-query';
 
 import * as identity from '@/features/identity/api';
 import type { Me, UserSession } from '@/features/identity/types';
@@ -100,17 +100,30 @@ export function useCheckStepUp(): () => Promise<boolean> {
 // `then` sits in the mutation's own options, not in a per-call mutate()
 // callback: the gate unmounts the menu that started the sign-out, and the
 // query client drops per-call callbacks of an unmounted component. It runs
-// whatever the server answered: the browser leaves either way.
+// once the server ended the session, or says it knows none (401). Any other
+// failure leaves the session alive on the server, so the person stays where
+// they are and the gate tells them (useFailedSignOut): leaving would look like
+// a sign-out that did not happen.
 export function useSignOut(then: () => void): UseMutationResult<void, unknown, void> {
   const queryClient = useQueryClient();
+  const leave = () => {
+    queryClient.clear();
+    then();
+  };
   return useMutation({
     mutationKey: signOutKey,
     mutationFn: () => signOut(),
-    onSettled: () => {
-      queryClient.clear();
-      then();
+    onSuccess: leave,
+    onError: (error) => {
+      if (problemStatus(error) === 401) leave();
     },
   });
+}
+
+/** The id of the last sign-out when it failed, else null: the session is still alive. */
+export function useFailedSignOut(): number | null {
+  const last = useMutationState({ filters: { mutationKey: signOutKey }, select: (mutation) => ({ id: mutation.mutationId, status: mutation.state.status }) }).at(-1);
+  return last?.status === 'error' ? last.id : null;
 }
 
 export function useSessions(enabled = true): UseQueryResult<UserSession[]> {

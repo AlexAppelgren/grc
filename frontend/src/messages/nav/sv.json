@@ -27,6 +27,7 @@
   "shell.signedInAs": "Inloggad som",
   "shell.signOut": "Logga ut",
   "shell.signingOut": "Loggar ut…",
+  "shell.signOutFailed": "Utloggningen gick inte igenom. Du är fortfarande inloggad i den här webbläsaren.",
   "shell.account": "Konto",
   "shell.loading": "Hämtar din session…",
   "shell.accountFor": "{name}, kontomeny",

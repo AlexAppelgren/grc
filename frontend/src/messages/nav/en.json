@@ -27,6 +27,7 @@
   "shell.signedInAs": "Signed in as",
   "shell.signOut": "Sign out",
   "shell.signingOut": "Signing out…",
+  "shell.signOutFailed": "The sign-out did not go through. You are still signed in on this browser.",
   "shell.account": "Account",
   "shell.loading": "Loading your session…",
   "shell.accountFor": "{name}, account menu",

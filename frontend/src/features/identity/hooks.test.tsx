@@ -8,6 +8,7 @@ import {
   signOutKey,
   stepUpFresh,
   useCheckStepUp,
+  useFailedSignOut,
   useFormatContext,
   useRevokeSession,
   userLocaleOf,
@@ -129,12 +130,29 @@ describe('identity hooks', () => {
     expect(then).toHaveBeenCalledOnce();
   });
 
-  it('useSignOut hands on when the server refused the sign-out too', async () => {
+  it('useSignOut stays, keeps the cache and reports the failure when the server did not end the session', async () => {
     installAdapter(() => ({ status: 500 }));
     const then = vi.fn();
-    const { result } = renderHook(() => useSignOut(then), { wrapper: queryWrapper().wrapper });
+    const { wrapper, queryClient } = queryWrapper();
+    queryClient.setQueryData(['me'], me);
+    const failed = renderHook(() => useFailedSignOut(), { wrapper });
+    expect(failed.result.current).toBeNull();
+    const { result } = renderHook(() => useSignOut(then), { wrapper });
+    await expect(result.current.mutateAsync()).rejects.toBeDefined();
+    expect(then).not.toHaveBeenCalled();
+    expect(queryClient.getQueryData(['me'])).toEqual(me);
+    await waitFor(() => expect(failed.result.current).not.toBeNull());
+  });
+
+  it('useSignOut hands on when the server knows no session any more', async () => {
+    installAdapter(() => ({ status: 401, data: { code: 'not_authenticated', detail: 'Sign in.' } }));
+    const then = vi.fn();
+    const { wrapper } = queryWrapper();
+    const failed = renderHook(() => useFailedSignOut(), { wrapper });
+    const { result } = renderHook(() => useSignOut(then), { wrapper });
     await expect(result.current.mutateAsync()).rejects.toBeDefined();
     expect(then).toHaveBeenCalledOnce();
+    expect(failed.result.current).toBeNull();
   });
 
   it('sessions: list and revoke, with invalidation', async () => {
