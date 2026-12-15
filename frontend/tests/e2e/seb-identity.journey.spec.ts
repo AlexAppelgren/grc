@@ -36,6 +36,16 @@ test.describe('SEB sign-in through Entra ID @seb', () => {
     await expect(page).toHaveURL((url) => url.pathname === '/sign-in' && url.searchParams.get('returnTo') === '/watch');
   });
 
+  test('SEB-S6 a person an administrator deactivated is refused although Entra ID still gives them a role', async ({ page, apiGuard }) => {
+    allowNoSession(apiGuard);
+    await page.goto('/sign-in');
+    await page.getByRole('link', { name: 'Sign in with Entra ID' }).click();
+    await answerEntra(page, SEB_PEOPLE.deactivated);
+    await expect(page).toHaveURL((url) => url.pathname === '/sign-in' && url.searchParams.get('error') === 'no_access');
+    await page.goto('/watch');
+    await expect(page).toHaveURL((url) => url.pathname === '/sign-in' && url.searchParams.get('returnTo') === '/watch');
+  });
+
   test('SEB-S3 signing out ends the session and leaves the person on the sign-in screen', async ({ page, apiGuard }) => {
     allowNoSession(apiGuard);
     await signInWithEntra(page, SEB_PEOPLE.reader);

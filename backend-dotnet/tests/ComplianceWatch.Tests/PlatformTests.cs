@@ -1,12 +1,14 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using ComplianceWatch.Platform;
 using ComplianceWatch.Platform.Auth;
 using ComplianceWatch.Platform.Db;
 using ComplianceWatch.Platform.Http;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
@@ -56,6 +58,40 @@ public sealed class PlatformTests(TestApp app)
         await app.Db(db => db.AppUsers.Where(u => u.Id == reader.Id).ExecuteUpdateAsync(u => u.SetProperty(x => x.DeactivatedAt, DateTime.UtcNow), Ct));
         var response = await reader.Client.GetAsync("/api/v1/me", Ct);
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("test", false)]
+    [InlineData("production", true)]
+    public void A_test_identity_provider_in_place_of_Entra_ID_is_refused_outside_E2E_and_in_production(string environment, bool e2e)
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["CW_ENVIRONMENT"] = environment,
+            ["E2E_MODE"] = e2e ? "1" : "0",
+            ["ENTRA_TENANT_ID"] = "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+            ["ENTRA_AUTHORITY"] = "http://127.0.0.1:9000/entra",
+        }).Build();
+        var refused = Assert.Throws<InvalidOperationException>(() => Settings.Load(config));
+        Assert.Contains("ENTRA_AUTHORITY", refused.Message);
+    }
+
+    [Fact]
+    public async Task The_E2E_seed_refuses_to_run_without_E2E_MODE()
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?> { ["CW_ENVIRONMENT"] = "test" }).Build();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => ComplianceWatch.Seed.E2ESeed.Run(Settings.Load(config), TimeProvider.System, config));
+    }
+
+    [Fact]
+    public void Without_a_test_identity_provider_the_authority_is_Entra_IDs_own_for_the_tenant()
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["CW_ENVIRONMENT"] = "test",
+            ["ENTRA_TENANT_ID"] = "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+        }).Build();
+        Assert.Equal("https://login.microsoftonline.com/7c9e6679-7425-40de-944b-e07fc1f90ae7/v2.0", Settings.Load(config).EntraAuthority);
     }
 
     [Fact]

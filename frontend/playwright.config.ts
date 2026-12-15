@@ -2,6 +2,8 @@ import { fileURLToPath } from 'node:url';
 
 import { defineConfig, devices } from '@playwright/test';
 
+import { ENTRA_TENANT_ID, STEP_UP_AUTH_CONTEXT } from './tests/e2e/support/entra-tenant';
+
 // One command runs it (playbook 8.3): webServer boots the real backend
 // (throwaway DB, migrate from zero, seed_e2e, Django with E2E_MODE) and a
 // PRODUCTION Next build. Never `next dev`: it hands specs un-hydrated HTML
@@ -37,22 +39,22 @@ import { defineConfig, devices } from '@playwright/test';
 const argv = process.argv.join(' ');
 const coldStart = process.env.E2E_COLD_START === '1' || /(^|[\s=])@coldstart([\s]|$)/.test(argv);
 const demoStack = !coldStart && (process.env.E2E_DEMO_STACK === '1' || /(^|[\s=])@demo([\s]|$)/.test(argv));
-// A stack of its own: its database suffix, its port offset and its worker log's name.
 // The SEB edition (backend-dotnet/PORTING.md): `npm run test:e2e -- --grep @seb` walks
-// Entra ID sign-in, step-up and feedback against the .NET API and a mock OpenID Connect
-// server standing in for Entra ID (support/entra.ts). That stack is not wired into this
-// file yet, and the Django stack below would prove nothing about it, so the mode stops
-// here with the reason instead of running the journeys against the wrong API. Every
-// other run filters the journeys out, the way it filters the cold start and the demo.
-const sebStack = process.env.E2E_SEB_STACK === '1' || /(^|[\s=])@seb([\s]|$)/.test(argv);
-if (sebStack) {
-  throw new Error(
-    'The @seb journeys need the SEB stack: the .NET API (backend-dotnet) with its E2E seed, its OpenID Connect authority ' +
-      'pointed at a mock server (navikt/mock-oauth2-server with interactiveLogin) for ENTRA_TENANT_ID and STEP_UP_AUTH_CONTEXT, ' +
-      'and a production Next build in front of it. It is not wired into playwright.config.ts yet.',
-  );
-}
-const OWN_STACK = coldStart ? { suffix: '_cold', offset: 5, name: 'coldstart' } : demoStack ? { suffix: '_demo', offset: 7, name: 'demo' } : null;
+// Entra ID sign-in, step-up and feedback against the .NET API, seeded by its seed-e2e
+// command, and a mock OpenID Connect server standing in for Entra ID (support/entra.ts,
+// support/start-backend-seb.sh), behind the same production Next build. Its own database
+// and ports, two above the ordinary ones: the API, the identity provider one above it and
+// the worker two above it, all inside the slot's band of ten. Every other run filters the
+// journeys out, the way it filters the cold start and the demo.
+const sebStack = !coldStart && !demoStack && (process.env.E2E_SEB_STACK === '1' || /(^|[\s=])@seb([\s]|$)/.test(argv));
+// A stack of its own: its database suffix, its port offset and its worker log's name.
+const OWN_STACK = coldStart
+  ? { suffix: '_cold', offset: 5, name: 'coldstart' }
+  : demoStack
+    ? { suffix: '_demo', offset: 7, name: 'demo' }
+    : sebStack
+      ? { suffix: '_seb', offset: 2, name: 'seb' }
+      : null;
 
 const configuredDatabase = process.env.E2E_DATABASE_NAME ?? 'compliance_watch_e2e';
 const FRONTEND_PORT = Number(process.env.E2E_FRONTEND_PORT ?? 3000) + (OWN_STACK?.offset ?? 0);
@@ -72,6 +74,7 @@ const SPLIT_PUBLIC_URL = `http://public.localhost:${SPLIT_PORT}`;
 // alone: the offset is applied to them on every load.
 if (coldStart) process.env.E2E_COLD_START = '1';
 if (demoStack) process.env.E2E_DEMO_STACK = '1';
+if (sebStack) process.env.E2E_SEB_STACK = '1';
 // support/passkeys.ts reads the mail outbox on E2E_BACKEND_URL, and the
 // cold-start journey runs its management command against E2E_DATABASE_NAME.
 process.env.E2E_BACKEND_URL = API_URL;
@@ -91,7 +94,7 @@ export default defineConfig({
   workers: isCI ? 2 : undefined,
   reporter: isCI ? [['list'], ['html', { open: 'never' }]] : [['list']],
   timeout: 30_000,
-  ...(coldStart ? { grep: /@coldstart/ } : demoStack ? { grep: /@demo/ } : { grepInvert: /@coldstart|@demo|@seb/ }),
+  ...(coldStart ? { grep: /@coldstart/ } : demoStack ? { grep: /@demo/ } : sebStack ? { grep: /@seb/ } : { grepInvert: /@coldstart|@demo|@seb/ }),
   expect: {
     timeout: 5_000,
     toHaveScreenshot: { maxDiffPixelRatio: 0.01, animations: 'disabled' },
@@ -109,36 +112,58 @@ export default defineConfig({
   webServer: [
     ...(skipBackend
       ? []
-      : [
-          {
-            command: 'bash tests/e2e/support/start-backend.sh',
-            url: `http://127.0.0.1:${BACKEND_PORT}/health/`,
-            // The demo's seed files and approves the whole library baseline, about four
-            // minutes on a CI runner, before the server starts.
-            timeout: demoStack ? 900_000 : 240_000,
-            reuseExistingServer: !isCI,
-            stdout: 'pipe' as const,
-            stderr: 'pipe' as const,
-            env: {
-              E2E_BACKEND_PORT: String(BACKEND_PORT),
-              E2E_DATABASE_NAME: DATABASE_NAME,
-              ...(OWN_STACK
-                ? {
-                    ...(coldStart ? { E2E_COLD_START: '1' } : { E2E_DEMO_STACK: '1' }),
-                    // A stack of its own is on its own port, so its web app is its own origin.
-                    CORS_ALLOWED_ORIGINS: WEB_URL,
-                    WEBAUTHN_ORIGINS: WEB_URL,
-                    APP_BASE_URL: WEB_URL,
-                    E2E_WORKER_LOG: fileURLToPath(new URL(`./test-results/e2e-worker-${OWN_STACK.name}.log`, import.meta.url)),
-                  }
-                : {
-                    // The split server's app host is an origin of its own.
-                    CORS_ALLOWED_ORIGINS: `${WEB_URL},${SPLIT_APP_URL}`,
-                    WEBAUTHN_ORIGINS: `${WEB_URL},${SPLIT_APP_URL}`,
-                  }),
+      : sebStack
+        ? [
+            {
+              command: 'bash tests/e2e/support/start-backend-seb.sh',
+              url: `http://127.0.0.1:${BACKEND_PORT}/health/`,
+              // Builds the .NET API, migrates from zero, seeds and pulls the identity provider's image.
+              timeout: 300_000,
+              reuseExistingServer: !isCI,
+              stdout: 'pipe' as const,
+              stderr: 'pipe' as const,
+              // The script stops the identity provider's container and the worker on its way out.
+              gracefulShutdown: { signal: 'SIGTERM' as const, timeout: 15_000 },
+              env: {
+                E2E_BACKEND_PORT: String(BACKEND_PORT),
+                E2E_DATABASE_NAME: DATABASE_NAME,
+                E2E_ENTRA_TENANT_ID: ENTRA_TENANT_ID,
+                E2E_STEP_UP_AUTH_CONTEXT: STEP_UP_AUTH_CONTEXT,
+                APP_BASE_URL: WEB_URL,
+                E2E_WORKER_LOG: fileURLToPath(new URL('./test-results/e2e-worker-seb.log', import.meta.url)),
+              },
             },
-          },
-        ]),
+          ]
+        : [
+            {
+              command: 'bash tests/e2e/support/start-backend.sh',
+              url: `http://127.0.0.1:${BACKEND_PORT}/health/`,
+              // The demo's seed files and approves the whole library baseline, about four
+              // minutes on a CI runner, before the server starts.
+              timeout: demoStack ? 900_000 : 240_000,
+              reuseExistingServer: !isCI,
+              stdout: 'pipe' as const,
+              stderr: 'pipe' as const,
+              env: {
+                E2E_BACKEND_PORT: String(BACKEND_PORT),
+                E2E_DATABASE_NAME: DATABASE_NAME,
+                ...(OWN_STACK
+                  ? {
+                      ...(coldStart ? { E2E_COLD_START: '1' } : { E2E_DEMO_STACK: '1' }),
+                      // A stack of its own is on its own port, so its web app is its own origin.
+                      CORS_ALLOWED_ORIGINS: WEB_URL,
+                      WEBAUTHN_ORIGINS: WEB_URL,
+                      APP_BASE_URL: WEB_URL,
+                      E2E_WORKER_LOG: fileURLToPath(new URL(`./test-results/e2e-worker-${OWN_STACK.name}.log`, import.meta.url)),
+                    }
+                  : {
+                      // The split server's app host is an origin of its own.
+                      CORS_ALLOWED_ORIGINS: `${WEB_URL},${SPLIT_APP_URL}`,
+                      WEBAUTHN_ORIGINS: `${WEB_URL},${SPLIT_APP_URL}`,
+                    }),
+              },
+            },
+          ]),
     {
       // CI's E2E job builds the app earlier in the job, beside its other setup, and sets
       // E2E_PREBUILT (D-90): the same production build with the same API_INTERNAL_URL.

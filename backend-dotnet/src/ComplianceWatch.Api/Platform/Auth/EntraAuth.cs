@@ -38,7 +38,10 @@ public static class EntraAuth
         services.AddScoped<UserDirectory>();
         services.AddScoped<Caller>(sp => sp.GetRequiredService<IHttpContextAccessor>().HttpContext?.Items[typeof(Caller)] as Caller ?? Caller.Anonymous);
 
-        var authority = $"https://login.microsoftonline.com/{settings.EntraTenantId}/v2.0";
+        var authority = settings.EntraAuthority;
+        // Metadata and keys over plain http only from the E2E identity provider on this
+        // machine; Entra ID's own authority is https, and nothing else can be set outside E2E.
+        var requireHttps = authority.StartsWith("https://", StringComparison.Ordinal);
         var auth = services.AddAuthentication(o =>
         {
             o.DefaultScheme = Smart;
@@ -55,10 +58,15 @@ public static class EntraAuth
             {
                 o.SignInScheme = Cookie;
                 o.Authority = authority;
+                o.RequireHttpsMetadata = requireHttps;
                 o.ClientId = settings.EntraClientId;
                 o.ClientSecret = settings.EntraClientSecret.Length > 0 ? settings.EntraClientSecret : null;
                 o.ResponseType = OpenIdConnectResponseType.Code;
                 o.UsePkce = true;
+                // The code comes back on a top-level GET, not a cross-site form post: the
+                // same-origin write check would refuse a POST from Entra ID's origin, and the
+                // SameSite=Lax session cookie a step-up completes against rides only on a GET.
+                o.ResponseMode = OpenIdConnectResponseMode.Query;
                 o.SaveTokens = false;
                 o.MapInboundClaims = false;
                 o.GetClaimsFromUserInfoEndpoint = false;
@@ -78,6 +86,7 @@ public static class EntraAuth
                         var claims = JsonSerializer.Serialize(new { id_token = new { acrs = new { essential = true, value = settings.StepUpAuthContext } } });
                         ctx.ProtocolMessage.SetParameter("claims", claims);
                         ctx.ProtocolMessage.MaxAge = "0";
+                        ctx.ProtocolMessage.Prompt = "login";
                     }
                     return Task.CompletedTask;
                 };
@@ -105,6 +114,7 @@ public static class EntraAuth
                 auth.AddJwtBearer(EntraBearer, o =>
                 {
                     o.Authority = authority;
+                    o.RequireHttpsMetadata = requireHttps;
                     o.MapInboundClaims = false;
                     o.TokenValidationParameters = new TokenValidationParameters
                     {
