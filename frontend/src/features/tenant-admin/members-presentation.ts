@@ -50,75 +50,64 @@ export function presentPermissions(permissions: readonly string[]): PresentedPil
   return permissions.map((permission, i) => ({ key: `permission:${permission}`, label: humaniseKey(permission), tone: 'information' as const, order: ORDER.roles + i }));
 }
 
-// Login event kinds (identity app.md, ID-11). Success is positive, a failure
-// or a lock negative, a refusal warning, anything else a neutral fact.
-export const loginEventTone: Record<string, PillTone> = {
-  code_sent: 'information',
-  code_refused_enrolled: 'warning',
-  code_failed: 'negative',
-  code_locked: 'negative',
-  enrolled: 'positive',
-  signin: 'positive',
-  signin_failed: 'negative',
-  step_up: 'information',
-  step_up_failed: 'negative',
-  refresh_replay: 'negative',
-  session_revoked: 'information',
-  reenrolment_issued: 'information',
-  key_used: 'information',
-  key_revoked: 'information',
-  key_created: 'information',
-  key_scopes_withheld: 'warning',
-  // ACC-03: a personal access token's own events; a credential over its rate is a refusal.
-  token_created: 'information',
-  token_used: 'information',
-  token_revoked: 'information',
-  credential_rate_limited: 'warning',
-  // ADR 0064: a signed token named another bank than its session's.
-  access_token_refused: 'negative',
+// The security log (ID-11), as the API writes it: an event key and whether it
+// succeeded. A refused sign-in is `sign_in` with success false, so the look
+// of a row comes from both. Success is positive, a refusal negative, a
+// credential over its rate a warning, anything else a neutral fact. A key
+// this list does not know still shows, humanised, so a new event is never
+// hidden.
+interface EventLook {
+  label: MessageKey;
+  tone: PillTone;
+}
+
+const loginEventLook: Record<string, EventLook> = {
+  sign_in: { label: 'admin.securityLog.event.sign_in', tone: 'positive' },
+  sign_in_failed: { label: 'admin.securityLog.event.sign_in_failed', tone: 'negative' },
+  step_up: { label: 'admin.securityLog.event.step_up', tone: 'information' },
+  step_up_failed: { label: 'admin.securityLog.event.step_up_failed', tone: 'negative' },
+  session_revoked: { label: 'admin.securityLog.event.session_revoked', tone: 'information' },
+  principal_registered: { label: 'admin.securityLog.event.principal_registered', tone: 'information' },
+  principal_revoked: { label: 'admin.securityLog.event.principal_revoked', tone: 'information' },
+  credential_rate_limited: { label: 'admin.securityLog.event.credential_rate_limited', tone: 'warning' },
+  feed_used: { label: 'admin.securityLog.event.feed_used', tone: 'information' },
 };
 
-const loginEventLabel: Record<string, MessageKey> = {
-  code_sent: 'admin.securityLog.event.code_sent',
-  code_refused_enrolled: 'admin.securityLog.event.code_refused_enrolled',
-  code_failed: 'admin.securityLog.event.code_failed',
-  code_locked: 'admin.securityLog.event.code_locked',
-  enrolled: 'admin.securityLog.event.enrolled',
-  signin: 'admin.securityLog.event.signin',
-  signin_failed: 'admin.securityLog.event.signin_failed',
-  step_up: 'admin.securityLog.event.step_up',
-  step_up_failed: 'admin.securityLog.event.step_up_failed',
-  refresh_replay: 'admin.securityLog.event.refresh_replay',
-  session_revoked: 'admin.securityLog.event.session_revoked',
-  reenrolment_issued: 'admin.securityLog.event.reenrolment_issued',
-  key_used: 'admin.securityLog.event.key_used',
-  key_revoked: 'admin.securityLog.event.key_revoked',
-  key_created: 'admin.securityLog.event.key_created',
-  key_scopes_withheld: 'admin.securityLog.event.key_scopes_withheld',
-  token_created: 'admin.securityLog.event.token_created',
-  token_used: 'admin.securityLog.event.token_used',
-  token_revoked: 'admin.securityLog.event.token_revoked',
-  credential_rate_limited: 'admin.securityLog.event.credential_rate_limited',
-  access_token_refused: 'admin.securityLog.event.access_token_refused',
-};
-
+// How the caller proved who it was. `entra` is a person's sign-in or an Entra
+// workload identity, `google` a Google workload identity, `workload` a call
+// by a registered machine identity. The API files a read of a private
+// calendar feed address under `api_key`; the edition has no API keys, so the
+// label says what was used.
 const loginMethodLabel: Record<string, MessageKey> = {
-  email_code: 'admin.securityLog.method.email_code',
-  passkey: 'admin.securityLog.method.passkey',
-  api_key: 'admin.securityLog.method.api_key',
-  personal_token: 'admin.securityLog.method.personal_token',
-  oidc: 'admin.securityLog.method.oidc',
-  saml: 'admin.securityLog.method.saml',
+  entra: 'admin.securityLog.method.entra',
+  google: 'admin.securityLog.method.google',
+  workload: 'admin.securityLog.method.workload',
+  api_key: 'admin.securityLog.method.feed_address',
+};
+
+// Why a sign-in was refused or a session ended. Anything else is shown as the
+// API wrote it.
+const loginReasonLabel: Record<string, MessageKey> = {
+  no_access: 'admin.securityLog.reason.no_access',
+  step_up_failed: 'admin.securityLog.reason.step_up_failed',
+  revoked: 'admin.securityLog.reason.revoked',
+  revoked_by_admin: 'admin.securityLog.reason.revoked_by_admin',
+  member_deactivated: 'admin.securityLog.reason.member_deactivated',
 };
 
 export function presentLoginEvent(event: LoginEventFacts, t: Translate): PresentedPill[] {
-  const labelKey = loginEventLabel[event.event];
-  const tone = loginEventTone[event.event] ?? (event.success ? 'information' : 'negative');
-  const label = labelKey === undefined ? humaniseKey(event.event) : t(labelKey);
+  const look = (event.success ? undefined : loginEventLook[`${event.event}_failed`]) ?? loginEventLook[event.event];
+  const tone = look?.tone ?? (event.success ? 'information' : 'negative');
+  const label = look === undefined ? humaniseKey(event.event) : t(look.label);
   return [{ key: `event:${event.event}`, label, tone, order: ORDER.kind }];
 }
 
 export function loginMethodText(method: string, t: Translate): string {
   const key = loginMethodLabel[method];
   return key === undefined ? humaniseKey(method) : t(key);
+}
+
+export function loginReasonText(reason: string, t: Translate): string {
+  const key = loginReasonLabel[reason];
+  return key === undefined ? reason : t(key);
 }

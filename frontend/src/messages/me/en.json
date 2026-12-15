@@ -28,11 +28,5 @@
   "me.outOfOffice.awayBody": "Until {date}. {name} receives your approval requests and reminders.",
   "me.outOfOffice.endNow": "End now",
   "me.outOfOffice.back": "You are back. Approval requests and reminders come to you again.",
-  "me.outOfOffice.errorTitle": "Could not load your out of office",
-  "admin.securityLog.event.token_created": "Token created",
-  "admin.securityLog.event.token_used": "Token used",
-  "admin.securityLog.event.token_revoked": "Token revoked",
-  "admin.securityLog.event.credential_rate_limited": "Credential over its rate",
-  "admin.securityLog.event.access_token_refused": "Access token refused",
-  "admin.securityLog.method.personal_token": "Personal access token"
+  "me.outOfOffice.errorTitle": "Could not load your out of office"
 }
