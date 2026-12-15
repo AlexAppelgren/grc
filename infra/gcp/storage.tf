@@ -87,11 +87,12 @@ resource "google_artifact_registry_repository" "app" {
   location      = var.region
   format        = "DOCKER"
   description   = "Compliance Watch images, pushed by the deploy workflow."
+  kms_key_name  = google_kms_crypto_key.registry.id
   labels        = local.labels
   docker_config {
     immutable_tags = true
   }
-  depends_on = [google_project_service.this]
+  depends_on = [google_kms_crypto_key_iam_member.registry_agent]
 }
 
 resource "google_artifact_registry_repository" "dockerhub" {
@@ -100,13 +101,14 @@ resource "google_artifact_registry_repository" "dockerhub" {
   format        = "DOCKER"
   mode          = "REMOTE_REPOSITORY"
   description   = "Pull-through cache of Docker Hub, for the ClamAV image."
+  kms_key_name  = google_kms_crypto_key.registry.id
   labels        = local.labels
   remote_repository_config {
     docker_repository {
       public_repository = "DOCKER_HUB"
     }
   }
-  depends_on = [google_project_service.this]
+  depends_on = [google_kms_crypto_key_iam_member.registry_agent]
 }
 
 locals {

@@ -54,6 +54,18 @@ override_resource {
   values          = { id = "projects/seb-cw-test/regions/europe-north1/subnetworks/cw-worker" }
 }
 
+override_resource {
+  target          = google_kms_crypto_key.registry
+  override_during = plan
+  values          = { id = "projects/seb-cw-test/locations/europe-north1/keyRings/cw-test/cryptoKeys/registry" }
+}
+
+override_resource {
+  target          = google_kms_crypto_key.secrets
+  override_during = plan
+  values          = { id = "projects/seb-cw-test/locations/europe-north1/keyRings/cw-test/cryptoKeys/secrets" }
+}
+
 run "plan" {
   command = plan
 
@@ -235,6 +247,14 @@ run "plan" {
     condition     = google_compute_network_attachment.agents.connection_preference == "ACCEPT_MANUAL" && google_compute_network_attachment.agents.producer_accept_lists == null
     error_message = "The agents' network attachment accepts only projects on its accept list, and Terraform puts none there: Agent Runtime adds its own tenant project."
   }
+
+  # Customer-managed keys on the images and the secrets (review finding 14).
+  assert {
+    condition = (google_artifact_registry_repository.app.kms_key_name == "projects/seb-cw-test/locations/europe-north1/keyRings/cw-test/cryptoKeys/registry"
+      && google_artifact_registry_repository.dockerhub.kms_key_name == google_artifact_registry_repository.app.kms_key_name
+    && google_secret_manager_secret.migrator_database_url.replication[0].user_managed[0].replicas[0].customer_managed_encryption[0].kms_key_name == "projects/seb-cw-test/locations/europe-north1/keyRings/cw-test/cryptoKeys/secrets")
+    error_message = "Both image repositories and the migrator's secret are encrypted with SEB's own keys."
+  }
 }
 
 run "pgaudit_never_records_data_statements" {
@@ -245,4 +265,17 @@ run "pgaudit_never_records_data_statements" {
   }
 
   expect_failures = [var.sql_pgaudit_log]
+}
+
+run "client_secret_is_encrypted_with_sebs_key" {
+  command = plan
+
+  variables {
+    entra_client_secret_mode = true
+  }
+
+  assert {
+    condition     = google_secret_manager_secret.entra_client_secret[0].replication[0].user_managed[0].replicas[0].customer_managed_encryption[0].kms_key_name == "projects/seb-cw-test/locations/europe-north1/keyRings/cw-test/cryptoKeys/secrets"
+    error_message = "Where an Entra ID client secret exists, it is encrypted with SEB's own key."
+  }
 }

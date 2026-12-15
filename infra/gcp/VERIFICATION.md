@@ -83,6 +83,9 @@ redirect URI rules.
 | Claim | Source |
 |---|---|
 | A bucket's key ring must be in the bucket's location: "You must create the Cloud KMS key ring in the same location as the data you intend to encrypt." The agents' staging bucket is in `agent_region`, so its key has a ring there. The Cloud Storage service agent does the encrypting and needs the Encrypter/Decrypter role on the key (checked 2026-12-15) | https://docs.cloud.google.com/storage/docs/encryption/customer-managed-keys |
+| Artifact Registry: "You assign a CMEK key when you create a repository. You cannot change the encryption mechanism of an existing repository." The key's location must match the repository's, and the Artifact Registry service agent (`service-PROJECT-NUMBER@gcp-sa-artifactregistry.iam.gserviceaccount.com`) needs the Encrypter/Decrypter role on it. Standard, remote and virtual repositories all take a key (checked 2026-12-15) | https://docs.cloud.google.com/artifact-registry/docs/cmek |
+| Secret Manager: with user-managed replication each replica names its own key, which "must be in the same Google Cloud location as the secret version replica it encrypts". The service identity (`service-PROJECT_NUMBER@gcp-sa-secretmanager.iam.gserviceaccount.com`, made with `gcloud beta services identity create`) needs the Encrypter/Decrypter role (checked 2026-12-15) | https://docs.cloud.google.com/secret-manager/docs/cmek |
+| The provider's arguments: `kms_key_name` on `google_artifact_registry_repository`, and `replication.user_managed.replicas.customer_managed_encryption.kms_key_name` on `google_secret_manager_secret` (provider 8.12.0 schema, read with `terraform providers schema -json`, 2026-12-15) | https://registry.terraform.io/providers/hashicorp/google/8.12.0/docs/resources/artifact_registry_repository, https://registry.terraform.io/providers/hashicorp/google/8.12.0/docs/resources/secret_manager_secret |
 
 ## Toolchain and versions
 

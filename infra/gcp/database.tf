@@ -139,8 +139,11 @@ resource "google_secret_manager_secret" "migrator_database_url" {
     user_managed {
       replicas {
         location = var.region
+        customer_managed_encryption {
+          kms_key_name = google_kms_crypto_key.secrets.id
+        }
       }
     }
   }
-  depends_on = [google_project_service.this]
+  depends_on = [google_kms_crypto_key_iam_member.secrets_agent]
 }
