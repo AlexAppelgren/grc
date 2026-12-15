@@ -50,6 +50,9 @@ locals {
     # reads the list to refuse an address before anything is queued; only the worker fetches.
     FETCH_ALLOWED_HOSTS = join(",", var.regulator_hosts)
     EGRESS_PROXY_URL    = local.egress_proxy_url
+    # Where the worker starts each agent's run: "key=resource" pairs separated by ";"
+    # (Modules/Agents/AgentsSettings.cs). Empty until the agents are deployed.
+    AGENT_RUNTIME_RESOURCES = join(";", [for k in sort(keys(var.agent_runtime_resources)) : "${k}=${var.agent_runtime_resources[k]}"])
     # The explicit egress proxy. Google APIs that Private Google Access serves go direct.
     HTTPS_PROXY = local.egress_proxy_url
     NO_PROXY = join(",", [

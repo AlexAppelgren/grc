@@ -153,6 +153,20 @@ variable "agent_model" {
   default     = "gemini-2.5-pro"
 }
 
+variable "agent_runtime_resources" {
+  description = "Where each agent runs on Agent Runtime: agent key => the resource name agents-adk/deploy.py prints, such as projects/123456789/locations/europe-west4/reasoningEngines/1234567890. The worker starts an agent's run there (AGENT_RUNTIME_RESOURCES). Empty until the agents are deployed (README.md step 7); an agent without an entry fails its run as not started. An entry must be in agent_region, so that a run cannot be sent to an agent somewhere else."
+  type        = map(string)
+  default     = {}
+  validation {
+    condition     = alltrue([for k in keys(var.agent_runtime_resources) : contains(["watch-sweeper", "library-confirmer", "scope-researcher"], k)])
+    error_message = "The keys of agent_runtime_resources are the agents' keys: watch-sweeper, library-confirmer, scope-researcher."
+  }
+  validation {
+    condition     = alltrue([for v in values(var.agent_runtime_resources) : can(regex("^projects/[a-z0-9-]+/locations/${var.agent_region}/reasoningEngines/[0-9]+$", v))])
+    error_message = "Each value of agent_runtime_resources is projects/<project>/locations/<agent_region>/reasoningEngines/<id>, as deploy.py prints it."
+  }
+}
+
 variable "settings_overrides" {
   description = "Values for the app's tunable settings (Platform/Settings.cs), merged over the defaults in locals.tf, for example { SESSION_IDLE_MINUTES = \"20\" }."
   type        = map(string)

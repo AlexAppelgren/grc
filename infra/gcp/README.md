@@ -92,8 +92,9 @@ Internet egress: Secure Web Proxy (explicit, host allowlists) and its own Cloud 
   offered in europe-north1 or europe-north2. Their model calls go to the EU multi-region
   Gemini endpoint.
 - **No Cloud Scheduler and no Sentry.** The worker runs schedules itself. Logs go to Cloud
-  Logging; errors go to Error Reporting once the log format carries a `severity` field
-  (see "Known gaps").
+  Logging, one JSON line per entry with its `severity`, and the alerts match on severity
+  (see "Alerts"). Error Reporting is not used: the app writes an exception as its type
+  only, never its message or stack, so there is nothing for it to group.
 
 ## First apply
 
@@ -152,6 +153,9 @@ Steps marked **(SEB)** need a decision or an access only SEB has.
    image too, but never runs it (step 8).
 7. **Agents.** Follow `agents-adk/README.md`:
    - `terraform output -json agent_deploy`, then `python deploy.py <agent>` for each agent.
+   - Put the resource name each deploy prints in `agent_runtime_resources` and apply. The
+     worker starts an agent's run there (`AGENT_RUNTIME_RESOURCES`); an agent without an
+     entry does not run.
    - A platform admin adds each agent's `machine_principal` row (issuer `google`, subject
      the agent's service account email).
 8. **Library baseline.** The image carries the sourced library baseline
@@ -243,28 +247,86 @@ and step-up are Entra ID's, with SEB's Conditional Access in front.
   done
   ```
 
-## Known gaps, outside this module
+## Known gaps
 
-- **Agent start.** The backend's `AgentRuntimeRunner.Start` calls `:query` with
-  `class_method: async_create_session`. That creates a session and never runs the agent.
-  It should call `:streamQuery` with `class_method: async_stream_query` and
-  `input: {user_id, message: "{\"runId\": \"<run id>\", ...}"}`, or the long-running
-  v1beta1 `:asyncQuery`. The agents in `agents-adk/` accept exactly that message. The
-  agents' resource names also need a home: the agent row records the name `deploy.py`
-  prints.
-- **scope-researcher's report.** The worker has to read the final `{"cwRunReport": …}`
-  event and file its proposals as the bank's own (`agents-adk/README.md`).
+Each is a decision for SEB or a change outside this module. None is built here.
+
+### A second region (not built)
+
+Everything is in one region: the database and its backups, the evidence bucket, the keys,
+the services. The database has a standby in a second zone (`sql_availability_type`), which
+covers the loss of a zone and not of the region. No recovery point or recovery time is
+agreed, so nothing here is sized against one. To decide and then build:
+
+- **(SEB) The targets.** How much data may be lost (RPO) and how long the app may be away
+  (RTO) when the region is lost. They choose between the two options below.
+- **Backups in a second region (hours).** Cloud SQL can restore a backup into a new
+  instance in another region. Storing the backups themselves in another region needs
+  "enhanced backups" (the Backup and DR service). The evidence bucket would become a
+  dual-region bucket or be copied to a second bucket. Each copy needs a key in its own
+  location, because a key ring must be where the data is.
+- **A standing copy (minutes).** A cross-region read replica of the database that is
+  promoted when the region is lost, the bucket as above, and the services, the load
+  balancer, the egress proxy and the subnets a second time in the second region.
+- **What does not move.** The agents run in `agent_region` already. Entra ID, the
+  certificate and SEB's routes to the second region are SEB's.
+- **A runbook and a rehearsal.** Who decides to fail over, the steps, and a restore that
+  was tried. A copy that was never restored is not a recovery plan.
+
+### Signed images and Binary Authorization (not built)
+
+The deploy builds each image once and deploys it by digest, and only a commit whose checks
+passed (`.github/workflows/deploy-gcp.yml`). Nothing proves to Cloud Run that an image came
+from that workflow: whoever can update a service can point it at any image the service
+agent can pull. To close that:
+
+- **A signature on each image.** The deploy workflow signs the digest it pushed, with a
+  key in Cloud KMS or with its workload identity, and records which commit and workflow
+  run built it (build provenance, and an SBOM if SEB's policy asks for one).
+- **A Binary Authorization policy** for the project that admits only images from this
+  project's repository that carry that signature, with the ClamAV image from the
+  pull-through cache named as an exception or signed after review. The services and the
+  jobs then run with `binary_authorization` set to that policy.
+- **(SEB) An organisation policy that requires Binary Authorization on Cloud Run.**
+  Without it, Google's page says, a developer who can update a service can switch the
+  check off.
+- **(SEB) A break-glass rule**: who may deploy an unsigned image in an emergency, and who
+  is told.
+- **The ClamAV image and the bootstrap image by digest.** Both are named by tag today
+  (`clamav_image`, `bootstrap_image`). A tag can be moved; a digest cannot.
+- **Migrations before code.** The deploy migrates the database and then moves the
+  services. A migration that the old code cannot live with breaks the app between the
+  two steps, and there is no canary. Until there is one, migrations must stay compatible
+  with the release before.
+
+### Other gaps
+
 - **VPC Service Controls.** Private Google Access lets the services call every Google
   API, not only the ones the app uses, and their IAM roles are the only limit. A service
   perimeter around the project, with the APIs the app uses as its restricted services,
   closes that. It is not built here: a perimeter belongs to SEB's organisation and its
   access policy, it needs an ingress rule for the deploy workflow's identity and for
   Agent Runtime, and it cannot be tried without the organisation.
-- **Log severity.** The backend writes one JSON line per entry with `severity` and
-  `message` (`Platform/Http/CloudLogFormatter.cs`), so Cloud Logging files each line at its
-  level and log-based alerts can match `severity>=ERROR`. An exception is written as its type
-  only, never its message or stack, so Error Reporting does not group them; alert on
-  severity instead.
+- **Database connections.** Each API and worker instance keeps a pool of up to 100
+  connections (Npgsql's default; the app has no setting for it). With `api_max_instances`
+  at 10 and two workers that is up to 1,200, and the default `sql_tier` allows 400. The
+  connections alert opens at `alert_sql_connections`. The app needs a pool size setting;
+  Terraform should then set it and check instances times pool against the tier's limit.
+- **One grant to start every agent.** The worker's role lets it start any agent of the
+  project. A grant on each agent can only be made once the agent exists, so it belongs to
+  `agents-adk/deploy.py`.
+- **The agents' own encryption.** Agent Runtime takes a customer-managed key on a
+  single-region endpoint only (VERIFICATION.md), and none is set (SPEC, open question
+  O-18). The agents keep their sessions in memory and read and write through the API.
+- **Where Google keeps the other logs.** The audit logs go to the bucket `cw-audit` in
+  `region` under SEB's key. The application's own logs stay in the project's `_Default`
+  bucket, whose location and key are an organisation setting (the default resource
+  location), not this module's.
+- **Mail in transit.** The app uses STARTTLS when the relay offers it and sends in the
+  clear when it does not. It should refuse to send without it in production.
+- **The registers' client.** The worker's register lookups reach the egress proxy because
+  .NET reads `HTTPS_PROXY`. The app should name `EGRESS_PROXY_URL` on that client, as the
+  fetcher does.
 - **Database TLS.** The connection is encrypted (`ssl_mode = ENCRYPTED_ONLY`) and verified:
   `DB_SERVER_CA` carries the instance's server CA certificates from the
   `google_sql_ca_certs` data source, and the backend connects with `VerifyCA` (the

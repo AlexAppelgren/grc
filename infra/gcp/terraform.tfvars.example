@@ -38,6 +38,14 @@ gemini_location = "eu"
 gemini_model    = "gemini-2.5-pro"
 agent_model     = "gemini-2.5-pro"
 
+# Where each agent runs, filled in after agents-adk/deploy.py printed the resource names
+# (README.md step 7). Empty until then: the agents do not run.
+agent_runtime_resources = {
+  # "watch-sweeper"     = "projects/123456789/locations/europe-west4/reasoningEngines/1111111111"
+  # "library-confirmer" = "projects/123456789/locations/europe-west4/reasoningEngines/2222222222"
+  # "scope-researcher"  = "projects/123456789/locations/europe-west4/reasoningEngines/3333333333"
+}
+
 # Address plan. Must not overlap SEB's ranges routed over Interconnect or VPN.
 run_subnet_cidr        = "10.20.0.0/24"
 worker_subnet_cidr     = "10.20.1.0/26"

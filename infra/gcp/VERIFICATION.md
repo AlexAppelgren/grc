@@ -118,6 +118,17 @@ redirect URI rules.
 | Storage Object Creator "allows users to create objects. Does not give permission to view, delete, or overwrite objects". Storage Object Viewer "grants access to view objects and their metadata, excluding ACLs. Can also list the objects in a bucket". Storage Object User gives "access to create, read, update and delete objects". The API stores and reads files and never deletes one (`Platform/Adapters`, `Modules/Cases/CaseEvidence.cs`), so it holds the first two; the worker deletes infected files, so it keeps the third | https://docs.cloud.google.com/storage/docs/access-control/iam-roles |
 | A bucket retention policy would stop the worker deleting an infected file, because an object under one cannot be deleted before its time is up. So the bucket has versioning with a lifecycle rule for noncurrent versions (`evidence_noncurrent_days`) and no retention policy | https://docs.cloud.google.com/storage/docs/bucket-lock |
 
+## Known gaps (checked 2026-12-15)
+
+Facts the "Known gaps" section of `README.md` states. Nothing is built on them.
+
+| Claim | Source |
+|---|---|
+| Cloud SQL: a backup can "set up Disaster Recovery (DR) by creating a new instance using a backup in a different region or zone. With enhanced backups, you can also store backups in a different region from your instance". "You can promote a cross-region replica to fail over to another region should the primary instance's region become unavailable"; with a replica the recovery point "is likely non-zero" | https://docs.cloud.google.com/sql/docs/postgres/backup-recovery/backups, https://docs.cloud.google.com/sql/docs/postgres/replication/cross-region-replicas, https://docs.cloud.google.com/sql/docs/postgres/intro-to-cloud-sql-disaster-recovery |
+| Cloud Storage: "objects stored in dual-region buckets are replicated so that they are stored in each region that make up the dual-region" | https://docs.cloud.google.com/storage/docs/locations |
+| Binary Authorization enforces "policy-based deployment of Cloud Run services and jobs". "We recommend that you require Binary Authorization for Cloud Run by configuring an organization policy to do so. Binary Authorization can be disabled by Cloud Run developers if the policy is not configured." | https://docs.cloud.google.com/binary-authorization/docs/run/enabling-binauthz-cloud-run |
+| *Not checked:* which signing tool and attestor a Binary Authorization policy for this project would use, and whether a pull-through cache image can carry an attestation. Left for the change that builds it | - |
+
 ## Toolchain and versions
 
 | Claim | Source |

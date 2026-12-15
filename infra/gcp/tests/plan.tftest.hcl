@@ -589,3 +589,32 @@ run "a_deleted_file_can_be_brought_back_for_a_week_at_least" {
 
   expect_failures = [var.evidence_noncurrent_days]
 }
+
+run "the_worker_is_told_where_each_agent_runs" {
+  command = plan
+
+  variables {
+    agent_runtime_resources = {
+      "watch-sweeper"     = "projects/123456789/locations/europe-west4/reasoningEngines/111"
+      "library-confirmer" = "projects/123456789/locations/europe-west4/reasoningEngines/222"
+    }
+  }
+
+  assert {
+    condition = one([for e in google_cloud_run_v2_service.worker.template[0].containers[0].env : e.value if e.name == "AGENT_RUNTIME_RESOURCES"
+    ]) == "library-confirmer=projects/123456789/locations/europe-west4/reasoningEngines/222;watch-sweeper=projects/123456789/locations/europe-west4/reasoningEngines/111"
+    error_message = "The worker reads each deployed agent's resource name in the form the app parses."
+  }
+}
+
+run "an_agent_runs_in_the_agents_region_only" {
+  command = plan
+
+  variables {
+    agent_runtime_resources = {
+      "watch-sweeper" = "projects/123456789/locations/us-central1/reasoningEngines/111"
+    }
+  }
+
+  expect_failures = [var.agent_runtime_resources]
+}
