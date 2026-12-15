@@ -1,6 +1,43 @@
 {
   "components": {
     "schemas": {
+      "AgentRef": {
+        "description": "An agent definition, by id and key.",
+        "properties": {
+          "id": {
+            "description": "The agent definition's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "key": {
+            "description": "The agent definition's key, for example library-confirmer.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "key"
+        ],
+        "type": "object"
+      },
+      "DiffSegment": {
+        "description": "One stretch of a sentence-level diff.",
+        "properties": {
+          "op": {
+            "description": "equal for an unchanged sentence, delete for one the newer version dropped, insert for one it adds.",
+            "type": "string"
+          },
+          "text": {
+            "description": "The sentence.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "op",
+          "text"
+        ],
+        "type": "object"
+      },
       "FeedbackCreate": {
         "description": "A new piece of feedback.",
         "properties": {
@@ -164,6 +201,677 @@
         ],
         "type": "object"
       },
+      "InstrumentAuthorityRef": {
+        "description": "The authority behind an instrument.",
+        "properties": {
+          "key": {
+            "description": "The authority's key.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its full name.",
+            "type": "string"
+          },
+          "shortName": {
+            "description": "Its short name, for example FI.",
+            "type": "string"
+          },
+          "url": {
+            "description": "Its web address.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "shortName",
+          "url"
+        ],
+        "type": "object"
+      },
+      "InstrumentDetail": {
+        "description": "One instrument as its card reads it: identity, dates, lineage, summary and the duties under it.",
+        "properties": {
+          "authority": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/InstrumentAuthorityRef",
+                "description": "The authority behind it, or null."
+              }
+            ]
+          },
+          "binding": {
+            "description": "False for guidance a bank complies with or explains.",
+            "type": "boolean"
+          },
+          "eliUri": {
+            "description": "Its ELI, or empty.",
+            "type": "string"
+          },
+          "id": {
+            "description": "The instrument's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "implementedBy": {
+            "description": "The instruments that implement it.",
+            "items": {
+              "$ref": "#/components/schemas/InstrumentLinkRef"
+            },
+            "type": "array"
+          },
+          "implements": {
+            "description": "The instruments it implements.",
+            "items": {
+              "$ref": "#/components/schemas/InstrumentLinkRef"
+            },
+            "type": "array"
+          },
+          "implementsNote": {
+            "description": "What it implements, as the official numbers say it, or empty.",
+            "type": "string"
+          },
+          "inForceFrom": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PartialDate",
+                "description": "When it comes into force, or null."
+              }
+            ]
+          },
+          "inForceTo": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PartialDate",
+                "description": "When it ceases to be in force, or null."
+              }
+            ]
+          },
+          "jurisdiction": {
+            "$ref": "#/components/schemas/VocabRef",
+            "description": "The jurisdiction it is filed under."
+          },
+          "lastVerifiedAt": {
+            "description": "When a person last re-verified it, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "level": {
+            "$ref": "#/components/schemas/VocabRef",
+            "description": "Its level."
+          },
+          "lineage": {
+            "description": "Its relations to instruments this caller may read, both ways.",
+            "items": {
+              "$ref": "#/components/schemas/InstrumentLineageRef"
+            },
+            "type": "array"
+          },
+          "name": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LocalizedText",
+                "description": "Its full name in the reader's best language, or null."
+              }
+            ]
+          },
+          "nameTranslations": {
+            "description": "Every language of its name.",
+            "items": {
+              "$ref": "#/components/schemas/LocalizedText"
+            },
+            "type": "array"
+          },
+          "obligationCounts": {
+            "$ref": "#/components/schemas/InstrumentObligationCounts",
+            "description": "The duties under it."
+          },
+          "officialRef": {
+            "description": "Its official reference.",
+            "type": "string"
+          },
+          "privateToUs": {
+            "description": "True for the organisation's own record.",
+            "type": "boolean"
+          },
+          "regime": {
+            "$ref": "#/components/schemas/VocabRef",
+            "description": "Its regime."
+          },
+          "shortName": {
+            "description": "The name it goes by on screen, one to three words.",
+            "type": "string"
+          },
+          "sourceUrl": {
+            "description": "The public page it was taken from.",
+            "type": "string"
+          },
+          "stableKey": {
+            "description": "Its stable key.",
+            "type": "string"
+          },
+          "summary": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LocalizedText",
+                "description": "Its plain-language summary in the reader's best language, or null."
+              }
+            ]
+          },
+          "summaryTranslations": {
+            "description": "Every language of its summary.",
+            "items": {
+              "$ref": "#/components/schemas/LocalizedText"
+            },
+            "type": "array"
+          },
+          "verifiedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "Who did, or null."
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "stableKey",
+          "shortName",
+          "name",
+          "level",
+          "binding",
+          "jurisdiction",
+          "authority",
+          "regime",
+          "officialRef",
+          "eliUri",
+          "inForceFrom",
+          "inForceTo",
+          "implementsNote",
+          "sourceUrl",
+          "lastVerifiedAt",
+          "verifiedBy",
+          "privateToUs",
+          "lineage",
+          "summary",
+          "nameTranslations",
+          "summaryTranslations",
+          "implements",
+          "implementedBy",
+          "obligationCounts"
+        ],
+        "type": "object"
+      },
+      "InstrumentLineageRef": {
+        "description": "A relation of an instrument to another, from either side.",
+        "properties": {
+          "direction": {
+            "description": "outgoing when this instrument is the relation's subject, incoming when the other is.",
+            "type": "string"
+          },
+          "fromRef": {
+            "description": "Where in the subject the relation sits, or empty.",
+            "type": "string"
+          },
+          "instrument": {
+            "$ref": "#/components/schemas/ObligationInstrumentRef",
+            "description": "The other instrument, never the card's own."
+          },
+          "note": {
+            "description": "A note on the relation, or empty.",
+            "type": "string"
+          },
+          "relation": {
+            "$ref": "#/components/schemas/VocabRef",
+            "description": "How the two relate, for example implements or amends."
+          },
+          "toRef": {
+            "description": "Where in the object it sits, or empty.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "relation",
+          "direction",
+          "instrument",
+          "note",
+          "fromRef",
+          "toRef"
+        ],
+        "type": "object"
+      },
+      "InstrumentLinkObligationCounts": {
+        "description": "The duties the library holds under a linked instrument.",
+        "properties": {
+          "inLibrary": {
+            "description": "Every duty under it, as GET /obligations with footprint all counts.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "inScope": {
+            "description": "Those inside the organisation's scope, as GET /obligations counts by default.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "inLibrary",
+          "inScope"
+        ],
+        "type": "object"
+      },
+      "InstrumentLinkRef": {
+        "description": "An instrument this one implements or that implements it, read from the official numbers in implementsNote.",
+        "properties": {
+          "id": {
+            "description": "The linked instrument's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "jurisdiction": {
+            "$ref": "#/components/schemas/VocabRef",
+            "description": "The jurisdiction it is filed under."
+          },
+          "key": {
+            "description": "Its stable key.",
+            "type": "string"
+          },
+          "obligationCounts": {
+            "$ref": "#/components/schemas/InstrumentLinkObligationCounts",
+            "description": "The duties the library holds under it."
+          },
+          "shortName": {
+            "description": "The name it goes by on screen.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "shortName",
+          "jurisdiction",
+          "obligationCounts"
+        ],
+        "type": "object"
+      },
+      "InstrumentObligationCounts": {
+        "description": "The duties under an instrument.",
+        "properties": {
+          "inLibrary": {
+            "description": "Every duty under it, as GET /obligations with footprint all counts.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "inScope": {
+            "description": "Those inside the organisation's scope.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "waitingForReview": {
+            "description": "New duties under a shared instrument still waiting in the review queue.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "inLibrary",
+          "inScope",
+          "waitingForReview"
+        ],
+        "type": "object"
+      },
+      "InstrumentPage": {
+        "description": "One page of the instruments inventory.",
+        "properties": {
+          "items": {
+            "description": "The rows, at most limit of them, ordered by stable key.",
+            "items": {
+              "$ref": "#/components/schemas/InstrumentRow"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many rows match in all.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
+      "InstrumentRow": {
+        "description": "One instrument of the inventory as a list row.",
+        "properties": {
+          "authority": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/InstrumentAuthorityRef",
+                "description": "The authority behind it, or null."
+              }
+            ]
+          },
+          "binding": {
+            "description": "False for guidance a bank complies with or explains.",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "The instrument's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "implementsNote": {
+            "description": "What it implements, as the official numbers say it, or empty.",
+            "type": "string"
+          },
+          "inFootprint": {
+            "description": "True when it falls inside the organisation's regulatory scope.",
+            "type": "boolean"
+          },
+          "inForceFrom": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PartialDate",
+                "description": "When it comes into force, or null."
+              }
+            ]
+          },
+          "inForceTo": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PartialDate",
+                "description": "When it ceases to be in force, or null."
+              }
+            ]
+          },
+          "jurisdiction": {
+            "$ref": "#/components/schemas/VocabRef",
+            "description": "The jurisdiction it is filed under."
+          },
+          "lastVerifiedAt": {
+            "description": "When a person last re-verified it, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "level": {
+            "$ref": "#/components/schemas/VocabRef",
+            "description": "Its level."
+          },
+          "name": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LocalizedText",
+                "description": "Its full name in the reader's best language, or null."
+              }
+            ]
+          },
+          "obligationCount": {
+            "description": "How many of its obligations this read would list under the same footprint value.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "officialRef": {
+            "description": "Its official reference.",
+            "type": "string"
+          },
+          "privateToUs": {
+            "description": "True for the organisation's own record.",
+            "type": "boolean"
+          },
+          "regime": {
+            "$ref": "#/components/schemas/VocabRef",
+            "description": "Its regime, the sector boundary."
+          },
+          "shortName": {
+            "description": "The name it goes by on screen, one to three words.",
+            "type": "string"
+          },
+          "sourceUrl": {
+            "description": "The public page it was taken from.",
+            "type": "string"
+          },
+          "stableKey": {
+            "description": "Its stable key.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "stableKey",
+          "shortName",
+          "name",
+          "level",
+          "binding",
+          "jurisdiction",
+          "authority",
+          "regime",
+          "officialRef",
+          "inForceFrom",
+          "inForceTo",
+          "implementsNote",
+          "obligationCount",
+          "inFootprint",
+          "privateToUs",
+          "lastVerifiedAt",
+          "sourceUrl"
+        ],
+        "type": "object"
+      },
+      "LibraryAuthority": {
+        "description": "An issuing authority of the shared library.",
+        "properties": {
+          "id": {
+            "description": "The authority's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "jurisdiction": {
+            "$ref": "#/components/schemas/VocabRef",
+            "description": "The jurisdiction it belongs to."
+          },
+          "key": {
+            "description": "Its key; it never changes.",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its full name.",
+            "type": "string"
+          },
+          "shortName": {
+            "description": "Its short name.",
+            "type": "string"
+          },
+          "url": {
+            "description": "Its web address.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "shortName",
+          "name",
+          "jurisdiction",
+          "url"
+        ],
+        "type": "object"
+      },
+      "LibraryRecordSource": {
+        "description": "One citation behind a field of an obligation's version in force.",
+        "properties": {
+          "contentHash": {
+            "description": "The hash of the page as last read, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "documentId": {
+            "description": "The stored document, or null.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fetchedAt": {
+            "description": "When the page was last read, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "field": {
+            "description": "The field it backs, for example summary.",
+            "type": "string"
+          },
+          "label": {
+            "description": "How the source is named.",
+            "type": "string"
+          },
+          "url": {
+            "description": "The public page or provision key it came from.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "url",
+          "label",
+          "contentHash",
+          "fetchedAt",
+          "documentId"
+        ],
+        "type": "object"
+      },
+      "LibraryRecordSources": {
+        "description": "The citations behind the version of an obligation in force today.",
+        "properties": {
+          "items": {
+            "description": "The citations; empty when the record has none at field level.",
+            "items": {
+              "$ref": "#/components/schemas/LibraryRecordSource"
+            },
+            "type": "array"
+          },
+          "obligationId": {
+            "description": "The obligation's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "versionNumber": {
+            "description": "The version the citations belong to.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "obligationId",
+          "versionNumber",
+          "items"
+        ],
+        "type": "object"
+      },
+      "LocalizedText": {
+        "description": "One language of a text, saying whether it is the original and whether a machine translated it and no person has confirmed it yet.",
+        "properties": {
+          "isMachine": {
+            "description": "True for a machine translation no person has confirmed; the screen labels it.",
+            "type": "boolean"
+          },
+          "isOriginal": {
+            "description": "True for the language the text was written or published in.",
+            "type": "boolean"
+          },
+          "language": {
+            "description": "Its language key, for example sv or en.",
+            "type": "string"
+          },
+          "text": {
+            "description": "The text.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "language",
+          "isOriginal",
+          "isMachine"
+        ],
+        "type": "object"
+      },
       "MeOrganisation": {
         "properties": {
           "id": {
@@ -298,6 +1006,817 @@
         ],
         "type": "object"
       },
+      "ObligationDetail": {
+        "description": "One duty as it stood on a date, with its facts, versions, citations and the organisation's register overlay.",
+        "properties": {
+          "applicability": {
+            "description": "The organisation's answer: applies, not_applicable or under_assessment.",
+            "type": "string"
+          },
+          "binding": {
+            "description": "False for guidance a bank complies with or explains.",
+            "type": "boolean"
+          },
+          "bindingLevel": {
+            "$ref": "#/components/schemas/VocabRef",
+            "description": "The instrument's level."
+          },
+          "complianceStatus": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VocabRef",
+                "description": "The compliance status where it applies; null otherwise."
+              }
+            ]
+          },
+          "dutyType": {
+            "$ref": "#/components/schemas/VocabRef",
+            "description": "The duty type."
+          },
+          "firstLineOwner": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "The first-line owner, or null."
+              }
+            ]
+          },
+          "id": {
+            "description": "The obligation's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "inFootprint": {
+            "description": "True when it falls inside the organisation's regulatory scope.",
+            "type": "boolean"
+          },
+          "instrument": {
+            "$ref": "#/components/schemas/ObligationInstrumentSummary",
+            "description": "Its instrument."
+          },
+          "outsideReason": {
+            "description": "Why the scope would hide it; empty when inside.",
+            "items": {
+              "$ref": "#/components/schemas/OutsideReason"
+            },
+            "type": "array"
+          },
+          "ownerTeam": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VocabRef",
+                "description": "The owning team, or null."
+              }
+            ]
+          },
+          "privateToUs": {
+            "description": "True for the organisation's own record.",
+            "type": "boolean"
+          },
+          "productScope": {
+            "description": "Which products it reaches, in words.",
+            "type": "string"
+          },
+          "provenance": {
+            "$ref": "#/components/schemas/ObligationProvenance",
+            "description": "Where it came from and when it was last re-verified."
+          },
+          "provisions": {
+            "description": "The provisions it cites that this caller may read, with their words.",
+            "items": {
+              "$ref": "#/components/schemas/ObligationProvisionRef"
+            },
+            "type": "array"
+          },
+          "refLabel": {
+            "description": "Where in its instrument it sits.",
+            "type": "string"
+          },
+          "regime": {
+            "$ref": "#/components/schemas/VocabRef",
+            "description": "The instrument's regime, the sector boundary."
+          },
+          "related": {
+            "description": "The duties filed beside it that this caller may read.",
+            "items": {
+              "$ref": "#/components/schemas/RelatedObligation"
+            },
+            "type": "array"
+          },
+          "retention": {
+            "description": "How long records must be kept.",
+            "type": "string"
+          },
+          "sanctionExposure": {
+            "description": "What a breach can cost.",
+            "type": "string"
+          },
+          "scope": {
+            "description": "Every active scope dimension with the terms the duty carries.",
+            "items": {
+              "$ref": "#/components/schemas/ScopeDimension"
+            },
+            "type": "array"
+          },
+          "stableKey": {
+            "description": "Its stable key.",
+            "type": "string"
+          },
+          "summary": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LocalizedText",
+                "description": "The summary in force in the reader's best language, or null before the first version."
+              }
+            ]
+          },
+          "tags": {
+            "description": "The library's tags.",
+            "items": {
+              "$ref": "#/components/schemas/VocabRef"
+            },
+            "type": "array"
+          },
+          "tenantTags": {
+            "description": "The organisation's own tags.",
+            "items": {
+              "$ref": "#/components/schemas/VocabRef"
+            },
+            "type": "array"
+          },
+          "title": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LocalizedText",
+                "description": "Its title in the reader's best language, or null."
+              }
+            ]
+          },
+          "translations": {
+            "description": "Every language of the summary in force.",
+            "items": {
+              "$ref": "#/components/schemas/LocalizedText"
+            },
+            "type": "array"
+          },
+          "triggerFrequency": {
+            "description": "What triggers the duty or how often it recurs.",
+            "type": "string"
+          },
+          "version": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ObligationVersionRow",
+                "description": "The version in force, or null before the first."
+              }
+            ]
+          },
+          "versions": {
+            "description": "Every version, in order.",
+            "items": {
+              "$ref": "#/components/schemas/ObligationVersionRow"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "stableKey",
+          "refLabel",
+          "title",
+          "instrument",
+          "regime",
+          "bindingLevel",
+          "binding",
+          "dutyType",
+          "triggerFrequency",
+          "retention",
+          "sanctionExposure",
+          "productScope",
+          "tags",
+          "tenantTags",
+          "privateToUs",
+          "scope",
+          "inFootprint",
+          "outsideReason",
+          "summary",
+          "translations",
+          "version",
+          "versions",
+          "provisions",
+          "related",
+          "provenance",
+          "applicability",
+          "complianceStatus",
+          "firstLineOwner",
+          "ownerTeam"
+        ],
+        "type": "object"
+      },
+      "ObligationInstrumentRef": {
+        "description": "An instrument as a row or a pill names it.",
+        "properties": {
+          "id": {
+            "description": "The instrument's id, the one GET /instruments/{instrumentId} opens.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "key": {
+            "description": "The instrument's stable key.",
+            "type": "string"
+          },
+          "shortName": {
+            "description": "The name it goes by on screen, one to three words: the short name, or a compact form of the official reference when the short name is longer.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "shortName"
+        ],
+        "type": "object"
+      },
+      "ObligationInstrumentSummary": {
+        "description": "The instrument an obligation comes from, as its card heads it.",
+        "properties": {
+          "id": {
+            "description": "The instrument's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "implementsNote": {
+            "description": "What it implements, as the official numbers say it, or empty.",
+            "type": "string"
+          },
+          "key": {
+            "description": "The instrument's stable key.",
+            "type": "string"
+          },
+          "name": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LocalizedText",
+                "description": "Its full name in the reader's best language, or null."
+              }
+            ]
+          },
+          "officialRef": {
+            "description": "Its official reference.",
+            "type": "string"
+          },
+          "shortName": {
+            "description": "The name it goes by on screen, one to three words.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "shortName",
+          "name",
+          "officialRef",
+          "implementsNote"
+        ],
+        "type": "object"
+      },
+      "ObligationPage": {
+        "description": "One page of the obligations inventory.",
+        "properties": {
+          "items": {
+            "description": "The rows, at most limit of them, ordered by stable key.",
+            "items": {
+              "$ref": "#/components/schemas/ObligationRow"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many rows match in all.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
+      "ObligationProvenance": {
+        "description": "Where a record came from and who last held it against its source.",
+        "properties": {
+          "confirmedByAgent": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentRef",
+                "description": "The independent agent that confirmed the approval, by definition key, when verifiedOrigin is agent. Null when a person approved it."
+              }
+            ]
+          },
+          "createdAt": {
+            "description": "When it was created.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdModel": {
+            "description": "The model that drafted it, or empty.",
+            "type": "string"
+          },
+          "createdOrigin": {
+            "description": "How it was created: seed, agent or person.",
+            "type": "string"
+          },
+          "lastVerifiedAt": {
+            "description": "When it was last re-verified, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "proposedByAgent": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentRef",
+                "description": "The agent that proposed the version in force, by definition key. Null when a person proposed it, and for the organisation's own private proposals, whose proposer is never shown."
+              }
+            ]
+          },
+          "sourceLabel": {
+            "description": "How that page is named.",
+            "type": "string"
+          },
+          "sourceUrl": {
+            "description": "The public page it was taken from.",
+            "type": "string"
+          },
+          "verifiedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "The person who last re-verified it, or null."
+              }
+            ]
+          },
+          "verifiedOrigin": {
+            "default": "",
+            "description": "Who confirmed the approval that wrote the version in force: agent when a second, independent agent reviewed it, user when a person approved it, empty for a seeded version or when no version is in force. Never the later re-verification, which is verifiedBy.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdOrigin",
+          "createdModel",
+          "createdAt",
+          "verifiedBy",
+          "lastVerifiedAt",
+          "sourceUrl",
+          "sourceLabel"
+        ],
+        "type": "object"
+      },
+      "ObligationProvisionRef": {
+        "description": "A provision an obligation cites, with the law's own words in every language its version in force holds.",
+        "properties": {
+          "heading": {
+            "description": "Its heading, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "id": {
+            "description": "The provision's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "path": {
+            "description": "Its place in the instrument's tree.",
+            "type": "string"
+          },
+          "refLabel": {
+            "description": "How the law numbers it.",
+            "type": "string"
+          },
+          "texts": {
+            "description": "Every language of its text in force, the original first, then by key; empty when the library holds none yet.",
+            "items": {
+              "$ref": "#/components/schemas/LocalizedText"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "refLabel",
+          "path",
+          "heading",
+          "texts"
+        ],
+        "type": "object"
+      },
+      "ObligationRow": {
+        "description": "One duty of the inventory as a list row: the library's facts and the organisation's register overlay beside them.",
+        "properties": {
+          "applicability": {
+            "description": "The organisation's answer: applies, not_applicable or under_assessment.",
+            "type": "string"
+          },
+          "binding": {
+            "description": "False for guidance a bank complies with or explains.",
+            "type": "boolean"
+          },
+          "bindingLevel": {
+            "$ref": "#/components/schemas/VocabRef",
+            "description": "The instrument's level."
+          },
+          "complianceStatus": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VocabRef",
+                "description": "The compliance status where it applies, the worst applying entity's; null otherwise."
+              }
+            ]
+          },
+          "dutyType": {
+            "$ref": "#/components/schemas/VocabRef",
+            "description": "The duty type."
+          },
+          "firstLineOwner": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "The first-line owner, or null."
+              }
+            ]
+          },
+          "id": {
+            "description": "The obligation's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "inFootprint": {
+            "description": "True when the duty falls inside the organisation's regulatory scope.",
+            "type": "boolean"
+          },
+          "instrument": {
+            "$ref": "#/components/schemas/ObligationInstrumentRef",
+            "description": "The instrument it comes from."
+          },
+          "jurisdiction": {
+            "$ref": "#/components/schemas/VocabRef",
+            "description": "The jurisdiction the instrument is filed under."
+          },
+          "lastVerifiedAt": {
+            "description": "When a person last held the record against its source, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "openChangeCount": {
+            "description": "Open regulatory changes touching the duty; always 0 here.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "outsideReason": {
+            "description": "Why the scope would hide it: one entry per dimension it falls outside; empty when inside.",
+            "items": {
+              "$ref": "#/components/schemas/OutsideReason"
+            },
+            "type": "array"
+          },
+          "ownerTeam": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VocabRef",
+                "description": "The owning team, or null."
+              }
+            ]
+          },
+          "privateToUs": {
+            "description": "True for the organisation's own record rather than a shared library fact.",
+            "type": "boolean"
+          },
+          "refLabel": {
+            "description": "Where in its instrument the duty sits, for example 9 kap. 6 §.",
+            "type": "string"
+          },
+          "scope": {
+            "description": "Every active scope dimension with the terms the duty carries.",
+            "items": {
+              "$ref": "#/components/schemas/ScopeDimension"
+            },
+            "type": "array"
+          },
+          "stableKey": {
+            "description": "The obligation's stable key; it never changes and is what an agent cites.",
+            "type": "string"
+          },
+          "tags": {
+            "description": "The library's tags on the duty.",
+            "items": {
+              "$ref": "#/components/schemas/VocabRef"
+            },
+            "type": "array"
+          },
+          "tenantTags": {
+            "description": "The organisation's own tags on the duty.",
+            "items": {
+              "$ref": "#/components/schemas/VocabRef"
+            },
+            "type": "array"
+          },
+          "title": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LocalizedText",
+                "description": "The title in the reader's best language, or null."
+              }
+            ]
+          },
+          "upcomingVersion": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ObligationVersionRef",
+                "description": "The next version to take effect after that date, or null."
+              }
+            ]
+          },
+          "verifiedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "Who did, or null."
+              }
+            ]
+          },
+          "version": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ObligationVersionRef",
+                "description": "The version in force on the date read, or null before the first."
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "stableKey",
+          "refLabel",
+          "title",
+          "instrument",
+          "bindingLevel",
+          "binding",
+          "dutyType",
+          "tags",
+          "tenantTags",
+          "privateToUs",
+          "scope",
+          "version",
+          "upcomingVersion",
+          "jurisdiction",
+          "inFootprint",
+          "outsideReason",
+          "lastVerifiedAt",
+          "verifiedBy",
+          "openChangeCount",
+          "applicability",
+          "complianceStatus",
+          "firstLineOwner",
+          "ownerTeam"
+        ],
+        "type": "object"
+      },
+      "ObligationVersionRef": {
+        "description": "A version of an obligation's summary as a row carries it.",
+        "properties": {
+          "approvedAt": {
+            "description": "When its proposal was approved, or null for a seeded version.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "confirmedByAgent": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentRef",
+                "description": "The confirming agent, or null."
+              }
+            ]
+          },
+          "effectiveFrom": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PartialDate",
+                "description": "The day it takes effect, or null for since always."
+              }
+            ]
+          },
+          "proposedByAgent": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentRef",
+                "description": "The proposing agent, or null."
+              }
+            ]
+          },
+          "verifiedOrigin": {
+            "description": "Who confirmed it: person, agent, or empty for a seeded row.",
+            "type": "string"
+          },
+          "versionNumber": {
+            "description": "The version number, 1 for the first.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "versionNumber",
+          "effectiveFrom",
+          "approvedAt",
+          "verifiedOrigin",
+          "confirmedByAgent",
+          "proposedByAgent"
+        ],
+        "type": "object"
+      },
+      "ObligationVersionRow": {
+        "description": "A version of an obligation's summary with the dates it runs between.",
+        "properties": {
+          "approvedAt": {
+            "description": "When its proposal was approved, or null for a seeded version.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "confirmedByAgent": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentRef",
+                "description": "The confirming agent, or null."
+              }
+            ]
+          },
+          "effectiveFrom": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PartialDate",
+                "description": "The day it takes effect, or null for since always."
+              }
+            ]
+          },
+          "effectiveTo": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PartialDate",
+                "description": "The day before the next version takes effect, derived and never stored; null for the last version."
+              }
+            ]
+          },
+          "proposedByAgent": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentRef",
+                "description": "The proposing agent, or null."
+              }
+            ]
+          },
+          "verifiedOrigin": {
+            "description": "Who confirmed it: person, agent, or empty for a seeded row.",
+            "type": "string"
+          },
+          "versionNumber": {
+            "description": "The version number, 1 for the first.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "versionNumber",
+          "effectiveFrom",
+          "effectiveTo",
+          "approvedAt",
+          "verifiedOrigin",
+          "confirmedByAgent",
+          "proposedByAgent"
+        ],
+        "type": "object"
+      },
+      "OutsideReason": {
+        "description": "A dimension in which a record falls outside the organisation's regulatory scope, with the terms it carries there.",
+        "properties": {
+          "dimension": {
+            "$ref": "#/components/schemas/VocabRef",
+            "description": "The dimension."
+          },
+          "terms": {
+            "description": "The record's terms in it, none of which the scope names.",
+            "items": {
+              "$ref": "#/components/schemas/VocabRef"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "dimension",
+          "terms"
+        ],
+        "type": "object"
+      },
       "PageOfFeedbackOut": {
         "properties": {
           "items": {
@@ -318,6 +1837,487 @@
         "required": [
           "items",
           "total"
+        ],
+        "type": "object"
+      },
+      "PartialDate": {
+        "description": "A legal date known to a precision: a plain date, never a timestamp.",
+        "properties": {
+          "date": {
+            "description": "The date. For a coarser precision it is the first day of the month, quarter or year.",
+            "format": "date",
+            "type": "string"
+          },
+          "precision": {
+            "description": "How precisely the date is known: day, month, quarter or year.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "precision"
+        ],
+        "type": "object"
+      },
+      "ProvisionCitedObligation": {
+        "description": "A duty that cites a provision.",
+        "properties": {
+          "id": {
+            "description": "The obligation's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "refLabel": {
+            "description": "Where in its instrument it sits.",
+            "type": "string"
+          },
+          "title": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LocalizedText",
+                "description": "Its title in the reader's best language, or null."
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "refLabel"
+        ],
+        "type": "object"
+      },
+      "ProvisionNode": {
+        "description": "A node of an instrument's provision tree.",
+        "properties": {
+          "children": {
+            "description": "Its child nodes, in the law's order.",
+            "items": {
+              "$ref": "#/components/schemas/ProvisionNode"
+            },
+            "type": "array"
+          },
+          "heading": {
+            "description": "Its heading, or empty.",
+            "type": "string"
+          },
+          "id": {
+            "description": "The provision's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "inForceVersion": {
+            "description": "The version number in force on asOf, or null.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/VocabRef",
+            "description": "What kind of node it is: chapter, section, article and so on."
+          },
+          "obligations": {
+            "description": "The duties citing it that this caller may read.",
+            "items": {
+              "$ref": "#/components/schemas/ProvisionCitedObligation"
+            },
+            "type": "array"
+          },
+          "path": {
+            "description": "Its place in the tree.",
+            "type": "string"
+          },
+          "refLabel": {
+            "description": "How the law numbers it.",
+            "type": "string"
+          },
+          "stableKey": {
+            "description": "Its stable key.",
+            "type": "string"
+          },
+          "versions": {
+            "description": "Every version of its text.",
+            "items": {
+              "$ref": "#/components/schemas/ProvisionVersionRow"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "stableKey",
+          "kind",
+          "refLabel",
+          "heading",
+          "path",
+          "children",
+          "versions",
+          "inForceVersion",
+          "obligations"
+        ],
+        "type": "object"
+      },
+      "ProvisionVersionRow": {
+        "description": "A version of a provision's verbatim text.",
+        "properties": {
+          "effectiveFrom": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PartialDate",
+                "description": "When it takes effect, or null."
+              }
+            ]
+          },
+          "effectiveTo": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PartialDate",
+                "description": "The day before the next version takes effect, derived; null for the last."
+              }
+            ]
+          },
+          "text": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LocalizedText",
+                "description": "The text picked for the reader's languages, or null when the version holds none."
+              }
+            ]
+          },
+          "texts": {
+            "description": "Every language the version holds, the original first, then by key.",
+            "items": {
+              "$ref": "#/components/schemas/LocalizedText"
+            },
+            "type": "array"
+          },
+          "transitionalNote": {
+            "description": "The transitional note, or empty.",
+            "type": "string"
+          },
+          "versionNumber": {
+            "description": "The version number, 1 for the first.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "versionNumber",
+          "effectiveFrom",
+          "effectiveTo",
+          "transitionalNote",
+          "text",
+          "texts"
+        ],
+        "type": "object"
+      },
+      "RelatedObligation": {
+        "description": "A duty filed beside this one.",
+        "properties": {
+          "binding": {
+            "description": "Whether its instrument binds.",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "The related obligation's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "instrument": {
+            "$ref": "#/components/schemas/ObligationInstrumentRef",
+            "description": "Its instrument."
+          },
+          "relation": {
+            "$ref": "#/components/schemas/VocabRef",
+            "description": "How the two relate."
+          },
+          "title": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/LocalizedText",
+                "description": "Its title in the reader's best language, or null."
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "instrument",
+          "binding",
+          "relation"
+        ],
+        "type": "object"
+      },
+      "ReverificationBody": {
+        "description": "A check of an obligation against its source.",
+        "properties": {
+          "note": {
+            "description": "What the checker saw, kept with the check and never copied onto the record. At most LIBRARY_REPORT_TEXT_MAX_CHARS (4000) characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "outcome": {
+            "description": "What the checker found: no_change (the only outcome that moves the stamp), change_found or source_unavailable. At most 64 characters.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "type": "object"
+      },
+      "ScopeDimension": {
+        "description": "One scope dimension of a record and the terms it carries in it.",
+        "properties": {
+          "allSelected": {
+            "description": "True when the record carries every active term of the dimension.",
+            "type": "boolean"
+          },
+          "dimension": {
+            "$ref": "#/components/schemas/VocabRef",
+            "description": "The dimension."
+          },
+          "terms": {
+            "description": "The terms the record carries in it; empty means no restriction.",
+            "items": {
+              "$ref": "#/components/schemas/VocabRef"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "dimension",
+          "terms",
+          "allSelected"
+        ],
+        "type": "object"
+      },
+      "VerificationCreated": {
+        "description": "The check that was filed, and the record's stamp after it.",
+        "properties": {
+          "id": {
+            "description": "The check's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "lastVerifiedAt": {
+            "description": "The record's re-verification stamp after the check; unchanged unless the outcome is no_change.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "outcome": {
+            "description": "What the checker found.",
+            "type": "string"
+          },
+          "verifiedAt": {
+            "description": "When the check was filed.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "verifiedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "The person the stamp names after the check, or null."
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "outcome",
+          "verifiedAt",
+          "lastVerifiedAt",
+          "verifiedBy"
+        ],
+        "type": "object"
+      },
+      "VersionConfirmation": {
+        "description": "Who confirmed the approval that wrote a version, and which agent proposed it.",
+        "properties": {
+          "confirmedByAgent": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentRef",
+                "description": "The agent that confirmed it, or null when a person did or for a seeded row."
+              }
+            ]
+          },
+          "proposedByAgent": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/AgentRef",
+                "description": "The agent that proposed it, or null when a person proposed it, for a seeded row or for a private proposal."
+              }
+            ]
+          },
+          "verifiedOrigin": {
+            "description": "Who confirmed it: person, agent, or empty for a seeded row. Only person reads as verified by a person.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "verifiedOrigin",
+          "confirmedByAgent",
+          "proposedByAgent"
+        ],
+        "type": "object"
+      },
+      "VersionDiff": {
+        "description": "What changed between two versions of one record, sentence by sentence.",
+        "properties": {
+          "fromConfirmation": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VersionConfirmation",
+                "description": "Who confirmed the older version; null for a provision."
+              }
+            ]
+          },
+          "fromEffective": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PartialDate",
+                "description": "When the older version takes effect, or null."
+              }
+            ]
+          },
+          "fromVersion": {
+            "description": "The older version's number.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "isMachine": {
+            "description": "True when either side is a machine translation no person has confirmed.",
+            "type": "boolean"
+          },
+          "language": {
+            "description": "The language compared in.",
+            "type": "string"
+          },
+          "segments": {
+            "description": "The sentences, in order.",
+            "items": {
+              "$ref": "#/components/schemas/DiffSegment"
+            },
+            "type": "array"
+          },
+          "toConfirmation": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VersionConfirmation",
+                "description": "Who confirmed the newer version; null for a provision."
+              }
+            ]
+          },
+          "toEffective": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/PartialDate",
+                "description": "When the newer version takes effect, or null."
+              }
+            ]
+          },
+          "toVersion": {
+            "description": "The newer version's number.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "fromVersion",
+          "toVersion",
+          "fromEffective",
+          "toEffective",
+          "fromConfirmation",
+          "toConfirmation",
+          "language",
+          "isMachine",
+          "segments"
+        ],
+        "type": "object"
+      },
+      "VocabRef": {
+        "description": "A row of a list an admin or the library team manages: its stable key, its tier-one kind and its label in the reader's language.",
+        "properties": {
+          "key": {
+            "description": "The row's key. It never changes: store and compare this, never the label.",
+            "type": "string"
+          },
+          "kind": {
+            "description": "The row's fixed kind, or null when the list has none (a taxonomy term's kind is its dimension).",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "label": {
+            "description": "The label in the first of the reader's languages that has one, then the original, then the key.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "kind",
+          "label"
         ],
         "type": "object"
       }
@@ -425,6 +2425,31 @@
         "summary": "Confirm it is you",
         "tags": [
           "Identity"
+        ]
+      }
+    },
+    "/api/v1/authorities": {
+      "get": {
+        "description": "Every issuing authority with its jurisdiction, ordered by key. A read: it changes nothing and writes no audit row. It takes a person holding `library.read` or a machine credential holding the scope `library:read`; otherwise 401 `unauthenticated` or 403 `permission_denied`.",
+        "operationId": "listAuthorities",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/LibraryAuthority"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "List the authorities that issue the rules we watch",
+        "tags": [
+          "Library"
         ]
       }
     },
@@ -649,6 +2674,156 @@
         ]
       }
     },
+    "/api/v1/instruments": {
+      "get": {
+        "description": "The instruments inside the organisation's footprint unless footprint is all or watched, narrowed by regime term key or a phrase matching the official reference, short name or a title, in stable key order, each with how many of its duties the same footprint value shows. A read: it changes nothing and writes no audit row. It takes a person holding `library.read` or a machine credential holding the scope `library:read`; otherwise 401 `unauthenticated` or 403 `permission_denied`. An agent access credential reads inside the footprint only (422 `unknown_filter`). Errors: `validation_error` (422) for a malformed value, `retired` (422) for outsideFootprint.",
+        "operationId": "listInstruments",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "regime",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "footprint",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "outsideFootprint",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstrumentPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Browse the laws and rules behind the duties",
+        "tags": [
+          "Library"
+        ]
+      }
+    },
+    "/api/v1/instruments/{instrument_id}": {
+      "get": {
+        "description": "One instrument as its card reads it: identity, dates, lineage both ways, what it implements and what implements it, its re-verification stamp and how many duties it carries, in scope and waiting for review. A read: it changes nothing and writes no audit row. It takes a person holding `library.read` or a machine credential holding the scope `library:read`; otherwise 401 `unauthenticated` or 403 `permission_denied`. A record the caller may not read answers the same 404 `not_found` as an id that names nothing, so no id can be probed for. Errors: `validation_error` (422) for an id that is not a UUID.",
+        "operationId": "getInstrument",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "instrument_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InstrumentDetail"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Read one law or rule",
+        "tags": [
+          "Library"
+        ]
+      }
+    },
+    "/api/v1/instruments/{instrument_id}/provisions": {
+      "get": {
+        "description": "The verbatim provision tree of one instrument, each node with every version, the one in force on asOf (today by default), its text in the reader's language and every language it holds, and the duties citing it. A read: it changes nothing and writes no audit row. It takes a person holding `library.read` or a machine credential holding the scope `library:read`; otherwise 401 `unauthenticated` or 403 `permission_denied`. A record the caller may not read answers the same 404 `not_found` as an id that names nothing, so no id can be probed for. Errors: `validation_error` (422) for a malformed id or date.",
+        "operationId": "listInstrumentProvisions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "instrument_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "asOf",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ProvisionNode"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Read a law's provisions as a tree",
+        "tags": [
+          "Library"
+        ]
+      }
+    },
     "/api/v1/me": {
       "get": {
         "description": "The first call every screen makes after sign-in: the signed-in person, the organisation, their roles and the permissions those roles grant, whether a step-up is fresh, and the counts behind Today's decide-now panel. It changes nothing. Errors: `unauthenticated` (401) without a signed-in session.",
@@ -670,6 +2845,428 @@
           "Identity"
         ]
       }
+    },
+    "/api/v1/obligations": {
+      "get": {
+        "description": "The obligations inventory as it stood on a date, inside the organisation's footprint unless footprint is all or watched, narrowed by instrument, duty type, jurisdictions, scope terms (dimension:key), library tags, the organisation's own tags, a phrase or the register overlay (applicability, complianceStatus, owner, ownerTeam). A read: it changes nothing and writes no audit row. It takes a person holding `library.read` or a machine credential holding the scope `library:read`; otherwise 401 `unauthenticated` or 403 `permission_denied`. The register overlay and its filters need `register.read` as well (403 `permission_denied`); an agent access credential reads inside the footprint only (422 `unknown_filter`) and narrows by the organisation's layer only where its reach is on (403 `tenant_reach_off`). Errors: `validation_error` (422) for a malformed value, `unknown_key` (422) for a key that names nothing, `retired` (422) for outsideFootprint.",
+        "operationId": "listObligations",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "instrument",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dutyType",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "term",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tag",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tenantTag",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "jurisdiction",
+            "schema": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "asOf",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "footprint",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "applicability",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "complianceStatus",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "owner",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ownerTeam",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "outsideFootprint",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObligationPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Browse the duties the bank has to keep",
+        "tags": [
+          "Library"
+        ]
+      }
+    },
+    "/api/v1/obligations/{obligation_id}": {
+      "get": {
+        "description": "One obligation by its UUID or its stable key (letters, digits, hyphens and underscores, at most 120 characters), with the version in force on asOf (today by default), its versions, scope, footprint verdict, cited provisions, related duties, provenance and, where the caller may read it, the register overlay. A read: it changes nothing and writes no audit row. It takes a person holding `library.read` or a machine credential holding the scope `library:read`; otherwise 401 `unauthenticated` or 403 `permission_denied`. A record the caller may not read answers the same 404 `not_found` as an id that names nothing, so no id can be probed for. Errors: `validation_error` (422) for a malformed address or date.",
+        "operationId": "getObligation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "obligation_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "asOf",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObligationDetail"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Read one duty",
+        "tags": [
+          "Library"
+        ]
+      }
+    },
+    "/api/v1/obligations/{obligation_id}/diff": {
+      "get": {
+        "description": "Sentence by sentence, between two versions of an obligation's summary (by default the latest against the one before it), in lang if both hold it, else the reader's languages. A read: it changes nothing and writes no audit row. It takes a person holding `library.read` or a machine credential holding the scope `library:read`; otherwise 401 `unauthenticated` or 403 `permission_denied`. A record the caller may not read answers the same 404 `not_found` as an id that names nothing, so no id can be probed for. Errors: `validation_error` (422) when there are not two versions or no common language; `unknown_key` (422) for a version number the duty does not have.",
+        "operationId": "getObligationDiff",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "obligation_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionDiff"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See what changed between two versions of a duty",
+        "tags": [
+          "Library"
+        ]
+      }
+    },
+    "/api/v1/obligations/{obligation_id}/sources": {
+      "get": {
+        "description": "The citations behind the version in force today: which field each backs, the page it came from, the hash of that page and when it was read. A record with no field-level citation is a 200 with empty items. A read: it changes nothing and writes no audit row. It takes a person holding `library.read` or a machine credential holding the scope `library:read`; otherwise 401 `unauthenticated` or 403 `permission_denied`. A record the caller may not read answers the same 404 `not_found` as an id that names nothing, so no id can be probed for.",
+        "operationId": "getRecordSources",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "obligation_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryRecordSources"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See which public pages an obligation was taken from",
+        "tags": [
+          "Library"
+        ]
+      }
+    },
+    "/api/v1/obligations/{obligation_id}/verifications": {
+      "post": {
+        "description": "Files a verification of a shared obligation against its source: no_change also moves the record's last-verified stamp to now and to you, change_found and source_unavailable only file the row. It changes no text, date, scope or version, and writes an audit row. Takes `proposals.review` and a fresh step-up. Errors: `permission_denied` (403), `step_up_required` (403), `not_found` (404) for an id that names no shared obligation, `unknown_key` (422) for an unknown outcome, `validation_error` (422) for a note that is too long.",
+        "operationId": "reverifyObligation",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "obligation_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReverificationBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerificationCreated"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "Record that you checked an obligation against its source",
+        "tags": [
+          "Library"
+        ]
+      }
+    },
+    "/api/v1/provisions/{provision_id}/diff": {
+      "get": {
+        "description": "Sentence by sentence, between two versions of a provision's text (by default the latest against the one before it), in lang if both hold it, else the reader's languages. A read: it changes nothing and writes no audit row. It takes a person holding `library.read` or a machine credential holding the scope `library:read`; otherwise 401 `unauthenticated` or 403 `permission_denied`. A record the caller may not read answers the same 404 `not_found` as an id that names nothing, so no id can be probed for. Errors: `validation_error` (422) when there are not two versions or no common language; `unknown_key` (422) for a version number the provision does not have.",
+        "operationId": "getProvisionDiff",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "provision_id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionDiff"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See what changed in a provision's text",
+        "tags": [
+          "Library"
+        ]
+      }
+    },
+    "/api/v1/reference/languages": {
+      "get": {
+        "description": "Every active content language as key, a null kind and its own name, in key order: what fills a language picker. Any signed-in person may read it, because a person has to choose a language before reading anything else. Errors: `unauthenticated` (401) without a session.",
+        "operationId": "listLanguages",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/VocabRef"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "List the languages a record can be read in",
+        "tags": [
+          "Library"
+        ]
+      }
     }
   },
   "tags": [
@@ -678,6 +3275,9 @@
     },
     {
       "name": "Identity"
+    },
+    {
+      "name": "Library"
     }
   ]
 }
