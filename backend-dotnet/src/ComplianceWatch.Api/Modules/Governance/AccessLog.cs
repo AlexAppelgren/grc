@@ -27,7 +27,7 @@ public sealed record AgentAccessCallRow(
     [property: Description("The call's id.")] Guid Id,
     [property: Description("When it was answered.")] DateTime At,
     [property: Description("The credential.")] AgentAccessCredentialRef Credential,
-    [property: Description("The member a personal token acts as, or null for a service credential.")] ComplianceWatch.Modules.Feedback.NamedRef? Person,
+    [property: Description("The member a personal token acts as, or null for a service credential.")] NamedRef? Person,
     [property: Description("The operation called, at most 120 characters.")] string Tool,
     [property: Description("The query and path parameters by name; a value is kept only when it is a key, never typed text.")] IReadOnlyDictionary<string, List<string>> Filters,
     [property: Description("How many records the answer carried, or null for a refusal or an empty answer.")] int? RecordCount,
@@ -166,8 +166,7 @@ public static partial class AccessLog
         return result switch
         {
             null or IResult => null,
-            _ when result.GetType().IsGenericType && result.GetType().GetGenericTypeDefinition() == typeof(Page<>) =>
-                ((ICollection)result.GetType().GetProperty(nameof(Page<object>.Items))!.GetValue(result)!).Count,
+            _ when result.GetType().GetProperty("Items")?.GetValue(result) is ICollection items => items.Count,
             ICollection list => list.Count,
             _ => 1,
         };

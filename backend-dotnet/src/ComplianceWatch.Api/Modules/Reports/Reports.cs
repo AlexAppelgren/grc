@@ -45,6 +45,11 @@ public sealed record ExportJobOut(
     [property: Description("When it was first downloaded, or null.")] DateTime? DownloadedAt,
     [property: Description("Why it could not be built, or null.")] string? Error);
 
+[Description("One page of export jobs, newest first.")]
+public sealed record ExportJobPage(
+    [property: Description("The rows, at most limit of them.")] IReadOnlyList<ExportJobOut> Items,
+    [property: Description("How many rows match in all.")] int Total);
+
 /// <summary>
 /// The builder of one export kind, registered by the module whose records it exports. A kind
 /// nobody registered answers 501 not_built. <see cref="Check"/> runs on create and on every
@@ -110,11 +115,14 @@ public sealed class ExportLogic(AppDb db, Caller caller, Auditor auditor, IEnume
         return Out(job);
     }
 
-    public Task<Page<ExportJobOut>> List((int Limit, int Offset) page, CancellationToken ct) =>
-        db.ExportJobs.OrderByDescending(j => j.CreatedAt).ThenBy(j => j.Id)
+    public async Task<ExportJobPage> List((int Limit, int Offset) page, CancellationToken ct)
+    {
+        var jobs = await db.ExportJobs.OrderByDescending(j => j.CreatedAt).ThenBy(j => j.Id)
             .Select(j => new ExportJobOut(j.Id, j.Kind, j.SubjectId, j.Format, j.Status, j.CreatedAt, j.CompletedAt, j.ExpiresAt,
                 j.ContentHash, j.DownloadedAt, j.Error == "" ? null : j.Error))
             .ToPage(page, ct);
+        return new ExportJobPage(jobs.Items, jobs.Total);
+    }
 
     public async Task<ExportJobOut> Get(Guid id, CancellationToken ct) =>
         Out(await db.ExportJobs.FirstOrDefaultAsync(j => j.Id == id, ct) ?? throw Problems.NotFound());

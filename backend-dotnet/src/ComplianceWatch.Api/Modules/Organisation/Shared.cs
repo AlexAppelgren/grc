@@ -7,12 +7,6 @@ using P = ComplianceWatch.Platform.Auth.Permissions;
 
 namespace ComplianceWatch.Modules.Organisation;
 
-[Description("A vocabulary row as the API names it: its stable key, its kind, and its label in the reader's language.")]
-public sealed record VocabRef(
-    [property: Description("The row's stable key, which never changes.")] string Key,
-    [property: Description("The row's kind, a fixed word the product branches on, or null when the list has no kinds.")] string? Kind,
-    [property: Description("The label in the reader's language: their own, then the organisation's default, then English, then the original.")] string Label);
-
 /// <summary>
 /// Labels are rows in many languages (VOC-01). The reader's order is their own language, then
 /// the organisation's default language, then English; a row without any of those falls back to

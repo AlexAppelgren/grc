@@ -2,7 +2,6 @@ using System.ComponentModel;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ComplianceWatch.Data;
-using ComplianceWatch.Modules.Feedback;
 using ComplianceWatch.Modules.Organisation;
 using ComplianceWatch.Platform;
 using ComplianceWatch.Platform.Audit;
@@ -154,7 +153,7 @@ public sealed class MeLogic(AppDb db, Caller caller, Auditor auditor, Settings s
             .Join(db.PlatformRoles, a => a.RoleId, r => r.Id, (_, r) => r.Key).OrderBy(k => k).ToListAsync(ct);
         var counts = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var counter in counters)
-            foreach (var (key, value) in await counter.Count(caller, ct)) counts[key] = value;
+            foreach (var (key, value) in await counter.Count(caller, ct)) counts[key] = counts.GetValueOrDefault(key) + value;
         var headOf = membership is null ? [] : await db.OrgUnits
             .Where(u => u.HeadUserId == uid && u.Active && OrgUnitKinds.Departments.Contains(u.Kind))
             .OrderBy(u => u.Name).ThenBy(u => u.Id).Select(u => new NamedRef(u.Id, u.Name)).ToListAsync(ct);

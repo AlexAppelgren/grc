@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using ComplianceWatch.Data;
 using ComplianceWatch.Data.Entities;
-using ComplianceWatch.Modules.Feedback;
 using ComplianceWatch.Modules.Me;
 using ComplianceWatch.Platform.Audit;
 using ComplianceWatch.Platform.Auth;
@@ -31,6 +30,21 @@ public sealed record MemberPatch(
 
 [Description("The whole set of teams a member is in.")]
 public sealed record MemberTeamsBody([property: Description("Team keys, at most 50, each at most 80 characters. An empty list takes them out of every team.")] IReadOnlyList<string> Teams);
+
+[Description("One page of members.")]
+public sealed record MembersPage(
+    [property: Description("The rows, at most limit of them.")] IReadOnlyList<MemberOut> Items,
+    [property: Description("How many rows match in all.")] int Total);
+
+[Description("One page of teams.")]
+public sealed record TenantTeamPage(
+    [property: Description("The rows, at most limit of them.")] IReadOnlyList<TenantTeam> Items,
+    [property: Description("How many rows match in all.")] int Total);
+
+[Description("One page of the security log, newest first.")]
+public sealed record SecurityLogPage(
+    [property: Description("The rows, at most limit of them.")] IReadOnlyList<SecurityEventOut> Items,
+    [property: Description("How many rows match in all.")] int Total);
 
 [Description("A role of the organisation with its labels and permissions.")]
 public sealed record RoleOut(
@@ -92,14 +106,14 @@ public sealed record SecurityEventOut(
 /// </summary>
 public sealed class MembersLogic(AppDb db, Caller caller, Auditor auditor, SessionLogic sessions, TimeProvider clock)
 {
-    public async Task<Page<MemberOut>> List((int Limit, int Offset) page, CancellationToken ct)
+    public async Task<MembersPage> List((int Limit, int Offset) page, CancellationToken ct)
     {
         var order = await Labels.Order(db, caller.UserId, ct);
         var query = db.Memberships.OrderBy(m => m.CreatedAt).ThenBy(m => m.Id);
         var ids = await query.Skip(page.Offset).Take(page.Limit).Select(m => m.UserId).ToListAsync(ct);
         var items = new List<MemberOut>(ids.Count);
         foreach (var id in ids) items.Add(await Out(id, order, ct));
-        return new Page<MemberOut>(items, await query.CountAsync(ct));
+        return new MembersPage(items, await query.CountAsync(ct));
     }
 
     public async Task<MemberOut> Update(Guid userId, MemberPatch body, Guid? stepUpEventId, CancellationToken ct)
@@ -233,7 +247,7 @@ public sealed class MembersLogic(AppDb db, Caller caller, Auditor auditor, Sessi
         return await RoleByKey(role.Key, ct);
     }
 
-    public async Task<Page<TenantTeam>> Teams((int Limit, int Offset) page, CancellationToken ct)
+    public async Task<TenantTeamPage> Teams((int Limit, int Offset) page, CancellationToken ct)
     {
         var order = await Labels.Order(db, caller.UserId, ct);
         var query = db.Teams.OrderBy(t => t.SortOrder).ThenBy(t => t.Key);
@@ -246,7 +260,7 @@ public sealed class MembersLogic(AppDb db, Caller caller, Auditor auditor, Sessi
             }).ToListAsync(ct);
         var items = rows.Select(t => new TenantTeam(t.Key, Labels.Of(t.Labels.Select(l => (l.Language, l.Text, l.IsOriginal)), order, t.Key),
             t.OrgUnitId, t.Email, t.Count, t.Active)).ToList();
-        return new Page<TenantTeam>(items, await query.CountAsync(ct));
+        return new TenantTeamPage(items, await query.CountAsync(ct));
     }
 
     /// <summary>The people picker (COL-04): active members as ids and names, optionally only those holding one permission.</summary>
@@ -260,11 +274,14 @@ public sealed class MembersLogic(AppDb db, Caller caller, Auditor auditor, Sessi
         return await query.OrderBy(m => m.User.Name).ThenBy(m => m.UserId).Select(m => new NamedRef(m.UserId, m.User.Name)).ToListAsync(ct);
     }
 
-    public Task<Page<SecurityEventOut>> SecurityLog((int Limit, int Offset) page, CancellationToken ct) =>
-        db.LoginEvents.OrderByDescending(e => e.OccurredAt).ThenByDescending(e => e.Id)
+    public async Task<SecurityLogPage> SecurityLog((int Limit, int Offset) page, CancellationToken ct)
+    {
+        var events = await db.LoginEvents.OrderByDescending(e => e.OccurredAt).ThenByDescending(e => e.Id)
             .Select(e => new SecurityEventOut(e.Id, e.OccurredAt, e.Method, e.Event, e.Success, e.FailureReason, e.UserId, e.Email,
                 e.Ip == null ? null : e.Ip.ToString(), e.UserAgent))
             .ToPage(page, ct);
+        return new SecurityLogPage(events.Items, events.Total);
+    }
 
     public static IReadOnlyList<PermissionOut> PermissionList() =>
         PermissionCatalog.Descriptions.Select(p => new PermissionOut(p.Key, p.Key.Split('.')[0], p.Value)).ToList();

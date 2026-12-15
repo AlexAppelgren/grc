@@ -1,6 +1,177 @@
 {
   "components": {
     "schemas": {
+      "AgentAccessCallPage": {
+        "description": "One page of an agent access entry's calls, newest first.",
+        "properties": {
+          "items": {
+            "description": "The rows, at most limit of them.",
+            "items": {
+              "$ref": "#/components/schemas/AgentAccessCallRow"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many rows match in all.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
+      "AgentAccessCallRow": {
+        "description": "One call an agent access credential made: never its content, only keys.",
+        "properties": {
+          "at": {
+            "description": "When it was answered.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "credential": {
+            "$ref": "#/components/schemas/AgentAccessCredentialRef",
+            "description": "The credential."
+          },
+          "durationMs": {
+            "description": "Server time in milliseconds.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "filters": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "description": "The query and path parameters by name; a value is kept only when it is a key, never typed text.",
+            "type": "object"
+          },
+          "id": {
+            "description": "The call's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "person": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "The member a personal token acts as, or null for a service credential."
+              }
+            ]
+          },
+          "recordCount": {
+            "description": "How many records the answer carried, or null for a refusal or an empty answer.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "scope": {
+            "$ref": "#/components/schemas/AgentAccessCallScope",
+            "description": "The entry's scope."
+          },
+          "scopes": {
+            "description": "The credential's scopes.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "status": {
+            "description": "The HTTP status answered.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "tool": {
+            "description": "The operation called, at most 120 characters.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "credential",
+          "person",
+          "tool",
+          "filters",
+          "recordCount",
+          "scopes",
+          "scope",
+          "durationMs",
+          "status"
+        ],
+        "type": "object"
+      },
+      "AgentAccessCallScope": {
+        "description": "The entry's scope when the call was answered.",
+        "properties": {
+          "narrowed": {
+            "description": "Whether the entry named departments or products, so answers were narrowed to their terms.",
+            "type": "boolean"
+          },
+          "terms": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "description": "The terms it was narrowed to, by dimension key, as term keys.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "narrowed",
+          "terms"
+        ],
+        "type": "object"
+      },
+      "AgentAccessCredentialRef": {
+        "description": "The credential a call came through.",
+        "properties": {
+          "id": {
+            "description": "The credential's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "keyPrefix": {
+            "description": "Its name, the part of it safe to show.",
+            "type": "string"
+          },
+          "kind": {
+            "description": "service for a workload identity acting as the entry; personal for a person's token.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "keyPrefix",
+          "kind"
+        ],
+        "type": "object"
+      },
       "AgentRef": {
         "description": "One of the research agents, named the way a screen may label it: its definition key, which never changes, and its id.",
         "properties": {
@@ -17,6 +188,315 @@
         "required": [
           "id",
           "key"
+        ],
+        "type": "object"
+      },
+      "AiCitation": {
+        "description": "A source a model's output cites.",
+        "properties": {
+          "label": {
+            "description": "What it is, 1 to 500 characters.",
+            "type": "string"
+          },
+          "url": {
+            "description": "Where it is, an http or https address of at most 2000 characters.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label",
+          "url"
+        ],
+        "type": "object"
+      },
+      "AiGenerationPage": {
+        "description": "One page of the AI log, newest first.",
+        "properties": {
+          "items": {
+            "description": "The rows, at most limit of them.",
+            "items": {
+              "$ref": "#/components/schemas/AiGenerationRow"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many rows match in all.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
+      "AiGenerationRow": {
+        "description": "One model call as the AI log keeps it: what for, which model, the output and its review.",
+        "properties": {
+          "citations": {
+            "description": "The sources it cited.",
+            "items": {
+              "$ref": "#/components/schemas/AiCitation"
+            },
+            "type": "array"
+          },
+          "createdAt": {
+            "description": "When the call was made.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "feedback": {
+            "description": "A reader's verdict on an answer, or empty.",
+            "type": "string"
+          },
+          "feedbackNote": {
+            "description": "The reader's note, or empty.",
+            "type": "string"
+          },
+          "id": {
+            "description": "The call's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "inputTokens": {
+            "description": "Tokens in.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "model": {
+            "description": "The model.",
+            "type": "string"
+          },
+          "modelMetadataReportedByAgent": {
+            "description": "Whether the agent reported the model rather than the app observing it.",
+            "type": "boolean"
+          },
+          "modelVersion": {
+            "description": "The model's version.",
+            "type": "string"
+          },
+          "output": {
+            "description": "What the model wrote.",
+            "type": "string"
+          },
+          "outputTokens": {
+            "description": "Tokens out.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "promptHash": {
+            "description": "The prompt's hash; the prompt itself is never kept.",
+            "type": "string"
+          },
+          "promptTemplate": {
+            "description": "The prompt template's name.",
+            "type": "string"
+          },
+          "purpose": {
+            "description": "What it was for, for example so_what, answer or translation.",
+            "type": "string"
+          },
+          "reviewedAt": {
+            "description": "When, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reviewedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "Who reviewed it, or null."
+              }
+            ]
+          },
+          "status": {
+            "description": "draft until a person confirms it, then confirmed, or edited when they changed it.",
+            "type": "string"
+          },
+          "stopReason": {
+            "description": "Why the model stopped, or empty.",
+            "type": "string"
+          },
+          "subjectId": {
+            "description": "The record's id, or null.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subjectType": {
+            "description": "The kind of record it was about, or empty.",
+            "type": "string"
+          },
+          "tenantScoped": {
+            "description": "Whether the call was made for a person of the organisation rather than for the shared library.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "purpose",
+          "model",
+          "modelVersion",
+          "modelMetadataReportedByAgent",
+          "promptTemplate",
+          "promptHash",
+          "subjectType",
+          "subjectId",
+          "output",
+          "citations",
+          "status",
+          "reviewedBy",
+          "reviewedAt",
+          "feedback",
+          "feedbackNote",
+          "inputTokens",
+          "outputTokens",
+          "stopReason",
+          "tenantScoped",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "AuditActorRef": {
+        "description": "Who did it: a person, an agent or the system.",
+        "properties": {
+          "id": {
+            "description": "The person's or the agent's id, or null for the system.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "label": {
+            "description": "Their name at the time, at most 200 characters.",
+            "type": "string"
+          },
+          "type": {
+            "description": "user, agent or system.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "label"
+        ],
+        "type": "object"
+      },
+      "AuditEventPage": {
+        "description": "One page of the audit log, newest first.",
+        "properties": {
+          "items": {
+            "description": "The rows, at most limit of them.",
+            "items": {
+              "$ref": "#/components/schemas/AuditEventRow"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many rows match in all.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
+      "AuditEventRow": {
+        "description": "One audit event: who, what, on which record, and the values before and after.",
+        "properties": {
+          "action": {
+            "description": "What happened, a fixed dotted key such as member.updated, at most 100 characters.",
+            "type": "string"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/AuditActorRef",
+            "description": "Who did it."
+          },
+          "after": {
+            "$ref": "#/components/schemas/JsonElement",
+            "description": "The values after, as an object."
+          },
+          "before": {
+            "$ref": "#/components/schemas/JsonElement",
+            "description": "The values before, as an object."
+          },
+          "createdAt": {
+            "description": "When it happened.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "description": "The event's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "steppedUp": {
+            "description": "Whether a fresh step-up confirmed it.",
+            "type": "boolean"
+          },
+          "subjectId": {
+            "description": "The record's id, or null.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subjectTitle": {
+            "description": "The record's name at the time, at most 500 characters.",
+            "type": "string"
+          },
+          "subjectType": {
+            "description": "The kind of record, at most 64 characters.",
+            "type": "string"
+          },
+          "summary": {
+            "description": "One sentence on what happened, at most 1000 characters.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "createdAt",
+          "actor",
+          "action",
+          "subjectType",
+          "subjectId",
+          "subjectTitle",
+          "summary",
+          "before",
+          "after",
+          "steppedUp"
         ],
         "type": "object"
       },
@@ -895,6 +1375,210 @@
         "required": [
           "op",
           "text"
+        ],
+        "type": "object"
+      },
+      "ExportFilters": {
+        "description": "What an export covers, by key. Every field is optional.",
+        "properties": {
+          "entityId": {
+            "description": "Only this entity's records, or null.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "from": {
+            "description": "From this date, inclusive, or null.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instrumentKey": {
+            "description": "Only this instrument, by stable key of at most 128 characters, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "standardEdition": {
+            "description": "Only this standard's edition, at most 128 characters, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "statusKeys": {
+            "description": "Only these status keys, at most 20, or null.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "to": {
+            "description": "Up to this date, inclusive, or null.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "ExportInput": {
+        "description": "An export to build: its kind, its format, and for a case file the case.",
+        "properties": {
+          "filters": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ExportFilters",
+                "description": "What the export covers, or null for everything."
+              }
+            ]
+          },
+          "format": {
+            "description": "pdf, txt, json, xlsx or csv; each kind offers some of them.",
+            "type": "string"
+          },
+          "kind": {
+            "description": "case_file, cases, committee_pack, inventory, changes, audit_log, configuration or tenant_export.",
+            "type": "string"
+          },
+          "subjectId": {
+            "description": "The case a case file is about; null for every other kind.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "format"
+        ],
+        "type": "object"
+      },
+      "ExportJobOut": {
+        "description": "An export job and where it stands.",
+        "properties": {
+          "completedAt": {
+            "description": "When it finished, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "contentHash": {
+            "description": "The file's SHA-256 in hex, or null until built.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdAt": {
+            "description": "When it was asked for.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "downloadedAt": {
+            "description": "When it was first downloaded, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "error": {
+            "description": "Why it could not be built, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "expiresAt": {
+            "description": "When the file stops being downloadable, EXPORT_RETENTION_DAYS after it was built, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "format": {
+            "description": "The file's format.",
+            "type": "string"
+          },
+          "id": {
+            "description": "The job's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "description": "The kind of export.",
+            "type": "string"
+          },
+          "status": {
+            "description": "queued, running, succeeded or failed.",
+            "type": "string"
+          },
+          "subjectId": {
+            "description": "The case a case file is about, or null.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "subjectId",
+          "format",
+          "status",
+          "createdAt",
+          "completedAt",
+          "expiresAt",
+          "contentHash",
+          "downloadedAt",
+          "error"
+        ],
+        "type": "object"
+      },
+      "ExportJobPage": {
+        "description": "One page of export jobs, newest first.",
+        "properties": {
+          "items": {
+            "description": "The rows, at most limit of them.",
+            "items": {
+              "$ref": "#/components/schemas/ExportJobOut"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many rows match in all.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total"
         ],
         "type": "object"
       },
@@ -2225,6 +2909,9 @@
         "type": "object"
       },
       "JsonElement": {},
+      "JsonObject": {
+        "type": "object"
+      },
       "JurisdictionRow": {
         "description": "A jurisdiction the library covers.",
         "properties": {
@@ -2419,6 +3106,29 @@
         ],
         "type": "object"
       },
+      "MailOutboxMessage": {
+        "description": "One message the stand-in mailer sent.",
+        "properties": {
+          "body": {
+            "description": "Its plain-text body.",
+            "type": "string"
+          },
+          "subject": {
+            "description": "Its subject.",
+            "type": "string"
+          },
+          "to": {
+            "description": "The address it went to.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "to",
+          "subject",
+          "body"
+        ],
+        "type": "object"
+      },
       "MarketRow": {
         "description": "One country and how the organisation follows it.",
         "properties": {
@@ -2450,16 +3160,444 @@
         ],
         "type": "object"
       },
+      "McpError": {
+        "description": "A JSON-RPC error.",
+        "properties": {
+          "code": {
+            "description": "-32700 parse error, -32600 invalid request, -32601 unknown method, -32602 invalid params, -32020 header mismatch, -32022 unsupported version.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "data": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/McpErrorData",
+                "description": "For an unsupported version: the ones supported and the one asked for."
+              }
+            ]
+          },
+          "message": {
+            "description": "What went wrong.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "type": "object"
+      },
+      "McpErrorData": {
+        "description": "The protocol revisions this server speaks, and the one asked for.",
+        "properties": {
+          "requested": {
+            "description": "The revision asked for, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "supported": {
+            "description": "The supported revisions.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "supported",
+          "requested"
+        ],
+        "type": "object"
+      },
+      "McpImplementation": {
+        "description": "The server's name and version.",
+        "properties": {
+          "name": {
+            "description": "The server's name.",
+            "type": "string"
+          },
+          "version": {
+            "description": "Its version.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "version"
+        ],
+        "type": "object"
+      },
+      "McpMessage": {
+        "description": "A JSON-RPC 2.0 message from the MCP server: a result or an error.",
+        "properties": {
+          "error": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/McpError",
+                "description": "Why the message was refused."
+              }
+            ]
+          },
+          "id": {},
+          "jsonrpc": {
+            "description": "Always 2.0.",
+            "type": "string"
+          },
+          "result": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/McpResult",
+                "description": "The answer, on success."
+              }
+            ]
+          }
+        },
+        "required": [
+          "jsonrpc"
+        ],
+        "type": "object"
+      },
+      "McpResult": {
+        "description": "A JSON-RPC result; which fields are present depends on the method.",
+        "properties": {
+          "_meta": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/McpResultMeta",
+                "description": "The server, in revision 2026-07-28."
+              }
+            ]
+          },
+          "cacheScope": {
+            "description": "Always private.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "capabilities": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/McpServerCapabilities",
+                "description": "What the server offers."
+              }
+            ]
+          },
+          "content": {
+            "description": "A tool's answer as one text block.",
+            "items": {
+              "$ref": "#/components/schemas/McpTextContent"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "instructions": {
+            "description": "How to use the server.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isError": {
+            "description": "Whether the tool's route refused the call.",
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "protocolVersion": {
+            "description": "The revision agreed by initialize.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "resultType": {
+            "description": "complete, in revision 2026-07-28.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "serverInfo": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/McpImplementation",
+                "description": "The server, from initialize."
+              }
+            ]
+          },
+          "structuredContent": {},
+          "supportedVersions": {
+            "description": "The revisions this server speaks, from server/discover.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "tools": {
+            "description": "The tools, from tools/list.",
+            "items": {
+              "$ref": "#/components/schemas/McpTool"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "ttlMs": {
+            "description": "Always 0: do not cache.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "McpResultMeta": {
+        "description": "The result's metadata in revision 2026-07-28.",
+        "properties": {
+          "io.modelcontextprotocol/serverInfo": {
+            "$ref": "#/components/schemas/McpImplementation",
+            "description": "The server."
+          }
+        },
+        "required": [
+          "io.modelcontextprotocol/serverInfo"
+        ],
+        "type": "object"
+      },
+      "McpServerCapabilities": {
+        "description": "What the server offers: tools.",
+        "properties": {
+          "tools": {
+            "$ref": "#/components/schemas/McpToolsCapability",
+            "description": "The tools capability."
+          }
+        },
+        "required": [
+          "tools"
+        ],
+        "type": "object"
+      },
+      "McpTextContent": {
+        "description": "One text block of a tool's answer.",
+        "properties": {
+          "text": {
+            "description": "The JSON the tool answered.",
+            "type": "string"
+          },
+          "type": {
+            "description": "Always text.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "text"
+        ],
+        "type": "object"
+      },
+      "McpTool": {
+        "description": "A tool the credential may call.",
+        "properties": {
+          "annotations": {
+            "$ref": "#/components/schemas/McpToolAnnotations",
+            "description": "Its hints."
+          },
+          "description": {
+            "description": "What it does.",
+            "type": "string"
+          },
+          "inputSchema": {
+            "$ref": "#/components/schemas/McpToolInputSchema",
+            "description": "Its arguments."
+          },
+          "name": {
+            "description": "The tool's name.",
+            "type": "string"
+          },
+          "title": {
+            "description": "Its title.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "title",
+          "description",
+          "inputSchema",
+          "annotations"
+        ],
+        "type": "object"
+      },
+      "McpToolAnnotations": {
+        "description": "Hints about a tool: every tool here reads, and reads only this server.",
+        "properties": {
+          "openWorldHint": {
+            "description": "Always false.",
+            "type": "boolean"
+          },
+          "readOnlyHint": {
+            "description": "Always true.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "readOnlyHint",
+          "openWorldHint"
+        ],
+        "type": "object"
+      },
+      "McpToolInputSchema": {
+        "description": "The JSON Schema of a tool's arguments.",
+        "properties": {
+          "additionalProperties": {
+            "description": "Always false: an undeclared argument is refused.",
+            "type": "boolean"
+          },
+          "properties": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/McpToolProperty"
+            },
+            "description": "The arguments by name.",
+            "type": "object"
+          },
+          "required": {
+            "description": "The arguments that must be given.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "type": {
+            "description": "Always object.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "properties",
+          "required",
+          "additionalProperties"
+        ],
+        "type": "object"
+      },
+      "McpToolProperty": {
+        "description": "One argument a tool takes.",
+        "properties": {
+          "default": {
+            "description": "The value when not given, or absent.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "description": {
+            "description": "What it is.",
+            "type": "string"
+          },
+          "format": {
+            "description": "date for a date, or absent.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "maximum": {
+            "description": "The largest value, or absent.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "minimum": {
+            "description": "The smallest value, or absent.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "type": {
+            "description": "string or integer.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "description"
+        ],
+        "type": "object"
+      },
+      "McpToolsCapability": {
+        "description": "Whether the tool list can change during a session; it cannot.",
+        "properties": {
+          "listChanged": {
+            "description": "Always false.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "listChanged"
+        ],
+        "type": "object"
+      },
       "MeOrganisation": {
+        "description": "The organisation: SEB.",
         "properties": {
           "id": {
+            "description": "The organisation's id.",
             "format": "uuid",
             "type": "string"
           },
           "name": {
+            "description": "Its name.",
             "type": "string"
           },
           "timezone": {
+            "description": "Its IANA timezone, for example Europe/Stockholm, which decides what today is.",
             "type": "string"
           }
         },
@@ -2482,8 +3620,15 @@
                 "string"
               ]
             },
-            "description": "Counts for Today's decide-now panel, keyed by what they count.",
+            "description": "Counts for Today's decide-now panel, keyed by what they count, for example tenantReachRequests.",
             "type": "object"
+          },
+          "headOf": {
+            "description": "The active departments (business areas, business units and functions) the person heads, by name.",
+            "items": {
+              "$ref": "#/components/schemas/NamedRef"
+            },
+            "type": "array"
           },
           "lastVisitAt": {
             "description": "When the person last marked the library as seen, or null.",
@@ -2491,6 +3636,17 @@
             "type": [
               "null",
               "string"
+            ]
+          },
+          "notificationPrefs": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MembershipNotificationPrefs",
+                "description": "The person's notification switches, each on unless they turned it off; null for a person without a membership."
+              }
             ]
           },
           "organisation": {
@@ -2511,7 +3667,7 @@
             "type": "array"
           },
           "roles": {
-            "description": "The keys of the person's roles, set from their Entra ID app roles.",
+            "description": "The keys of the person's roles: the system roles set from their Entra ID app roles and the custom roles an administrator gave them here.",
             "items": {
               "type": "string"
             },
@@ -2537,26 +3693,124 @@
           "permissions",
           "stepUpValidUntil",
           "counts",
-          "lastVisitAt"
+          "lastVisitAt",
+          "notificationPrefs",
+          "headOf"
         ],
         "type": "object"
       },
-      "MeUser": {
+      "MeOutOfOffice": {
+        "description": "Your absence: the last day away, your delegate, and whether you are away today.",
         "properties": {
-          "email": {
-            "type": "string"
+          "away": {
+            "description": "Whether you are away today with a delegate.",
+            "type": "boolean"
           },
-          "id": {
+          "delegate": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "The person your notices go to while you are away, or null."
+              }
+            ]
+          },
+          "untilDate": {
+            "description": "The last day you are away, on the organisation's calendar, or null.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "untilDate",
+          "delegate",
+          "away"
+        ],
+        "type": "object"
+      },
+      "MeOutOfOfficeBody": {
+        "description": "Go away until a day with a delegate, or send both null to come back early.",
+        "properties": {
+          "delegateId": {
+            "description": "Another active member who holds every approve permission you hold, or null to end the absence.",
             "format": "uuid",
-            "type": "string"
+            "type": [
+              "null",
+              "string"
+            ]
           },
+          "untilDate": {
+            "description": "The last day you are away, today or later, or null to end the absence.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "untilDate",
+          "delegateId"
+        ],
+        "type": "object"
+      },
+      "MePatch": {
+        "description": "Changes to your own profile. A field left out or null keeps its value.",
+        "properties": {
           "locale": {
+            "description": "The key of an active language to read in, at most 8 characters, for example sv.",
             "type": [
               "null",
               "string"
             ]
           },
           "name": {
+            "description": "Your name, 1 to 200 characters. Entra ID sets it again at your next sign-in.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "notificationPrefs": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MembershipNotificationPrefsPatch",
+                "description": "Notification switches to change."
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "MeUser": {
+        "description": "The signed-in person.",
+        "properties": {
+          "email": {
+            "description": "Their address, from Entra ID.",
+            "type": "string"
+          },
+          "id": {
+            "description": "The person's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "locale": {
+            "description": "The key of the language they read in, for example sv, or null for the organisation's default.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "description": "Their name, from Entra ID.",
             "type": "string"
           }
         },
@@ -2566,6 +3820,227 @@
           "name",
           "locale"
         ],
+        "type": "object"
+      },
+      "MemberOut": {
+        "description": "A member of the organisation as an administrator sees them.",
+        "properties": {
+          "activeSessions": {
+            "description": "How many live sessions they have.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "email": {
+            "description": "Their address, from Entra ID.",
+            "type": "string"
+          },
+          "lastSeenAt": {
+            "description": "When they last signed in, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "description": "Their name, from Entra ID.",
+            "type": "string"
+          },
+          "passkeyCount": {
+            "description": "Always 0: people sign in with Entra ID, not with a passkey kept here.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "platformStaff": {
+            "description": "Whether they also hold a library team role.",
+            "type": "boolean"
+          },
+          "roles": {
+            "description": "Their roles: system roles from Entra ID app roles and custom roles given here.",
+            "items": {
+              "$ref": "#/components/schemas/VocabRef"
+            },
+            "type": "array"
+          },
+          "status": {
+            "description": "active, or deactivated once removed.",
+            "type": "string"
+          },
+          "teams": {
+            "description": "The keys of their teams, in the team list's order.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": {
+            "description": "Their title here, at most 200 characters.",
+            "type": "string"
+          },
+          "userId": {
+            "description": "The person's id.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "userId",
+          "email",
+          "name",
+          "status",
+          "roles",
+          "title",
+          "lastSeenAt",
+          "passkeyCount",
+          "activeSessions",
+          "teams",
+          "platformStaff"
+        ],
+        "type": "object"
+      },
+      "MemberPatch": {
+        "description": "Changes to a member. A field left out or null keeps its value.",
+        "properties": {
+          "roleKeys": {
+            "description": "The keys of the custom roles they hold, replacing the ones they hold now; may be empty. System roles come from Entra ID and are refused here with system_role. Needs a fresh step-up.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "title": {
+            "description": "Their title, at most 200 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "MemberTeamsBody": {
+        "description": "The whole set of teams a member is in.",
+        "properties": {
+          "teams": {
+            "description": "Team keys, at most 50, each at most 80 characters. An empty list takes them out of every team.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "teams"
+        ],
+        "type": "object"
+      },
+      "MembersPage": {
+        "description": "One page of members.",
+        "properties": {
+          "items": {
+            "description": "The rows, at most limit of them.",
+            "items": {
+              "$ref": "#/components/schemas/MemberOut"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many rows match in all.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
+      "MembershipNotificationPrefs": {
+        "description": "A person's notification switches. Each is on unless they turned it off.",
+        "properties": {
+          "assignments": {
+            "default": true,
+            "description": "Mail when work is assigned to them.",
+            "type": "boolean"
+          },
+          "mentions": {
+            "default": true,
+            "description": "Mail when someone mentions them.",
+            "type": "boolean"
+          },
+          "reminders": {
+            "default": true,
+            "description": "Mail before something they own is due.",
+            "type": "boolean"
+          },
+          "weeklyBriefing": {
+            "default": true,
+            "description": "The weekly briefing.",
+            "type": "boolean"
+          },
+          "weeklyDigest": {
+            "default": true,
+            "description": "The weekly digest.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "MembershipNotificationPrefsPatch": {
+        "description": "The switches to change; a switch left out or null keeps its value. Any other key is refused with unknown_key.",
+        "properties": {
+          "assignments": {
+            "description": "Mail when work is assigned to them, or null to keep.",
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "mentions": {
+            "description": "Mail when someone mentions them, or null to keep.",
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "reminders": {
+            "description": "Mail before something they own is due, or null to keep.",
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "weeklyBriefing": {
+            "description": "The weekly briefing, or null to keep.",
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "weeklyDigest": {
+            "description": "The weekly digest, or null to keep.",
+            "type": [
+              "null",
+              "boolean"
+            ]
+          }
+        },
         "type": "object"
       },
       "NamedRef": {
@@ -3377,6 +4852,50 @@
         ],
         "type": "object"
       },
+      "Onboarding": {
+        "description": "Setup progress: the steps and how many are done.",
+        "properties": {
+          "steps": {
+            "description": "The steps in order: profile, members, footprint and vocabularies.",
+            "items": {
+              "$ref": "#/components/schemas/OnboardingStep"
+            },
+            "type": "array"
+          },
+          "stepsDone": {
+            "description": "How many steps are done.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "stepsDone",
+          "steps"
+        ],
+        "type": "object"
+      },
+      "OnboardingStep": {
+        "description": "One setup step.",
+        "properties": {
+          "done": {
+            "description": "Whether it is done.",
+            "type": "boolean"
+          },
+          "key": {
+            "description": "The step's key: profile, members, footprint or vocabularies.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "done"
+        ],
+        "type": "object"
+      },
       "OutsideReason": {
         "description": "A dimension in which a record falls outside the organisation's regulatory scope, with the terms it carries there.",
         "properties": {
@@ -3460,6 +4979,243 @@
         "required": [
           "date",
           "precision"
+        ],
+        "type": "object"
+      },
+      "PermissionOut": {
+        "description": "A permission a role can grant.",
+        "properties": {
+          "description": {
+            "description": "What it lets a person do.",
+            "type": "string"
+          },
+          "group": {
+            "description": "Its area: the part of the key before the dot.",
+            "type": "string"
+          },
+          "key": {
+            "description": "Its key, for example cases.signoff.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "group",
+          "description"
+        ],
+        "type": "object"
+      },
+      "ProblemReportBody": {
+        "description": "A new problem report on a library record.",
+        "properties": {
+          "description": {
+            "description": "What looks wrong, 1 to 4000 characters. It stays inside the organisation and reaches no audit row or log.",
+            "type": "string"
+          },
+          "language": {
+            "description": "The key of the language the reader read it in, at most 8 characters, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subjectId": {
+            "description": "The record's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "subjectType": {
+            "description": "obligation or instrument.",
+            "type": "string"
+          },
+          "versionNumber": {
+            "description": "The version the reader had on screen, 1 or more, or null.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "subjectType",
+          "subjectId",
+          "description"
+        ],
+        "type": "object"
+      },
+      "ProblemReportClose": {
+        "description": "A close of a problem report.",
+        "properties": {
+          "resolutionNote": {
+            "description": "Why, for the reporter, 1 to 4000 characters.",
+            "type": "string"
+          },
+          "status": {
+            "description": "answered, fixed or rejected.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "resolutionNote"
+        ],
+        "type": "object"
+      },
+      "ProblemReportCreated": {
+        "description": "A report just filed.",
+        "properties": {
+          "createdAt": {
+            "description": "When it was filed.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "description": "The report's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "status": {
+            "description": "open.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "ProblemReportPage": {
+        "description": "One page of problem reports, newest first.",
+        "properties": {
+          "items": {
+            "description": "The rows, at most limit of them.",
+            "items": {
+              "$ref": "#/components/schemas/ProblemReportRow"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many rows match in all.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
+      "ProblemReportRow": {
+        "description": "A problem report with its record named.",
+        "properties": {
+          "closedAt": {
+            "description": "When, or null while open.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "closedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "Who closed it, or null while open."
+              }
+            ]
+          },
+          "createdAt": {
+            "description": "When it was filed.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "description": {
+            "description": "What the reporter wrote.",
+            "type": "string"
+          },
+          "id": {
+            "description": "The report's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "language": {
+            "description": "The language the reporter read it in, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reporter": {
+            "$ref": "#/components/schemas/NamedRef",
+            "description": "Who filed it."
+          },
+          "resolutionNote": {
+            "description": "Why, or null while open.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "description": "open, answered, fixed or rejected.",
+            "type": "string"
+          },
+          "subjectId": {
+            "description": "The record's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "subjectReference": {
+            "description": "The record's reference, or empty.",
+            "type": "string"
+          },
+          "subjectTitle": {
+            "description": "The record's title in the reader's language, or empty.",
+            "type": "string"
+          },
+          "subjectType": {
+            "description": "instrument, provision or obligation.",
+            "type": "string"
+          },
+          "versionNumber": {
+            "description": "The version the reporter had on screen, or null.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "subjectType",
+          "subjectId",
+          "subjectTitle",
+          "subjectReference",
+          "description",
+          "versionNumber",
+          "language",
+          "reporter",
+          "status",
+          "createdAt",
+          "closedBy",
+          "closedAt",
+          "resolutionNote"
         ],
         "type": "object"
       },
@@ -3966,6 +5722,130 @@
         ],
         "type": "object"
       },
+      "RoleCreate": {
+        "description": "A new custom role.",
+        "properties": {
+          "key": {
+            "description": "Its key, 1 to 80 characters, stored in lowercase and never changed.",
+            "type": "string"
+          },
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Its label in at least one active language, by language key.",
+            "type": "object"
+          },
+          "permissions": {
+            "description": "The organisation permissions it grants (GET /reference/permissions).",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "usageNote": {
+            "default": "",
+            "description": "When to use it, at most 1000 characters.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "labels",
+          "permissions"
+        ],
+        "type": "object"
+      },
+      "RoleOut": {
+        "description": "A role of the organisation with its labels and permissions.",
+        "properties": {
+          "active": {
+            "description": "Whether it can still be given.",
+            "type": "boolean"
+          },
+          "isSystem": {
+            "description": "Whether it is a system role, assigned through an Entra ID app role.",
+            "type": "boolean"
+          },
+          "key": {
+            "description": "The role's stable key.",
+            "type": "string"
+          },
+          "kind": {
+            "description": "Its kind, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "label": {
+            "description": "Its label in the reader's language.",
+            "type": "string"
+          },
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Its labels by language key.",
+            "type": "object"
+          },
+          "permissions": {
+            "description": "The permissions it grants, sorted.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "usageNote": {
+            "description": "When to use it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "kind",
+          "label",
+          "labels",
+          "usageNote",
+          "permissions",
+          "isSystem",
+          "active"
+        ],
+        "type": "object"
+      },
+      "RolePatch": {
+        "description": "Changes to a role. A field left out or null keeps its value.",
+        "properties": {
+          "labels": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Labels to set, by language key.",
+            "type": [
+              "null",
+              "object"
+            ]
+          },
+          "permissions": {
+            "description": "The permissions it grants, replacing them. Refused for a system role. Needs a fresh step-up.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "usageNote": {
+            "description": "When to use it, at most 1000 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "ScopeDimension": {
         "description": "One scope dimension of a record and the terms it carries in it.",
         "properties": {
@@ -4096,6 +5976,268 @@
           "sourceUrl",
           "status",
           "research"
+        ],
+        "type": "object"
+      },
+      "SecurityEventOut": {
+        "description": "One entry of the security log: a sign-in, a refusal, a step-up or a session ended.",
+        "properties": {
+          "email": {
+            "description": "The address used.",
+            "type": "string"
+          },
+          "event": {
+            "description": "What: sign_in, step_up or session_revoked.",
+            "type": "string"
+          },
+          "failureReason": {
+            "description": "Why it failed or why the session ended, or empty.",
+            "type": "string"
+          },
+          "id": {
+            "description": "The entry's number.",
+            "format": "int64",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "ip": {
+            "description": "The address it came from, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "method": {
+            "description": "How: entra.",
+            "type": "string"
+          },
+          "occurredAt": {
+            "description": "When it happened.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "success": {
+            "description": "Whether it succeeded.",
+            "type": "boolean"
+          },
+          "userAgent": {
+            "description": "The browser, at most 400 characters.",
+            "type": "string"
+          },
+          "userId": {
+            "description": "The person, or null.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "occurredAt",
+          "method",
+          "event",
+          "success",
+          "failureReason",
+          "userId",
+          "email",
+          "ip",
+          "userAgent"
+        ],
+        "type": "object"
+      },
+      "SecurityLogPage": {
+        "description": "One page of the security log, newest first.",
+        "properties": {
+          "items": {
+            "description": "The rows, at most limit of them.",
+            "items": {
+              "$ref": "#/components/schemas/SecurityEventOut"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many rows match in all.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
+      "SecurityPolicyBody": {
+        "description": "New session limits. Null means the platform default.",
+        "properties": {
+          "sessionAbsoluteHours": {
+            "description": "Hours, at least 1 and at most SESSION_ABSOLUTE_HOURS_MAX, or null.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "sessionIdleMinutes": {
+            "description": "Minutes, at least SESSION_IDLE_MINUTES_MIN (15) and at most SESSION_IDLE_MINUTES_MAX, or null.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "sessionIdleMinutes",
+          "sessionAbsoluteHours"
+        ],
+        "type": "object"
+      },
+      "SecurityPolicyOut": {
+        "description": "The session limits: the organisation's own, or null for the platform default, and the bounds.",
+        "properties": {
+          "sessionAbsoluteHours": {
+            "description": "Hours after which a session always ends, or null for the default.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "sessionAbsoluteHoursDefault": {
+            "description": "The platform's session limit in hours.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "sessionAbsoluteHoursMax": {
+            "description": "The largest session limit allowed, SESSION_ABSOLUTE_HOURS_MAX.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "sessionIdleMinutes": {
+            "description": "Minutes without use after which a session ends, or null for the default.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "sessionIdleMinutesDefault": {
+            "description": "The platform's idle limit in minutes.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "sessionIdleMinutesMax": {
+            "description": "The largest idle limit allowed, SESSION_IDLE_MINUTES_MAX.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "updatedAt": {
+            "description": "When the policy was last changed, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "updatedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "Who changed it last, or null."
+              }
+            ]
+          }
+        },
+        "required": [
+          "sessionIdleMinutes",
+          "sessionAbsoluteHours",
+          "sessionIdleMinutesDefault",
+          "sessionIdleMinutesMax",
+          "sessionAbsoluteHoursDefault",
+          "sessionAbsoluteHoursMax",
+          "updatedAt",
+          "updatedBy"
+        ],
+        "type": "object"
+      },
+      "SessionOut": {
+        "description": "A live browser session of a person.",
+        "properties": {
+          "createdAt": {
+            "description": "When it began.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "current": {
+            "description": "Whether it is the session making this request.",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "The session's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "ip": {
+            "description": "The address it began from, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lastSeenAt": {
+            "description": "When it was last used, to the minute.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "userAgent": {
+            "description": "The browser it began in, at most 400 characters.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "current",
+          "createdAt",
+          "lastSeenAt",
+          "ip",
+          "userAgent"
         ],
         "type": "object"
       },
@@ -4443,6 +6585,537 @@
           "confirmedByAgent",
           "proposedByAgent"
         ],
+        "type": "object"
+      },
+      "TenantAiBody": {
+        "description": "The organisation's AI switch.",
+        "properties": {
+          "enabled": {
+            "description": "Whether AI features may call a model.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "TenantMemberOpenWork": {
+        "description": "What a member still holds, before they are removed.",
+        "properties": {
+          "items": {
+            "description": "One count per kind they hold; kinds they hold none of are left out.",
+            "items": {
+              "$ref": "#/components/schemas/TenantOpenWork"
+            },
+            "type": "array"
+          },
+          "member": {
+            "$ref": "#/components/schemas/NamedRef",
+            "description": "The member."
+          },
+          "teams": {
+            "description": "The keys of their teams.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "member",
+          "items",
+          "teams"
+        ],
+        "type": "object"
+      },
+      "TenantMemberRemoveBody": {
+        "description": "A removal: the new owner of each kind of work the member holds.",
+        "properties": {
+          "owners": {
+            "description": "At most 10, one per kind.",
+            "items": {
+              "$ref": "#/components/schemas/TenantRemovalOwner"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "TenantOpenWork": {
+        "description": "How many of one kind of work a member holds.",
+        "properties": {
+          "count": {
+            "description": "How many.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "kind": {
+            "description": "register_entry, register_entity, gap, duty_occurrence, internal_item, case, action, participation or team_membership.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "count"
+        ],
+        "type": "object"
+      },
+      "TenantOut": {
+        "description": "The organisation's profile, AI switch, workflow policy and setup progress.",
+        "properties": {
+          "aiEnabled": {
+            "description": "Whether AI features may call a model for it.",
+            "type": "boolean"
+          },
+          "contentLanguages": {
+            "description": "The languages its own content is written in, in order.",
+            "items": {
+              "$ref": "#/components/schemas/VocabRef"
+            },
+            "type": "array"
+          },
+          "defaultLanguage": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VocabRef",
+                "description": "The language its content is read in when a person chose none, or null."
+              }
+            ]
+          },
+          "id": {
+            "description": "The organisation's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "description": "Its name.",
+            "type": "string"
+          },
+          "onboarding": {
+            "$ref": "#/components/schemas/Onboarding",
+            "description": "How far setup has come."
+          },
+          "slug": {
+            "description": "A short lowercase name made from the name, for example seb.",
+            "type": "string"
+          },
+          "status": {
+            "description": "Always active: the one organisation of this deployment.",
+            "type": "string"
+          },
+          "timezone": {
+            "description": "Its IANA timezone, for example Europe/Stockholm.",
+            "type": "string"
+          },
+          "workflow": {
+            "$ref": "#/components/schemas/TenantWorkflow",
+            "description": "The workflow policy in force."
+          },
+          "workflowDefaults": {
+            "$ref": "#/components/schemas/TenantWorkflow",
+            "description": "The platform's defaults, to compare with and reset to."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "slug",
+          "timezone",
+          "status",
+          "defaultLanguage",
+          "contentLanguages",
+          "aiEnabled",
+          "workflow",
+          "workflowDefaults",
+          "onboarding"
+        ],
+        "type": "object"
+      },
+      "TenantPatch": {
+        "description": "Changes to the organisation's profile. A field left out or null keeps its value.",
+        "properties": {
+          "contentLanguages": {
+            "description": "The keys of active languages its content is written in, at least one, in order.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "defaultLanguage": {
+            "description": "The key of an active language, at most 8 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "name": {
+            "description": "Its name, 1 to 200 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "timezone": {
+            "description": "An IANA timezone, at most 64 characters, for example Europe/Stockholm.",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "TenantReachRequestRow": {
+        "description": "A request to switch tenant reach on, and its decision.",
+        "properties": {
+          "decidedAt": {
+            "description": "When, or null while pending.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "decidedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "Who decided, or null while pending."
+              }
+            ]
+          },
+          "id": {
+            "description": "The request's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "requestedAt": {
+            "description": "When.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "requestedBy": {
+            "$ref": "#/components/schemas/NamedRef",
+            "description": "Who asked."
+          },
+          "status": {
+            "description": "pending, approved or rejected.",
+            "type": "string"
+          },
+          "version": {
+            "description": "The version; send it in If-Match to approve or reject.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "requestedBy",
+          "requestedAt",
+          "decidedBy",
+          "decidedAt",
+          "version"
+        ],
+        "type": "object"
+      },
+      "TenantReachView": {
+        "description": "Whether the organisation's register may reach the agents it runs itself.",
+        "properties": {
+          "changedAt": {
+            "description": "When, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "changedBy": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "Who last switched it, or null."
+              }
+            ]
+          },
+          "enabled": {
+            "description": "Whether reach is on.",
+            "type": "boolean"
+          },
+          "pending": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TenantReachRequestRow",
+                "description": "The request waiting for a second person, or null."
+              }
+            ]
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "type": "object"
+      },
+      "TenantRemovalOwner": {
+        "description": "The new owner of one kind of work: a person or a team.",
+        "properties": {
+          "kind": {
+            "description": "register_entry, register_entity, gap, duty_occurrence, internal_item, case or action.",
+            "type": "string"
+          },
+          "teamKey": {
+            "description": "A team's key, at most 80 characters; never for a case or an action.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "userId": {
+            "description": "The new owner, another active member; a case's must work cases.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "type": "object"
+      },
+      "TenantTeam": {
+        "description": "A team with its department, mailbox and how many active members it has.",
+        "properties": {
+          "active": {
+            "description": "Whether it is still in use.",
+            "type": "boolean"
+          },
+          "email": {
+            "description": "Its shared mailbox, or empty.",
+            "type": "string"
+          },
+          "key": {
+            "description": "The team's key.",
+            "type": "string"
+          },
+          "label": {
+            "description": "Its label in the reader's language.",
+            "type": "string"
+          },
+          "memberCount": {
+            "description": "How many active members are in it.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "orgUnitId": {
+            "description": "The department it sits in, or null.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "orgUnitId",
+          "email",
+          "memberCount",
+          "active"
+        ],
+        "type": "object"
+      },
+      "TenantTeamPage": {
+        "description": "One page of teams.",
+        "properties": {
+          "items": {
+            "description": "The rows, at most limit of them.",
+            "items": {
+              "$ref": "#/components/schemas/TenantTeam"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many rows match in all.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
+      "TenantWorkflow": {
+        "description": "The workflow policy: reminders, escalation, the digest day and the triage target.",
+        "properties": {
+          "digestWeekday": {
+            "description": "The weekday the digest goes out: monday to sunday.",
+            "type": "string"
+          },
+          "escalateAfterDays": {
+            "description": "Days overdue after which work escalates, 1 to 90.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "escalateToRole": {
+            "$ref": "#/components/schemas/VocabRef",
+            "description": "The role work escalates to."
+          },
+          "reminderDaysBefore": {
+            "description": "Days before a due date that reminders go out, largest first.",
+            "items": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
+            "type": "array"
+          },
+          "reviewReminderDaysBefore": {
+            "description": "Days before a review date that reminders go out, largest first.",
+            "items": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
+            "type": "array"
+          },
+          "triageTargetHours": {
+            "description": "Hours within which a new case should be triaged, 1 to 720.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "reminderDaysBefore",
+          "reviewReminderDaysBefore",
+          "escalateAfterDays",
+          "escalateToRole",
+          "digestWeekday",
+          "triageTargetHours"
+        ],
+        "type": "object"
+      },
+      "TenantWorkflowPatch": {
+        "description": "Changes to the workflow policy. A field left out or null keeps its value.",
+        "properties": {
+          "digestWeekday": {
+            "description": "monday, tuesday, wednesday, thursday, friday, saturday or sunday.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "escalateAfterDays": {
+            "description": "1 to 90 days.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "escalateToRole": {
+            "description": "The key of an active role, at most 80 characters.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "reminderDaysBefore": {
+            "description": "1 to 5 lead days, each 1 to 90.",
+            "items": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "reviewReminderDaysBefore": {
+            "description": "1 to 5 lead days, each 1 to 90.",
+            "items": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "triageTargetHours": {
+            "description": "1 to 720 hours.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          }
+        },
         "type": "object"
       },
       "VerificationCreated": {
@@ -5420,6 +8093,220 @@
         ]
       }
     },
+    "/api/v1/agent-access/{entryId}/calls": {
+      "get": {
+        "description": "The entry's access log, newest first: the credential, the operation, the filters (a value only when it is a key, never typed text), how many records it answered, the scope it was answered in, the duration and the status. Refused calls are logged too. It changes nothing. Errors: `not_found` (404) for an entry that does not exist; `permission_denied` (403) without `agent_access.manage`.",
+        "operationId": "listAgentAccessCalls",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "entryId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentAccessCallPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See every call an agent your bank runs itself has made",
+        "tags": [
+          "Governance"
+        ]
+      }
+    },
+    "/api/v1/ai-generations": {
+      "get": {
+        "description": "Every logged model call, newest first: purpose, model and version, prompt template and hash (never the prompt), the output, its citations, tokens and its review. A library \"So what?\" reads confirmed or edited once the organisation's case confirmed it, and draft otherwise. It changes nothing. Errors: `permission_denied` (403) without `ai_log.read`; `validation_error` (422) for a filter or page out of range.",
+        "operationId": "listAiGenerations",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "purpose",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subjectId",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiGenerationPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See what a model wrote, which model wrote it and whether anybody has stood behind it",
+        "tags": [
+          "Governance"
+        ]
+      }
+    },
+    "/api/v1/audit-events": {
+      "get": {
+        "description": "Every audit event, newest first, filtered by subject type, subject id, actor, and a time window (`from` inclusive, `to` exclusive). Each row names the actor, the action, the record, the values before and after, and whether a fresh step-up confirmed it. It changes nothing. Errors: `permission_denied` (403) without `audit.read`; `validation_error` (422) for a filter or page out of range.",
+        "operationId": "listAuditEvents",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "subjectType",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subjectId",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "actorId",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditEventPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See who changed what in the bank, when, and what it looked like before and after",
+        "tags": [
+          "Governance"
+        ]
+      }
+    },
     "/api/v1/auth/sessions": {
       "get": {
         "description": "The caller's own live browser sessions, newest first, with where and when each was last used.",
@@ -6325,6 +9212,31 @@
         ]
       }
     },
+    "/api/v1/e2e/mail-outbox": {
+      "get": {
+        "description": "For automated end-to-end runs only: every message the stand-in mailer holds, oldest first, unpaged. No credential is needed: the test mode is the whole gate. It changes nothing. Errors: `not_found` (404) whenever end-to-end test mode or the stand-in mailer is off, which is always the case when deployed.",
+        "operationId": "e2eMailOutbox",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MailOutboxMessage"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Read the mail a test run sent (test environments only)",
+        "tags": [
+          "Shared"
+        ]
+      }
+    },
     "/api/v1/evidence/{evidence_id}": {
       "delete": {
         "description": "Marks the evidence removed; the row and its hash stay. Errors: `case_closed` (409) on a closed or dismissed case; `evidence_locked` (409) while it waits for sign-off; 404 for an unknown or removed piece.",
@@ -6382,6 +9294,143 @@
         "summary": "Download a file attached to a case as evidence",
         "tags": [
           "Cases"
+        ]
+      }
+    },
+    "/api/v1/exports": {
+      "get": {
+        "description": "Every export job with its status, checksum and expiry. It changes nothing. Errors: `permission_denied` (403) without `exports.create`.",
+        "operationId": "listExports",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportJobPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See the bank's exports, newest first",
+        "tags": [
+          "Reports"
+        ]
+      },
+      "post": {
+        "description": "Writes the job and queues it; the worker builds the file. Answers 202 with the job; poll `GET /exports/{exportId}`. Needs a fresh step-up. Audited as `export.requested`, naming kind and format. Errors: `not_built` (501) for a kind not built yet; `format_not_offered` (422) for a format the kind does not offer; `validation_error` (422) when a case file names no case or another kind names one; `step_up_required` (403); `permission_denied` (403) without `exports.create`.",
+        "operationId": "createExport",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportJobOut"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        },
+        "summary": "Ask for an export, built in the background",
+        "tags": [
+          "Reports"
+        ]
+      }
+    },
+    "/api/v1/exports/{exportId}": {
+      "get": {
+        "description": "One job as it stands: queued or running while the worker builds it, succeeded with its checksum and expiry, failed with the reason. It changes nothing. Errors: `not_found` (404); `permission_denied` (403) without `exports.create`.",
+        "operationId": "getExport",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exportId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExportJobOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Check whether an export is ready",
+        "tags": [
+          "Reports"
+        ]
+      }
+    },
+    "/api/v1/exports/{exportId}/download": {
+      "get": {
+        "description": "Streams the built file as an attachment, marked no-store. Its SHA-256 is the job's `contentHash`. No step-up: the export was confirmed when it was asked for. Every download is audited as `export.downloaded`; the first is stamped as `downloadedAt`. Errors: `not_found` (404); `export_not_ready` (409) while queued, running or failed; `export_expired` (409) once `expiresAt` has passed; `permission_denied` (403) without `exports.create`, or without the kind's own read permission.",
+        "operationId": "downloadExport",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exportId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "summary": "Download an export's file",
+        "tags": [
+          "Reports"
         ]
       }
     },
@@ -6756,9 +9805,64 @@
         ]
       }
     },
+    "/api/v1/mcp": {
+      "post": {
+        "description": "JSON-RPC 2.0 over Streamable HTTP, stateless: one message per POST, no session, no stream. Gated in the logic: only the credential of an agent access entry is served. Revision 2026-07-28 carries its version and client capabilities in `params._meta`, mirrored in the `MCP-Protocol-Version` and `Mcp-Method` headers, which must match (400, -32020); its methods are `server/discover`, `tools/list` and `tools/call`. Revisions 2025-11-25 and 2025-06-18 open with `initialize`, then send `MCP-Protocol-Version`; their methods are `ping`, `tools/list` and `tools/call`, and `notifications/initialized` answers 202. Another revision answers 400 with -32022. The tool list follows the credential's scopes: search needs `search:read`; list_obligations, get_obligation and what_applies `library:read`; list_upcoming_changes `upcoming:read`; list_register_entries `tenant:read` and an entry whose tenant reach is on. `tools/call` runs the REST route behind the tool with the same credential, gates and paging; `structuredContent` is that route's body, and a route's refusal is a result with `isError` true carrying its problem details. A call is one request of the credential's rate, logged under the tool's name. Errors: `unauthenticated` (401) for anything but a machine credential; `agent_access_only` (403) for a machine credential of no agent access entry; `rate_limited` (429); -32700 for a body that is not UTF-8 JSON; -32600 for anything but one JSON-RPC message, or a browser Origin other than the app's (403); -32601 for an unknown method; -32602 for missing or malformed parameters.",
+        "operationId": "mcpMessage",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JsonObject"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpMessage"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "202": {
+            "description": "Accepted"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpMessage"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/McpMessage"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "summary": "Let a bank's own agent read through the Model Context Protocol",
+        "tags": [
+          "Integrations"
+        ]
+      }
+    },
     "/api/v1/me": {
       "get": {
-        "description": "The first call every screen makes after sign-in: the signed-in person, the organisation, their roles and the permissions those roles grant, whether a step-up is fresh, and the counts behind Today's decide-now panel. It changes nothing. Errors: `unauthenticated` (401) without a signed-in session.",
+        "description": "The first call every screen makes after sign-in: the signed-in person, the organisation, their roles and the permissions those roles grant, whether a step-up is fresh, the counts behind Today's decide-now panel, their notification switches and the departments they head. It changes nothing. Errors: `unauthenticated` (401) without a signed-in session.",
         "operationId": "getMe",
         "responses": {
           "200": {
@@ -6773,6 +9877,154 @@
           }
         },
         "summary": "Read who you are and what you may do",
+        "tags": [
+          "Identity"
+        ]
+      },
+      "patch": {
+        "description": "Changes the caller's own profile and records one audit event with the values before and after. Entra ID sets the name again at the next sign-in. Errors: `name_required` (422) for an empty name; `unknown_key` (422) for a language that is not active or a notification switch that does not exist; `not_found` (404) for switches of a person without a membership.",
+        "operationId": "updateMe",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Change your name, reading language or notification switches",
+        "tags": [
+          "Identity"
+        ]
+      }
+    },
+    "/api/v1/me/out-of-office": {
+      "get": {
+        "description": "The caller's last day away, their delegate and whether they are away today. It changes nothing. Errors: `not_found` (404) for a person without a membership.",
+        "operationId": "getMyOutOfOffice",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeOutOfOffice"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Read your own absence and delegate",
+        "tags": [
+          "Tenants"
+        ]
+      },
+      "put": {
+        "description": "Sets the last day away and a delegate who receives the caller's notices meanwhile, or ends the absence when both are null. Delegation grants nothing. Errors: `validation_error` (422) for only one of the two, a past day or a delegate who is not another active member; `delegate_cannot_approve` (422) when the delegate cannot approve everything the caller can; `already_delegated` (409) while an absence is open.",
+        "operationId": "putMyOutOfOffice",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MeOutOfOfficeBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeOutOfOffice"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Go out of office with a delegate, or come back early",
+        "tags": [
+          "Tenants"
+        ]
+      }
+    },
+    "/api/v1/me/sessions": {
+      "get": {
+        "description": "The caller's own live browser sessions, the most recently used first, the one making the request marked current. It changes nothing.",
+        "operationId": "listMySessions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SessionOut"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See where you are signed in",
+        "tags": [
+          "Identity"
+        ]
+      }
+    },
+    "/api/v1/me/sessions/{sessionId}": {
+      "delete": {
+        "description": "Ends one of the caller's own sessions with a security log entry and an audit event; the next request from it answers 401. Answers 204. Errors: `not_found` (404) for a session that is not the caller's.",
+        "operationId": "revokeMySession",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "sessionId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "summary": "Sign out one of your devices",
+        "tags": [
+          "Identity"
+        ]
+      }
+    },
+    "/api/v1/me/visit": {
+      "post": {
+        "description": "Moves the caller's bookmark to now. A second call within VISIT_MIN_INTERVAL_SECONDS (60 by default) writes nothing. Answers 204. Errors: `not_found` (404) for a person without a membership.",
+        "operationId": "markVisit",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "summary": "Mark the library as seen, so what is new is new to you",
         "tags": [
           "Identity"
         ]
@@ -7112,6 +10364,149 @@
         ]
       }
     },
+    "/api/v1/problem-reports": {
+      "get": {
+        "description": "Newest first. A member holding `proposals.create` reads every report; everyone else reads only their own. It changes nothing. Errors: `permission_denied` (403) without `problems.report`.",
+        "operationId": "listProblemReports",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subjectType",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subjectId",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemReportPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See what your colleagues reported as looking wrong in the library, and how each report was closed",
+        "tags": [
+          "Governance"
+        ]
+      },
+      "post": {
+        "description": "Files a report on an obligation or an instrument; nobody edits the library from here. Answers 201. The audit event names the record and the version, never the text. Errors: `not_found` (404) for a record that does not exist; `description_required` (422) for an empty description; `invalid_value` (422) for a version below 1; `unknown_key` (422) for a language that is not active; `rate_limited` (429) past PROBLEM_REPORTS_PER_USER_PER_HOUR an hour; `permission_denied` (403) without `problems.report`.",
+        "operationId": "reportProblem",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProblemReportBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemReportCreated"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "Tell your colleagues that something in the library looks wrong",
+        "tags": [
+          "Governance"
+        ]
+      }
+    },
+    "/api/v1/problem-reports/{reportId}": {
+      "patch": {
+        "description": "Closes an open report as answered, fixed or rejected, with a note for the reporter. The reporter or a holder of `proposals.create` may close it. The audit event names the status, never the note. Errors: `not_found` (404); `permission_denied` (403, with `requiredPermission` proposals.create) for anyone else; `already_closed` (409); `note_required` (422) for an empty note; `rate_limited` (429) past PROBLEM_REPORTS_PER_USER_PER_HOUR closes an hour.",
+        "operationId": "closeProblemReport",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reportId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProblemReportClose"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemReportRow"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Close a problem report with a note saying what you found",
+        "tags": [
+          "Governance"
+        ]
+      }
+    },
     "/api/v1/provisions/{provision_id}/diff": {
       "get": {
         "description": "Sentence by sentence, between two versions of a provision's text (by default the latest against the one before it), in lang if both hold it, else the reader's languages. A read: it changes nothing and writes no audit row. It takes a person holding `library.read` or a machine credential holding the scope `library:read`; otherwise 401 `unauthenticated` or 403 `permission_denied`. A record the caller may not read answers the same 404 `not_found` as an id that names nothing, so no id can be probed for. Errors: `validation_error` (422) when there are not two versions or no common language; `unknown_key` (422) for a version number the provision does not have.",
@@ -7222,6 +10617,65 @@
         "summary": "List the languages a record can be read in",
         "tags": [
           "Library"
+        ]
+      }
+    },
+    "/api/v1/reference/people": {
+      "get": {
+        "description": "Active members as ids and names, by name, and nothing else about them. `permission`, at most 64 characters, narrows the list to those whose roles grant it. Errors: `unknown_key` (422) for a permission that is not an organisation permission; `validation_error` (422) for one longer than 64 characters.",
+        "operationId": "listPeople",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "permission",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/NamedRef"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Pick a person from your organisation",
+        "tags": [
+          "Tenants"
+        ]
+      }
+    },
+    "/api/v1/reference/permissions": {
+      "get": {
+        "description": "Every permission an organisation role can grant, sorted by key, with its area and what it lets a person do. The set is fixed by the product. It changes nothing.",
+        "operationId": "listPermissions",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PermissionOut"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "List the permissions a role can grant",
+        "tags": [
+          "Identity"
         ]
       }
     },
@@ -7437,6 +10891,90 @@
         "summary": "Propose a change to a taxonomy term's labels, note or order",
         "tags": [
           "Taxonomy"
+        ]
+      }
+    },
+    "/api/v1/tenant": {
+      "get": {
+        "description": "The organisation's name, timezone, languages, AI switch, workflow policy with the platform defaults, and setup progress. Any signed-in member may read it. It changes nothing.",
+        "operationId": "getTenant",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Read your organisation's profile",
+        "tags": [
+          "Tenants"
+        ]
+      },
+      "patch": {
+        "description": "Changes the profile with one audit event holding the values before and after. Errors: `name_required` (422) for an empty name; `unknown_key` (422) for an unknown timezone or a language that is not active; `languages_required` (422) for an empty list of content languages.",
+        "operationId": "updateTenant",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Change your organisation's name, timezone or languages",
+        "tags": [
+          "Tenants"
+        ]
+      }
+    },
+    "/api/v1/tenant/ai": {
+      "put": {
+        "description": "A security change: needs a fresh step-up and is audited with it. Every model call reads the switch first. Errors: `step_up_required` (403) without a fresh step-up.",
+        "operationId": "setTenantAi",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantAiBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Switch AI features on or off for your organisation",
+        "tags": [
+          "Tenants"
         ]
       }
     },
@@ -7770,6 +11308,708 @@
         "summary": "Stop watching a country",
         "tags": [
           "Taxonomy"
+        ]
+      }
+    },
+    "/api/v1/tenant/members": {
+      "get": {
+        "description": "Every member, current and removed, in the order they first signed in, with roles, teams, title and live sessions. It changes nothing.",
+        "operationId": "listMembers",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MembersPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See the members of your organisation",
+        "tags": [
+          "Identity"
+        ]
+      }
+    },
+    "/api/v1/tenant/members/{userId}": {
+      "patch": {
+        "description": "Sets the custom roles a member holds and their title. System roles come from Entra ID app roles and stay as Entra ID sets them. Sending `roleKeys` needs a fresh step-up; the title alone needs none. Errors: `step_up_required` (403); `unknown_key` (422) for a role that is not active; `system_role` (422) for a system role; `last_admin` (409) when nobody else would hold `members.manage`; `not_found` (404) for a person who is not a current member.",
+        "operationId": "updateMember",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Change a member's custom roles or title",
+        "tags": [
+          "Identity"
+        ]
+      }
+    },
+    "/api/v1/tenant/members/{userId}/open-work": {
+      "get": {
+        "description": "Counts the open work the member owns or takes part in, by kind. It changes nothing. Errors: `not_found` (404) for a person who is not a current member.",
+        "operationId": "getMemberOpenWork",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantMemberOpenWork"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See what a member still owns before you remove them",
+        "tags": [
+          "Tenants"
+        ]
+      }
+    },
+    "/api/v1/tenant/members/{userId}/remove": {
+      "post": {
+        "description": "Moves the member's open work to the person named, takes them out of their teams, deactivates the membership and ends their sessions. Entra ID can no longer sign them in here. Errors: `step_up_required` (403); `reassignment_required` (422) while work of a kind is left without a new owner; `unknown_member` (422) for a new owner who is not another current member, or a case owner who does not work cases; `unknown_key` (422) for a team that does not exist; `validation_error` (422) for a malformed list; `last_admin` (409); `not_found` (404).",
+        "operationId": "removeMember",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantMemberRemoveBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "summary": "Remove a member, handing their work to someone else",
+        "tags": [
+          "Tenants"
+        ]
+      }
+    },
+    "/api/v1/tenant/members/{userId}/sessions": {
+      "delete": {
+        "description": "Ends every live session of the member, each with a security log entry and an audit event. Answers 204. Errors: `not_found` (404) for a person who is not a current member.",
+        "operationId": "revokeMemberSessions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "summary": "Sign a member out everywhere",
+        "tags": [
+          "Identity"
+        ]
+      },
+      "get": {
+        "description": "The member's live sessions, the most recently used first. Errors: `not_found` (404) for a person who is not a current member.",
+        "operationId": "listMemberSessions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SessionOut"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See where a member is signed in",
+        "tags": [
+          "Identity"
+        ]
+      }
+    },
+    "/api/v1/tenant/members/{userId}/teams": {
+      "put": {
+        "description": "Replaces the member's teams with one audit event naming the keys before and after. Errors: `unknown_member` (422) for a person who is not a current member; `unknown_key` (422) for a team that does not exist or is retired.",
+        "operationId": "setMemberTeams",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "userId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberTeamsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Set the teams a member is in",
+        "tags": [
+          "Identity"
+        ]
+      }
+    },
+    "/api/v1/tenant/reach": {
+      "get": {
+        "description": "Tenant reach decides whether the organisation's own register decisions may reach the agents it runs itself. It is off until two different people holding `security.manage` switch it on: one requests it, the other approves it, each with a fresh step-up. Answers whether reach is on, who last switched it and when, and the request waiting for a second person. It changes nothing. Errors: `permission_denied` (403) without `security.manage`.",
+        "operationId": "getTenantReach",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantReachView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See whether our register may reach the agents we run ourselves",
+        "tags": [
+          "Governance"
+        ]
+      }
+    },
+    "/api/v1/tenant/reach/off": {
+      "post": {
+        "description": "Tenant reach decides whether the organisation's own register decisions may reach the agents it runs itself. It is off until two different people holding `security.manage` switch it on: one requests it, the other approves it, each with a fresh step-up. Switches reach off from the next read for every agent access entry, whatever each entry's own setting says. One person is enough. Answers the reach state. Audited as `tenant_reach.switched_off`. Errors: `invalid_transition` (409) when reach is already off; `step_up_required` (403) without a fresh step-up; `permission_denied` (403) without `security.manage`; `unauthenticated` (401) without a session.",
+        "operationId": "switchOffTenantReach",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantReachView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Switch tenant reach off for every agent at once",
+        "tags": [
+          "Governance"
+        ]
+      }
+    },
+    "/api/v1/tenant/reach/requests": {
+      "post": {
+        "description": "Tenant reach decides whether the organisation's own register decisions may reach the agents it runs itself. It is off until two different people holding `security.manage` switch it on: one requests it, the other approves it, each with a fresh step-up. Makes the request a second person decides; nothing reaches any agent yet. Answers 201 with the request. Audited as `tenant_reach.requested`. Errors: `request_pending` (409) when a request is already waiting; `invalid_transition` (409) when reach is already on; `step_up_required` (403) without a fresh step-up; `permission_denied` (403) without `security.manage`; `unauthenticated` (401) without a session.",
+        "operationId": "requestTenantReach",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantReachRequestRow"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "Ask for our register to reach the agents we run ourselves",
+        "tags": [
+          "Governance"
+        ]
+      }
+    },
+    "/api/v1/tenant/reach/requests/{requestId}/approve": {
+      "post": {
+        "description": "Tenant reach decides whether the organisation's own register decisions may reach the agents it runs itself. It is off until two different people holding `security.manage` switch it on: one requests it, the other approves it, each with a fresh step-up. Approves a pending request: reach is on at once. Takes no body; send `If-Match` with the version last read to be told when someone decided first. Audited as `tenant_reach.approved`. Errors: `not_found` (404) for a request that does not exist; `invalid_transition` (409) for a request already decided; `four_eyes_violation` (409) for the person who asked; `stale_write` (409) for an old `If-Match`; `validation_error` (422) for an `If-Match` that is not a version; `step_up_required` (403) without a fresh step-up; `permission_denied` (403) without `security.manage`; `unauthenticated` (401) without a session.",
+        "operationId": "approveTenantReach",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantReachRequestRow"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Approve tenant reach as the second person",
+        "tags": [
+          "Governance"
+        ]
+      }
+    },
+    "/api/v1/tenant/reach/requests/{requestId}/reject": {
+      "post": {
+        "description": "Tenant reach decides whether the organisation's own register decisions may reach the agents it runs itself. It is off until two different people holding `security.manage` switch it on: one requests it, the other approves it, each with a fresh step-up. Rejects a pending request: reach stays off and the request is final. Takes no body; send `If-Match` with the version last read. Audited as `tenant_reach.rejected`. Errors: `not_found` (404); `invalid_transition` (409) for a request already decided; `four_eyes_violation` (409) for the person who asked; `stale_write` (409) for an old `If-Match`; `validation_error` (422) for an `If-Match` that is not a version; `step_up_required` (403) without a fresh step-up; `permission_denied` (403) without `security.manage`; `unauthenticated` (401) without a session.",
+        "operationId": "rejectTenantReach",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantReachRequestRow"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Turn down a request for tenant reach",
+        "tags": [
+          "Governance"
+        ]
+      }
+    },
+    "/api/v1/tenant/roles": {
+      "get": {
+        "description": "The active roles in the list's order, each with its labels, usage note and permissions. Any signed-in member may read them. It changes nothing.",
+        "operationId": "listRoles",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RoleOut"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "List your organisation's roles",
+        "tags": [
+          "Identity"
+        ]
+      },
+      "post": {
+        "description": "A role composed of organisation permissions that an administrator gives to members here. Answers 201. Errors: `key_required` (422); `duplicate_key` (409); `label_required` (422); `unknown_key` (422) for an unknown permission or language; `step_up_required` (403).",
+        "operationId": "createRole",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoleCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "Create a custom role",
+        "tags": [
+          "Identity"
+        ]
+      }
+    },
+    "/api/v1/tenant/roles/{key}": {
+      "patch": {
+        "description": "Sending `permissions` needs a fresh step-up; relabelling needs none. Errors: `step_up_required` (403); `system_role` (422) for a change of a system role's permissions; `label_required` (422); `unknown_key` (422); `not_found` (404).",
+        "operationId": "updateRole",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RolePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Relabel a role or change its permissions",
+        "tags": [
+          "Identity"
+        ]
+      }
+    },
+    "/api/v1/tenant/roles/{key}/retire": {
+      "post": {
+        "description": "A retired role can no longer be given. Errors: `role_in_use` (409) while a current member holds it; `system_role` (422) for a system role; `not_found` (404).",
+        "operationId": "retireRole",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Retire a custom role",
+        "tags": [
+          "Identity"
+        ]
+      }
+    },
+    "/api/v1/tenant/security-log": {
+      "get": {
+        "description": "Sign-ins, refusals, step-ups and sessions ended, newest first. The log is append-only. It changes nothing.",
+        "operationId": "listSecurityLog",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecurityLogPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Read the security log",
+        "tags": [
+          "Identity"
+        ]
+      }
+    },
+    "/api/v1/tenant/security-policy": {
+      "get": {
+        "description": "The organisation's idle and absolute session limits, null for the platform default, with the defaults and the maximums. It changes nothing.",
+        "operationId": "getSecurityPolicy",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecurityPolicyOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Read the session limits",
+        "tags": [
+          "Tenants"
+        ]
+      },
+      "put": {
+        "description": "Replaces both limits; null is the platform default. Sessions follow the new limits at their next request. The other holders of `security.manage` are told. Errors: `above_platform_maximum` (422) above SESSION_IDLE_MINUTES_MAX or SESSION_ABSOLUTE_HOURS_MAX; `validation_error` (422) below SESSION_IDLE_MINUTES_MIN; `step_up_required` (403) without a fresh step-up.",
+        "operationId": "putSecurityPolicy",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SecurityPolicyBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SecurityPolicyOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Change the session limits",
+        "tags": [
+          "Tenants"
+        ]
+      }
+    },
+    "/api/v1/tenant/teams": {
+      "get": {
+        "description": "Active and retired teams in the list's order, each with its department, mailbox and active member count. Any signed-in member may read them. It changes nothing.",
+        "operationId": "listTeams",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantTeamPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See your organisation's teams",
+        "tags": [
+          "Tenants"
+        ]
+      }
+    },
+    "/api/v1/tenant/workflow": {
+      "patch": {
+        "description": "Lead days are stored unique and largest first. Errors: `unknown_key` (422) for a role that is not active or a day that is not a weekday; `validation_error` (422) for a number or list out of its range.",
+        "operationId": "updateTenantWorkflow",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantWorkflowPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Change reminders, escalation, the digest day and the triage target",
+        "tags": [
+          "Tenants"
         ]
       }
     },
@@ -8364,13 +12604,28 @@
       "name": "Feedback"
     },
     {
+      "name": "Governance"
+    },
+    {
       "name": "Identity"
+    },
+    {
+      "name": "Integrations"
     },
     {
       "name": "Library"
     },
     {
+      "name": "Reports"
+    },
+    {
+      "name": "Shared"
+    },
+    {
       "name": "Taxonomy"
+    },
+    {
+      "name": "Tenants"
     }
   ]
 }

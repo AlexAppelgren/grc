@@ -2,7 +2,6 @@ using System.ComponentModel;
 using System.Text.RegularExpressions;
 using ComplianceWatch.Data;
 using ComplianceWatch.Data.Entities;
-using ComplianceWatch.Modules.Feedback;
 using ComplianceWatch.Platform;
 using ComplianceWatch.Platform.Audit;
 using ComplianceWatch.Platform.Auth;

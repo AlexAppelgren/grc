@@ -2,7 +2,6 @@ using System.ComponentModel;
 using System.Text.Json;
 using ComplianceWatch.Data;
 using ComplianceWatch.Data.Entities;
-using ComplianceWatch.Modules.Feedback;
 using ComplianceWatch.Modules.Organisation;
 using ComplianceWatch.Platform.Audit;
 using ComplianceWatch.Platform.Auth;
@@ -105,6 +104,26 @@ public sealed record ProblemReportRow(
     [property: Description("When, or null while open.")] DateTime? ClosedAt,
     [property: Description("Why, or null while open.")] string? ResolutionNote);
 
+[Description("One page of the audit log, newest first.")]
+public sealed record AuditEventPage(
+    [property: Description("The rows, at most limit of them.")] IReadOnlyList<AuditEventRow> Items,
+    [property: Description("How many rows match in all.")] int Total);
+
+[Description("One page of the AI log, newest first.")]
+public sealed record AiGenerationPage(
+    [property: Description("The rows, at most limit of them.")] IReadOnlyList<AiGenerationRow> Items,
+    [property: Description("How many rows match in all.")] int Total);
+
+[Description("One page of problem reports, newest first.")]
+public sealed record ProblemReportPage(
+    [property: Description("The rows, at most limit of them.")] IReadOnlyList<ProblemReportRow> Items,
+    [property: Description("How many rows match in all.")] int Total);
+
+[Description("One page of an agent access entry's calls, newest first.")]
+public sealed record AgentAccessCallPage(
+    [property: Description("The rows, at most limit of them.")] IReadOnlyList<AgentAccessCallRow> Items,
+    [property: Description("How many rows match in all.")] int Total);
+
 /// <summary>The audit log (AUD-01), the AI log (AUD-02) and problem reports (AUD-03, INV-06).</summary>
 public sealed class GovernanceLogic(AppDb db, Caller caller, Auditor auditor, GovernanceSettings settings, TimeProvider clock)
 {
@@ -112,7 +131,7 @@ public sealed class GovernanceLogic(AppDb db, Caller caller, Auditor auditor, Go
     private static readonly string[] OwnPurposes = ["answer", "reason_draft", "what_applies"];
 
     /// <summary>The whole audit log, newest first: in the SEB edition every row is the organisation's.</summary>
-    public async Task<Page<AuditEventRow>> AuditEvents(string? subjectType, Guid? subjectId, Guid? actorId, DateTimeOffset? from, DateTimeOffset? to,
+    public async Task<AuditEventPage> AuditEvents(string? subjectType, Guid? subjectId, Guid? actorId, DateTimeOffset? from, DateTimeOffset? to,
         (int Limit, int Offset) page, CancellationToken ct)
     {
         if (subjectType is { Length: > 64 }) throw Problems.Invalid("subjectType", "length", "Give a subject type of at most 64 characters.");
@@ -124,7 +143,7 @@ public sealed class GovernanceLogic(AppDb db, Caller caller, Auditor auditor, Go
         if (to is { } t) query = query.Where(a => a.Created < t.UtcDateTime);
         query = query.OrderByDescending(a => a.Created).ThenByDescending(a => a.Id);
         var rows = await query.Skip(page.Offset).Take(page.Limit).ToListAsync(ct);
-        return new Page<AuditEventRow>(rows.Select(a => new AuditEventRow(a.Id, a.Created, new AuditActorRef(a.ActorType, a.ActorId, a.ActorLabel),
+        return new AuditEventPage(rows.Select(a => new AuditEventRow(a.Id, a.Created, new AuditActorRef(a.ActorType, a.ActorId, a.ActorLabel),
             a.Action, a.SubjectType, a.SubjectId, a.SubjectTitle, a.Summary, Json(a.Before), Json(a.After), a.StepUpEventId is not null)).ToList(),
             await query.CountAsync(ct));
     }
@@ -140,7 +159,7 @@ public sealed class GovernanceLogic(AppDb db, Caller caller, Auditor auditor, Go
     /// the case confirmed it reads confirmed, or edited when the words were changed; any other
     /// draft reads draft. The status filter reads that state.
     /// </summary>
-    public async Task<Page<AiGenerationRow>> AiGenerations(string? purpose, string? status, Guid? subjectId, (int Limit, int Offset) page, CancellationToken ct)
+    public async Task<AiGenerationPage> AiGenerations(string? purpose, string? status, Guid? subjectId, (int Limit, int Offset) page, CancellationToken ct)
     {
         if (purpose is { Length: > 32 }) throw Problems.Invalid("purpose", "length", "Give a purpose of at most 32 characters.");
         if (status is { Length: > 16 }) throw Problems.Invalid("status", "length", "Give a status of at most 16 characters.");
@@ -180,7 +199,7 @@ public sealed class GovernanceLogic(AppDb db, Caller caller, Auditor auditor, Go
         if (subjectId is not null) rows = rows.Where(r => r.SubjectId == subjectId);
         rows = rows.OrderByDescending(r => r.CreatedAt).ThenBy(r => r.Id);
         var items = await rows.Skip(page.Offset).Take(page.Limit).ToListAsync(ct);
-        return new Page<AiGenerationRow>(items.Select(r => new AiGenerationRow(r.Id, r.Purpose, r.Model, r.ModelVersion, r.ModelMetadataReportedByAgent,
+        return new AiGenerationPage(items.Select(r => new AiGenerationRow(r.Id, r.Purpose, r.Model, r.ModelVersion, r.ModelMetadataReportedByAgent,
             r.PromptTemplate, r.PromptHash, r.SubjectType, r.SubjectId, r.Output,
             JsonSerializer.Deserialize<List<AiCitation>>(r.Citations, JsonOptions.Api) ?? [], r.ReviewStatus,
             r.ReviewById is { } by ? new NamedRef(by, r.ReviewByName ?? "") : null, r.ReviewAt, r.Feedback, r.FeedbackNote,
@@ -223,7 +242,7 @@ public sealed class GovernanceLogic(AppDb db, Caller caller, Auditor auditor, Go
     }
 
     /// <summary>A proposals.create holder reads every report; everyone else their own.</summary>
-    public async Task<Page<ProblemReportRow>> Reports(string? status, string? subjectType, Guid? subjectId, (int Limit, int Offset) page, CancellationToken ct)
+    public async Task<ProblemReportPage> Reports(string? status, string? subjectType, Guid? subjectId, (int Limit, int Offset) page, CancellationToken ct)
     {
         var query = db.ProblemReports.AsQueryable();
         if (!caller.Has(Permissions.ProposalsCreate)) query = query.Where(r => r.ReporterId == caller.UserId);
@@ -232,7 +251,7 @@ public sealed class GovernanceLogic(AppDb db, Caller caller, Auditor auditor, Go
         if (subjectId is not null) query = query.Where(r => r.SubjectId == subjectId);
         query = query.OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id);
         var rows = await query.Include(r => r.Reporter).Include(r => r.ClosedBy).Skip(page.Offset).Take(page.Limit).ToListAsync(ct);
-        return new Page<ProblemReportRow>(await Rows(rows, ct), await query.CountAsync(ct));
+        return new ProblemReportPage(await Rows(rows, ct), await query.CountAsync(ct));
     }
 
     public async Task<ProblemReportRow> Close(Guid id, ProblemReportClose body, CancellationToken ct)
@@ -296,13 +315,13 @@ public sealed class GovernanceLogic(AppDb db, Caller caller, Auditor auditor, Go
     }
 
     /// <summary>An entry's access log, newest first (ACC-08). A missing entry is 404.</summary>
-    public async Task<Page<AgentAccessCallRow>> Calls(Guid entryId, (int Limit, int Offset) page, CancellationToken ct)
+    public async Task<AgentAccessCallPage> Calls(Guid entryId, (int Limit, int Offset) page, CancellationToken ct)
     {
         if (!await db.AgentAccesses.AnyAsync(a => a.Id == entryId, ct)) throw Problems.NotFound();
         var query = db.AgentAccessCalls.Where(c => c.AgentAccessId == entryId).OrderByDescending(c => c.At).ThenByDescending(c => c.Id);
         var rows = await query.Skip(page.Offset).Take(page.Limit)
             .Select(c => new { Call = c, Machine = c.MachinePrincipal.Name, Person = c.ActingUser }).ToListAsync(ct);
-        return new Page<AgentAccessCallRow>(rows.Select(r => new AgentAccessCallRow(r.Call.Id, r.Call.At,
+        return new AgentAccessCallPage(rows.Select(r => new AgentAccessCallRow(r.Call.Id, r.Call.At,
             new AgentAccessCredentialRef(r.Call.MachinePrincipalId, r.Machine, r.Person is null ? "service" : "personal"),
             r.Person is { } p ? new NamedRef(p.Id, p.Name) : null, r.Call.Tool,
             JsonSerializer.Deserialize<Dictionary<string, List<string>>>(r.Call.Filters) ?? [], r.Call.RecordCount, r.Call.Scopes,
