@@ -39,6 +39,10 @@ agent_attachment_cidr  = "10.20.3.0/28"
 proxy_only_subnet_cidr = "10.20.4.0/23"
 private_services_cidr  = "10.20.16.0/20"
 
+# The public registers the worker reads about SEB's own companies. The regulator sites the
+# worker fetches for the agents are regulator_hosts, whose default is in variables.tf.
+register_hosts = ["api.gleif.org", "www.fi.se", "euclid.eba.europa.eu"]
+
 # The repository and environment allowed to deploy (deploy-gcp.yml). Empty: no deploy
 # identity is created.
 github_repository         = "" # "owner/repo"

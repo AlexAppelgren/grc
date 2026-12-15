@@ -201,6 +201,16 @@ variable "regulator_hosts" {
   ]
 }
 
+variable "register_hosts" {
+  description = "The hosts of the public registers the worker reads about SEB's own companies (the register lookup and the nightly re-check): GLEIF, Finansinspektionen's company register and the EBA's register. Plain host names, no wildcard, path or port. They must be the hosts of the app's REGISTERS_GLEIF_URL, REGISTERS_FI_URL and REGISTERS_EBA_URL; change both together. The source gateway does not use this list."
+  type        = list(string)
+  default     = ["api.gleif.org", "www.fi.se", "euclid.eba.europa.eu"]
+  validation {
+    condition     = alltrue([for h in var.register_hosts : can(regex("^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$", h))])
+    error_message = "Each register host must be a plain lower-case host name such as api.gleif.org: no wildcard, scheme, path or port."
+  }
+}
+
 # -------------------------------------------------------------------------- audit logs
 
 variable "audit_data_access_services" {

@@ -37,6 +37,12 @@ override_resource {
 }
 
 override_resource {
+  target          = google_network_security_url_lists.registers
+  override_during = plan
+  values          = { id = "projects/seb-cw-test/locations/europe-north1/urlLists/cw-registers" }
+}
+
+override_resource {
   target          = google_network_security_url_lists.platform
   override_during = plan
   values          = { id = "projects/seb-cw-test/locations/europe-north1/urlLists/cw-platform" }
@@ -174,6 +180,7 @@ run "plan" {
   assert {
     condition = alltrue([
       for r in [google_network_security_gateway_security_policy_rule.worker_to_regulators,
+        google_network_security_gateway_security_policy_rule.worker_to_registers,
         google_network_security_gateway_security_policy_rule.services_to_platform,
       google_network_security_gateway_security_policy_rule.worker_to_platform] :
       !strcontains(r.session_matcher, var.agent_attachment_cidr)
@@ -326,6 +333,21 @@ run "plan" {
     && one(google_compute_firewall.uptime_checkers.allow).ports == tolist(["443"]))
     error_message = "Google's uptime checkers may reach the load balancer on 443 and nothing else."
   }
+
+  # The worker's register lookups (review finding 7).
+  assert {
+    condition = (google_network_security_gateway_security_policy_rule.worker_to_registers.session_matcher == "inIpRange(source.ip, '10.20.1.0/26') && inUrlList(host(), 'projects/seb-cw-test/locations/europe-north1/urlLists/cw-registers')"
+      && google_network_security_gateway_security_policy_rule.worker_to_registers.basic_profile == "ALLOW"
+    && toset(google_network_security_url_lists.registers.values) == toset(["api.gleif.org", "www.fi.se", "euclid.eba.europa.eu"]))
+    error_message = "Only the worker's subnet may ask the proxy for a register, and the registers are GLEIF, Finansinspektionen and the EBA."
+  }
+
+  assert {
+    condition = (!strcontains(google_network_security_gateway_security_policy_rule.services_to_platform.session_matcher, "cw-registers")
+      && !contains(split(",", local.env.worker.FETCH_ALLOWED_HOSTS), "api.gleif.org")
+    && !contains(split(",", local.env.worker.FETCH_ALLOWED_HOSTS), "euclid.eba.europa.eu"))
+    error_message = "The API's subnet reaches no register, and the registers that are not regulator sites are not on the source gateway's list, so no agent can ask for them."
+  }
 }
 
 run "pgaudit_never_records_data_statements" {
@@ -398,4 +420,14 @@ run "alerts_notify_the_channels_seb_names" {
     ])
     error_message = "Every alert notifies the channels SEB names."
   }
+}
+
+run "register_hosts_are_plain_host_names" {
+  command = plan
+
+  variables {
+    register_hosts = ["*.gleif.org"]
+  }
+
+  expect_failures = [var.register_hosts]
 }

@@ -73,6 +73,12 @@ Internet egress: Secure Web Proxy (explicit, host allowlists) and its own Cloud 
     (`worker_subnet_cidr`). Matching a Cloud Run service by its service account could not
     be confirmed from Google's documentation, and Cloud Run's addresses are ephemeral, so
     a whole subnet is the documented unit (VERIFICATION.md).
+  - The worker's register lookups (GLEIF, Finansinspektionen's company register, the
+    EBA's register) are a second list, `register_hosts`, on a rule of their own for the
+    worker's subnet. The source gateway does not hold that list, so an agent cannot ask
+    for those hosts. The calls reach the proxy because .NET's `HttpClient` reads
+    `HTTPS_PROXY`; the app should name `EGRESS_PROXY_URL` on that client outright, as the
+    fetcher does (see "Known gaps").
 - **The agents run in `agent_region`** (default europe-west4) because Agent Runtime is not
   offered in europe-north1 or europe-north2. Their model calls go to the EU multi-region
   Gemini endpoint.
