@@ -4,10 +4,12 @@
 #
 # Steps:
 #   0. Refuse a commit that has not passed the edition's checks: the workflow "SEB edition"
-#      (dotnet.yml) must have a successful run on this exact commit. That workflow runs on
-#      a push only when the edition's files changed, so a commit that changed nothing of
-#      the edition has no run: start "SEB edition" by hand on the branch, wait for it, then
-#      start this workflow.
+#      (dotnet.yml) must have a successful run on this exact commit, started by a push or
+#      by hand. A run for a pull request does not count: it tests the merge of the pull
+#      request into its base, not the commit itself, and is listed under the head commit.
+#      That workflow runs on a push only when the edition's files changed, so a commit that
+#      changed nothing of the edition has no run: start "SEB edition" by hand on the
+#      branch, wait for it, then start this workflow.
 #   1. Sign in to Google Cloud with workload identity federation. GitHub's OIDC token is
 #      exchanged for the deploy service account; no key exists.
 #   2. Build the API image (api, worker and both jobs share it) and the web image, each
@@ -18,8 +20,18 @@
 #      migration stops the deploy before any service moves. Point the file-library-baseline
 #      and reindex-library jobs at it too, without running them: a person files the baseline
 #      and decides when the search index is rebuilt (infra/gcp/README.md).
-#   4. Move api, worker and web to the new images. `services update` changes the image and
-#      nothing else; Terraform owns every other setting.
+#   4. Give api, worker and web each a new revision on the new image, without traffic.
+#      `services update` changes the image and nothing else; Terraform owns every other
+#      setting. Cloud Run starts one instance of each new revision and waits for its startup
+#      check, so a revision that does not boot (an image, or a setting such as a missing
+#      mail server on the worker) fails this step while all three services still serve
+#      what they served before.
+#   5. Move the traffic of all three to the new revisions. Nothing boots in this step, so
+#      the window in which the services run different versions is three short calls.
+#   A run that stops after step 3 or 4 leaves the old revisions serving. Start the workflow
+#   again on the same commit to finish: the images are reused. A service whose traffic was
+#   not moved stays on its old revision, and so does a revision Terraform makes in the
+#   meantime, until step 5 runs (infra/gcp/README.md, step 6).
 #   Steps 3 and 4 name each image by its digest, never by its tag, so the job and the three
 #   services run the very bytes that were built in step 2.
 #
@@ -65,10 +77,11 @@ jobs:
           passed="$(COMMIT="$COMMIT" python3 -c '
           import json, os, sys
           runs = json.load(open(sys.argv[1]))["workflow_runs"]
-          print(sum(1 for r in runs if r["head_sha"] == os.environ["COMMIT"] and r["conclusion"] == "success"))
+          print(sum(1 for r in runs if r["head_sha"] == os.environ["COMMIT"] and r["conclusion"] == "success"
+                    and r["event"] in ("push", "workflow_dispatch")))
           ' "$RUNNER_TEMP/runs.json")"
           if [ "$passed" -lt 1 ]; then
-            echo "::error::No successful run of the workflow \"SEB edition\" exists for $COMMIT. Run it on this commit and deploy when it is green."
+            echo "::error::No successful run of the workflow \"SEB edition\" started by a push or by hand exists for $COMMIT. Run it on this commit and deploy when it is green."
             exit 1
           fi
           echo "$passed successful run(s) of \"SEB edition\" for $COMMIT"
@@ -96,7 +109,11 @@ jobs:
           workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
 
+      # A named version, not the action's default `latest`: the deploy's commands and flags
+      # were read against a known release (infra/gcp/VERIFICATION.md).
       - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+        with:
+          version: "595.0.0"
 
       - name: Registry sign-in
         run: |
@@ -155,12 +172,25 @@ jobs:
         # Only the image moves; a person runs a rebuild of the search index when one is needed (infra/gcp/README.md).
         run: gcloud run jobs update reindex-library --region "$REGION" --image "$API_IMAGE" --quiet
 
-      - name: Deploy api
-        run: gcloud run services update api --region "$REGION" --image "$API_IMAGE" --quiet
+      # --no-traffic leaves the traffic on the revision that has it. Cloud Run's deployment
+      # health check starts one instance of the new revision and waits for its startup
+      # probe, and the command fails when the probe does. The worker's new revision takes
+      # no traffic and so keeps no instance of its own: the old revision goes on running the
+      # loops until the next step. On the worker only the container named worker moves, and
+      # the ClamAV sidecar keeps its image; flags that are not a container's stand before
+      # --container, as gcloud requires.
+      - name: New revisions of api, worker and web, without traffic
+        run: |
+          set -euo pipefail
+          gcloud run services update api --region "$REGION" --image "$API_IMAGE" --no-traffic --quiet
+          gcloud run services update worker --region "$REGION" --no-traffic --quiet --container worker --image "$API_IMAGE"
+          gcloud run services update web --region "$REGION" --image "$WEB_IMAGE" --no-traffic --quiet
 
-      - name: Deploy worker
-        # Only the worker container moves; the ClamAV sidecar keeps its image.
-        run: gcloud run services update worker --region "$REGION" --container worker --image "$API_IMAGE" --quiet
-
-      - name: Deploy web
-        run: gcloud run services update web --region "$REGION" --image "$WEB_IMAGE" --quiet
+      # --to-latest sends all traffic to the latest revision again, now and on later
+      # deployments, which is what Terraform's own changes to a service rely on.
+      - name: Move the traffic to the new revisions
+        run: |
+          set -euo pipefail
+          for service in api worker web; do
+            gcloud run services update-traffic "$service" --region "$REGION" --to-latest --quiet
+          done

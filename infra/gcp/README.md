@@ -173,11 +173,22 @@ Steps marked **(SEB)** need a decision or an access only SEB has.
    - No keys are created.
 6. **Deploy.** Run the workflow **Deploy to GCP (SEB)** (`.github/workflows/deploy-gcp.yml`).
    - It deploys only a commit that passed the edition's checks: the workflow **SEB edition**
-     must have a successful run on that exact commit. A commit that changed none of the
-     edition's files has no such run; start **SEB edition** by hand on the branch first.
+     must have a successful run on that exact commit, started by a push or by hand (a run
+     for a pull request tests the merge, not the commit, and does not count). A commit that
+     changed none of the edition's files has no such run; start **SEB edition** by hand on
+     the branch first.
    - It builds and pushes both images once, reads each image's digest from the registry,
-     runs `migrate` and waits for it, then moves `api`, `worker` and `web`. The job and the
-     services are given the digest, never the tag.
+     and runs `migrate` and waits for it. The job and the services are given the digest,
+     never the tag.
+   - It then gives `api`, `worker` and `web` each a new revision without traffic. Cloud Run
+     starts one instance of each and waits for its startup check, so a revision that does
+     not boot fails the deploy while all three services still serve the old revisions.
+     Only when all three are up does it move the traffic, in one step.
+   - If a deploy stops half way, the old revisions keep serving. Run the workflow again on
+     the same commit to finish it. Until it has finished, a service's traffic is pinned to
+     its old revision, so a Terraform change to that service makes a revision that takes
+     no traffic either. `gcloud run services update-traffic <service> --region <region>
+     --to-latest` moves one service by hand.
    - It gives the jobs `file-library-baseline` and `reindex-library` the new image too, but
      never runs them (step 8 and "Rebuilding the search index").
 7. **Agents.** Follow `agents-adk/README.md`:
@@ -350,10 +361,11 @@ agent can pull. To close that:
 - **The ClamAV image is not SEB's.** It is named by digest (`clamav_image`), so it cannot
   change unseen, but it is Docker Hub's build and carries no signature of SEB's. The
   policy needs an exception for it, or SEB copies and signs it after review.
-- **Migrations before code.** The deploy migrates the database and then moves the
-  services. A migration that the old code cannot live with breaks the app between the
-  two steps, and there is no canary. Until there is one, migrations must stay compatible
-  with the release before.
+- **Migrations before code.** The deploy migrates the database, starts the new revisions
+  without traffic and then moves the traffic. The old code runs on the new schema from
+  the migration until the traffic moves, and for as long as a failed deploy leaves it
+  there, and nothing rolls a migration back. Migrations must therefore stay compatible
+  with the release before. There is no canary: the traffic moves all at once.
 
 ### Other gaps
 
@@ -421,3 +433,13 @@ says what proves it.
   that the load balancer counts its own 5xx answers under the API's backend service
   (stop the API's traffic for a minute and read the metric), and that an agent's denied
   connection reaches the firewall log (ask a test agent for an address outside the app).
+- **A deploy that fails half way.** The deploy gives each service its new revision
+  without traffic and moves the traffic at the end (step 6). In the test environment,
+  make one deploy fail on purpose (for example an image that does not start) and see
+  that all three services still serve the old revisions. See also how long the instance
+  that Cloud Run starts to check the worker's new revision stays up: it runs the worker's
+  loops beside the old revision's for that time. Two workers at once is a state the
+  service already allows (`max_instance_count = 2` on the worker).
+- **The image scan.** The workflow **SEB edition** scans the images that run. Read its
+  first run: the base image of the API and the ClamAV image each carry findings that
+  have to be fixed by a newer digest or accepted, with an expiry, in `.trivyignore.yaml`.
