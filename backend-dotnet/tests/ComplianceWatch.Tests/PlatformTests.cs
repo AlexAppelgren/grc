@@ -131,21 +131,76 @@ public sealed class PlatformTests(TestApp app)
         Assert.Contains("ENTRA_AUTHORITY", refused.Message);
     }
 
-    private static Settings Production(string scannerHost = "") => new()
+    private static Settings Production() => new()
     {
-        Environment = "production", DatabaseUrl = "", MigratorDatabaseUrl = "", AppBaseUrl = "https://compliance.seb.test", ScannerHost = scannerHost,
+        Environment = "production", DatabaseUrl = "", MigratorDatabaseUrl = "", AppBaseUrl = "https://compliance.seb.test",
+        ScannerHost = "127.0.0.1", SmtpHost = "smtp.seb.test", MailFrom = "compliance@seb.test", GcpProject = "seb-compliance",
     };
 
+    /// <summary>Quality findings 1 and 27.</summary>
     [Fact]
-    public void In_production_the_worker_refuses_to_boot_without_a_scanner_and_no_other_process_needs_one()
+    public void In_production_each_process_refuses_to_boot_without_what_only_it_needs()
     {
-        var refused = Assert.Throws<InvalidOperationException>(() => Production().GuardProcess("worker"));
-        Assert.Contains("SCANNER_HOST", refused.Message);
-        Production(scannerHost: "127.0.0.1").GuardProcess("worker");
-        // Only the worker has the ClamAV sidecar: the API stores a file and the worker scans it.
-        foreach (var command in new[] { "api", "migrate", "file-library-baseline" }) Production().GuardProcess(command);
-        // Local, test and E2E boots run on the mock scanner.
-        (Production() with { Environment = "test" }).GuardProcess("worker");
+        Production().GuardProcess("worker");
+        Production().GuardProcess("api");
+        foreach (var (settings, name) in new[]
+        {
+            (Production() with { ScannerHost = "" }, "SCANNER_HOST"), (Production() with { SmtpHost = "" }, "SMTP_HOST"),
+            (Production() with { MailFrom = "" }, "MAIL_FROM"), (Production() with { GcpProject = "" }, "GCP_PROJECT"),
+        })
+        {
+            Assert.Contains(name, Assert.Throws<InvalidOperationException>(() => settings.GuardProcess("worker")).Message);
+            // The jobs that migrate and file the baseline scan nothing, send no mail and call no model.
+            foreach (var command in new[] { "migrate", "file-library-baseline" }) settings.GuardProcess(command);
+            // Local, test and E2E boots run on the mock adapters.
+            (settings with { Environment = "test" }).GuardProcess("worker");
+        }
+        // Only the worker has the ClamAV sidecar and sends mail: the API stores a file and the worker scans it.
+        (Production() with { ScannerHost = "", SmtpHost = "", MailFrom = "" }).GuardProcess("api");
+        Assert.Contains("GCP_PROJECT", Assert.Throws<InvalidOperationException>(() => (Production() with { GcpProject = "" }).GuardProcess("api")).Message);
+    }
+
+    /// <summary>Quality finding 18.</summary>
+    [Fact]
+    public void The_database_pool_is_as_large_as_its_setting_says_and_30_connections_when_nothing_is_set()
+    {
+        static int PoolOf(Dictionary<string, string?> config)
+        {
+            config["CW_ENVIRONMENT"] = "test";
+            config["DATABASE_URL"] = "postgres://cw_app:secret@localhost:5432/compliance_watch";
+            var services = new ServiceCollection().AddAppDb(Settings.Load(new ConfigurationBuilder().AddInMemoryCollection(config).Build()));
+            using var provider = services.BuildServiceProvider();
+            return new NpgsqlConnectionStringBuilder(provider.GetRequiredService<NpgsqlDataSource>().ConnectionString).MaxPoolSize;
+        }
+
+        Assert.Equal(30, PoolOf([]));
+        Assert.Equal(12, PoolOf(new() { ["DB_POOL_MAX_SIZE"] = "12" }));
+    }
+
+    /// <summary>Quality finding 19: a database outage fails /health/ and leaves /live/ answering, so it restarts no container.</summary>
+    [Fact]
+    public async Task Liveness_answers_while_the_database_is_gone_and_health_names_it()
+    {
+        var name = $"cw_test_{Guid.NewGuid():N}";
+        await using (var admin = new NpgsqlConnection(Database.ToConnectionString(TestApp.Admin)))
+        {
+            await admin.OpenAsync(Ct);
+            await using var create = new NpgsqlCommand($"CREATE DATABASE {name}", admin);
+            await create.ExecuteNonQueryAsync(Ct);
+        }
+        await using var doomed = Database.DataSource($"postgres://cw_app:cw-app-dev-only@localhost:5432/{name}", iamAuth: false);
+        await using var api = app.WithWebHostBuilder(host => host.ConfigureTestServices(services => services.AddSingleton(doomed)));
+        using var client = api.CreateClient();
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/live/", Ct)).StatusCode);
+
+        await TestApp.DropDatabase(name);
+
+        var health = await client.GetAsync("/health/", Ct);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, health.StatusCode);
+        Assert.Equal("unreachable", (await health.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("components").GetProperty("database").GetString());
+        var live = await client.GetAsync("/live/", Ct);
+        Assert.Equal(HttpStatusCode.OK, live.StatusCode);
+        Assert.Equal("ok", (await live.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("status").GetString());
     }
 
     [Fact]

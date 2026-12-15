@@ -20,6 +20,13 @@ public sealed record Settings
     public bool DbIamAuth { get; init; }
     /// <summary>The database server's CA certificates as PEM. Set, the connection is verified against them.</summary>
     public string DbServerCa { get; init; } = "";
+    /// <summary>
+    /// The most database connections one process holds. Every instance has a pool of its own,
+    /// so the instances together must stay under the database's connection limit: at 30, ten
+    /// API instances and two workers hold 360 at most. A request that finds the pool empty
+    /// waits for a connection.
+    /// </summary>
+    public int DbPoolMaxSize { get; init; } = 30;
 
     /// <summary>The address people open, for example https://compliance.seb.internal. The API sits under /api on it (ADR 0068).</summary>
     public required string AppBaseUrl { get; init; }
@@ -110,6 +117,7 @@ public sealed record Settings
             MigratorDatabaseUrl = Str("MIGRATOR_DATABASE_URL", "postgres://cw_migrator:cw-migrator-dev-only@localhost:5432/compliance_watch"),
             DbIamAuth = Bool("DB_IAM_AUTH"),
             DbServerCa = Str("DB_SERVER_CA"),
+            DbPoolMaxSize = Int("DB_POOL_MAX_SIZE", 30, 1, 1000),
             AppBaseUrl = Str("APP_BASE_URL", "http://localhost:3000").TrimEnd('/'),
             EntraTenantId = Str("ENTRA_TENANT_ID"),
             EntraClientId = Str("ENTRA_CLIENT_ID"),
@@ -190,8 +198,15 @@ public sealed record Settings
     public void GuardProcess(string command)
     {
         if (!IsProduction) return;
+        // The API and the worker both call Gemini, in SEB's own project.
+        if (command is "api" or "worker" && GcpProject.Length == 0)
+            throw new InvalidOperationException($"GCP_PROJECT is required for the {command} in production");
+        if (command != "worker") return;
         // Only the worker scans evidence, on its ClamAV sidecar. Without a scanner every file would stay pending.
-        if (command == "worker" && ScannerHost.Length == 0)
+        if (ScannerHost.Length == 0)
             throw new InvalidOperationException("SCANNER_HOST is required for the worker in production");
+        // Only the worker sends mail. Without a server every notification, reminder and briefing would fail.
+        if (SmtpHost.Length == 0 || MailFrom.Length == 0)
+            throw new InvalidOperationException("SMTP_HOST and MAIL_FROM are required for the worker in production");
     }
 }
