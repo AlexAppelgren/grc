@@ -1,0 +1,47 @@
+# Copy to terraform.tfvars (git-ignored) and fill in. Every value here is SEB's to decide;
+# the placeholders are not SEB facts. No secret belongs in this file.
+
+project_id  = "seb-compliance-watch-prod" # placeholder
+environment = "prod"
+region      = "europe-north1" # or europe-north2
+# Agent Runtime is not offered in the Nordic regions; the agents run here and call Gemini
+# at the EU endpoint. One of europe-west1, -west3, -west4, -west8, europe-southwest1.
+agent_region   = "europe-west4"
+cw_environment = "production"
+
+# The name people open, resolvable only inside SEB's network, and its certificate in
+# Certificate Manager (regional, same region), issued by SEB's CA or a Google-managed one.
+app_host                        = "compliance-watch.example.internal" # placeholder
+certificate_manager_certificate = "projects/PROJECT/locations/europe-north1/certificates/cw-app" # placeholder
+
+# Entra ID (ENTRA.md).
+entra_tenant_id          = "00000000-0000-0000-0000-000000000000" # placeholder
+entra_client_id          = "00000000-0000-0000-0000-000000000000" # placeholder
+entra_client_secret_mode = false # true only if the federated credential cannot be used
+step_up_auth_context     = "c1"
+
+# SEB's mail relay, reachable from the VPC.
+smtp_host = "smtp.example.internal" # placeholder
+smtp_port = 25
+mail_from = "compliance-watch@example.com" # placeholder
+
+# Models. gemini-2.5-pro is served from the EU multi-region; newer models may be global
+# only, which would send prompts outside the EU (README.md, decisions).
+gemini_location = "eu"
+gemini_model    = "gemini-2.5-pro"
+agent_model     = "gemini-2.5-pro"
+
+# Address plan. Must not overlap SEB's ranges routed over Interconnect or VPN.
+run_subnet_cidr        = "10.20.0.0/24"
+frontend_subnet_cidr   = "10.20.2.0/28"
+agent_attachment_cidr  = "10.20.3.0/28"
+proxy_only_subnet_cidr = "10.20.4.0/23"
+private_services_cidr  = "10.20.16.0/20"
+
+# The repository and environment allowed to deploy (deploy-gcp.yml). Empty: no deploy
+# identity is created.
+github_repository         = "" # "owner/repo"
+github_repository_id      = "" # its numeric id
+github_deploy_environment = "gcp-production"
+
+deletion_protection = true

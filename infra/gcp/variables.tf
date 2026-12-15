@@ -1,0 +1,254 @@
+# One project per environment: every name below is unique within the project, and the
+# environment name is a label, so a test and a production stack never share a project.
+
+variable "project_id" {
+  description = "The GCP project this environment lives in."
+  type        = string
+}
+
+variable "environment" {
+  description = "The environment's name, used in labels and the database instance name, for example test or prod."
+  type        = string
+  validation {
+    condition     = can(regex("^[a-z][a-z0-9-]{1,14}$", var.environment))
+    error_message = "environment is 2 to 15 lowercase letters, digits or hyphens, starting with a letter."
+  }
+}
+
+variable "region" {
+  description = "Where the app, its database, its files and its egress proxy run. Finland (europe-north1) or Stockholm (europe-north2)."
+  type        = string
+  default     = "europe-north1"
+  validation {
+    condition     = contains(["europe-north1", "europe-north2"], var.region)
+    error_message = "region is europe-north1 or europe-north2."
+  }
+}
+
+variable "agent_region" {
+  description = "Where the agents run on Agent Runtime. Agent Runtime is not offered in the Nordic regions (VERIFICATION.md), so this is an EU region of SEB's choosing."
+  type        = string
+  default     = "europe-west4"
+  validation {
+    condition     = contains(["europe-west1", "europe-west3", "europe-west4", "europe-west8", "europe-southwest1"], var.agent_region)
+    error_message = "agent_region is an EU region where Agent Runtime runs: europe-west1, europe-west3, europe-west4, europe-west8 or europe-southwest1."
+  }
+}
+
+variable "cw_environment" {
+  description = "CW_ENVIRONMENT for the app: production refuses mocks, E2E mode and missing identity settings. test allows the mock adapters."
+  type        = string
+  default     = "production"
+  validation {
+    condition     = contains(["test", "production"], var.cw_environment)
+    error_message = "cw_environment is test or production."
+  }
+}
+
+variable "app_host" {
+  description = "The internal host name people open, for example compliance.example.internal. SEB's DNS resolves it to the internal load balancer."
+  type        = string
+}
+
+variable "certificate_manager_certificate" {
+  description = "The regional Certificate Manager certificate for app_host, in region, as projects/P/locations/REGION/certificates/NAME. SEB issues it from its internal CA (or from Certificate Authority Service) and uploads it; Terraform never holds the private key."
+  type        = string
+}
+
+# ------------------------------------------------------------------------- Entra ID
+
+variable "entra_tenant_id" {
+  description = "SEB's Entra ID tenant (directory) id."
+  type        = string
+}
+
+variable "entra_client_id" {
+  description = "The application (client) id of the Compliance Watch app registration (ENTRA.md)."
+  type        = string
+}
+
+variable "entra_api_audience" {
+  description = "The Application ID URI that tokens from integrations and people's tools name as audience. Empty means api://<entra_client_id>."
+  type        = string
+  default     = ""
+}
+
+variable "entra_client_secret_mode" {
+  description = "false (the default): the API signs in to Entra ID with its Google identity through the federated credential and no secret exists. true: a client secret in Secret Manager is used instead, which SEB adds as the secret's first version."
+  type        = bool
+  default     = false
+}
+
+variable "step_up_auth_context" {
+  description = "The Conditional Access authentication context id (c1 to c99) a step-up must satisfy (STEP_UP_AUTH_CONTEXT)."
+  type        = string
+  default     = "c1"
+  validation {
+    condition     = can(regex("^c([1-9]|[1-9][0-9])$", var.step_up_auth_context))
+    error_message = "step_up_auth_context is c1 to c99."
+  }
+}
+
+# --------------------------------------------------------------------- mail and models
+
+variable "smtp_host" {
+  description = "SEB's SMTP relay, reached over the private connection. Empty until SEB names it; the app then cannot send mail."
+  type        = string
+  default     = ""
+}
+
+variable "smtp_port" {
+  description = "The SMTP relay's port."
+  type        = number
+  default     = 25
+}
+
+variable "mail_from" {
+  description = "The sender address of the app's mail."
+  type        = string
+  default     = ""
+}
+
+variable "gemini_location" {
+  description = "Where Gemini is called. eu is the EU multi-region: processing stays in the EU."
+  type        = string
+  default     = "eu"
+}
+
+variable "gemini_model" {
+  description = "The Gemini model the API and the worker call. The default is the newest Pro model offered in the EU multi-region on 2026-12-15; gemini-3.1-pro is offered on the global endpoint only (VERIFICATION.md)."
+  type        = string
+  default     = "gemini-2.5-pro"
+}
+
+variable "embedding_model" {
+  description = "The embedding model."
+  type        = string
+  default     = "gemini-embedding-001"
+}
+
+variable "agent_model" {
+  description = "The Gemini model the agents on Agent Runtime call."
+  type        = string
+  default     = "gemini-2.5-pro"
+}
+
+variable "settings_overrides" {
+  description = "Values for the app's tunable settings (Platform/Settings.cs), merged over the defaults in locals.tf, for example { SESSION_IDLE_MINUTES = \"20\" }."
+  type        = map(string)
+  default     = {}
+}
+
+# ----------------------------------------------------------------------------- network
+
+variable "run_subnet_cidr" {
+  description = "The subnet Cloud Run's Direct VPC egress takes its addresses from."
+  type        = string
+  default     = "10.20.0.0/24"
+}
+
+variable "frontend_subnet_cidr" {
+  description = "The subnet of the internal load balancer's address and the egress proxy's address."
+  type        = string
+  default     = "10.20.2.0/28"
+}
+
+variable "proxy_only_subnet_cidr" {
+  description = "The proxy-only subnet shared by the internal load balancer and the egress proxy in region."
+  type        = string
+  default     = "10.20.4.0/23"
+}
+
+variable "agent_attachment_cidr" {
+  description = "The subnet in agent_region the agents' Private Service Connect interfaces take their addresses from."
+  type        = string
+  default     = "10.20.3.0/28"
+}
+
+variable "private_services_cidr" {
+  description = "The range reserved for Cloud SQL's private IP (private services access)."
+  type        = string
+  default     = "10.20.16.0/20"
+}
+
+variable "regulator_hosts" {
+  description = "The hosts the agents may fetch, as Secure Web Proxy URL list entries. The default is every host the library baseline's registered sources name (backend/apps/library/baseline/sources.json)."
+  type        = list(string)
+  default = [
+    "data.bka.gv.at", "e-seimas.lrs.lt", "eur-lex.europa.eu", "fedlex.data.admin.ch", "finance.ec.europa.eu",
+    "likumi.lv", "lovdata.no", "wetten.overheid.nl", "www.afm.nl", "www.bafin.de", "www.bank.lv",
+    "www.bankofengland.co.uk", "www.bundesbank.de", "www.dnb.nl", "www.e-tar.lt", "www.eba.europa.eu",
+    "www.eestipank.ee", "www.eiopa.europa.eu", "www.esma.europa.eu", "www.fca.org.uk", "www.fi.ee", "www.fi.se",
+    "www.finanssivalvonta.fi", "www.finanstilsynet.dk", "www.finanstilsynet.no", "www.finlex.fi", "www.finma.ch",
+    "www.fma.gv.at", "www.gesetze-im-internet.de", "www.gov.uk", "www.imy.se", "www.lb.lt", "www.legislation.gov.uk",
+    "www.oenb.at", "www.officielebekendmakingen.nl", "www.prarulebook.co.uk", "www.psr.org.uk", "www.recht.bund.de",
+    "www.retsinformation.dk", "www.riigiteataja.ee", "www.riksdagen.se", "www.seco.admin.ch", "www.snb.ch",
+    "www.vestnesis.lv",
+  ]
+}
+
+# ---------------------------------------------------------------------- sizes and CI
+
+variable "sql_tier" {
+  description = "The Cloud SQL machine tier."
+  type        = string
+  default     = "db-custom-2-8192"
+}
+
+variable "sql_availability_type" {
+  description = "REGIONAL (a standby in a second zone) or ZONAL."
+  type        = string
+  default     = "REGIONAL"
+}
+
+variable "api_max_instances" {
+  description = "The most API instances Cloud Run starts."
+  type        = number
+  default     = 10
+}
+
+variable "web_max_instances" {
+  description = "The most web instances Cloud Run starts."
+  type        = number
+  default     = 10
+}
+
+variable "bootstrap_image" {
+  description = "The image the services and the job start with before the first deploy. The deploy workflow replaces it; Terraform ignores the image afterwards."
+  type        = string
+  default     = "us-docker.pkg.dev/cloudrun/container/hello"
+}
+
+variable "clamav_image" {
+  description = "The ClamAV image, pulled through the Docker Hub remote repository, pinned to a version."
+  type        = string
+  default     = "clamav/clamav:1.5.5"
+}
+
+variable "github_repository" {
+  description = "owner/name of the GitHub repository whose deploy workflow may push images and deploy (Workload Identity Federation). Empty creates no federation."
+  type        = string
+  default     = ""
+}
+
+variable "github_repository_id" {
+  description = "The repository's numeric ID (GitHub API: repos/OWNER/REPO, field id). Names can be re-registered after a repository is deleted; the ID cannot, so the deploy identity is bound to it as well."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.github_repository == "" || can(regex("^[0-9]+$", var.github_repository_id))
+    error_message = "Set github_repository_id (digits) whenever github_repository is set."
+  }
+}
+
+variable "github_deploy_environment" {
+  description = "The GitHub environment the deploy job runs in; only that job may impersonate the deployer."
+  type        = string
+  default     = "gcp-production"
+}
+
+variable "deletion_protection" {
+  description = "Protects the database, the evidence bucket's contents and the services from a destroy."
+  type        = bool
+  default     = true
+}

@@ -1,0 +1,166 @@
+# Compliance Watch on GCP (SEB edition)
+
+This module deploys the SEB edition to one GCP project per environment:
+
+- the .NET backend (`backend-dotnet/`) and the Next.js frontend (`frontend/`) on Cloud Run;
+- the agents (`agents-adk/`) on Agent Runtime.
+
+SEB is the only organisation. People sign in with SEB's Entra ID (`ENTRA.md`), and the app
+is reachable only from SEB's network. Every claim about Google's or Microsoft's platform
+is sourced in `VERIFICATION.md`.
+
+```
+people (SEB network) --Interconnect / VPN--> internal Application Load Balancer (app_host, TLS)
+    /api/*  -> Cloud Run api      ingress internal, Direct VPC egress (all traffic)
+    /*      -> Cloud Run web      ingress internal, Direct VPC egress
+Cloud Run worker (min 1, CPU always on) with a ClamAV sidecar      Cloud Run job migrate
+Cloud SQL PostgreSQL 16: private IP only, IAM auth, CMEK, PITR     GCS evidence bucket (CMEK, versioned)
+Agents on Agent Runtime (agent_region) --PSC interface--> this VPC
+    the API through the internal load balancer; the internet only through Secure Web Proxy
+Internet egress: Secure Web Proxy (explicit, host allowlists) and its own Cloud NAT, nothing else
+```
+
+## Files
+
+| File | What |
+|---|---|
+| `versions.tf`, `variables.tf`, `main.tf` | Providers (pinned), inputs, the APIs the project needs |
+| `network.tf` | VPC, private subnets, Private Google Access, private services access for Cloud SQL, the agents' network attachment, firewall, private DNS zone for `app_host` |
+| `egress.tf` | Secure Web Proxy and its two allowlists: regulators for the agents, platform hosts for the services |
+| `kms.tf` | Key ring and keys: `cloud-sql`, `storage` and `data-protection` (`DATA_PROTECTION_KMS_KEY`) |
+| `database.tf` | Cloud SQL, the database, the IAM database users, and the migrator's connection secret (no version) |
+| `storage.tf` | Evidence bucket, the agents' staging bucket, Artifact Registry (app images and a Docker Hub remote for ClamAV) |
+| `iam.tf` | One service account per service, per agent and for the deploy, each least-privilege; workload identity federation for GitHub |
+| `run.tf` | Services `api`, `worker` (with the `clamav` sidecar) and `web`, the job `migrate`, and every `Settings.cs` variable |
+| `lb.tf` | Internal Application Load Balancer, HTTPS only, TLS 1.2+ |
+| `outputs.tf` | What the steps below and the deploy workflow read |
+| `db/roles.sql` | The one-time database role setup |
+| `tests/plan.tftest.hcl` | Plan tests with mocked providers (`terraform test`, no cloud access) |
+
+## Decisions in this module, and why
+
+- **ClamAV is a sidecar of the worker, not a service.** Cloud Run services take HTTP only,
+  and clamd speaks raw TCP on port 3310. Only the worker scans (the Django edition ran the
+  scan in the worker task `cases.tasks.scan_evidence`). It reaches the sidecar on
+  `127.0.0.1:3310`, and the sidecar fetches its signatures through the egress proxy.
+- **The migrator signs in with a password; the API and the worker do not.** The schema's
+  triggers recognise the migrator by `session_user = 'cw_migrator'`, and an IAM database
+  user's login name can never be `cw_migrator`. So `cw_migrator` is a built-in user, and
+  its connection string lives in Secret Manager. Only the migrate job's service account
+  can read it. The API and the worker sign in as IAM database users that inherit `cw_app`;
+  their token is the password, and `DbRoleGuard` refuses to boot on any role that owns a
+  table or can bypass row-level security.
+- **Egress is Secure Web Proxy, not Cloud NGFW FQDN rules.** The agents reach this VPC
+  through a Private Service Connect interface, where Google's documented way out is a proxy
+  inside the VPC. One proxy therefore serves the agents and the services. It matches the
+  host a client asks for rather than addresses resolved from a name, and Cloud Run Direct
+  VPC egress works with it. The only Cloud NAT is the one the proxy creates for itself, so
+  nothing bypasses it.
+- **The agents run in `agent_region`** (default europe-west4) because Agent Runtime is not
+  offered in europe-north1 or europe-north2. Their model calls go to the EU multi-region
+  Gemini endpoint.
+- **No Cloud Scheduler and no Sentry.** The worker runs schedules itself. Logs go to Cloud
+  Logging; errors go to Error Reporting once the log format carries a `severity` field
+  (see "Known gaps").
+
+## First apply
+
+Steps marked **(SEB)** need a decision or an access only SEB has.
+
+1. **(SEB) Project and state.**
+   - Create the project, and a GCS bucket for Terraform state with versioning on.
+   - Choose `app_host`.
+   - Issue its certificate into Certificate Manager in `region`, signed by SEB's internal
+     CA. A Google-managed certificate needs DNS authorization, which an internal-only name
+     may not allow.
+2. **Configure.**
+   ```bash
+   cd infra/gcp
+   cp terraform.tfvars.example terraform.tfvars   # fill in; never commit it
+   terraform init -backend-config="bucket=<state bucket>" -backend-config="prefix=compliance-watch/<environment>"
+   terraform plan -out plan.tfplan && terraform apply plan.tfplan
+   ```
+   - The services start on `bootstrap_image`, a placeholder. Deploys change only the
+     images; Terraform ignores image drift.
+   - If `entra_client_secret_mode` is false (the default), no Entra secret exists anywhere.
+3. **(SEB) Entra ID.** Follow `ENTRA.md`. The federated credential's subject is
+   `terraform output api_service_account_unique_id`.
+4. **Database roles, once.** From a machine inside the VPC or on SEB's network (the
+   database has no public address):
+   - Set a password for the built-in `postgres` user with
+     `gcloud sql users set-password postgres --instance=<instance> --prompt-for-password`.
+   - Generate a long random password for `cw_migrator`.
+   - Run `db/roles.sql` exactly as its header shows. The database users are in
+     `terraform output database_iam_users`.
+   - Add the migrator's connection string as the first version of its secret:
+     ```bash
+     printf 'postgres://cw_migrator:%s@%s:5432/compliance_watch' "<url-encoded password>" "$(terraform output -raw database_private_ip)" \
+       | gcloud secrets versions add cw-migrator-database-url --data-file=-
+     ```
+   - Afterwards, remove the `postgres` password, or keep it in SEB's vault. Nothing in the
+     app uses it.
+5. **(SEB) GitHub.**
+   - Create the environment `gcp-production`, with required reviewers if SEB wants a
+     second person on every release.
+   - Set the variables `GCP_PROJECT`, `GCP_REGION`, `GCP_WORKLOAD_IDENTITY_PROVIDER`
+     (`terraform output github_workload_identity_provider`) and
+     `GCP_DEPLOY_SERVICE_ACCOUNT` (`terraform output deploy_service_account`).
+   - Set `github_repository` and `github_repository_id` in tfvars and apply again.
+   - No keys are created.
+6. **Deploy.** Run the workflow **Deploy to GCP (SEB)** (`.github/workflows/deploy-gcp.yml`).
+   It builds and pushes both images, runs `migrate` and waits for it, then moves `api`,
+   `worker` and `web` to the new images.
+7. **Agents.** Follow `agents-adk/README.md`:
+   - `terraform output -json agent_deploy`, then `python deploy.py <agent>` for each agent.
+   - A platform admin adds each agent's `machine_principal` row (issuer `google`, subject
+     the agent's service account email).
+
+## How SEB's network reaches the app
+
+The load balancer has one internal address in `frontend_subnet_cidr`
+(`terraform output load_balancer_ip`). Nothing has a public address. Global access is on,
+so clients in any region of the VPC, or connected to it, can reach it. To connect, SEB's
+network team:
+
+1. **Connects SEB's network to the VPC `cw-vpc`** with Cloud Interconnect (Dedicated or
+   Partner) or HA VPN. Either one ends on a Cloud Router in the VPC.
+   - The Cloud Router must advertise the frontend subnet (at least the load balancer's
+     address) to SEB.
+   - It learns SEB's client ranges in return. The VPC's dynamic routing is global, so the
+     agents' subnet in `agent_region` learns them too.
+   - Which product, how much bandwidth, which on-premises location and which ASNs are
+     SEB's decisions. This module does not create the attachment or the router, because
+     their parameters are SEB's.
+   - If SEB runs a Shared VPC hub, the same can be done by peering or by a Network
+     Connectivity Center spoke instead.
+2. **Makes `app_host` resolve to the load balancer** for SEB's clients. Either add an A
+   record in SEB's own DNS, or forward the zone to Cloud DNS through an inbound server
+   policy. The private zone in `network.tf` already answers inside the VPC and for the
+   agents.
+3. **Trusts the certificate.** The certificate from step 1 must chain to a CA that SEB's
+   browsers trust. Give the same CA to the agents' deploy (`--ca-pem`), because they call
+   the API through the same load balancer.
+4. **Keeps the address ranges apart.** The ranges in `terraform.tfvars` must not overlap
+   anything SEB routes into the VPC.
+
+The app does not depend on where people's traffic comes from beyond this. Sign-in, roles
+and step-up are Entra ID's, with SEB's Conditional Access in front.
+
+## Known gaps, outside this module
+
+- **Agent start.** The backend's `AgentRuntimeRunner.Start` calls `:query` with
+  `class_method: async_create_session`. That creates a session and never runs the agent.
+  It should call `:streamQuery` with `class_method: async_stream_query` and
+  `input: {user_id, message: "{\"runId\": \"<run id>\", ...}"}`, or the long-running
+  v1beta1 `:asyncQuery`. The agents in `agents-adk/` accept exactly that message. The
+  agents' resource names also need a home: the agent row records the name `deploy.py`
+  prints.
+- **scope-researcher's report.** The worker has to read the final `{"cwRunReport": …}`
+  event and file its proposals as the bank's own (`agents-adk/README.md`).
+- **Error Reporting.** The backend's JSON console logs write `LogLevel`, not `severity`.
+  Cloud Logging then files every line at the default level, and Error Reporting sees no
+  errors. The fix is a JSON formatter in the backend that writes `severity` (and
+  `message`, plus `stack_trace` for exceptions). This module does not change the backend.
+- **Database TLS.** The connection is encrypted (`ssl_mode = ENCRYPTED_ONLY`; Npgsql's
+  default `SslMode=Prefer` negotiates TLS). The server certificate is not verified against
+  Cloud SQL's CA. To verify it, the backend would take `VerifyFull` with that CA.

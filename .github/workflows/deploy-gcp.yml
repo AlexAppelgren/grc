@@ -1,0 +1,105 @@
+# Deploys the SEB edition to SEB's GCP project. It is started by hand only: SEB decides when
+# a release goes out. It never runs on a push, and it does not touch the Railway deploy of
+# the Django edition.
+#
+# Steps:
+#   1. Sign in to Google Cloud with workload identity federation. GitHub's OIDC token is
+#      exchanged for the deploy service account; no key exists.
+#   2. Build the API image (api, worker and migrate share it) and the web image, and push
+#      both to Artifact Registry, tagged with the commit. Tags are immutable, so an image
+#      that already exists for this commit is reused, never overwritten.
+#   3. Point the migrate job at the new image and run it, waiting for it to finish. A failed
+#      migration stops the deploy before any service moves.
+#   4. Move api, worker and web to the new images. `services update` changes the image and
+#      nothing else; Terraform owns every other setting.
+#
+# Needs, on the GitHub environment `gcp-production` (infra/gcp/README.md, step 6):
+#   vars.GCP_PROJECT                     the project id
+#   vars.GCP_REGION                      the region, europe-north1 or europe-north2
+#   vars.GCP_WORKLOAD_IDENTITY_PROVIDER  terraform output github_workload_identity_provider
+#   vars.GCP_DEPLOY_SERVICE_ACCOUNT      terraform output deploy_service_account
+# No secrets. Conventions as in ci.yml: actions pinned by SHA, no `${{ }}` in `run:`.
+
+name: Deploy to GCP (SEB)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-gcp
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build, migrate, deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: gcp-production
+    permissions:
+      contents: read
+      id-token: write # the OIDC token workload identity federation exchanges
+    env:
+      PROJECT: ${{ vars.GCP_PROJECT }}
+      REGION: ${{ vars.GCP_REGION }}
+      TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+
+      - name: Registry sign-in
+        run: |
+          set -euo pipefail
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          echo "REGISTRY=$REGION-docker.pkg.dev/$PROJECT/compliance-watch" >> "$GITHUB_ENV"
+
+      - name: API image
+        run: |
+          set -euo pipefail
+          image="$REGISTRY/api:$TAG"
+          if gcloud artifacts docker images describe "$image" > /dev/null 2>&1; then
+            echo "$image exists; reusing it"
+          else
+            docker build --build-arg APP_VERSION="$TAG" -t "$image" backend-dotnet
+            docker push "$image"
+          fi
+          echo "API_IMAGE=$image" >> "$GITHUB_ENV"
+
+      - name: Web image
+        run: |
+          set -euo pipefail
+          image="$REGISTRY/web:$TAG"
+          # The web server calls the API on its internal run.app address; Next bakes it in.
+          api_url="$(gcloud run services describe api --region "$REGION" --format 'value(status.url)')"
+          test -n "$api_url"
+          if gcloud artifacts docker images describe "$image" > /dev/null 2>&1; then
+            echo "$image exists; reusing it"
+          else
+            docker build --build-arg API_INTERNAL_URL="$api_url" -t "$image" frontend
+            docker push "$image"
+          fi
+          echo "WEB_IMAGE=$image" >> "$GITHUB_ENV"
+
+      - name: Migrate
+        run: |
+          set -euo pipefail
+          gcloud run jobs update migrate --region "$REGION" --image "$API_IMAGE" --quiet
+          gcloud run jobs execute migrate --region "$REGION" --wait
+
+      - name: Deploy api
+        run: gcloud run services update api --region "$REGION" --image "$API_IMAGE" --quiet
+
+      - name: Deploy worker
+        # Only the worker container moves; the ClamAV sidecar keeps its image.
+        run: gcloud run services update worker --region "$REGION" --container worker --image "$API_IMAGE" --quiet
+
+      - name: Deploy web
+        run: gcloud run services update web --region "$REGION" --image "$WEB_IMAGE" --quiet
