@@ -1,7 +1,8 @@
 """Every model call of a run is logged with the app (POST /agent-runs/{runId}/model-calls),
-and a call the app did not log stops the run."""
+one that failed too, each under a key of its own, and a call the app did not log stops the run."""
 
 import json
+import math
 from typing import Any
 
 import httpx
@@ -99,6 +100,64 @@ async def test_a_lost_or_failing_log_call_is_tried_again_and_the_run_goes_on(api
     await run_agent(_sweeper())
     assert len(api.model_calls()) == 3 and api.model_calls()[0] == api.model_calls()[2]
     assert api.body("PATCH", f"/agent-runs/{RUN_ID}")["status"] == "succeeded"
+
+
+async def test_every_attempt_to_log_a_call_carries_that_calls_key_and_no_other_call_shares_it(api: Recorder) -> None:
+    _logs(api, httpx.ConnectError("lost"), httpx.Response(503, json={"code": "unavailable", "detail": "later"}))
+    ScriptedLlm.steps = [[("listSources", {})], [("finishAgentRun", {"status": "succeeded"})]]
+    await run_agent(_sweeper())
+    keys = [r.headers["Idempotency-Key"] for r in api.requests if r.url.path.endswith("/model-calls")]
+    # Three attempts for the first call under one key, so the app answers a retry with the row it wrote; one for the second.
+    assert len(keys) == 4 and keys[0] == keys[1] == keys[2] != keys[3]
+    assert all(len(key) == 32 for key in keys)
+
+
+async def test_a_model_call_that_failed_is_logged_as_failed_before_the_run_is_closed(api: Recorder) -> None:
+    ScriptedLlm.steps = [[("listSources", {})], RuntimeError("model endpoint down: the page said ...")]
+    root = _sweeper()
+    await run_agent(root)
+    assert [(r.method, r.url.path.removeprefix("/api/v1")) for r in api.requests] == [
+        ("POST", LOGS),
+        ("GET", "/sources"),
+        ("POST", LOGS),
+        ("PATCH", f"/agent-runs/{RUN_ID}"),
+    ]
+    answered, failed = api.model_calls()
+    assert "failed" not in answered
+    tokens = failed.pop("inputTokens")
+    assert tokens >= len(root.definition.prompt) // 4  # the instruction and the turns it sent, at four characters a token
+    assert failed == {
+        "model": "gemini-2.5-pro",
+        "modelVersion": "gemini-test-001",  # what the run's last answered call reported
+        "outputTokens": 0,
+        "costMinor": math.ceil(tokens * 400 / 1_000_000),
+        "promptTemplate": f"watch-sweeper/v{root.definition.version}/prompt.md",
+        "promptHash": root.definition.prompt_hash,
+        "failed": True,  # no output, no stop reason, nothing of the error
+    }
+    keys = [r.headers["Idempotency-Key"] for r in api.requests if r.url.path.endswith("/model-calls")]
+    assert keys[0] != keys[1]
+    closed = api.body("PATCH", f"/agent-runs/{RUN_ID}")
+    assert closed["status"] == "failed" and closed["error"] == "RuntimeError: the agent stopped on an error"
+    assert closed["stats"]["modelCalls"] == 2
+
+
+async def test_a_failed_call_the_app_did_not_log_stops_the_run_and_says_so(api: Recorder) -> None:
+    _logs(api, httpx.Response(403, json={"code": "scope_missing", "detail": "The credential lacks agent-runs:write."}))
+    ScriptedLlm.steps = [RuntimeError("model endpoint down")]
+    await run_agent(_sweeper())
+    assert api.model_calls()[0]["failed"] is True
+    assert (
+        api.body("PATCH", f"/agent-runs/{RUN_ID}")["error"] == "a model call could not be logged (scope_missing); the run stops"
+    )
+
+
+async def test_a_model_call_the_runs_time_cut_off_is_logged_as_failed(api: Recorder, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CW_RUN_MAX_SECONDS", "1")
+    ScriptedLlm.steps = [30.0]
+    await run_agent(_sweeper())
+    assert [call.get("failed") for call in api.model_calls()] == [True]
+    assert api.body("PATCH", f"/agent-runs/{RUN_ID}")["error"] == "the run passed its 1 seconds (CW_RUN_MAX_SECONDS)"
 
 
 async def test_a_log_call_that_keeps_failing_stops_the_run(api: Recorder, monkeypatch: pytest.MonkeyPatch) -> None:

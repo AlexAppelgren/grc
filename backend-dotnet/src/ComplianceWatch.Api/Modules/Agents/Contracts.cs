@@ -99,7 +99,7 @@ public sealed record AgentRunListPage(
     [property: Description("The runs on this page, newest first.")] IReadOnlyList<AgentRunListItem> Items,
     [property: Description("How many runs there are in total.")] int Total);
 
-[Description("`POST /agent-runs/{runId}/model-calls`: one model call an agent made under its open run, logged in the AI log (AUD-02) and added to the run's spend.")]
+[Description("`POST /agent-runs/{runId}/model-calls`: one model call an agent made under its open run, answered or failed, logged in the AI log (AUD-02) and added to the run's spend.")]
 public sealed record AgentModelCallInput(
     [property: Description("The model called, 1 to 120 characters.")] string Model,
     [property: Description("The model version the provider reported, 1 to 120 characters.")] string ModelVersion,
@@ -108,12 +108,13 @@ public sealed record AgentModelCallInput(
     [property: Description("What the call cost, in euro cents, a whole number of at least 0.")] int CostMinor,
     [property: Description("The prompt template's name, at most 200 characters.")] string? PromptTemplate = null,
     [property: Description("A hash of the prompt, at most 128 characters.")] string? PromptHash = null,
-    [property: Description("Why the model stopped, at most 40 characters.")] string? StopReason = null,
-    [property: Description("What the model answered, kept in the AI log; at most AI_GENERATION_OUTPUT_MAX_CHARS characters are kept.")] string? Output = null);
+    [property: Description("Why the model stopped, as the provider reported it, at most 40 characters. Left out for a call that failed.")] string? StopReason = null,
+    [property: Description("What the model answered, kept in the AI log; at most AI_GENERATION_OUTPUT_MAX_CHARS characters are kept. Left out for a call that failed.")] string? Output = null,
+    [property: Description("True when the call failed: it was sent and no answer came back. The row is kept with the stop reason `failed` and no answer, and `output` and `stopReason` must be left out. Its tokens and cost are the agent's estimate of what was sent, or 0. False, the default, for a call that answered.")] bool Failed = false);
 
 [Description("The model call as logged, and the run it was logged under.")]
 public sealed record AgentModelCallOut(
-    [property: Description("The AI log row's identifier.")] Guid Id,
+    [property: Description("The AI log row's identifier: the same one when a retry with the same `Idempotency-Key` is answered.")] Guid Id,
     [property: Description("The run after the call: still `running`, or `interrupted` when the call took the organisation past its cap or the AI switch is off, in which case the agent stops.")] AgentRunListItem Run);
 
 // ------------------------------------------------------------------------- definitions

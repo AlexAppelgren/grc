@@ -20,7 +20,7 @@ namespace ComplianceWatch.Modules.Proposals;
 /// is never the proposer: the same person, machine principal or agent definition is refused here, and
 /// the `proposal_four_eyes` constraint is the database's word on it.
 /// </summary>
-internal sealed class ProposalLogic(AppDb db, ProposalChecks checks, ProposalApplier applier, Auditor auditor, ProposalsSettings settings, TimeProvider clock)
+internal sealed class ProposalLogic(AppDb db, ProposalChecks checks, ProposalApplier applier, Auditor auditor, ProposalsSettings settings, FetchedFlags fetched, TimeProvider clock)
 {
     public const string SubjectType = "proposal";
     private static readonly string[] Origins = ["agent", "user"];
@@ -150,8 +150,11 @@ internal sealed class ProposalLogic(AppDb db, ProposalChecks checks, ProposalApp
                 return (existing, false);
             }
         }
-        // The model's name too: the queue shows it as the proposer (AGT-07, H40).
-        var riskFlags = ContentScreen.ScreenAll([title, body.Model, body.SourceLabel, sourceUrl, .. StringsOf(stored), .. sources.Values]);
+        // The model's name too: the queue shows it as the proposer (AGT-07, H40). And what the source gateway's screen
+        // found on a cited page this agent read: the app's own record of the fetch, not the agent's account of it.
+        var cited = (await fetched.For(run?.Id, proposer.MachineId, ct)).Of([sourceUrl, .. StringsOf(stored), .. sources.Values]);
+        var riskFlags = ContentScreen.ScreenAll([title, body.Model, body.SourceLabel, sourceUrl, .. StringsOf(stored), .. sources.Values])
+            .Union(cited).Order(StringComparer.Ordinal).ToList();
         if (run is not null) await Spend(run, ct);
         var proposal = new Proposal
         {

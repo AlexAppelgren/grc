@@ -136,8 +136,10 @@ public sealed class AgentRunLauncher(AppDb db, Auditor auditor, AgentsCore core,
 /// field came from a model and a network, so nothing is trusted. The report closes the run; a
 /// scope-item research run of the organisation's own agent files its findings as the
 /// organisation's own proposals, open until a person decides them. Never a shared record.
+/// A finding's proposal carries the risk flags the runner reported beside it and the ones the
+/// source gateway's screen put on the pages the run read that the finding names as sources.
 /// </summary>
-public sealed partial class RunReports(AppDb db, Auditor auditor, AgentsCore core, AgentsSettings settings, ILogger<RunReports> log)
+public sealed partial class RunReports(AppDb db, Auditor auditor, AgentsCore core, AgentsSettings settings, FetchedFlags fetched, ILogger<RunReports> log)
 {
     private const int ErrorMax = 2000;
     private const int EventsMax = 100;
@@ -169,11 +171,12 @@ public sealed partial class RunReports(AppDb db, Auditor auditor, AgentsCore cor
         {
             var own = run.TenantAgentId is not null && run.ResearchRequestId is { } rid
                 && await db.ResearchRequests.AnyAsync(r => r.Id == rid && r.Kind == "scope_item", ct);
+            var read = own ? await fetched.For(run.Id, null, ct) : FlaggedPages.None;
             var index = 0;
             foreach (var finding in proposals.EnumerateArray().Take(EventsMax))
             {
                 index++;
-                var refusal = own ? await File(run, index, finding, ct) : "not_own_record";
+                var refusal = own ? await File(run, index, finding, read, ct) : "not_own_record";
                 if (refusal is null) filed++;
                 else refused.Add(refusal);
             }
@@ -228,9 +231,10 @@ public sealed partial class RunReports(AppDb db, Auditor auditor, AgentsCore cor
     /// File one finding as the organisation's own open proposal, once per run and event, and
     /// answer null; or answer why it was refused and store nothing. Only a new instrument or
     /// obligation, never one the organisation already holds as its own, every fact with an https
-    /// source. The payload itself is checked again when a person decides the proposal.
+    /// source. The payload itself is checked again when a person decides the proposal. `riskFlags`
+    /// beside the payload, when sent, is at most 50 keys of 1 to 40 characters.
     /// </summary>
-    private async Task<string?> File(AgentRun run, int index, JsonElement finding, CancellationToken ct)
+    private async Task<string?> File(AgentRun run, int index, JsonElement finding, FlaggedPages read, CancellationToken ct)
     {
         var kind = Str(finding, "kind");
         if (!Kinds.Contains(kind)) return "not_own_record";
@@ -250,6 +254,13 @@ public sealed partial class RunReports(AppDb db, Auditor auditor, AgentsCore cor
             urls[source.Name] = url;
         }
         if (urls.Count == 0) return "sources_required";
+        var reported = new List<string>();
+        if (finding.TryGetProperty("riskFlags", out var flags))
+        {
+            if (flags.ValueKind != JsonValueKind.Array || flags.GetArrayLength() > 50
+                || flags.EnumerateArray().Any(f => f.ValueKind != JsonValueKind.String || f.GetString() is not { Length: >= 1 and <= 40 })) return "invalid_runner_event";
+            reported = [.. flags.EnumerateArray().Select(f => f.GetString()!)];
+        }
         var retryKey = $"runner:{run.Id}:{index}";
         if (await db.Proposals.AnyAsync(p => p.AgentRunId == run.Id && p.IdempotencyKey == retryKey, ct)) return null;
         var reference = Str(payload, "officialRef");
@@ -262,7 +273,8 @@ public sealed partial class RunReports(AppDb db, Auditor auditor, AgentsCore cor
         {
             Id = Guid.CreateVersion7(), Kind = kind, TargetType = "", Title = title.Trim(), Payload = facts,
             FieldSources = JsonSerializer.Serialize(urls, JsonOptions.Api), SourceLabel = title.Trim(), SourceUrl = urls.Values.First(),
-            RiskFlags = ContentScreen.ScreenAll(payload.EnumerateObject().Where(p => p.Value.ValueKind == JsonValueKind.String).Select(p => p.Value.GetString()!)),
+            RiskFlags = [.. ContentScreen.ScreenAll(payload.EnumerateObject().Where(p => p.Value.ValueKind == JsonValueKind.String).Select(p => p.Value.GetString()!))
+                .Union(reported).Union(read.Of(urls.Values)).Order(StringComparer.Ordinal)],
             Origin = "agent", AgentRunId = run.Id, Model = run.Model.Length <= 200 ? run.Model : run.Model[..200], IdempotencyKey = retryKey,
             Status = "open", RejectionCode = "", ReviewNote = "", IsBatch = false, RowCount = 0, CreatedAt = core.Now,
             ProposedByAgentId = run.AgentId, Private = true,

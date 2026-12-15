@@ -108,3 +108,36 @@ public sealed class SourceFetchLogic(AppDb db, Caller caller, Auditor auditor, A
         f.Id, f.AgentRunId, f.Status, AgentsCore.Blank(f.ReasonCode), f.Url, f.FinalUrl, f.HttpStatus, f.ContentType, f.Sha256, f.RiskFlags, f.Truncated,
         JsonSerializer.Deserialize<List<string>>(f.Links) ?? [], f.Text, f.ServedFromId, f.RequestedAt, f.StartedAt, f.FinishedAt);
 }
+
+/// <summary>
+/// What the gateway's screen found on the pages a filing cites (AGT-07, ADR 0077). The app reads its own
+/// fetch rows for it and takes no agent's word: the agent that read a flagged page is the one a page may
+/// have talked round. The pages are those the filing's agent read: the fetches of the run the filing names
+/// or, when it names no run, the fetches its machine principal asked for within FETCH_RETENTION_DAYS.
+/// A person's filing has neither and matches nothing.
+/// </summary>
+public sealed class FetchedFlags(AppDb db, FetchSettings settings, TimeProvider clock)
+{
+    public async Task<FlaggedPages> For(Guid? runId, Guid? machineId, CancellationToken ct)
+    {
+        if (runId is null && machineId is null) return FlaggedPages.None;
+        var since = clock.GetUtcNow().UtcDateTime.AddDays(-settings.RetentionDays);
+        var fetches = runId is { } run
+            ? db.SourceFetches.FromSql($"SELECT * FROM source_fetch WHERE agent_run_id = {run} AND cardinality(risk_flags) > 0")
+            : db.SourceFetches.FromSql($"SELECT * FROM source_fetch WHERE machine_principal_id = {machineId} AND requested_at >= {since} AND cardinality(risk_flags) > 0");
+        var flagged = await fetches.Select(f => new { f.Url, f.FinalUrl, f.RiskFlags }).ToListAsync(ct);
+        return new FlaggedPages(flagged.SelectMany(f => new[] { f.Url, f.FinalUrl }.OfType<string>().Distinct(StringComparer.Ordinal)
+            .SelectMany(address => f.RiskFlags.Select(flag => (address, flag)))).ToLookup(p => p.address, p => p.flag, StringComparer.Ordinal));
+    }
+}
+
+/// <summary>The flagged pages an agent read, by the address a fetch asked for and the address it ended at.</summary>
+public sealed class FlaggedPages(ILookup<string, string> byAddress)
+{
+    public static readonly FlaggedPages None = new(Array.Empty<string>().ToLookup(a => a));
+
+    /// <summary>The flags on the pages these addresses name, sorted. An address is compared as the gateway stores one
+    /// (SourceAddress.Normalised: https, lower-case host, no fragment); text that is no such address names no page.</summary>
+    public List<string> Of(IEnumerable<string?> cited) =>
+        [.. cited.Select(SourceAddress.Normalised).OfType<string>().SelectMany(address => byAddress[address]).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+}

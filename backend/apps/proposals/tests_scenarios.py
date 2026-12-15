@@ -20,7 +20,7 @@ import uuid
 from datetime import date
 from pathlib import Path
 from typing import Any
-from unittest import mock
+from unittest import mock, skip
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
@@ -1713,3 +1713,17 @@ class ProposalsScenarioTests(ScenarioTestCase):
         tenancy.clear_tenant()
         last = baseline.file()
         self.assertEqual((sum(last.filed.values()), last.runs, last.decided[("pro-s21", baseline.CORRECTION)]), (0, 0, 1))
+
+    @skip("pending: PRO-S22 (SEB edition, not built in Django; an xUnit test of the same ID in backend-dotnet proves it)")
+    def test_pro_s22(self) -> None:
+        """PRO-S22
+
+        A proposal that cites a page the source gateway flagged carries the flag, whatever the agent reports (PRO-01, AGT-07).
+        """
+
+    @skip("pending: PRO-S23 (SEB edition, not built in Django; an xUnit test of the same ID in backend-dotnet proves it)")
+    def test_pro_s23(self) -> None:
+        """PRO-S23
+
+        A flagged proposal is decided by a person, and an agent may only reject it (PRO-02, AGT-07).
+        """

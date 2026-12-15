@@ -482,6 +482,91 @@ public sealed class WatchTests(TestApp app)
         Assert.Equal("proposal", (await Json(overturned)).GetProperty("changeType").GetProperty("key").GetString());
     }
 
+    // ------------------------------------------------------------------ WAT-S13 the gateway's flags
+
+    /// <summary>A page the source gateway fetched for the agent under the run, as the fetcher leaves the row.</summary>
+    private Task Fetched(Agent agent, Guid run, string url, string[] flags, string? endedAt = null, int daysAgo = 0) => app.Db(async db =>
+    {
+        var at = DateTime.UtcNow.AddDays(-daysAgo);
+        db.SourceFetches.Add(new SourceFetch
+        {
+            Id = Guid.CreateVersion7(), AgentRunId = run, MachinePrincipalId = agent.MachineId, Url = url, FinalUrl = endedAt ?? url, Status = "done", HttpStatus = 200,
+            ContentType = "text/html", RiskFlags = [.. flags], RequestedAt = at, StartedAt = at, FinishedAt = at,
+        });
+        return await db.SaveChangesAsync(Ct);
+    });
+
+    private static Dictionary<string, string[]> FlagsByPage(JsonElement change) => change.GetProperty("documents").EnumerateArray()
+        .ToDictionary(d => d.GetProperty("url").GetString()!, d => d.GetProperty("riskFlags").EnumerateArray().Select(f => f.GetString()!).ToArray());
+
+    [Fact]
+    public async Task WAT_S13_a_page_the_gateway_flagged_is_flagged_on_the_change_whatever_the_agent_reports()
+    {
+        static string Page() => $"https://www.fi.se/en/news/{Guid.NewGuid():N}";
+        string[] flag = [ContentScreen.EmbeddedInstructions];
+        var sweeper = await AgentKey("watch-sweeper", Permissions.Scopes.ChangesWrite, Permissions.Scopes.ProposalsReview);
+        var run = await OpenRun(sweeper);
+        var (flagged, asked, landed, clean, elsewhere) = (Page(), Page(), Page(), Page(), Page());
+        await Fetched(sweeper, run, flagged, flag);
+        await Fetched(sweeper, run, asked, flag, endedAt: landed);
+        await Fetched(sweeper, run, clean, []);
+        var other = await AgentKey("watch-sweeper", Permissions.Scopes.ChangesWrite);
+        await Fetched(other, await OpenRun(other), elsewhere, flag);
+
+        // The agent reports no flag. One address is written another way than the gateway stores it; one is where a redirect ended.
+        var written = flagged.Replace("https://www.fi.se", "https://WWW.FI.SE:443", StringComparison.Ordinal) + "#section-2";
+        var key = Key("flagged");
+        var filed = await sweeper.Client.PostAsJsonAsync("/api/v1/changes", Change(key, run, title: key,
+            documents: [new { url = written, isPrimary = true }, new { url = landed }, new { url = clean }, new { url = elsewhere }]), Ct);
+        Assert.Equal(HttpStatusCode.Created, filed.StatusCode);
+        var change = await Json(filed);
+        var pages = FlagsByPage(change);
+        Assert.Equal(flag, pages[written]);
+        Assert.Equal(flag, pages[landed]);
+        Assert.Empty(pages[clean]);
+        // Another run's page is not this run's reading.
+        Assert.Empty(pages[elsewhere]);
+
+        // An agent never confirms a change with a flagged page: a person does.
+        var id = change.GetProperty("id").GetGuid();
+        var confirmer = await AgentKey("library-confirmer", Permissions.Scopes.ProposalsReview);
+        var decision = new { output = "The page states the act was adopted.", model = "gemini-2.5-pro", modelVersion = "001", citations = new[] { new { label = "FI", url = clean } } };
+        var refused = await confirmer.Client.PostAsJsonAsync($"/api/v1/changes/{id}/confirmation", new { changeType = "adopted", agentRunId = await OpenRun(confirmer), decision }, Ct);
+        Assert.Equal(HttpStatusCode.Conflict, refused.StatusCode);
+        Assert.Equal("risk_flagged", await Code(refused));
+
+        // A flagged source page with no document attached: the flag is kept on the source page itself.
+        var bare = System.Text.Json.Nodes.JsonNode.Parse(JsonSerializer.Serialize(Change(Key("bare"), run)))!.AsObject();
+        bare["sourceUrl"] = asked;
+        var kept = await sweeper.Client.PostAsJsonAsync("/api/v1/changes", bare, Ct);
+        Assert.Equal(HttpStatusCode.Created, kept.StatusCode);
+        var only = Assert.Single((await Json(kept)).GetProperty("documents").EnumerateArray());
+        Assert.Equal((asked, true), (only.GetProperty("url").GetString(), only.GetProperty("isPrimary").GetBoolean()));
+        Assert.Equal(flag, only.GetProperty("riskFlags").EnumerateArray().Select(f => f.GetString()));
+
+        // A second sighting under a later run, in which the page that read clean came back flagged: the page it already carries gains the flag.
+        var later = await OpenRun(sweeper);
+        await Fetched(sweeper, later, clean, flag);
+        var again = await sweeper.Client.PostAsJsonAsync("/api/v1/changes", Change(key, later, title: key, documents: [new { url = clean }]), Ct);
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+        Assert.Equal(flag, FlagsByPage(await Json(again))[clean]);
+
+        // A document attached on its own names no run: the pages are those this principal asked for within the retention window.
+        var (stale, foreign) = (Page(), Page());
+        await Fetched(sweeper, run, stale, flag, daysAgo: 91);
+        await Fetched(other, run, foreign, flag);
+        async Task<string[]> Attached(string url)
+        {
+            var added = await sweeper.Client.PostAsJsonAsync($"/api/v1/changes/{id}/documents", new { url }, Ct);
+            Assert.Equal(HttpStatusCode.Created, added.StatusCode);
+            return [.. (await Json(added)).GetProperty("riskFlags").EnumerateArray().Select(f => f.GetString()!)];
+        }
+        Assert.Equal(flag, await Attached(asked));
+        Assert.Empty(await Attached(stale));
+        Assert.Empty(await Attached(foreign));
+        Assert.Empty(await Attached(elsewhere));
+    }
+
     // ------------------------------------------------------------------ HOM-S3 briefing
 
     [Fact]

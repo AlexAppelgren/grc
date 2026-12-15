@@ -58,6 +58,12 @@ public sealed class ProposalsModule : IModule
         "A person holding `proposals.review`, or an agent's machine principal holding the scope `proposals:review` and bound to an agent definition " +
         "(403 `permission_denied` without it, 403 `agent_not_bound` for a principal bound to none). ";
 
+    private const string GatewayFlags =
+        "is the address of a page the source gateway fetched under the run named in `agentRunId` and its screen flagged, `riskFlags` holds that flag beside what the screen of the proposal's own text finds, whatever the agent says: " +
+        "the app reads its own fetch rows. A machine principal that names no run is held to the pages it asked the gateway for within FETCH_RETENTION_DAYS (90 unless configured). " +
+        "Addresses are compared as the gateway stores them (https, lower-case host, no port, no fragment), against the address a fetch asked for and the address it ended at after redirects. " +
+        "A proposal whose `riskFlags` is not empty is decided by a person. ";
+
     public static void MapEndpoints(RouteGroupBuilder api)
     {
         var proposals = api.MapGroup("/proposals").WithTags("Proposals");
@@ -88,6 +94,7 @@ public sealed class ProposalsModule : IModule
             .WithName("createProposal")
             .WithSummary("Propose a change to the shared library")
             .WithDescription("Files one change with the source behind every value it would write; nothing in the library changes until a second, independent person or agent approves it. Answers 201 with the new proposal, or 200 with the one an earlier submission with the same `Idempotency-Key` (at most 200 characters) and the same body made. A person needs `proposals.create` or `library_vocab.manage`; an agent's machine principal needs `proposals:write` and names its open run in `agentRunId`. "
+                + "When an agent files and `sourceUrl`, a `fieldSources` value or a string of the payload " + GatewayFlags
                 + "Errors: `permission_denied` (403), `read_only_credential` (403), `unknown_key` (422) for a kind or key that names nothing, `validation_error` (422) for a malformed payload, `source_missing` (422) for a changed value without its source, `licensed_text` (422) for a standard's text, `run_not_open` (422), `run_budget_exhausted` (422), `not_found` (404) for another principal's run, `idempotency_conflict` (409), `duplicate_key` (409).");
 
         proposals.MapGet("/approve-all", async (Caller caller, ProposalApproveAllRuns runs, CancellationToken ct) =>
@@ -140,7 +147,7 @@ public sealed class ProposalsModule : IModule
             .WithName("approveProposal")
             .WithSummary("Let a proposed change into the shared library")
             .WithDescription("Applies the proposal to the library in the same transaction, as a new version with its effective date where the record is versioned; nothing is overwritten. A person may correct the payload first, giving the fresh source of every value they change, and approves with a fresh step-up. An agent approves as filed, names the model call behind its decision in `decision` and its open run in `agentRunId`, and the record it writes reads as machine-confirmed, naming both agents. The approver is never the proposer: not the same person, machine principal or agent definition. "
-                + ReviewGate + "Errors: `step_up_required` (403), `not_found` (404), `four_eyes_violation` (409), `invalid_transition` (409) for a proposal already decided or a batch, `person_review_required` (409) for a kind, a correction or an organisation's own record an agent may not approve, `risk_flagged` (409) for flagged text before an agent, `stale_write` (409), `duplicate_key` (409), `validation_error` (422), `source_missing` (422), `run_not_open` (422).");
+                + ReviewGate + "Errors: `step_up_required` (403), `not_found` (404), `four_eyes_violation` (409), `invalid_transition` (409) for a proposal already decided or a batch, `person_review_required` (409) for a kind, a correction or an organisation's own record an agent may not approve, `risk_flagged` (409) when an agent approves a proposal whose `riskFlags` is not empty, which a person holding `proposals.review` decides with a fresh step-up, `stale_write` (409), `duplicate_key` (409), `validation_error` (422), `source_missing` (422), `run_not_open` (422).");
 
         proposals.MapPost("/{proposal_id}/reject", async ([FromRoute(Name = "proposal_id")] string proposalId, ProposalRejectBody body,
                 Caller caller, ProposalLogic logic, CancellationToken ct) =>
@@ -153,7 +160,7 @@ public sealed class ProposalsModule : IModule
             .Ungated(UngatedReason.InLogic)
             .WithName("rejectProposal")
             .WithSummary("Refuse a proposed change with a reason")
-            .WithDescription("Refuses the proposal with a live reason from the rejection reason list and a note the proposer reads; nothing in the library changes. The reviewer is never the proposer. An agent names the model call behind its decision and its open run. "
+            .WithDescription("Refuses the proposal with a live reason from the rejection reason list and a note the proposer reads; nothing in the library changes. The reviewer is never the proposer. An agent names the model call behind its decision and its open run, and may reject a proposal whose `riskFlags` is not empty, which it may never approve. "
                 + ReviewGate + "Errors: `not_found` (404), `four_eyes_violation` (409), `invalid_transition` (409), `reason_required` (422) without a live reason and a note, `validation_error` (422), `run_not_open` (422).");
 
         api.MapGet("/tenant/proposals", async (string? status, string? kind, string? targetList, int? limit, int? offset, ProposalLogic logic,
@@ -194,6 +201,7 @@ public sealed class ProposalsModule : IModule
             .WithName("createProposalBatch")
             .WithSummary("Propose one change to many library records")
             .WithDescription("Files a re-tag of many shared obligations as one batch with a row per obligation, each previewed as its scope before and after; nothing changes until a second person decides the rows. Answers 201, or 200 with the batch an earlier submission with the same `Idempotency-Key` and body made. A person needs `proposals.review`; an agent's machine principal needs `proposals:write` and its open run. "
+                + "When an agent files and `sourceUrl` or a row's `source` " + GatewayFlags
                 + "Errors: `permission_denied` (403), `unknown_key` (422) for a kind, obligation or term that names nothing, `batch_too_large` (422) past PROPOSAL_BATCH_MAX_ROWS, `source_missing` (422), `validation_error` (422), `licensed_text` (422), `run_not_open` (422), `run_budget_exhausted` (422), `idempotency_conflict` (409).");
 
         batches.MapGet("/{batch_id}", async ([FromRoute(Name = "batch_id")] string batchId, Caller caller, ProposalBatches logic, ProposalReading reading,

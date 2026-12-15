@@ -313,25 +313,15 @@ def _kept_of(response: LlmResponse) -> str:
     return json.dumps(kept, ensure_ascii=False, default=str)
 
 
-async def log_model_call(callback_context: CallbackContext, llm_response: LlmResponse) -> LlmResponse | None:
-    """Every model call is logged (POST /agent-runs/{runId}/model-calls): the model and the
-    version Vertex AI reported, the tokens, the cost at the configured prices and what the
-    model answered. The app adds it to the run's spend and stops a run over the cap.
+async def _log(state: RunState, settings: Settings, tokens_in: int, tokens_out: int, outcome: dict[str, Any]) -> None:
+    """Log one model call (POST /agent-runs/{runId}/model-calls): the model and the version
+    Vertex AI reported, the tokens, the cost at the configured prices, and its `outcome`.
+    The app adds it to the run's spend and stops a run over the cap.
 
     A call the app did not log stops the run. A lost connection or a 5xx answer is tried
-    again first, CW_MODEL_CALL_LOG_ATTEMPTS times in all; the route takes no idempotency
-    key, so a retry whose first answer was lost can log a call twice, which errs on the
-    side of the cap."""
-    if llm_response.partial:
-        return None  # a streamed fragment; the whole response follows with the usage
-    state = run_of(callback_context.invocation_id)
-    if llm_response.model_version:
-        state.model_version = llm_response.model_version
-    settings = Settings.from_env()
-    usage = llm_response.usage_metadata
-    tokens_in = (usage.prompt_token_count or 0) if usage else 0
-    # Thinking tokens are output the model produced and are billed as output.
-    tokens_out = (usage.candidates_token_count or 0) + (usage.thoughts_token_count or 0) if usage else 0
+    again first, CW_MODEL_CALL_LOG_ATTEMPTS times in all. Each model call has one
+    Idempotency-Key, the same on every attempt: the app answers a retry whose first answer
+    was lost with the row it already wrote, so no call is logged or counted twice."""
     cost = (tokens_in * settings.price_input_minor_per_mtok + tokens_out * settings.price_output_minor_per_mtok) / 1_000_000
     body = {
         "model": state.model,
@@ -341,12 +331,12 @@ async def log_model_call(callback_context: CallbackContext, llm_response: LlmRes
         "costMinor": math.ceil(cost),
         "promptTemplate": state.prompt_template,
         "promptHash": state.prompt_hash,
-        "stopReason": str(getattr(llm_response.finish_reason, "name", llm_response.finish_reason or ""))[:40] or None,
-        "output": _kept_of(llm_response),
+        **outcome,
     }
+    key = uuid.uuid4().hex
     for attempt in range(1, settings.model_call_log_attempts + 1):
         try:
-            logged = await machine_api().call("POST", f"/agent-runs/{state.run_id}/model-calls", body=body)
+            logged = await machine_api().call("POST", f"/agent-runs/{state.run_id}/model-calls", body=body, idempotency_key=key)
             break
         except (ApiError, httpx.TransportError) as failure:
             # The code or the error's type only: never a message that could carry content.
@@ -356,7 +346,51 @@ async def log_model_call(callback_context: CallbackContext, llm_response: LlmRes
             await asyncio.sleep(_LOG_RETRY_SECONDS * attempt)
     if logged["run"]["status"] != "running":
         raise RunStopped("the app stopped the run when it logged a model call")
+
+
+async def log_model_call(callback_context: CallbackContext, llm_response: LlmResponse) -> LlmResponse | None:
+    """Every model call is logged with what the model answered, before the answer is used."""
+    if llm_response.partial:
+        return None  # a streamed fragment; the whole response follows with the usage
+    state = run_of(callback_context.invocation_id)
+    if llm_response.model_version:
+        state.model_version = llm_response.model_version
+    usage = llm_response.usage_metadata
+    tokens_in = (usage.prompt_token_count or 0) if usage else 0
+    # Thinking tokens are output the model produced and are billed as output.
+    tokens_out = (usage.candidates_token_count or 0) + (usage.thoughts_token_count or 0) if usage else 0
+    stop_reason = str(getattr(llm_response.finish_reason, "name", llm_response.finish_reason or ""))[:40] or None
+    await _log(state, Settings.from_env(), tokens_in, tokens_out, {"stopReason": stop_reason, "output": _kept_of(llm_response)})
     return None
+
+
+def _chars_of(content: Any) -> int:
+    """The characters of an instruction or a turn: its text, its tool calls and its tool answers."""
+    if isinstance(content, str):
+        return len(content)
+    return sum(
+        len(part.text or "")
+        + (len(json.dumps(part.function_call.args, default=str)) if part.function_call else 0)
+        + (len(json.dumps(part.function_response.response, default=str)) if part.function_response else 0)
+        for part in getattr(content, "parts", None) or []
+    )
+
+
+async def log_failed_model_call(
+    callback_context: CallbackContext, llm_request: LlmRequest, error: Exception
+) -> LlmResponse | None:
+    """A model call that failed, or was cut off, is logged too (`failed`), before its error
+    ends the run and before anything asks the model again. Vertex AI reports no usage for
+    it and a call that was sent is never logged as free: its input is taken to be the
+    instruction and the turns it sent, at four characters a token. Nothing of the error is
+    sent: its text could carry what the call was asked."""
+    state = run_of(callback_context.invocation_id)
+    if state.finished:
+        return None  # the run is closed; nothing more is logged under it
+    sent = _chars_of(llm_request.config.system_instruction if llm_request.config else None)
+    sent += sum(_chars_of(content) for content in llm_request.contents or [])
+    await _log(state, Settings.from_env(), math.ceil(sent / 4), 0, {"failed": True})
+    return None  # the error stands: the guard closes the run as failed
 
 
 def eu_gemini(model: str, project: str, location: str) -> Gemini:
@@ -385,6 +419,7 @@ def build_root(
         tools=tools,
         before_model_callback=count_model_call,
         after_model_callback=log_model_call,
+        on_model_error_callback=log_failed_model_call,
     )
     return RunGuard(
         name=definition.key.replace("-", "_"),

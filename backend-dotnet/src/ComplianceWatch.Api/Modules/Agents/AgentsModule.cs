@@ -37,6 +37,7 @@ public sealed class AgentsModule : IModule
         services.AddSingleton(sp => FetchEgress.ThroughProxy(sp.GetRequiredService<FetchSettings>()));
         services.AddSingleton<SourceFetcher>();
         services.AddScoped<SourceFetchLogic>();
+        services.AddScoped<FetchedFlags>();
         services.AddScoped<IScheduledJob, SourceFetchRetention>();
     }
 
@@ -75,13 +76,17 @@ public sealed class AgentsModule : IModule
                              "Sending the same values again for a closed run is a safe retry. A succeeded sweep that filed proposals starts the review agents. " +
                              $"Errors: `not_found` (404) for no such run or another principal's, deliberately the same; `invalid_transition` (409) for a closed run and different values; `validation_error` (422); {MachineErrors}.");
 
-        g.MapPost("/agent-runs/{runId:guid}/model-calls", (Guid runId, AgentModelCallInput body, RunsLogic logic, CancellationToken ct) => logic.ModelCall(runId, body, ct))
+        g.MapPost("/agent-runs/{runId:guid}/model-calls", (Guid runId, AgentModelCallInput body, [FromHeader(Name = "Idempotency-Key")] string? idempotencyKey, RunsLogic logic, CancellationToken ct) =>
+                logic.ModelCall(runId, body, idempotencyKey, ct))
             .RequireScope(Permissions.Scopes.AgentRunsWrite)
             .WithName("recordAgentModelCall")
             .WithSummary("Log one model call an agent on Agent Runtime made")
             .WithDescription("Every model call is logged (AUD-02): the agent reports each call of its open run with its model, version, tokens and cost in minor units, and the run's cost and tokens grow by it. " +
+                             "A call that failed is reported too, with `failed` true and no answer, and is kept with the stop reason `failed`. " +
+                             "The agent sends one `Idempotency-Key` header (at most 200 characters) per model call, the same on every retry of that call: a repeat with the same key and the same values under the same run answers the row the first attempt logged, " +
+                             "logs nothing more and adds nothing to the run's cost, also when the first attempt stopped the run. Without the header every request is logged as a call of its own. " +
                              "A run of the organisation's own agent that passes the monthly cap is stopped and the agent paused; one whose organisation switched AI off is stopped. " +
-                             $"Errors: `not_found` (404) for no such run or another principal's; `run_not_open` (409) for a closed run; `validation_error` (422); {MachineErrors}.");
+                             $"Errors: `not_found` (404) for no such run or another principal's; `idempotency_conflict` (409) for a key this run already used with other values; `run_not_open` (422) for a closed run; `validation_error` (422), also for a key that is too long and for a failed call that carries an answer; {MachineErrors}.");
 
         g.MapGet("/agent-runs", (Guid? tenantAgentId, bool? mine, int? limit, int? offset, OwnAgentsLogic logic, Settings settings, CancellationToken ct) =>
                 logic.Runs(tenantAgentId, mine ?? false, Paging.Validate(settings, limit, offset), ct))

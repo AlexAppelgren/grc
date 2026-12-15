@@ -598,3 +598,34 @@ Then the duty carries the new title, citation and sections, and the approval's a
 And a version citing a section of another act is refused with "unknown_key"
 And filing again proposes nothing, because the correction was decided
 ```
+
+### PRO-S22 — A proposal that cites a page the source gateway flagged carries the flag, whatever the agent reports `@integration` (PRO-01, AGT-07)
+```gherkin
+Given an agent's machine principal with an open run
+And the source gateway fetched a page under that run and its screen flagged it "embedded_instructions"
+When the agent files a proposal under that run whose fieldSources name the page, written with an upper-case host, the port 443 and a fragment
+Then the stored proposal's risk flags hold "embedded_instructions", and so does the audit row of the filing
+And a proposal whose sourceUrl is the address the flagged fetch ended at after a redirect carries the flag too
+And a proposal that cites a page the gateway fetched clean, or a page flagged under another run, carries no flag
+When the agent files a batch under that run and one row's source is the flagged page
+Then the batch carries the flag
+Given a machine principal bound to no agent, which names no run
+When it files a proposal citing a page the gateway flagged for that same principal within the fetch retention window
+Then the proposal carries the flag
+And a page flagged for it longer ago than the retention window, or flagged for another principal, adds none
+And a person who cites the same address files a proposal with no flag from the gateway
+```
+
+### PRO-S23 — A flagged proposal is decided by a person, and an agent may only reject it `@integration` (PRO-02, AGT-07)
+```gherkin
+Given an open proposal filed by an agent whose only risk flag came from the source gateway
+When the confirming agent, of another definition, approves it under its own run
+Then the API answers 409 "risk_flagged", the proposal stays open and the library is unchanged
+When a library editor starts approve all on the queue
+Then the flagged proposal is left out of the run and a clean one filed beside it is taken
+When a library editor without a fresh step-up approves the flagged proposal
+Then the API answers 403 "step_up_required"
+When a library editor approves it with a fresh Entra ID step-up
+Then the proposal is approved and the library holds the record
+And the confirming agent may reject another flagged proposal, with a reason
+```

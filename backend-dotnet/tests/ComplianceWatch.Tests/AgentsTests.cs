@@ -96,6 +96,84 @@ public sealed class AgentsTests(TestApp app)
         Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.PostAsJsonAsync("/api/v1/agent-runs", new { agent = Sweeper, model = "m", pipelineVersion = "1" }, Ct)).StatusCode);
     }
 
+    // ------------------------------------------------------------------ AGT-S17, AGT-S18 (the model-call log)
+
+    private static Task<HttpResponseMessage> ModelCall(HttpClient agent, Guid run, string? key, object body)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, $"/api/v1/agent-runs/{run}/model-calls") { Content = JsonContent.Create(body) };
+        if (key is not null) request.Headers.Add("Idempotency-Key", key);
+        return agent.SendAsync(request, Ct);
+    }
+
+    private static async Task<Guid> Opened(HttpClient agent)
+    {
+        var opened = await agent.PostAsJsonAsync("/api/v1/agent-runs", new { agent = Sweeper, model = "gemini-test", pipelineVersion = "1" }, Ct);
+        Assert.Equal(HttpStatusCode.Created, opened.StatusCode);
+        return (await Json(opened)).GetProperty("id").GetGuid();
+    }
+
+    [Fact]
+    public async Task AGT_S17_a_retried_model_call_log_answers_the_first_one_and_is_counted_once()
+    {
+        var sweeper = await Machine("agent", await AgentId(Sweeper), null, Permissions.Scopes.AgentRunsWrite);
+        var runId = await Opened(sweeper);
+        var call = new { model = "gemini-test", modelVersion = "001", inputTokens = 100, outputTokens = 20, costMinor = 3, output = "An answer." };
+        var key = Guid.NewGuid().ToString("N");
+
+        var first = await ModelCall(sweeper, runId, key, call);
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        var id = (await Json(first)).GetProperty("id").GetGuid();
+        var again = await ModelCall(sweeper, runId, key, call);
+        Assert.Equal(HttpStatusCode.OK, again.StatusCode);
+        Assert.Equal(id, (await Json(again)).GetProperty("id").GetGuid());
+        Assert.Equal(id, (await app.Db(db => db.AiGenerations.SingleAsync(g => g.AgentRunId == runId, Ct))).Id);
+        var run = await app.Db(db => db.AgentRuns.SingleAsync(r => r.Id == runId, Ct));
+        Assert.Equal((0.03m, 100, 20), (run.Cost, run.TokensIn, run.TokensOut));
+        Assert.Single(await After("agent_run.replayed", runId, null));
+
+        // The same key with other values is a different call under a used key.
+        Assert.Equal("idempotency_conflict", await Code(await ModelCall(sweeper, runId, key, new { call.model, call.modelVersion, call.inputTokens, call.outputTokens, costMinor = 4, call.output }), HttpStatusCode.Conflict));
+        Assert.Equal("validation_error", await Code(await ModelCall(sweeper, runId, new string('k', 201), call), (HttpStatusCode)422));
+        Assert.Equal(1, await app.Db(db => db.AiGenerations.CountAsync(g => g.AgentRunId == runId, Ct)));
+
+        // A key belongs to its run: the same key under another run is a call of its own. A call with no key is a new call every time.
+        var elsewhere = await Opened(sweeper);
+        Assert.Equal(HttpStatusCode.OK, (await ModelCall(sweeper, elsewhere, key, call)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await ModelCall(sweeper, elsewhere, null, call)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await ModelCall(sweeper, elsewhere, null, call)).StatusCode);
+        Assert.Equal(3, await app.Db(db => db.AiGenerations.CountAsync(g => g.AgentRunId == elsewhere, Ct)));
+
+        // The retry of a call the run logged is answered after the run closed; a call it never logged is refused.
+        Assert.Equal(HttpStatusCode.OK, (await sweeper.PatchAsJsonAsync($"/api/v1/agent-runs/{runId}", new { status = "succeeded" }, Ct)).StatusCode);
+        var late = await ModelCall(sweeper, runId, key, call);
+        Assert.Equal(HttpStatusCode.OK, late.StatusCode);
+        Assert.Equal(id, (await Json(late)).GetProperty("id").GetGuid());
+        Assert.Equal("run_not_open", await Code(await ModelCall(sweeper, runId, Guid.NewGuid().ToString("N"), call), (HttpStatusCode)422));
+        Assert.Equal(0.03m, (await app.Db(db => db.AgentRuns.SingleAsync(r => r.Id == runId, Ct))).Cost);
+    }
+
+    [Fact]
+    public async Task AGT_S18_a_model_call_that_failed_is_logged_as_failed_with_what_it_cost()
+    {
+        var sweeper = await Machine("agent", await AgentId(Sweeper), null, Permissions.Scopes.AgentRunsWrite);
+        var runId = await Opened(sweeper);
+        var failed = await ModelCall(sweeper, runId, Guid.NewGuid().ToString("N"),
+            new { model = "gemini-test", modelVersion = "001", inputTokens = 400, outputTokens = 0, costMinor = 1, promptTemplate = "watch-sweeper@1", failed = true });
+        Assert.Equal(HttpStatusCode.OK, failed.StatusCode);
+        var logged = await app.Db(db => db.AiGenerations.SingleAsync(g => g.AgentRunId == runId, Ct));
+        Assert.Equal(("agent_turn", "failed", "", 400, 0, 1), (logged.Purpose, logged.StopReason, logged.Output, logged.InputTokens, logged.OutputTokens, logged.CostMinor));
+        Assert.Equal(0.01m, (await app.Db(db => db.AgentRuns.SingleAsync(r => r.Id == runId, Ct))).Cost);
+        Assert.Contains(await app.Db(db => db.AuditEvents.Where(a => a.Action == "agent_run.runner_event" && a.SubjectId == runId).Select(a => a.Summary).ToListAsync(Ct)),
+            summary => summary.Contains("failed model call", StringComparison.Ordinal));
+
+        // A call that failed gave no answer and stopped for no reason of the model's.
+        Assert.Equal("validation_error", await Code(await ModelCall(sweeper, runId, null,
+            new { model = "gemini-test", modelVersion = "001", inputTokens = 1, outputTokens = 0, costMinor = 0, failed = true, output = "An answer." }), (HttpStatusCode)422));
+        Assert.Equal("validation_error", await Code(await ModelCall(sweeper, runId, null,
+            new { model = "gemini-test", modelVersion = "001", inputTokens = 1, outputTokens = 0, costMinor = 0, failed = true, stopReason = "stop" }), (HttpStatusCode)422));
+        Assert.Equal(1, await app.Db(db => db.AiGenerations.CountAsync(g => g.AgentRunId == runId, Ct)));
+    }
+
     [Fact]
     public async Task AGT_S2_opening_a_run_is_idempotent_on_its_key_and_a_changed_body_conflicts()
     {
@@ -512,6 +590,65 @@ public sealed class AgentsTests(TestApp app)
         Assert.Equal(["already_in_our_library", "not_own_record", "sources_required"], after.GetProperty("refused").EnumerateArray().Select(r => r.GetString()));
         Assert.Equal(3, await app.Db(db => db.AuditEvents.CountAsync(a => a.Action == "proposal.created" && a.ActorType == "agent" && a.ActorId == researcher
             && db.Proposals.Any(p => p.Id == a.SubjectId && p.AgentRunId == run.Id), Ct)));
+    }
+
+    [Fact]
+    public async Task AGT_S19_a_reported_finding_carries_the_runners_flags_and_the_gateways_into_the_proposal()
+    {
+        var admin = await Person("admin");
+        var id = await OwnAgent(admin);
+        await admin.Client.PatchAsJsonAsync($"/api/v1/agents/{id}", new { enabled = true, paused = false }, Ct);
+        var item = await ScopeItem("Flagged Act");
+        await ScopeItemAdded(item, admin.Id);
+        var run = await app.Db(db => db.AgentRuns.SingleAsync(r => r.ResearchRequest!.ScopeItemId == item, Ct));
+        var n = Guid.NewGuid().ToString("N")[..8];
+        // The gateway screened one page of this run and flagged it; the runner's report says nothing about it.
+        var subject = await MachineSubject("agent", await AgentId(Researcher), null, Permissions.Scopes.AgentRunsWrite);
+        await app.Db(async db =>
+        {
+            db.SourceFetches.Add(new SourceFetch
+            {
+                Id = Guid.CreateVersion7(), AgentRunId = run.Id, MachinePrincipalId = await db.MachinePrincipals.Where(m => m.Subject == subject).Select(m => m.Id).SingleAsync(Ct),
+                Url = $"https://example.test/read-{n}", FinalUrl = $"https://example.test/read-{n}", Status = "done", HttpStatus = 200, ContentType = "text/html",
+                RiskFlags = [ContentScreen.EmbeddedInstructions], RequestedAt = DateTime.UtcNow, StartedAt = DateTime.UtcNow, FinishedAt = DateTime.UtcNow,
+            });
+            return await db.SaveChangesAsync(Ct);
+        });
+        var report = """
+            {"runId": "RUN", "status": "succeeded", "proposals": [
+              {"kind": "new_instrument", "riskFlags": ["hidden_text"], "payload": {"key": "flag-a-NNN", "shortName": "Act A", "officialRef": "SFS 2026:2NNN",
+                "fieldSources": {"shortName": "https://example.test/said-NNN"}}},
+              {"kind": "new_instrument", "payload": {"key": "flag-b-NNN", "shortName": "Act B", "officialRef": "SFS 2026:3NNN",
+                "fieldSources": {"shortName": "https://EXAMPLE.test:443/read-NNN#section-2"}}},
+              {"kind": "new_instrument", "riskFlags": ["hidden_text"], "payload": {"key": "flag-c-NNN", "shortName": "Act C", "officialRef": "SFS 2026:4NNN",
+                "fieldSources": {"shortName": "https://example.test/read-NNN", "officialRef": "https://example.test/said-NNN"}}},
+              {"kind": "new_instrument", "riskFlags": [], "payload": {"key": "flag-d-NNN", "shortName": "Act D", "officialRef": "SFS 2026:5NNN",
+                "fieldSources": {"shortName": "https://example.test/clean-NNN"}}},
+              {"kind": "new_instrument", "riskFlags": "hidden_text", "payload": {"key": "flag-e-NNN", "shortName": "Act E", "officialRef": "SFS 2026:6NNN",
+                "fieldSources": {"shortName": "https://example.test/clean-NNN"}}},
+              {"kind": "new_instrument", "riskFlags": [""], "payload": {"key": "flag-f-NNN", "shortName": "Act F", "officialRef": "SFS 2026:7NNN",
+                "fieldSources": {"shortName": "https://example.test/clean-NNN"}}}
+            ]}
+            """.Replace("RUN", run.Id.ToString(), StringComparison.Ordinal).Replace("NNN", n, StringComparison.Ordinal);
+        Runner().Report = start => start.RunId == run.Id ? JsonElement.Parse(report) : null;
+        try
+        {
+            await Launch();
+        }
+        finally
+        {
+            Runner().Report = _ => null;
+        }
+
+        var flags = await app.Db(db => db.Proposals.Where(p => p.AgentRunId == run.Id).ToDictionaryAsync(p => p.Title, p => p.RiskFlags, Ct));
+        Assert.Equal(["Act A", "Act B", "Act C", "Act D"], flags.Keys.Order());
+        Assert.Equal(["hidden_text"], flags["Act A"]);
+        Assert.Equal([ContentScreen.EmbeddedInstructions], flags["Act B"]);
+        Assert.Equal([ContentScreen.EmbeddedInstructions, "hidden_text"], flags["Act C"]);
+        Assert.Empty(flags["Act D"]);
+        var after = JsonElement.Parse(Assert.Single(await After("agent_run.runner_event", run.Id, null)));
+        Assert.Equal(["invalid_runner_event"], after.GetProperty("refused").EnumerateArray().Select(r => r.GetString()));
+        Assert.Equal(2, after.GetProperty("refusedCount").GetInt32());
     }
 
     [Fact]

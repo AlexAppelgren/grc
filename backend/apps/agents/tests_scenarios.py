@@ -1384,6 +1384,27 @@ class AgentsScenarioTests(TestCase):
         tenancy.activate(w.bank.id)
         self.assertEqual(Proposal.objects.filter(owner_tenant=w.bank).count(), 3)
 
+    @skip("pending: AGT-S17 (SEB edition, not built in Django; an xUnit test of the same ID in backend-dotnet proves it)")
+    def test_agt_s17(self) -> None:
+        """AGT-S17
+
+        A retried model-call log answers the first one and is counted once (AGT-01, AUD-02).
+        """
+
+    @skip("pending: AGT-S18 (SEB edition, not built in Django; an xUnit test of the same ID in backend-dotnet proves it)")
+    def test_agt_s18(self) -> None:
+        """AGT-S18
+
+        A model call that failed is logged as failed (AGT-01, AUD-02).
+        """
+
+    @skip("pending: AGT-S19 (SEB edition, not built in Django; an xUnit test of the same ID in backend-dotnet proves it)")
+    def test_agt_s19(self) -> None:
+        """AGT-S19
+
+        A finding's risk flags reach the proposal it becomes, with the gateway's own (AGT-07, AGT-06, OWN-02).
+        """
+
     def test_acc_s1(self) -> None:
         """ACC-S1
 

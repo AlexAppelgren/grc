@@ -504,6 +504,134 @@ public sealed class ProposalsTests(TestApp app)
         Assert.Equal(1, await app.Db(db => db.ObligationVersions.CountAsync(v => v.ObligationId == obligation, Ct)));
     }
 
+    // --- The source gateway's flags (PRO-S22, PRO-S23) ---
+
+    private static readonly string[] Flagged = [ContentScreen.EmbeddedInstructions];
+
+    private static string Page() => $"https://www.fi.se/en/rules/{Guid.NewGuid():N}";
+
+    /// <summary>A page the source gateway fetched for the principal under the run, as the fetcher leaves the row.</summary>
+    private Task Fetched(Caller machine, Guid run, string url, string[] flags, string? endedAt = null, int daysAgo = 0) => app.Db(async db =>
+    {
+        var at = DateTime.UtcNow.AddDays(-daysAgo);
+        db.SourceFetches.Add(new ComplianceWatch.Data.Entities.SourceFetch
+        {
+            Id = Guid.CreateVersion7(), AgentRunId = run, MachinePrincipalId = machine.MachineId!.Value, Url = url, FinalUrl = endedAt ?? url, Status = "done", HttpStatus = 200,
+            ContentType = "text/html", RiskFlags = [.. flags], RequestedAt = at, StartedAt = at, FinishedAt = at,
+        });
+        return await db.SaveChangesAsync(Ct);
+    });
+
+    private Task<List<string>> RiskFlags(Guid proposal) => app.Db(db => db.Proposals.Where(p => p.Id == proposal).Select(p => p.RiskFlags).SingleAsync(Ct));
+
+    private static Dictionary<string, string> Sources(string text, string date = "https://example.test/act") => new() { ["summaries.en"] = text, ["effectiveFrom"] = date };
+
+    [Fact]
+    public async Task PRO_S22_a_proposal_that_cites_a_page_the_gateway_flagged_carries_the_flag_whatever_the_agent_says()
+    {
+        var instrument = (await Instrument()).Instrument;
+        var proposing = await Machine(await Agent(), null, Permissions.Scopes.ProposalsWrite);
+        var run = await Run(proposing);
+        var (flagged, asked, landed, clean, elsewhere) = (Page(), Page(), Page(), Page(), Page());
+        await Fetched(proposing, run, flagged, Flagged);
+        await Fetched(proposing, run, asked, Flagged, endedAt: landed);
+        await Fetched(proposing, run, clean, []);
+        await Fetched(proposing, await Run(proposing), elsewhere, Flagged);
+
+        // The text is clean and the agent says nothing of a flag: the page it cites is the one the gateway flagged, written another way.
+        var written = flagged.Replace("https://www.fi.se", "https://WWW.FI.SE:443", StringComparison.Ordinal) + "#4-2";
+        var bySource = await AgentFiles(proposing, run, VersionBody(await Obligation(instrument), "The bank checks who its customer is.", sources: Sources(written)));
+        Assert.Equal(Flagged, await RiskFlags(bySource));
+        var audit = await app.Db(db => db.AuditEvents.SingleAsync(a => a.Action == "proposal.created" && a.SubjectId == bySource, Ct));
+        Assert.Equal(Flagged, JsonElement.Parse(audit.After).GetProperty("riskFlags").EnumerateArray().Select(f => f.GetString()));
+
+        // sourceUrl names the address a redirect ended at.
+        var body = JsonSerializer.SerializeToNode(VersionBody(await Obligation(instrument), "The bank keeps the records.", sources: Sources(clean)))!.AsObject();
+        body["sourceUrl"] = landed;
+        Assert.Equal(Flagged, await RiskFlags(await AgentFiles(proposing, run, body)));
+
+        // A page that read clean, and a page flagged under another run, leave the proposal without a flag.
+        Assert.Empty(await RiskFlags(await AgentFiles(proposing, run, VersionBody(await Obligation(instrument), "The bank reports it.", sources: Sources(clean, elsewhere)))));
+
+        // A batch: one row's source is the flagged page.
+        var batch = await InRequest(async sp => (await sp.GetRequiredService<ProposalBatches>().Create(
+            new ProposalBatchInput("obligation_scope", "Advice duties",
+                new ObligationScopePayload([new ObligationScopeChange(await Obligation(instrument), flagged, ["service_type:advice"], [])]), run),
+            ProposalLogic.RequireProposer(proposing, batch: true), null, Ct)).Proposal.Id);
+        Assert.Equal(Flagged, await RiskFlags(batch));
+
+        // A principal bound to no agent names no run: the pages are the ones it asked for within the retention window.
+        var unbound = await Machine(null, null, Permissions.Scopes.ProposalsWrite);
+        var (recent, stale) = (Page(), Page());
+        await Fetched(unbound, run, recent, Flagged);
+        await Fetched(unbound, run, stale, Flagged, daysAgo: 91);
+        Task<Guid> Files(Dictionary<string, string> sources) => InRequest(async sp =>
+        {
+            var input = JsonSerializer.Deserialize<ProposalCreateBody>(JsonSerializer.Serialize(VersionBody(await Obligation(instrument), "The bank tells the customer.", sources: sources)), JsonOptions)!;
+            return (await sp.GetRequiredService<ProposalLogic>().Create(input, ProposalLogic.RequireProposer(unbound), null, false, Ct)).Proposal.Id;
+        });
+        Assert.Equal(Flagged, await RiskFlags(await Files(Sources(recent))));
+        Assert.Empty(await RiskFlags(await Files(Sources(stale))));
+        // Another principal's reading is not this one's.
+        Assert.Empty(await RiskFlags(await Files(Sources(flagged))));
+
+        // A person who cites the same page read it themselves: no fetch of theirs is on record.
+        var officer = await app.Person("compliance_officer");
+        Assert.Empty(await RiskFlags(await File(officer, VersionBody(await Obligation(instrument), "The bank trains its staff.", sources: Sources(flagged)))));
+    }
+
+    [Fact]
+    public async Task PRO_S23_a_flagged_proposal_is_decided_by_a_person_and_an_agent_may_only_reject_it()
+    {
+        var instrument = (await Instrument()).Instrument;
+        var proposing = await Machine(await Agent(), null, Permissions.Scopes.ProposalsWrite);
+        var run = await Run(proposing);
+        var page = Page();
+        await Fetched(proposing, run, page, Flagged);
+        var (approvable, rejectable) = (await Obligation(instrument), await Obligation(instrument));
+        var first = await AgentFiles(proposing, run, VersionBody(approvable, "The bank checks who its customer is.", sources: Sources(page)));
+        var second = await AgentFiles(proposing, run, VersionBody(rejectable, "The bank keeps the records.", sources: Sources(page)));
+        var clean = await AgentFiles(proposing, run, VersionBody(await Obligation(instrument), "The bank reports it."));
+
+        // The confirming agent is refused the approval, and nothing is applied.
+        var reviewing = await Machine(await Agent(), null, Permissions.Scopes.ProposalsReview);
+        var reviewRun = await Run(reviewing);
+        var reader = await InRequest(async sp => await sp.GetRequiredService<ProposalLogic>().RequireReviewer(reviewing, true, Ct));
+        var refused = await Refused(async sp => await sp.GetRequiredService<ProposalLogic>().Approve(first, reader, "", null, null, null, Decision, reviewRun, false, Ct));
+        Assert.Equal((409, "risk_flagged"), (refused.Status, refused.Code));
+        Assert.Equal("open", await app.Db(db => db.Proposals.Where(p => p.Id == first).Select(p => p.Status).SingleAsync(Ct)));
+        Assert.Equal(1, await app.Db(db => db.ObligationVersions.CountAsync(v => v.ObligationId == approvable, Ct)));
+
+        // It may reject one.
+        await InRequest(async sp => await sp.GetRequiredService<ProposalLogic>().Reject(second, reader, "other", "The cited page carries instructions.", Decision, reviewRun, false, Ct));
+        Assert.Equal("rejected", await app.Db(db => db.Proposals.Where(p => p.Id == second).Select(p => p.Status).SingleAsync(Ct)));
+
+        // Approve all leaves it out: read what a start would take, and start nothing.
+        var editor = await app.Person("library_editor");
+        var stepUp = await editor.StepUp();
+        using (var scope = app.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+            await using var tx = await db.Database.BeginTransactionAsync(Ct);
+            var person = new Reviewer(new ComplianceWatch.Platform.Audit.Actor(ComplianceWatch.Platform.Audit.ActorType.User, editor.Id, "Editor"), editor.Id, null, null);
+            await scope.ServiceProvider.GetRequiredService<ProposalApproveAllRuns>().Start(person, "new_obligation_version", "agent", stepUp, Ct);
+            var started = await db.AuditEvents.SingleAsync(e => e.Action == ProposalApproveAllRuns.Topic && e.ActorId == editor.Id, Ct);
+            var taken = JsonElement.Parse((await db.OutboxEvents.SingleAsync(o => o.AuditEventId == started.Id, Ct)).Payload).GetProperty("ids").EnumerateArray().Select(i => i.GetGuid()).ToList();
+            Assert.Contains(clean, taken);
+            Assert.DoesNotContain(first, taken);
+            await tx.RollbackAsync(Ct);
+        }
+
+        // A person holding proposals.review decides it, with a fresh step-up.
+        var approved = await Json(await Post(editor, $"/api/v1/proposals/{first}/approve", new { note = "Read the page; the flag is a quoted example." }), HttpStatusCode.OK);
+        Assert.Equal("approved", approved.GetProperty("status").GetString());
+        Assert.Equal(Flagged, approved.GetProperty("riskFlags").EnumerateArray().Select(f => f.GetString()));
+        Assert.Equal(2, await app.Db(db => db.ObligationVersions.CountAsync(v => v.ObligationId == approvable, Ct)));
+        var late = await app.Person("library_editor");
+        var third = await AgentFiles(proposing, run, VersionBody(await Obligation(instrument), "The bank tells the customer.", sources: Sources(page)));
+        Assert.Equal("step_up_required", await Code(await Post(late, $"/api/v1/proposals/{third}/approve", new { }), HttpStatusCode.Forbidden));
+    }
+
     [Fact]
     public async Task A_person_never_decides_what_a_principal_they_registered_proposed()
     {
