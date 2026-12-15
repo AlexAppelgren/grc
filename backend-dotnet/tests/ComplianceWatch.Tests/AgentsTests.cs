@@ -29,8 +29,14 @@ namespace ComplianceWatch.Tests;
 /// as machine principals: the test scheme below builds the claims a verified Google ID token
 /// carries, so the real caller loader binds them to their machine_principal row. The tests of
 /// this class run one after another and share the organisation's one budget row and its one
-/// scope-researcher agent, so each sets the state it needs first.
+/// scope-researcher agent, so each sets the state it needs first. The launcher hands every
+/// committed run in the shared database to its host's runner, so these tests run apart from
+/// the other classes: no other test's run is launched here, and none of these is launched there.
 /// </summary>
+[CollectionDefinition(nameof(AgentRunsCollection), DisableParallelization = true)]
+public sealed class AgentRunsCollection;
+
+[Collection(nameof(AgentRunsCollection))]
 public sealed class AgentsTests(TestApp app)
 {
     private const string Sweeper = "watch-sweeper";
@@ -763,6 +769,9 @@ public sealed class AgentsTests(TestApp app)
         b.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["AGENTS_PER_TENANT_MAX"] = "50",
+            // Other classes leave platform agents of their own in the shared database; a beat
+            // must still reach the ones these tests schedule.
+            ["AGENT_RUNS_PER_BEAT"] = "1000",
             ["AGENT_DEFINITIONS_DIR"] = DefinitionsDir(),
         }));
         b.ConfigureTestServices(services =>
