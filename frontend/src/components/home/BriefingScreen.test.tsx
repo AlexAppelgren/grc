@@ -101,11 +101,11 @@ describe('BriefingScreen', () => {
     expect(await screen.findByText('Nothing new matches our scope this week')).toBeInTheDocument();
   });
 
-  it('a week this bank was never sent answers not found', async () => {
+  it('a week no briefing was sent for answers not found', async () => {
     installAdapter(() => ({ status: 404, data: { code: 'not_found', detail: '' } }));
     render(shell(<BriefingScreen weekStart="2026-01-05" />));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Not found' })).toBeInTheDocument();
-    expect(screen.getByText('This bank was never sent a briefing for that week.')).toBeInTheDocument();
+    expect(screen.getByText('No briefing was sent for that week.')).toBeInTheDocument();
   });
 });

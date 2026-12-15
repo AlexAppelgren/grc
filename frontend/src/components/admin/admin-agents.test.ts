@@ -18,7 +18,7 @@ describe('refusals', () => {
     above_plan_limit: 'Our plan does not allow this, so nothing changed.',
     unknown_key: 'That choice is no longer offered. Reload the page and choose again.',
     duplicate_key: 'We have already added this agent.',
-    no_tenant_agent: "Add an agent of our own first. bleqq's watch runs on its own schedule and takes no requests.",
+    no_tenant_agent: "Add an agent of our own first. The library's agents run on their own schedule and take no requests.",
     plan_limit_reached: "Our plan's requests for this period are used up. Try again later.",
     budget_cap_reached: "This month's cap is reached, so nothing more runs until next month or until the cap is raised.",
     budget_cap_required: 'Set the monthly cap before switching an agent on.',

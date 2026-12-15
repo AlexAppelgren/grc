@@ -106,7 +106,7 @@ describe('calendar feeds', () => {
     expect(writes(sent)).toEqual([expect.objectContaining({ method: 'post', path: FEEDS_PATH, body: {} })]);
     expect(within(dialog).getByText(ADDRESS)).toBeInTheDocument();
     expect(dialog).toHaveTextContent('It is shown once and never again.');
-    expect(dialog).toHaveTextContent('which regulatory changes your bank has open work on');
+    expect(dialog).toHaveTextContent('which regulatory changes SEB has open work on');
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Copy address' }));
     expect(await within(dialog).findByText('Copied.')).toBeInTheDocument();

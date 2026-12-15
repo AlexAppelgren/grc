@@ -15,7 +15,7 @@
   "console.sources.check.ok": "Kontrollerad",
   "console.sources.check.failed": "Hämtning misslyckades",
   "console.sources.emptyTitle": "Inga källor ännu",
-  "console.sources.emptyBody": "En källa visas här när plattformen registrerar en som agenterna ska kontrollera.",
+  "console.sources.emptyBody": "En källa visas här när biblioteksteamet registrerar en som agenterna ska kontrollera.",
   "console.sources.coverageEmptyTitle": "Inget kontrollerat ännu",
   "console.sources.coverageEmptyBody": "Varje kontroll en agent gör visas här, med sitt resultat och den körning den hör till.",
   "console.sources.errorTitle": "Kunde inte hämta källorna",

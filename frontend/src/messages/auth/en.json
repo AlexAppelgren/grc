@@ -1,8 +1,6 @@
 {
   "auth.about.title": "About this service",
-  "auth.about.body": "{product} keeps a bank's regulatory obligations in one inventory and records every change, from the day it is published to the day it is signed off. Access is through your organisation’s Entra ID.",
-  "auth.about.company": "Company",
-  "auth.about.companyName": "bleqq",
+  "auth.about.body": "{product} keeps SEB's regulatory obligations in one inventory and records every change, from the day it is published to the day it is signed off. You sign in with your SEB account through Entra ID.",
   "auth.about.privacy": "Privacy",
   "auth.about.security": "Security",
   "auth.signIn.title": "Sign in",

@@ -83,18 +83,18 @@ describe('agents presentation', () => {
 
   it('shows a definition’s scope, version and state, and no version for a draft', () => {
     expect(tones(presentDefinition(definition, t))).toEqual([
-      ['Platform', 'information'],
+      ['Library', 'information'],
       ['Version 3', 'brand'],
       ['Active', 'positive'],
     ]);
     const draft = { ...definition, scope: 'tenant' as const, active: false, publishedAt: null };
     expect(definitionStateOf(draft)).toBe('draft');
     expect(tones(presentDefinition(draft, t))).toEqual([
-      ['For banks', 'information'],
+      ['For the organisation', 'information'],
       ['Draft', 'information'],
     ]);
     expect(tones(presentDefinition(draft, sv))).toEqual([
-      ['För banker', 'information'],
+      ['För organisationen', 'information'],
       ['Utkast', 'information'],
     ]);
   });

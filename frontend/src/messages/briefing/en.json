@@ -10,5 +10,5 @@
   "briefing.errorTitle": "Could not load the briefing",
   "briefing.empty.title": "Nothing new matches our scope this week",
   "briefing.empty.body": "Older items are under Watch.",
-  "briefing.notFound.body": "This bank was never sent a briefing for that week."
+  "briefing.notFound.body": "No briefing was sent for that week."
 }

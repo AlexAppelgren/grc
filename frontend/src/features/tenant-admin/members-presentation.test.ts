@@ -35,7 +35,7 @@ describe('presentMember', () => {
 
   it('marks a member who is platform staff too, first, as a notice', () => {
     expect(presentMember({ status: 'active', roles: [roles[1]!], platformStaff: true }, t).map((p) => [p.label, p.tone])).toEqual([
-      ['Platform staff', 'notice'],
+      ['Library team', 'notice'],
       ['Reader', 'information'],
     ]);
   });

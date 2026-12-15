@@ -141,6 +141,6 @@
   "admin.vocabularies.editLabels": "Redigera etiketter",
   "admin.vocabularies.labelsTitle": "Etiketter för {label}",
   "admin.vocabularies.fixedKeyKept": "Nyckel {key}. Nyckeln ändras aldrig, bara etiketterna.",
-  "admin.vocabularies.scopeTermFollows": "När det godkänns följer omfattningstermen {label} med i varje banks Regulatorisk omfattning.",
+  "admin.vocabularies.scopeTermFollows": "När det godkänns följer omfattningstermen {label} med i Regulatorisk omfattning.",
   "admin.vocabularies.retireFollows": "När det godkänns avvecklas dess omfattningsterm med den."
 }

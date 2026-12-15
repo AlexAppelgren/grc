@@ -438,7 +438,7 @@ describe('InstrumentScreen', () => {
       serve(mifid, [], 0, { byInstrument: { 'sfs-2007-528': [lvmDuty], 'dk-lov-2017-650': [] } });
       renderIn(<InstrumentScreen instrumentId="in-9" />);
       const directive = (await screen.findByRole('heading', { name: 'Obligations from this directive' })).closest('[data-obligations-panel]') as HTMLElement;
-      expect(directive).toHaveTextContent("A directive binds the member states, not your bank directly. A bank's obligations come from each country's law that implements it.");
+      expect(directive).toHaveTextContent("A directive binds the member states, not SEB directly. SEB's obligations come from each country's law that implements it.");
       expect(directive.querySelector('[data-national-totals]')).toHaveTextContent('55 obligations in 2 national laws the library holds. 23 fall in your scope.');
       // No scope control and no search over a list that cannot have rows of its own.
       expect(within(directive).queryByRole('button', { name: 'My scope' })).toBeNull();

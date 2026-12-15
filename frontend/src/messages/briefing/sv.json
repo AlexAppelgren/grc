@@ -10,5 +10,5 @@
   "briefing.errorTitle": "Kunde inte läsa in briefingen",
   "briefing.empty.title": "Inget nytt matchar vårt omfång denna vecka",
   "briefing.empty.body": "Äldre poster finns under Bevakning.",
-  "briefing.notFound.body": "Banken fick aldrig en briefing för den veckan."
+  "briefing.notFound.body": "Ingen briefing skickades för den veckan."
 }

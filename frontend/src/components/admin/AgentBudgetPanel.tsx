@@ -100,7 +100,7 @@ function BudgetBody({ budget, format }: { budget: AgentBudget; format: (amount: 
           <i className="block h-full bg-brand" style={{ width: `${spend.percent}%` }} />
         </div>
       )}
-      <p className="text-meta text-muted">{t('adminAgents.budget.bleqqLine')}</p>
+      <p className="text-meta text-muted">{t('adminAgents.budget.libraryLine')}</p>
       <p className="text-meta text-muted">{t('adminAgents.budget.whenReached')}</p>
       <CapForm budget={budget} />
     </>

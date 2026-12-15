@@ -203,7 +203,7 @@ describe('the batch review', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Approve the rest' }));
 
     const result = await screen.findByRole('heading', { name: '1 changed, 1 did not' });
-    expect(result.closest('[data-batch-result]')).toHaveTextContent(/Decided by Ida Holm, .+\. Each bank sees the change under Library updates\./);
+    expect(result.closest('[data-batch-result]')).toHaveTextContent(/Decided by Ida Holm, .+\. The change shows under Library updates\./);
     expect(prompts).toHaveLength(1);
     const body = { rows: [{ rowId: 'r-2', decision: 'rejected', rejectionCode: 'wrong_scope' }], rest: 'approved', restRejectionCode: '', note: '' };
     expect(decisionsSent(sent)).toEqual([body, body]);

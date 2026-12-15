@@ -111,7 +111,7 @@
   "inventory.instrument.obligationsTitle.other": "Obligations from this regulation",
   "inventory.instrument.applies.counts": "{inLibrary, plural, one {# obligation} other {# obligations}} in the library. {inScope, plural, =0 {None falls in your scope.} one {# falls in your scope.} other {# fall in your scope.}}",
   "inventory.instrument.applies.waiting": "{count, plural, one {# more obligation waits} other {# more obligations wait}} for review before reaching the library.",
-  "inventory.instrument.applies.directive": "A directive binds the member states, not your bank directly. A bank's obligations come from each country's law that implements it.",
+  "inventory.instrument.applies.directive": "A directive binds the member states, not SEB directly. SEB's obligations come from each country's law that implements it.",
   "inventory.instrument.applies.nationalTotals": "{obligations, plural, one {# obligation} other {# obligations}} in {laws, plural, one {# national law} other {# national laws}} the library holds. {inScope, plural, =0 {None falls in your scope.} one {# falls in your scope.} other {# fall in your scope.}}",
   "inventory.instrument.applies.noNationalLaw": "The library holds no national law that implements it yet.",
   "inventory.instrument.applies.none": "The library holds no obligation under it yet.",

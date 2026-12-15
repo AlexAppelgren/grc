@@ -1,9 +1,9 @@
 {
   "calendarFeeds.title": "Kalenderflöden",
-  "calendarFeeds.lede": "Färdplanen i din egen kalender, uppdaterad när datum flyttas.",
+  "calendarFeeds.lede": "En privat adress som din kalender läser färdplanens datum från. En adress visas en gång, och du kan återkalla den här när som helst. Din kalender måste kunna nå tjänsten på SEB:s nätverk.",
   "calendarFeeds.newFeed": "Nytt flöde",
   "calendarFeeds.addressTitle": "Kopiera adressen till din kalender",
-  "calendarFeeds.addressBody": "Den visas nu och aldrig igen. Den som har adressen kan se vilka regulatoriska ändringar er bank har öppet arbete med, så återkalla den här om den kommer ut.",
+  "calendarFeeds.addressBody": "Den visas nu och aldrig igen. Den som har adressen kan se vilka regulatoriska ändringar SEB har öppet arbete med, så återkalla den här om den kommer ut.",
   "calendarFeeds.copy": "Kopiera adress",
   "calendarFeeds.limitReached": "Du har redan så många flöden som en person kan ha. Återkalla först ett som du inte längre använder.",
   "calendarFeeds.created": "Skapat {date}",

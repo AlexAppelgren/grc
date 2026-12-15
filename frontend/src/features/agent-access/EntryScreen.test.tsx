@@ -97,7 +97,7 @@ describe('agent access entry page', () => {
     resetApiForTests();
     server({ orgReach: false });
     open();
-    const off = await screen.findByText(/Our register stays in bleqq until two people/);
+    const off = await screen.findByText(/Our register stays inside Compliance Watch until two people/);
     expect(within(off).getByRole('link', { name: 'Go to Security' })).toHaveAttribute('href', '/admin/security');
     expect(screen.getByLabelText(/^Reads our register decisions/)).toBeDisabled();
   });

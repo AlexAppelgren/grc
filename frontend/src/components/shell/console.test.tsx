@@ -182,12 +182,12 @@ describe('the console landing', () => {
     const who = document.querySelector('[data-who-panel]') as HTMLElement;
     expect(who).toHaveTextContent('Ida Holm');
     expect(who).toHaveTextContent('Example Bank AB');
-    expect(within(rail()).getByText('Platform console')).toHaveClass('microlabel');
-    for (const logo of screen.getAllByRole('img', { name: 'bleqq, pronounced bläck' })) {
+    expect(within(rail()).getByText('Library console')).toHaveClass('microlabel');
+    for (const logo of screen.getAllByRole('img', { name: 'Compliance Watch' })) {
       expect(logo.closest('a')).toHaveAttribute('href', '/console');
     }
     const header = document.querySelector('[data-mobile-header]') as HTMLElement;
-    expect(within(header).getByText('Platform console')).toBeInTheDocument();
+    expect(within(header).getByText('Library console')).toBeInTheDocument();
   });
 });
 
@@ -202,7 +202,7 @@ describe('the surface follows the principal', () => {
     );
     expect(await screen.findByRole('heading', { name: 'My sessions' })).toBeInTheDocument();
     expect(within(railNav()).getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual(['/console/queue', '/console/vocabularies', '/console/change-facts', '/console/sources', '/console/evaluation']);
-    expect(within(rail()).getByText('Platform console')).toBeInTheDocument();
+    expect(within(rail()).getByText('Library console')).toBeInTheDocument();
   });
 
   it('keeps a tenant member in their organisation’s rail, without the console kicker, and the logo on Today', async () => {
@@ -216,8 +216,8 @@ describe('the surface follows the principal', () => {
     await screen.findByRole('heading', { name: 'My sessions' });
     expect(within(railNav()).getByRole('link', { name: 'Today' })).toHaveAttribute('href', '/');
     expect(within(railNav()).queryByRole('link', { name: 'Vocabularies' })).toBeNull();
-    expect(screen.queryByText('Platform console')).toBeNull();
-    for (const logo of screen.getAllByRole('img', { name: 'bleqq, pronounced bläck' })) {
+    expect(screen.queryByText('Library console')).toBeNull();
+    for (const logo of screen.getAllByRole('img', { name: 'Compliance Watch' })) {
       expect(logo.closest('a')).toHaveAttribute('href', '/');
     }
   });
