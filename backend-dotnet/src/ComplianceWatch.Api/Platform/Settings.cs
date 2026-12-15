@@ -20,6 +20,13 @@ public sealed record Settings
     public bool DbIamAuth { get; init; }
     /// <summary>The database server's CA certificates as PEM. Set, the connection is verified against them.</summary>
     public string DbServerCa { get; init; } = "";
+    /// <summary>
+    /// The most database connections one process holds. Every instance has a pool of its own,
+    /// so the instances together must stay under the database's connection limit: at 30, ten
+    /// API instances and two workers hold 360 at most. A request that finds the pool empty
+    /// waits for a connection.
+    /// </summary>
+    public int DbPoolMaxSize { get; init; } = 30;
 
     /// <summary>The address people open, for example https://compliance.seb.internal. The API sits under /api on it (ADR 0068).</summary>
     public required string AppBaseUrl { get; init; }
@@ -57,6 +64,15 @@ public sealed record Settings
     public int PageSizeMax { get; init; } = 100;
     public int FeedbackPerHour { get; init; } = 20;
 
+    /// <summary>How many times the worker delivers an outbox event whose handler fails, before it leaves it for a person to retry.</summary>
+    public int OutboxMaxAttempts { get; init; } = 10;
+    /// <summary>The wait after an event's first failed delivery. It doubles with every further failure.</summary>
+    public int OutboxRetryBackoffSeconds { get; init; } = 60;
+    /// <summary>How many outbox events one worker delivers at a time, so a long handler holds only its own event.</summary>
+    public int OutboxConcurrency { get; init; } = 4;
+    /// <summary>How long a worker loop waits after an error outside a handler or a job, such as a lost database connection, before its next turn.</summary>
+    public int WorkerErrorWaitSeconds { get; init; } = 10;
+
     public bool MockAdapters { get; init; }
     public bool E2EMode { get; init; }
 
@@ -70,6 +86,8 @@ public sealed record Settings
     public string LocalStoragePath { get; init; } = "";
     public string ScannerHost { get; init; } = "";
     public int ScannerPort { get; init; } = 3310;
+    /// <summary>The longest one scan may take, from the connect to the scanner's answer.</summary>
+    public int ScannerTimeoutSeconds { get; init; } = 60;
     public string SmtpHost { get; init; } = "";
     public int SmtpPort { get; init; } = 25;
     public string MailFrom { get; init; } = "";
@@ -99,6 +117,7 @@ public sealed record Settings
             MigratorDatabaseUrl = Str("MIGRATOR_DATABASE_URL", "postgres://cw_migrator:cw-migrator-dev-only@localhost:5432/compliance_watch"),
             DbIamAuth = Bool("DB_IAM_AUTH"),
             DbServerCa = Str("DB_SERVER_CA"),
+            DbPoolMaxSize = Int("DB_POOL_MAX_SIZE", 30, 1, 1000),
             AppBaseUrl = Str("APP_BASE_URL", "http://localhost:3000").TrimEnd('/'),
             EntraTenantId = Str("ENTRA_TENANT_ID"),
             EntraClientId = Str("ENTRA_CLIENT_ID"),
@@ -115,6 +134,10 @@ public sealed record Settings
             PageSizeDefault = Int("PAGE_SIZE_DEFAULT", 20, 1, 100),
             PageSizeMax = Int("PAGE_SIZE_MAX", 100, 1, 500),
             FeedbackPerHour = Int("FEEDBACK_PER_HOUR", 20, 1, 1000),
+            OutboxMaxAttempts = Int("OUTBOX_MAX_ATTEMPTS", 10, 1, 20),
+            OutboxRetryBackoffSeconds = Int("OUTBOX_RETRY_BACKOFF_S", 60, 1, 3600),
+            OutboxConcurrency = Int("OUTBOX_CONCURRENCY", 4, 1, 32),
+            WorkerErrorWaitSeconds = Int("WORKER_ERROR_WAIT_SECONDS", 10, 1, 600),
             MockAdapters = Bool("MOCK_ADAPTERS"),
             E2EMode = Bool("E2E_MODE"),
             GcpProject = Str("GCP_PROJECT"),
@@ -126,6 +149,7 @@ public sealed record Settings
             LocalStoragePath = Str("LOCAL_STORAGE_PATH"),
             ScannerHost = Str("SCANNER_HOST"),
             ScannerPort = Int("SCANNER_PORT", 3310, 1, 65535),
+            ScannerTimeoutSeconds = Int("SCANNER_TIMEOUT_SECONDS", 60, 1, 3600),
             SmtpHost = Str("SMTP_HOST"),
             SmtpPort = Int("SMTP_PORT", 25, 1, 65535),
             MailFrom = Str("MAIL_FROM"),
@@ -164,5 +188,25 @@ public sealed record Settings
         // Which Gemini version processes inside the EU changes by model; SEB names it (docs/seb/SPEC.md, O-03).
         if (System.Environment.GetEnvironmentVariable("GEMINI_MODEL") is null or "")
             throw new InvalidOperationException("Set GEMINI_MODEL in production to a model the EU endpoint serves");
+    }
+
+    /// <summary>
+    /// What one process cannot do its work without in production, checked at its boot on top of
+    /// the guards every process shares. The command is the one Program.cs runs: api, worker,
+    /// migrate or file-library-baseline.
+    /// </summary>
+    public void GuardProcess(string command)
+    {
+        if (!IsProduction) return;
+        // The API and the worker both call Gemini, in SEB's own project.
+        if (command is "api" or "worker" && GcpProject.Length == 0)
+            throw new InvalidOperationException($"GCP_PROJECT is required for the {command} in production");
+        if (command != "worker") return;
+        // Only the worker scans evidence, on its ClamAV sidecar. Without a scanner every file would stay pending.
+        if (ScannerHost.Length == 0)
+            throw new InvalidOperationException("SCANNER_HOST is required for the worker in production");
+        // Only the worker sends mail. Without a server every notification, reminder and briefing would fail.
+        if (SmtpHost.Length == 0 || MailFrom.Length == 0)
+            throw new InvalidOperationException("SMTP_HOST and MAIL_FROM are required for the worker in production");
     }
 }

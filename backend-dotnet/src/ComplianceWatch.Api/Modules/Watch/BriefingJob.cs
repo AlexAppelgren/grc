@@ -98,7 +98,8 @@ public sealed class BriefingJob(AppDb db, Auditor auditor, ReadingLogic reading,
             row.SentAt = now;
             briefing.EmailSentAt ??= now;
         }
-        catch (Exception e) when (e is not OperationCanceledException)
+        // A relay that timed out is a failed mail like any other. Only the host stopping ends the send without an outcome.
+        catch (Exception e) when (!ct.IsCancellationRequested)
         {
             row.Status = "failed";
             row.Error = e.GetType().Name;

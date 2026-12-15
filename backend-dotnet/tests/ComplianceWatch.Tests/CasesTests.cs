@@ -1,14 +1,22 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using ComplianceWatch.Data;
 using ComplianceWatch.Modules.Cases;
+using ComplianceWatch.Platform;
+using ComplianceWatch.Platform.Adapters;
 using ComplianceWatch.Platform.Audit;
 using ComplianceWatch.Platform.Db;
 using ComplianceWatch.Platform.Jobs;
+using Microsoft.AspNetCore.Http.Metadata;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ComplianceWatch.Tests;
@@ -369,6 +377,108 @@ public sealed class CasesTests(TestApp app)
         Assert.Equal(HttpStatusCode.NoContent, (await Call(cast.Owner, HttpMethod.Delete, $"/evidence/{bad}")).StatusCode);
         Assert.Equal(1, (await Ok(reader, HttpMethod.Get, $"/changes/{change}/evidence")).GetProperty("total").GetInt32());
         Assert.Equal(HttpStatusCode.NotFound, (await Call(cast.Owner, HttpMethod.Delete, $"/evidence/{bad}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task CAS_S7_a_file_is_attached_on_an_API_that_has_no_scanner_and_waits_for_the_worker()
+    {
+        var cast = await People();
+        var (change, _) = await Implementing(cast);
+        // The api service as it is deployed: real adapters and no SCANNER_HOST, which only the worker has.
+        await using var api = app.WithWebHostBuilder(host => host.ConfigureTestServices(services =>
+            services.AddSingleton(app.Services.GetRequiredService<Settings>() with { MockAdapters = false, ScannerHost = "" })));
+        using var client = api.CreateClient();
+        client.DefaultRequestHeaders.Add(TestSignIn.UserHeader, cast.Owner.Id.ToString());
+
+        var created = await Attach(cast.Owner with { Client = client }, change, "file", "Board memo", file: Pdf);
+
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var evidence = (await created.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("evidence");
+        Assert.Equal("pending", evidence.GetProperty("scanState").GetString());
+        var id = evidence.GetProperty("id").GetGuid();
+        Assert.True(await app.Db(db => db.OutboxEvents.AnyAsync(o => o.Topic == CaseEvidence.Attached && o.AuditEvent.SubjectId == id && o.PublishedAt == null, Ct)));
+    }
+
+    private sealed class ScannerDown : IVirusScanner
+    {
+        public Task<ScanResult> Scan(Stream content, CancellationToken ct) => throw new SocketException();
+    }
+
+    /// <summary>Delivers an attachment's event to the scan with the scanner down, as the delivery after `failedBefore` failed ones.</summary>
+    private async Task ScanWithTheScannerDown(Guid evidenceId, int failedBefore)
+    {
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+        var evt = await db.OutboxEvents.SingleAsync(o => o.Topic == CaseEvidence.Attached && o.AuditEvent.SubjectId == evidenceId, Ct);
+        evt.Attempts = failedBefore;
+        var scan = ActivatorUtilities.CreateInstance<EvidenceScan>(scope.ServiceProvider, new ScannerDown());
+        await db.InTransaction(() => scan.Handle(evt, Ct), Ct);
+    }
+
+    [Fact]
+    public async Task CAS_S7_a_scan_that_fails_is_not_a_verdict_and_only_the_last_delivery_ends_the_file_as_error()
+    {
+        var cast = await People();
+        var (change, _) = await Implementing(cast);
+        var id = (await (await Attach(cast.Owner, change, "file", "Board memo", file: Pdf)).Content.ReadFromJsonAsync<JsonElement>(Ct))
+            .GetProperty("evidence").GetProperty("id").GetGuid();
+
+        // The scanner is down: the handler fails, so the outbox delivers the event again, and nothing is decided.
+        await Assert.ThrowsAsync<SocketException>(() => ScanWithTheScannerDown(id, failedBefore: 0));
+        Assert.Equal("pending", await app.Db(db => db.Evidences.Where(e => e.Id == id).Select(e => e.ScanState).SingleAsync(Ct)));
+        Assert.False(await app.Db(db => db.AuditEvents.AnyAsync(a => a.Action == EvidenceScan.Scanned && a.SubjectId == id, Ct)));
+        await Problem(await cast.Owner.Client.GetAsync($"/api/v1/evidence/{id}/download", Ct), HttpStatusCode.Conflict, "scan_pending");
+
+        // The outbox's last delivery: the file ends as error, never as infected, and its bytes stay.
+        await ScanWithTheScannerDown(id, failedBefore: app.Services.GetRequiredService<Settings>().OutboxMaxAttempts - 1);
+        var row = await app.Db(db => db.Evidences.SingleAsync(e => e.Id == id, Ct));
+        Assert.Equal("error", row.ScanState);
+        Assert.True(File.Exists(Path.Combine(Path.GetTempPath(), "cw-storage", row.StorageKey)));
+        await Problem(await cast.Owner.Client.GetAsync($"/api/v1/evidence/{id}/download", Ct), HttpStatusCode.UnprocessableEntity, "scan_failed");
+    }
+
+    private sealed class Bucket(Exception onDelete) : IObjectStorage
+    {
+        public Task Put(string key, Stream content, string contentType, CancellationToken ct) => throw new NotSupportedException();
+        public Task<Stream> Get(string key, CancellationToken ct) => throw new NotSupportedException();
+        public Task Delete(string key, CancellationToken ct) => throw onDelete;
+    }
+
+    [Fact]
+    public async Task CAS_S7_removing_an_infected_files_bytes_again_finds_them_gone_in_the_bucket_and_goes_on()
+    {
+        var cast = await People();
+        var (change, _) = await Implementing(cast);
+        var eicar = Encoding.ASCII.GetBytes("X5O!P%@AP[4\\PZX54(P^)7CC)7}$EICAR-STANDARD-ANTIVIRUS-TEST-FILE!$H+H*");
+        var id = (await (await Attach(cast.Owner, change, "file", "Notes", file: eicar, fileName: "notes.txt", type: "text/plain"))
+            .Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("evidence").GetProperty("id").GetGuid();
+        await Handle<EvidenceScan>(await app.Db(db => db.AuditEvents.Where(a => a.Action == CaseEvidence.Attached && a.SubjectId == id).Select(a => a.Id).SingleAsync(Ct)));
+        var scanned = await app.Db(db => db.AuditEvents.SingleAsync(a => a.Action == EvidenceScan.Scanned && a.SubjectId == id, Ct));
+        Assert.Contains("\"signature\": \"Eicar-Test-Signature\"", scanned.After, StringComparison.Ordinal);
+
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+        var evt = await db.OutboxEvents.SingleAsync(o => o.AuditEventId == scanned.Id, Ct);
+        // Cloud Storage answers 404 for an object that is already deleted.
+        await new InfectedBytes(db, new Bucket(new Google.GoogleApiException("storage", "No such object") { HttpStatusCode = HttpStatusCode.NotFound })).Handle(evt, Ct);
+        // Any other answer is a failure, so the outbox delivers the event again.
+        await Assert.ThrowsAsync<Google.GoogleApiException>(() =>
+            new InfectedBytes(db, new Bucket(new Google.GoogleApiException("storage", "Backend error") { HttpStatusCode = HttpStatusCode.ServiceUnavailable })).Handle(evt, Ct));
+    }
+
+    [Fact]
+    public void CAS_S7_the_upload_route_reads_no_more_than_the_file_limit_and_its_form()
+    {
+        var settings = app.Services.GetRequiredService<CasesSettings>();
+        var upload = app.Services.GetRequiredService<EndpointDataSource>().Endpoints
+            .Single(e => e.Metadata.GetMetadata<IEndpointNameMetadata>()?.EndpointName == "addEvidence");
+        Assert.Equal(settings.EvidenceMaxBytes + 1024 * 1024, upload.Metadata.GetMetadata<IRequestSizeLimitMetadata>()!.MaxRequestBodySize);
+
+        // Cloud Run carries at most 32 MiB a request, so a larger limit is refused at boot.
+        static CasesSettings With(long bytes) => CasesSettings.Load(new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["EVIDENCE_MAX_BYTES"] = bytes.ToString(CultureInfo.InvariantCulture) }).Build());
+        Assert.Equal(30 * 1024 * 1024, With(30 * 1024 * 1024).EvidenceMaxBytes);
+        Assert.Throws<InvalidOperationException>(() => With(30 * 1024 * 1024 + 1));
     }
 
     [Fact]

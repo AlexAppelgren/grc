@@ -281,7 +281,8 @@ public sealed class MyWorkLogic(AppDb db, HomeSettings settings, TimeProvider cl
         var linked = new HashSet<Guid>();
         foreach (var l in links)
         {
-            var c = byChange[l.ChangeId];
+            // A case closed between the two reads above is no longer open work.
+            if (!byChange.TryGetValue(l.ChangeId, out var c)) continue;
             register[l.ObligationId].OpenChangeCount++;
             if (l.ConfirmedById == reader.UserId) continue;
             linked.Add(c.Id);

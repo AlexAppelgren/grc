@@ -70,6 +70,8 @@ public sealed class TestApp : WebApplicationFactory<Program>, IAsyncLifetime
         Environment.SetEnvironmentVariable("MOCK_ADAPTERS", "true");
         Environment.SetEnvironmentVariable("APP_BASE_URL", "http://localhost:3000");
         Environment.SetEnvironmentVariable("FEEDBACK_PER_HOUR", "5");
+        // Every test class shares this one process, where production spreads the same load over many.
+        Environment.SetEnvironmentVariable("DB_POOL_MAX_SIZE", "100");
     }
 
     public new async ValueTask DisposeAsync()

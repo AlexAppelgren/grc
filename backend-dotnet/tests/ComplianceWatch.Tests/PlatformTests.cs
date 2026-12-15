@@ -9,7 +9,10 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 
 namespace ComplianceWatch.Tests;
@@ -36,6 +39,88 @@ public sealed class PlatformTests(TestApp app)
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>(Ct);
         Assert.Equal("unauthenticated", body.GetProperty("code").GetString());
+    }
+
+    private sealed class Throws : ComplianceWatch.Modules.Me.IMeCounter
+    {
+        public Task<IReadOnlyDictionary<string, int>> Count(Caller caller, CancellationToken ct) =>
+            throw new InvalidOperationException("duplicate key (title)=(Board minutes for Q3)");
+    }
+
+    /// <summary>Writes each log line as production does, with the scopes around it.</summary>
+    private sealed class CloudLines : ILoggerProvider, ISupportExternalScope, ILogger
+    {
+        private IExternalScopeProvider? scopes;
+        public System.Collections.Concurrent.ConcurrentQueue<string> Written { get; } = new();
+        public void SetScopeProvider(IExternalScopeProvider scopeProvider) => scopes = scopeProvider;
+        public ILogger CreateLogger(string categoryName) => this;
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => scopes?.Push(state);
+        public bool IsEnabled(LogLevel logLevel) => true;
+        public void Dispose() { }
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            var line = new StringWriter();
+            new CloudLogFormatter().Write(new LogEntry<TState>(logLevel, "test", eventId, state, exception, formatter), scopes, line);
+            Written.Enqueue(line.ToString());
+        }
+    }
+
+    /// <summary>Quality finding 15: an unexpected error can be found by its request and its frames, and says nothing of the row it failed on.</summary>
+    [Fact]
+    public async Task An_unexpected_error_is_logged_with_its_request_id_and_stack_frames_and_never_its_message()
+    {
+        var lines = new CloudLines();
+        await using var api = app.WithWebHostBuilder(host => host.ConfigureTestServices(services =>
+        {
+            services.AddScoped<ComplianceWatch.Modules.Me.IMeCounter, Throws>();
+            services.AddLogging(logging => logging.AddProvider(lines));
+        }));
+        var person = await app.Person("reader");
+        using var client = api.CreateClient();
+        client.DefaultRequestHeaders.Add(TestSignIn.UserHeader, person.Id.ToString());
+        var requestId = $"req-{Guid.NewGuid():N}";
+        client.DefaultRequestHeaders.Add("X-Request-ID", requestId);
+
+        var response = await client.GetAsync("/api/v1/me", Ct);
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync(Ct);
+        Assert.Equal("internal_error", JsonElement.Parse(body).GetProperty("code").GetString());
+        var line = Assert.Single(lines.Written.Select(l => JsonElement.Parse(l)), l => l.GetProperty("severity").GetString() == "ERROR");
+        Assert.Equal(requestId, line.GetProperty("requestId").GetString());
+        Assert.Contains("PlatformTests.Throws.Count", line.GetProperty("stack_trace").GetString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("Board minutes", string.Concat(lines.Written) + body, StringComparison.Ordinal);
+    }
+
+    /// <summary>Quality finding 24: stored JSON that does not parse is our error, never the caller's bad request.</summary>
+    [Fact]
+    public void A_JSON_error_that_did_not_come_from_reading_the_request_is_an_internal_error()
+    {
+        JsonException stored;
+        try { throw new JsonException("'x' is an invalid start of a value in a stored column"); }
+        catch (JsonException e) { stored = e; }
+
+        var problem = Problems.From(stored);
+
+        Assert.Equal(500, problem.Status);
+        Assert.Equal("internal_error", problem.Code);
+        Assert.DoesNotContain("stored column", problem.Detail, StringComparison.Ordinal);
+    }
+
+    /// <summary>Quality finding 34: a reminder or run hour the clocks skip when summer time starts runs an hour later, and fails nothing.</summary>
+    [Fact]
+    public void An_hour_the_clocks_skip_is_read_as_the_hour_after()
+    {
+        var stockholm = TimeZoneInfo.FindSystemTimeZoneById("Europe/Stockholm");
+        var summerTimeStarts = new DateOnly(2027, 3, 28);
+
+        Assert.Equal(new DateTime(2027, 3, 28, 1, 0, 0, DateTimeKind.Utc), LocalTime.ToUtc(summerTimeStarts, 2, stockholm));
+        Assert.Equal(new DateTime(2027, 3, 28, 1, 0, 0, DateTimeKind.Utc), LocalTime.ToUtc(summerTimeStarts, 3, stockholm));
+        Assert.Equal(new DateTime(2027, 3, 28, 0, 0, 0, DateTimeKind.Utc), LocalTime.ToUtc(summerTimeStarts, 1, stockholm));
+        Assert.Equal(new DateTime(2027, 3, 27, 1, 0, 0, DateTimeKind.Utc), LocalTime.ToUtc(summerTimeStarts.AddDays(-1), 2, stockholm));
+        Assert.Equal(LocalTime.ToUtc(summerTimeStarts, 2, stockholm), ComplianceWatch.Modules.Collab.Org.At(summerTimeStarts, 2, stockholm));
+        Assert.Equal(LocalTime.ToUtc(summerTimeStarts, 2, stockholm), ComplianceWatch.Modules.Cases.CaseReminders.At(summerTimeStarts, 2, stockholm));
     }
 
     [Fact]
@@ -74,6 +159,78 @@ public sealed class PlatformTests(TestApp app)
         }).Build();
         var refused = Assert.Throws<InvalidOperationException>(() => Settings.Load(config));
         Assert.Contains("ENTRA_AUTHORITY", refused.Message);
+    }
+
+    private static Settings Production() => new()
+    {
+        Environment = "production", DatabaseUrl = "", MigratorDatabaseUrl = "", AppBaseUrl = "https://compliance.seb.test",
+        ScannerHost = "127.0.0.1", SmtpHost = "smtp.seb.test", MailFrom = "compliance@seb.test", GcpProject = "seb-compliance",
+    };
+
+    /// <summary>Quality findings 1 and 27.</summary>
+    [Fact]
+    public void In_production_each_process_refuses_to_boot_without_what_only_it_needs()
+    {
+        Production().GuardProcess("worker");
+        Production().GuardProcess("api");
+        foreach (var (settings, name) in new[]
+        {
+            (Production() with { ScannerHost = "" }, "SCANNER_HOST"), (Production() with { SmtpHost = "" }, "SMTP_HOST"),
+            (Production() with { MailFrom = "" }, "MAIL_FROM"), (Production() with { GcpProject = "" }, "GCP_PROJECT"),
+        })
+        {
+            Assert.Contains(name, Assert.Throws<InvalidOperationException>(() => settings.GuardProcess("worker")).Message);
+            // The jobs that migrate and file the baseline scan nothing, send no mail and call no model.
+            foreach (var command in new[] { "migrate", "file-library-baseline" }) settings.GuardProcess(command);
+            // Local, test and E2E boots run on the mock adapters.
+            (settings with { Environment = "test" }).GuardProcess("worker");
+        }
+        // Only the worker has the ClamAV sidecar and sends mail: the API stores a file and the worker scans it.
+        (Production() with { ScannerHost = "", SmtpHost = "", MailFrom = "" }).GuardProcess("api");
+        Assert.Contains("GCP_PROJECT", Assert.Throws<InvalidOperationException>(() => (Production() with { GcpProject = "" }).GuardProcess("api")).Message);
+    }
+
+    /// <summary>Quality finding 18.</summary>
+    [Fact]
+    public void The_database_pool_is_as_large_as_its_setting_says_and_30_connections_when_nothing_is_set()
+    {
+        static int PoolOf(Dictionary<string, string?> config)
+        {
+            config["CW_ENVIRONMENT"] = "test";
+            config["DATABASE_URL"] = "postgres://cw_app:secret@localhost:5432/compliance_watch";
+            var services = new ServiceCollection().AddAppDb(Settings.Load(new ConfigurationBuilder().AddInMemoryCollection(config).Build()));
+            using var provider = services.BuildServiceProvider();
+            return new NpgsqlConnectionStringBuilder(provider.GetRequiredService<NpgsqlDataSource>().ConnectionString).MaxPoolSize;
+        }
+
+        Assert.Equal(30, PoolOf([]));
+        Assert.Equal(12, PoolOf(new() { ["DB_POOL_MAX_SIZE"] = "12" }));
+    }
+
+    /// <summary>Quality finding 19: a database outage fails /health/ and leaves /live/ answering, so it restarts no container.</summary>
+    [Fact]
+    public async Task Liveness_answers_while_the_database_is_gone_and_health_names_it()
+    {
+        var name = $"cw_test_{Guid.NewGuid():N}";
+        await using (var admin = new NpgsqlConnection(Database.ToConnectionString(TestApp.Admin)))
+        {
+            await admin.OpenAsync(Ct);
+            await using var create = new NpgsqlCommand($"CREATE DATABASE {name}", admin);
+            await create.ExecuteNonQueryAsync(Ct);
+        }
+        await using var doomed = Database.DataSource($"postgres://cw_app:cw-app-dev-only@localhost:5432/{name}", iamAuth: false);
+        await using var api = app.WithWebHostBuilder(host => host.ConfigureTestServices(services => services.AddSingleton(doomed)));
+        using var client = api.CreateClient();
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/live/", Ct)).StatusCode);
+
+        await TestApp.DropDatabase(name);
+
+        var health = await client.GetAsync("/health/", Ct);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, health.StatusCode);
+        Assert.Equal("unreachable", (await health.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("components").GetProperty("database").GetString());
+        var live = await client.GetAsync("/live/", Ct);
+        Assert.Equal(HttpStatusCode.OK, live.StatusCode);
+        Assert.Equal("ok", (await live.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("status").GetString());
     }
 
     [Fact]

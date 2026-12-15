@@ -25,6 +25,7 @@ var command = args.FirstOrDefault(a => a is "api" or "worker" or "migrate" or "s
 // The baseline's options are its own, never configuration.
 var builder = WebApplication.CreateBuilder(command == Baseline ? [] : args.Where(a => a != command).ToArray());
 var settings = Settings.Load(builder.Configuration);
+settings.GuardProcess(command);
 
 if (command == "migrate")
 {

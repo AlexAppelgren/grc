@@ -12,8 +12,13 @@ public sealed class CasesSettings
     public int ActionsMax { get; init; } = 200;
     /// <summary>CASE_EVIDENCE_MAX: live pieces of evidence one case may hold.</summary>
     public int EvidenceMax { get; init; } = 200;
-    /// <summary>EVIDENCE_MAX_BYTES: the largest evidence file, 25 MB.</summary>
+    /// <summary>
+    /// EVIDENCE_MAX_BYTES: the largest evidence file, 25 MiB, and never over 30 MiB. Cloud Run
+    /// refuses a request over 32 MiB, and the form's other parts and its framing need room.
+    /// </summary>
     public long EvidenceMaxBytes { get; init; } = 25 * 1024 * 1024;
+    /// <summary>The largest upload request the server reads: the largest file and room for the form's other parts and its framing.</summary>
+    public long EvidenceRequestMaxBytes => EvidenceMaxBytes + 1024 * 1024;
     /// <summary>EVIDENCE_ALLOWED_TYPES: the file types evidence may be.</summary>
     public IReadOnlySet<string> EvidenceAllowedTypes { get; init; } = new HashSet<string>(DefaultTypes);
     /// <summary>EVIDENCE_SCAN_RETRIES: more tries after a failed scan before the file stays `error`.</summary>
@@ -49,7 +54,7 @@ public sealed class CasesSettings
         {
             ActionsMax = Int("CASE_ACTIONS_MAX", 200, 1, 10_000),
             EvidenceMax = Int("CASE_EVIDENCE_MAX", 200, 1, 10_000),
-            EvidenceMaxBytes = Int("EVIDENCE_MAX_BYTES", 25 * 1024 * 1024, 1, 512 * 1024 * 1024),
+            EvidenceMaxBytes = Int("EVIDENCE_MAX_BYTES", 25 * 1024 * 1024, 1, 30 * 1024 * 1024),
             EvidenceAllowedTypes = new HashSet<string>(types, StringComparer.Ordinal),
             EvidenceScanRetries = Int("EVIDENCE_SCAN_RETRIES", 2, 0, 10),
             ReminderSendHour = Int("REMINDER_SEND_HOUR", 7, 0, 23),

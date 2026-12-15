@@ -4,6 +4,7 @@ using ComplianceWatch.Platform.Audit;
 using ComplianceWatch.Platform.Auth;
 using ComplianceWatch.Platform.Http;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace ComplianceWatch.Modules.Register;
 
@@ -96,7 +97,7 @@ public sealed class LinksLogic(AppDb db, Caller caller, Auditor auditor, Registe
         {
             await db.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException e) when (e.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             throw AlreadyLinked();
         }

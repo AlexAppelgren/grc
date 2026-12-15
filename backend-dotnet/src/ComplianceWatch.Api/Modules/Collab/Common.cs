@@ -1,5 +1,6 @@
 using System.Globalization;
 using ComplianceWatch.Data;
+using ComplianceWatch.Platform;
 using ComplianceWatch.Platform.Auth;
 using ComplianceWatch.Platform.Http;
 using Microsoft.EntityFrameworkCore;
@@ -55,8 +56,7 @@ public static class Org
     public static async Task<DateOnly> Today(AppDb db, TimeProvider clock, CancellationToken ct) => Today(await Zone(db, ct), clock);
 
     /// <summary>The UTC instant of a local date and hour in the organisation's zone.</summary>
-    public static DateTime At(DateOnly day, int hour, TimeZoneInfo zone) =>
-        TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(new TimeOnly(hour, 0)), zone);
+    public static DateTime At(DateOnly day, int hour, TimeZoneInfo zone) => LocalTime.ToUtc(day, hour, zone);
 
     /// <summary>The reader's language order: their locale, the organisation's default language, then English (roles_logic.language_order).</summary>
     public static async Task<string[]> LanguageOrder(AppDb db, Guid? userId, CancellationToken ct)

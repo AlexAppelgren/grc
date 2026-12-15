@@ -7,6 +7,7 @@ using ComplianceWatch.Data.Entities;
 using ComplianceWatch.Modules.Taxonomy;
 using ComplianceWatch.Platform.Audit;
 using ComplianceWatch.Platform.Auth;
+using ComplianceWatch.Platform.Db;
 using ComplianceWatch.Platform.Http;
 using ComplianceWatch.Platform.Jobs;
 using Microsoft.EntityFrameworkCore;
@@ -509,7 +510,10 @@ internal sealed class RegisterLookupRunner(AppDb db, Auditor auditor, IRegisters
 /// The nightly re-read (TEN-08): once REGISTERS_RECHECK_HOUR (UTC) has come, the register is
 /// read again for every entry of an active legal entity not yet read since then. A change is
 /// stored with its audit event, an unchanged read moves the read date, and a register that
-/// cannot be read is skipped and tried again at the next run. Nothing logs a number or a name.
+/// cannot be read is skipped and tried again at the next run. A register is read with no
+/// transaction open and no row locked, and each entry is then stored in a transaction of its
+/// own, so a slow register holds nothing and what was read stays read when a later one fails.
+/// Nothing logs a number or a name.
 /// </summary>
 internal sealed class RegisterRecheck(AppDb db, Auditor auditor, IRegisters registers, RegistersSettings settings, TimeProvider clock,
     ILogger<RegisterRecheck> log) : IScheduledJob
@@ -526,12 +530,11 @@ internal sealed class RegisterRecheck(AppDb db, Auditor auditor, IRegisters regi
         var now = clock.GetUtcNow().UtcDateTime;
         if (now.Hour != settings.RecheckHour) return;
         var since = now.Date.AddHours(settings.RecheckHour);
-        var entries = await db.RegisterEntries.FromSql($"""
-            SELECT e.* FROM register_entry e JOIN org_unit u ON u.id = e.org_unit_id
-            WHERE u.active AND e.read_at < {since} ORDER BY e.org_unit_id, e.authority_id, e.id FOR UPDATE OF e
-            """).AsTracking().Include(e => e.Authority).ToListAsync(ct);
+        var due = await db.RegisterEntries.Where(e => e.OrgUnit.Active && e.ReadAt < since)
+            .OrderBy(e => e.OrgUnitId).ThenBy(e => e.AuthorityId).ThenBy(e => e.Id)
+            .Select(e => new { e.Id, e.Facts, Authority = e.Authority.Key }).ToListAsync(ct);
         var deadline = RegisterText.DeadlineIn(settings.JobSeconds);
-        foreach (var entry in entries)
+        foreach (var entry in due)
         {
             if (Environment.TickCount64 > deadline)
             {
@@ -539,31 +542,41 @@ internal sealed class RegisterRecheck(AppDb db, Auditor auditor, IRegisters regi
                 log.LogWarning("register re-read stopped at its time limit {RegisterEntryId}", entry.Id);
                 break;
             }
-            var stored = RegisterReading.Read(entry.Facts);
+            var number = RegisterReading.Read(entry.Facts).RegistrationNumber;
             var at = clock.GetUtcNow().UtcDateTime;
             LicenceFacts? read;
             try
             {
-                if (!RegisterText.RegistrationNumber().IsMatch(stored.RegistrationNumber)) throw new RegisterUnavailable("the stored number cannot be looked up");
-                read = await registers.LicenceFacts(entry.Authority.Key, stored.RegistrationNumber, deadline, ct);
+                if (!RegisterText.RegistrationNumber().IsMatch(number)) throw new RegisterUnavailable("the stored number cannot be looked up");
+                read = await registers.LicenceFacts(entry.Authority, number, deadline, ct);
             }
             catch (RegisterUnavailable)
             {
                 log.LogWarning("register re-read skipped {RegisterEntryId}", entry.Id);
                 continue;
             }
-            var fresh = read is null
-                ? stored with { Licences = [], Branches = [], Listed = false }
-                : RegisterReading.KeepingBranches(stored, await RegisterReading.FactsOf(db, entry.Authority.Key, read, ct));
-            if (RegisterReading.Stored(fresh) != RegisterReading.Stored(stored))
-            {
-                await RegisterReading.Change(db, auditor, entry, fresh, read?.SourceUrl ?? entry.SourceUrl, at, Reader, ct);
-                continue;
-            }
-            entry.ReadAt = at;
-            await db.SaveChangesAsync(ct);
-            await auditor.Record(new AuditEntry("register_entry.read", "register_entry", entry.Id, stored.Name,
-                "A public register was read again and nothing had changed.", After: new { readAt = at.ToString("O") }, Actor: Reader), ct);
+            await db.InTransaction(() => Store(entry.Id, since, read, at, ct), ct);
         }
+    }
+
+    /// <summary>Stores what the register answered. The entry is locked and read again: a lookup may have stored newer facts while the register answered, and then this read is dropped.</summary>
+    private async Task Store(Guid entryId, DateTime since, LicenceFacts? read, DateTime at, CancellationToken ct)
+    {
+        var entry = await db.RegisterEntries.FromSql($"SELECT * FROM register_entry WHERE id = {entryId} AND read_at < {since} FOR UPDATE")
+            .AsTracking().Include(e => e.Authority).FirstOrDefaultAsync(ct);
+        if (entry is null) return;
+        var stored = RegisterReading.Read(entry.Facts);
+        var fresh = read is null
+            ? stored with { Licences = [], Branches = [], Listed = false }
+            : RegisterReading.KeepingBranches(stored, await RegisterReading.FactsOf(db, entry.Authority.Key, read, ct));
+        if (RegisterReading.Stored(fresh) != RegisterReading.Stored(stored))
+        {
+            await RegisterReading.Change(db, auditor, entry, fresh, read?.SourceUrl ?? entry.SourceUrl, at, Reader, ct);
+            return;
+        }
+        entry.ReadAt = at;
+        await db.SaveChangesAsync(ct);
+        await auditor.Record(new AuditEntry("register_entry.read", "register_entry", entry.Id, stored.Name,
+            "A public register was read again and nothing had changed.", After: new { readAt = at.ToString("O") }, Actor: Reader), ct);
     }
 }

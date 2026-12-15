@@ -17,7 +17,7 @@ namespace ComplianceWatch.Modules.Agents;
 // Every agent is opened in a transaction of its own, so one refusal never undoes another's run.
 
 /// <summary>The library team's beat: each active scheduled agent due in its UTC calendar period, longest-waiting first,
-/// at most AGENT_RUNS_PER_BEAT a beat; one over its monthly budget is skipped with an audit row.</summary>
+/// at most AGENT_RUNS_PER_BEAT a beat; one over its monthly budget is skipped with an audit row, once in its period.</summary>
 public sealed class PlatformAgentsBeat(AppDb db, AgentsCore core, AgentsSettings settings) : IScheduledJob
 {
     public string Name => "agents.platform_beat";
@@ -43,7 +43,8 @@ public sealed class PlatformAgentsBeat(AppDb db, AgentsCore core, AgentsSettings
                 await core.OpenPlatformRun(agent, "schedule", AgentsCore.Scheduler, null, null, ct);
             }, ct));
             if (refused is not null)
-                await db.InTransaction(async () => await core.Skipped(await db.Agents.SingleAsync(a => a.Id == candidate.Id, ct), refused.Code, null, ct), ct);
+                await db.InTransaction(async () => await core.Skipped(await db.Agents.SingleAsync(a => a.Id == candidate.Id, ct), refused.Code, null, ct,
+                    since: PeriodStart(candidate.DefaultCadence, now)), ct);
         }
     }
 
@@ -87,8 +88,8 @@ public sealed class OwnAgentsBeat(AppDb db, AgentsCore core, AgentsSettings sett
         await db.InTransaction(() => core.CloseOverdue(ct), ct);
         var now = core.Now;
         var due = await db.TenantAgents.Where(a => a.Enabled && a.PausedAt == null && a.NextRunAt <= now)
-            .OrderBy(a => a.NextRunAt).ThenBy(a => a.Id).Select(a => a.Id).ToListAsync(ct);
-        foreach (var id in due)
+            .OrderBy(a => a.NextRunAt).ThenBy(a => a.Id).Select(a => new { a.Id, a.NextRunAt }).ToListAsync(ct);
+        foreach (var (id, slot) in due.Select(a => (a.Id, a.NextRunAt)))
         {
             var refused = await PlatformAgentsBeat.Attempt(db, () => db.InTransaction(async () =>
             {
@@ -100,8 +101,10 @@ public sealed class OwnAgentsBeat(AppDb db, AgentsCore core, AgentsSettings sett
                 await db.SaveChangesAsync(ct);
                 await core.OpenOwnRun(agent, "schedule", null, ct);
             }, ct));
+            // The refusal took the move to the next slot back with it, so the next beat finds the same slot: audited once for it.
             if (refused is not null)
-                await db.InTransaction(async () => await core.Skipped(await db.TenantAgents.Where(a => a.Id == id).Select(a => a.Agent).SingleAsync(ct), refused.Code, new { tenantAgent = id }, ct), ct);
+                await db.InTransaction(async () => await core.Skipped(await db.TenantAgents.Where(a => a.Id == id).Select(a => a.Agent).SingleAsync(ct), refused.Code,
+                    new { tenantAgent = id }, ct, since: slot), ct);
         }
     }
 }

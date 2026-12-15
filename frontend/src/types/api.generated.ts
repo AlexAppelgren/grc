@@ -1378,7 +1378,7 @@ export interface paths {
         put?: never;
         /**
          * Attach a file, a link or a reference to a case as evidence
-         * @description Attaches evidence as a multipart form (kind, name, url, file). A file's header, extension and bytes must agree on an allowed type of at most EVIDENCE_MAX_BYTES; it is hashed, stored and starts pending until the malware scan decides. A link must be a full https address and is never fetched. Errors: `case_closed` (409) on a closed or dismissed case; `evidence_locked` (409) while it waits for sign-off; `evidence_limit_reached` (409) at CASE_EVIDENCE_MAX; `scanner_unavailable` (503); `validation_error` (422) for a refused file, a wrong part or address; 404 when the change has no case.
+         * @description Attaches evidence as a multipart form (kind, name, url, file). A file's header, extension and bytes must agree on an allowed type of at most EVIDENCE_MAX_BYTES; it is hashed, stored and starts pending until the malware scan decides. A link must be a full https address and is never fetched. Errors: `case_closed` (409) on a closed or dismissed case; `evidence_locked` (409) while it waits for sign-off; `evidence_limit_reached` (409) at CASE_EVIDENCE_MAX; `validation_error` (422) for a refused file, a wrong part or address; `bad_request` (413) for a request far over the file limit; 404 when the change has no case.
          */
         post: operations["addEvidence"];
         delete?: never;
@@ -1649,6 +1649,66 @@ export interface paths {
         get: operations["getRetagRequest"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/console/system-health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * See whether the background work is keeping up
+         * @description How many events wait for the worker and since when, how many it gave up after OUTBOX_MAX_ATTEMPTS failed deliveries, and for each scheduled job when it last ran, when it last worked and the kind of its last error. An error is named by its type, never by its message. It changes nothing. Errors: `permission_denied` (403) without `system.health`; `unauthenticated` (401) without a session.
+         */
+        get: operations["getSystemHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/console/system-health/dead-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * See the events the worker gave up
+         * @description Events that failed OUTBOX_MAX_ATTEMPTS deliveries, oldest first: the topic, when it was written, the attempts and the kind of the last error. The payload is never shown. It changes nothing. Errors: `permission_denied` (403) without `system.health`; `validation_error` (422) for a page out of range.
+         */
+        get: operations["listDeadEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/console/system-health/dead-events/{eventId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hand an event the worker gave up back to it
+         * @description Gives the event its attempts back, so the worker delivers it again within seconds and, if it still fails, waits and retries as for a new event. Use it once the cause is fixed. Takes no body and answers 204. Audited as `outbox_event.retried`. Errors: `not_found` (404) for an event that does not exist, is delivered or is still being tried; `permission_denied` (403) without `system.health`.
+         */
+        post: operations["retryDeadEvent"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6151,6 +6211,38 @@ export interface components {
              * @description How many take part now.
              */
             total: number;
+        };
+        /** @description One page of the events the worker gave up. */
+        DeadEventPage: {
+            /** @description The events on this page, oldest first. */
+            items: components["schemas"]["DeadEventRow"][];
+            /**
+             * Format: int32
+             * @description How many there are in all, 0 or more.
+             */
+            total: number;
+        };
+        /** @description One event the worker gave up. Its payload is never shown. */
+        DeadEventRow: {
+            /**
+             * Format: int32
+             * @description How many deliveries failed, 1 or more.
+             */
+            attempts: number;
+            /**
+             * Format: date-time
+             * @description When it was written.
+             */
+            createdAt: string;
+            /**
+             * Format: uuid
+             * @description The event's id.
+             */
+            id: string;
+            /** @description The kind of the last error, a type name and never a message. */
+            lastError: string;
+            /** @description What the event was about, a fixed dotted key of at most 100 characters. */
+            topic: string;
         };
         /** @description One stretch of a sentence-level diff. */
         DiffSegment: {
@@ -11209,6 +11301,48 @@ export interface components {
         };
         /** Format: binary */
         Stream: string;
+        /** @description What one scheduled job's runs did. */
+        SystemHealthJob: {
+            /** @description The kind of its last error, a type name of at most 200 characters and never a message, or empty when it never failed. Compare lastErrorAt with lastOkAt to see whether it has recovered. */
+            lastError: string;
+            /**
+             * Format: date-time
+             * @description When it last failed, or null when it never has.
+             */
+            lastErrorAt: null | string;
+            /**
+             * Format: date-time
+             * @description When it last ran without an error, or null when it never has.
+             */
+            lastOkAt: null | string;
+            /**
+             * Format: date-time
+             * @description When its last run ended, whether it worked or failed.
+             */
+            lastRunAt: string;
+            /** @description The job's name, at most 50 characters. */
+            name: string;
+        };
+        /** @description The state of the background work: the events waiting for the worker and what each scheduled job's last runs did. */
+        SystemHealthOut: {
+            /** @description Every scheduled job that has run at least once, by name. */
+            jobs: components["schemas"]["SystemHealthJob"][];
+            /**
+             * Format: int32
+             * @description Events the worker gave up after OUTBOX_MAX_ATTEMPTS failed deliveries, 0 or more. Nothing tries them again until someone retries them.
+             */
+            outboxDead: number;
+            /**
+             * Format: date-time
+             * @description When the oldest of those was written, or null when none waits.
+             */
+            outboxOldestPendingAt: null | string;
+            /**
+             * Format: int32
+             * @description Events the worker has not delivered yet and will still try, 0 or more.
+             */
+            outboxPending: number;
+        };
         /** @description One tag on many records of one kind. */
         TaggingBatchBody: {
             /** @description The records' ids, at least one and at most BULK_TAGGING_MAX_RECORDS. */
@@ -15607,6 +15741,69 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ResearchRequestOut"];
                 };
+            };
+        };
+    };
+    getSystemHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemHealthOut"];
+                };
+            };
+        };
+    };
+    listDeadEvents: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeadEventPage"];
+                };
+            };
+        };
+    };
+    retryDeadEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

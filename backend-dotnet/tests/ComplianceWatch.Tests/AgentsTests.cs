@@ -199,6 +199,10 @@ public sealed class AgentsTests(TestApp app)
         var admin = await Person("admin");
         var id = await OwnAgent(admin);
         Assert.Equal("above_plan_limit", await Code(await admin.Client.PatchAsJsonAsync($"/api/v1/agents/{id}", new { cadence = "daily" }, Ct), (HttpStatusCode)422));
+        // This route reads its body by hand: a body that is not JSON, or not the JSON it reads, is the caller's to fix.
+        using var notJson = new StringContent("{\"enabled\": tru", System.Text.Encoding.UTF8, "application/json");
+        Assert.Equal("bad_request", await Code(await admin.Client.PatchAsync($"/api/v1/agents/{id}", notJson, Ct), HttpStatusCode.BadRequest));
+        Assert.Equal("bad_request", await Code(await admin.Client.PatchAsJsonAsync($"/api/v1/agents/{id}", new { runHour = "noon" }, Ct), HttpStatusCode.BadRequest));
         var changed = await admin.Client.PatchAsJsonAsync($"/api/v1/agents/{id}", new { enabled = true, cadence = "weekly", scope = new { jurisdictions = new[] { "se", "fi" } } }, Ct);
         Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
 
@@ -303,6 +307,28 @@ public sealed class AgentsTests(TestApp app)
         {
             await app.Db(db => db.Organisations.ExecuteUpdateAsync(u => u.SetProperty(o => o.AiEnabled, true), Ct));
             await SetActive(Sweeper, false);
+        }
+    }
+
+    [Fact]
+    public async Task AGT_S6_a_library_agent_that_stays_refused_is_audited_once_in_its_period_however_often_the_beat_runs()
+    {
+        const string key = "library-translator";
+        var id = await AgentId(key);
+        var cadence = await app.Db(db => db.Agents.Where(a => a.Id == id).Select(a => a.DefaultCadence).SingleAsync(Ct));
+        // Active, due every day and with nothing left of its budget: every beat finds it due and refuses it.
+        await Library("UPDATE agent SET active = true, default_cadence = 'daily', platform_monthly_budget = 0 WHERE key = $1", key);
+        try
+        {
+            var started = DateTime.UtcNow;
+            for (var beat = 0; beat < 3; beat++) await Beat<PlatformAgentsBeat>();
+
+            Assert.Contains("budget_cap_reached", Assert.Single(await After("agent_run.skipped", id, started)), StringComparison.Ordinal);
+            Assert.False(await app.Db(db => db.AgentRuns.AnyAsync(r => r.AgentId == id && r.StartedAt >= started, Ct)));
+        }
+        finally
+        {
+            await Library("UPDATE agent SET active = false, default_cadence = $2, platform_monthly_budget = NULL WHERE key = $1", key, cadence);
         }
     }
 

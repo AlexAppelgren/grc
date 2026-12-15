@@ -32,9 +32,11 @@ public static class Database
         return builder.ConnectionString;
     }
 
-    public static NpgsqlDataSource DataSource(string url, bool iamAuth, string serverCa = "")
+    /// <summary>A pool of at most <paramref name="maxPoolSize"/> connections, or of the driver's own size when none is given.</summary>
+    public static NpgsqlDataSource DataSource(string url, bool iamAuth, string serverCa = "", int? maxPoolSize = null)
     {
         var builder = new NpgsqlDataSourceBuilder(ToConnectionString(url));
+        if (maxPoolSize is { } size) builder.ConnectionStringBuilder.MaxPoolSize = size;
         builder.UseVector();
         if (serverCa.Length > 0)
         {
@@ -65,7 +67,7 @@ public static class Database
 
     public static IServiceCollection AddAppDb(this IServiceCollection services, Settings settings)
     {
-        var dataSource = DataSource(settings.DatabaseUrl, settings.DbIamAuth, settings.DbServerCa);
+        var dataSource = DataSource(settings.DatabaseUrl, settings.DbIamAuth, settings.DbServerCa, settings.DbPoolMaxSize);
         services.AddSingleton(dataSource);
         services.AddDbContext<AppDb>(options => options
             .UseNpgsql(dataSource, npgsql => npgsql.UseVector())

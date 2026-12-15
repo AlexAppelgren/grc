@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using ComplianceWatch.Data;
 using ComplianceWatch.Data.Entities;
+using ComplianceWatch.Platform;
 using ComplianceWatch.Platform.Adapters;
 using ComplianceWatch.Platform.Audit;
 using ComplianceWatch.Platform.Auth;
@@ -210,7 +211,8 @@ public sealed class AgentsCore(AppDb db, Auditor auditor, AgentsSettings setting
         foreach (var run in overdue)
         {
             try { await runner.Interrupt(run.Id, settings.Resources.GetValueOrDefault(run.Agent.Key, ""), ct); }
-            catch (Exception e) when (e is not OperationCanceledException)
+            // A runner that timed out must not keep the run open: the run is closed here all the same.
+            catch (Exception e) when (!ct.IsCancellationRequested)
             {
                 log.LogWarning("Overdue agent run {RunId} not stopped by the runner: {Error}", run.Id, e.GetType().Name);
             }
@@ -360,7 +362,7 @@ public sealed class AgentsCore(AppDb db, Auditor auditor, AgentsSettings setting
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(now, zone));
         var hour = agent.RunHour ?? settings.DefaultRunHour;
         var weekday = agent.RunWeekday ?? 1;
-        DateTime At(DateOnly day) => TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(new TimeOnly(hour, 0)), zone);
+        DateTime At(DateOnly day) => LocalTime.ToUtc(day, hour, zone);
         static int Iso(DateOnly day) => day.DayOfWeek == DayOfWeek.Sunday ? 7 : (int)day.DayOfWeek;
         if (agent.Cadence == "daily") return At(today) > now ? At(today) : At(today.AddDays(1));
         if (agent.Cadence == "weekly")
@@ -406,10 +408,21 @@ public sealed class AgentsCore(AppDb db, Auditor auditor, AgentsSettings setting
             Before: before, After: after, Payload: payload, Actor: by is { } person ? UserActor(person) : Actor.System()), ct);
     }
 
-    /// <summary>A scheduled run that did not open: one audit row naming the reason, a key.</summary>
-    public Task Skipped(Agent agent, string reason, object? extra, CancellationToken ct) =>
-        auditor.Record(new AuditEntry("agent_run.skipped", "agent", agent.Id, agent.Key,
+    /// <summary>
+    /// A scheduled run that did not open: one audit row naming the reason, a key. A beat finds an
+    /// agent that stays refused again at every turn, so with <paramref name="since"/> (the start
+    /// of the agent's period or slot) the row is written once for that reason, not once a beat.
+    /// </summary>
+    public async Task Skipped(Agent agent, string reason, object? extra, CancellationToken ct, DateTime? since = null)
+    {
+        if (since is { } from && await db.Database.SqlQuery<bool>($"""
+                SELECT EXISTS (SELECT 1 FROM audit_event WHERE action = 'agent_run.skipped' AND subject_type = 'agent' AND subject_id = {agent.Id}
+                    AND created >= {from} AND after->>'reason' = {reason}) AS "Value"
+                """).SingleAsync(ct))
+            return;
+        await auditor.Record(new AuditEntry("agent_run.skipped", "agent", agent.Id, agent.Key,
             $"A scheduled run of {agent.Key} did not start: {reason}.", After: new { agent = agent.Key, reason, extra }, Actor: Scheduler), ct);
+    }
 
     // ------------------------------------------------------------------ the library team's agents
 

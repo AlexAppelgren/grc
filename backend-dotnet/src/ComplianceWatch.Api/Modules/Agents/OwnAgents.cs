@@ -95,7 +95,15 @@ public sealed class OwnAgentsLogic(AppDb db, Caller caller, Auditor auditor, Age
     public async Task<TenantAgentOut> Update(Guid id, JsonElement raw, CancellationToken ct)
     {
         if (raw.ValueKind != JsonValueKind.Object) throw Problems.Invalid("body", "invalid", "Send a JSON object.");
-        var body = raw.Deserialize<TenantAgentUpdate>(JsonOptions.Api) ?? new TenantAgentUpdate();
+        TenantAgentUpdate body;
+        try
+        {
+            body = raw.Deserialize<TenantAgentUpdate>(JsonOptions.Api) ?? new TenantAgentUpdate();
+        }
+        catch (JsonException)
+        {
+            throw Problems.BadBody();
+        }
         var sent = raw.EnumerateObject().Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
         var agent = await Own(id, true, ct);
         if (body.Paused is null || sent.Except(["paused"]).Any()) await ChangeSettings(agent, body, sent, ct);

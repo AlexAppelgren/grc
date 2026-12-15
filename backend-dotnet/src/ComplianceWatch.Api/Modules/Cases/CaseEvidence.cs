@@ -25,8 +25,7 @@ namespace ComplianceWatch.Modules.Cases;
 /// and never fetched. Removal sets removed_at only. A name is content: never in a log, an audit
 /// value or a storage key.
 /// </summary>
-public sealed class CaseEvidence(AppDb db, Caller caller, Auditor auditor, CaseCore core, CasesSettings settings,
-    Settings platform, IObjectStorage storage)
+public sealed class CaseEvidence(AppDb db, Caller caller, Auditor auditor, CaseCore core, CasesSettings settings, IObjectStorage storage)
 {
     public const string SubjectType = "evidence";
     public const string Attached = "case.evidence_attached";
@@ -160,11 +159,13 @@ public sealed class CaseEvidence(AppDb db, Caller caller, Auditor auditor, CaseC
         return new CasesEvidenceCreated(await Read(row.Id, ct));
     }
 
-    /// <summary>Refuse the file, or measure it, identify it and write it to storage. The cap is checked before the bytes are read.</summary>
+    /// <summary>
+    /// Refuse the file, or measure it, identify it and write it to storage. The cap is checked
+    /// before the bytes are read. The API holds no scanner: the worker scans the stored file on
+    /// the attachment's outbox event, and the file stays pending until it has.
+    /// </summary>
     private async Task Store(Evidence row, IFormFile file, CancellationToken ct)
     {
-        if (!platform.MockAdapters && platform.ScannerHost.Length == 0)
-            throw new ProblemException(503, "scanner_unavailable", "Files cannot be attached right now. Try again later.");
         if (file.Length == 0 || file.Length > settings.EvidenceMaxBytes) throw RefusedFile();
         var content = new byte[file.Length];
         await using (var stream = file.OpenReadStream()) await stream.ReadExactlyAsync(content, ct);
@@ -186,19 +187,23 @@ public sealed class CaseEvidence(AppDb db, Caller caller, Auditor auditor, CaseC
             throw new ProblemException(409, "scan_pending", "This file is still being checked for malware. Try again shortly.");
         if (row.ScanState != "clean")
             throw new ProblemException(422, "scan_failed", "This file did not pass the malware check and cannot be downloaded.");
-        byte[] content;
-        await using (var stream = await storage.Get(row.StorageKey, ct))
-        using (var buffer = new MemoryStream())
+        // Opened before the audit row, so a file that is not in storage is never audited as downloaded.
+        var content = await storage.Get(row.StorageKey, ct);
+        try
         {
-            await stream.CopyToAsync(buffer, ct);
-            content = buffer.ToArray();
+            await db.InTransaction(() => auditor.Record(new AuditEntry("case.evidence_downloaded", SubjectType, row.Id, row.Case.Change.Title,
+                $"{caller.Label} downloaded a file attached to a case as evidence.",
+                After: new { evidenceId = row.Id.ToString(), caseId = row.CaseId.ToString(), contentHash = row.ContentHash }), ct), ct);
         }
-        await db.InTransaction(() => auditor.Record(new AuditEntry("case.evidence_downloaded", SubjectType, row.Id, row.Case.Change.Title,
-            $"{caller.Label} downloaded a file attached to a case as evidence.",
-            After: new { evidenceId = row.Id.ToString(), caseId = row.CaseId.ToString(), contentHash = row.ContentHash }), ct), ct);
+        catch
+        {
+            await content.DisposeAsync();
+            throw;
+        }
         var mime = Recognised.ContainsKey(row.MimeType) ? row.MimeType : "application/octet-stream";
         response.Headers.CacheControl = "no-store";
         response.Headers.XContentTypeOptions = "nosniff";
+        // Streamed, not copied: the response closes the stream when it has written it.
         return Results.File(content, mime, DownloadName(row.Name, mime));
     }
 
@@ -248,13 +253,16 @@ public sealed class CaseEvidence(AppDb db, Caller caller, Auditor auditor, CaseC
 
 /// <summary>
 /// The malware scan of a file (CAS-05, D-101), on the outbox event its attachment wrote, so
-/// it runs only once the attachment committed. A failed scan is tried again up to
-/// EVIDENCE_SCAN_RETRIES times, then stays error. The first decision wins; a decided or
+/// it runs only once the attachment committed. Only the scanner's verdict decides: a scan
+/// that fails (no answer, a late answer, an answer that is neither clean nor found) is tried
+/// again EVIDENCE_SCAN_RETRIES times at once and then thrown, so the outbox delivers the
+/// event again after its wait. The file stays pending meanwhile. On the outbox's last
+/// delivery a failing scan ends the file as error. The first decision wins; a decided or
 /// removed file is left alone. An infected file's bytes are deleted by <see cref="InfectedBytes"/>
 /// once the verdict committed; its row and hash stay. Nothing logs a name or a byte.
 /// </summary>
-public sealed class EvidenceScan(AppDb db, Auditor auditor, IObjectStorage storage, IVirusScanner scanner, CasesSettings settings, TimeProvider clock)
-    : IOutboxHandler
+public sealed class EvidenceScan(AppDb db, Auditor auditor, IObjectStorage storage, IVirusScanner scanner, CasesSettings settings, Settings platform,
+    TimeProvider clock) : IOutboxHandler
 {
     public const string Scanned = "case.evidence_scanned";
 
@@ -266,20 +274,25 @@ public sealed class EvidenceScan(AppDb db, Auditor auditor, IObjectStorage stora
         var pending = await db.Evidences.Where(e => e.Id == id && e.Kind == "file" && e.ScanState == "pending")
             .Select(e => new { e.StorageKey }).FirstOrDefaultAsync(ct);
         if (pending is null) return;
-        var state = "error";
-        for (var attempt = 0; attempt <= settings.EvidenceScanRetries; attempt++)
+        // The scan runs before the row is locked, so a removal never waits on the scanner.
+        ScanResult? result = null;
+        for (var attempt = 0; result is null; attempt++)
         {
             try
             {
                 await using var content = await storage.Get(pending.StorageKey, ct);
-                state = await scanner.Scan(content, ct) == ScanVerdict.Clean ? "clean" : "infected";
-                break;
+                result = await scanner.Scan(content, ct);
             }
-            catch (Exception e) when (e is not OperationCanceledException)
+            catch (Exception) when (!ct.IsCancellationRequested && attempt < settings.EvidenceScanRetries)
             {
-                state = "error";
+                // Tried again at once.
+            }
+            catch (Exception) when (!ct.IsCancellationRequested && evt.Attempts + 1 >= platform.OutboxMaxAttempts)
+            {
+                break; // the outbox does not deliver this event again: the file ends as error
             }
         }
+        var state = result is null ? "error" : result.Verdict == ScanVerdict.Clean ? "clean" : "infected";
         await db.Database.ExecuteSqlAsync($"SELECT 1 FROM evidence WHERE id = {id} FOR UPDATE", ct);
         var row = await db.Evidences.AsTracking().Include(e => e.Case).ThenInclude(c => c.Change)
             .FirstOrDefaultAsync(e => e.Id == id && e.ScanState == "pending", ct);
@@ -288,7 +301,7 @@ public sealed class EvidenceScan(AppDb db, Auditor auditor, IObjectStorage stora
         await db.SaveChangesAsync(ct);
         await auditor.Record(new AuditEntry(Scanned, CaseEvidence.SubjectType, row.Id, row.Case.Change.Title,
             $"The malware scan of a file attached to a case answered {state}.",
-            After: new { evidenceId = row.Id.ToString(), scanState = state, signature = (string?)null },
+            After: new { evidenceId = row.Id.ToString(), scanState = state, signature = result?.Signature },
             Payload: new { evidenceId = row.Id, scanState = state }, Actor: Actor.System("malware scan")), ct);
     }
 }
@@ -307,9 +320,10 @@ public sealed class InfectedBytes(AppDb db, IObjectStorage storage) : IOutboxHan
         {
             await storage.Delete(key, ct);
         }
-        catch (FileNotFoundException)
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException
+                                      or Google.GoogleApiException { HttpStatusCode: System.Net.HttpStatusCode.NotFound })
         {
-            // Already gone: a redelivery after the bytes were deleted.
+            // Already gone, on disk or in the bucket: a redelivery after the bytes were deleted.
         }
     }
 }

@@ -122,6 +122,8 @@ public sealed class ChangesLogic(AppDb db, Caller caller, Auditor auditor, Watch
         if (documents.Count(d => d.IsPrimary) > 1)
             throw Problems.Of("validation_error", "Only one page of a change is the primary one. Mark the page the reform is chiefly about and attach the rest beside it.");
 
+        // Two calls filing the same change at once: the second waits here and merges into the first's row, where it would have failed on the unique key.
+        await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtext({"watch:change:" + body.StableKey}))", ct);
         var existing = await db.RegulatoryChanges.AsTracking().FirstOrDefaultAsync(c => c.StableKey == body.StableKey, ct);
         if (existing is not null) return (false, await Merge(existing, body, events, documents, riskFlags, run, ct));
 

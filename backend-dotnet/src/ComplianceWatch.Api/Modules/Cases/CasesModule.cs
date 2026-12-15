@@ -41,6 +41,7 @@ public sealed class CasesModule : IModule
     public static void MapEndpoints(RouteGroupBuilder api)
     {
         var cases = api.MapGroup("").WithTags("Cases").AddEndpointFilter(CaseProblems.Filter);
+        var evidenceRequestMaxBytes = ((IEndpointRouteBuilder)api).ServiceProvider.GetRequiredService<CasesSettings>().EvidenceRequestMaxBytes;
         var change = cases.MapGroup("/changes/{change_id:guid}");
 
         // --- The workflow ---
@@ -198,11 +199,13 @@ public sealed class CasesModule : IModule
                     IFormFile? file, CaseEvidence logic, CancellationToken ct) =>
                 TypedResults.Created((string?)null, await logic.Add(changeId, kind, name, url, file, ct)))
             .DisableAntiforgery()
+            // The setting decides how large an upload may be, not the server's default.
+            .WithMetadata(new RequestSizeLimitAttribute(evidenceRequestMaxBytes))
             .RequirePermission(Permissions.CasesContribute)
             .WithName("addEvidence")
             .WithSummary("Attach a file, a link or a reference to a case as evidence")
             .WithDescription("Attaches evidence as a multipart form (kind, name, url, file). A file's header, extension and bytes must agree on an allowed type of at most EVIDENCE_MAX_BYTES; it is hashed, stored and starts pending until the malware scan decides. A link must be a full https address and is never fetched. "
-                             + "Errors: `case_closed` (409) on a closed or dismissed case; `evidence_locked` (409) while it waits for sign-off; `evidence_limit_reached` (409) at CASE_EVIDENCE_MAX; `scanner_unavailable` (503); `validation_error` (422) for a refused file, a wrong part or address; 404 when the change has no case.");
+                             + "Errors: `case_closed` (409) on a closed or dismissed case; `evidence_locked` (409) while it waits for sign-off; `evidence_limit_reached` (409) at CASE_EVIDENCE_MAX; `validation_error` (422) for a refused file, a wrong part or address; `bad_request` (413) for a request far over the file limit; 404 when the change has no case.");
 
         cases.MapGet("/evidence/{evidence_id:guid}/download", ([FromRoute(Name = "evidence_id")] Guid evidenceId, HttpResponse response, CaseEvidence logic, CancellationToken ct) =>
                 logic.Download(evidenceId, response, ct))

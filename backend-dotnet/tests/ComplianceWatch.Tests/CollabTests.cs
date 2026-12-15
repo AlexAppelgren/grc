@@ -149,6 +149,28 @@ public sealed class CollabTests(TestApp app)
         Assert.Single(mailer.Sent.ToList(), m => m.To == email);
     }
 
+    private sealed class TimesOut : IMailer
+    {
+        public Task<string> Send(MailMessage message, CancellationToken ct) => throw new TaskCanceledException("The relay did not answer.");
+    }
+
+    /// <summary>Quality finding 3: a timeout is a failed mail, recorded once, and not a reason to stop the job that sends the next one.</summary>
+    [Fact]
+    public async Task A_mail_relay_that_times_out_leaves_a_failed_mail_and_no_exception()
+    {
+        var owner = await app.Person("owner");
+        using var scope = app.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+        var desk = ActivatorUtilities.CreateInstance<MailDesk>(scope.ServiceProvider, new TimesOut());
+
+        await db.InTransaction(() => desk.SendCollab(owner.Id, CollabMail.WeeklyDigest, new MailContext(Date: Today, Count: 1), null, null, Today,
+            scope.ServiceProvider.GetRequiredService<ComplianceWatch.Platform.Settings>(), scope.ServiceProvider.GetRequiredService<CollabSettings>(), Ct), Ct);
+
+        var row = await app.Db(d => d.EmailMessages.SingleAsync(m => m.UserId == owner.Id && m.Template == CollabMail.WeeklyDigest, Ct));
+        Assert.Equal(("failed", nameof(TaskCanceledException)), (row.Status, row.Error));
+        Assert.True(await app.Db(d => d.AuditEvents.AnyAsync(a => a.Action == "mail.failed" && a.SubjectId == row.Id, Ct)));
+    }
+
     [Fact]
     public async Task COL_S12_my_comments_and_mentions_are_found_and_limited_to_what_I_can_read()
     {

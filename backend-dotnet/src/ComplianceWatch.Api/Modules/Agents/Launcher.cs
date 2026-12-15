@@ -101,7 +101,8 @@ public sealed class AgentRunLauncher(AppDb db, Auditor auditor, AgentsCore core,
     }
 
     /// <summary>Waits until the hand-over is committed, so the agent finds its run when it calls back.
-    /// The launcher writes through the scheduler's transaction, which commits after it returns.</summary>
+    /// The scheduler runs the launcher with no transaction around it, so the hand-over is committed when Run
+    /// returns; a caller that wraps Run in a transaction of its own commits later.</summary>
     private async Task<bool> Committed(Guid runId, CancellationToken ct)
     {
         for (var attempt = 0; attempt < 600; attempt++)
