@@ -15,8 +15,8 @@ describe('agents api', () => {
   });
 
   it('reads and writes the platform definitions, their versions and settings in the console', async () => {
-    const sent = installAdapter(() => ({ status: 200, data: { ok: true } }));
-    expect(await agents.listAgentDefinitions()).toEqual({ ok: true });
+    const sent = installAdapter(() => ({ status: 200, data: { items: [], total: 0 } }));
+    expect(await agents.listAgentDefinitions()).toEqual({ items: [], total: 0 });
     await agents.getAgentDefinition('watch-sweeper');
     await agents.publishAgentVersion('watch-sweeper', { versionNo: 4, changeNote: 'Reads the consultation feed.' });
     await agents.retireAgentVersion('watch-sweeper', 2);
@@ -44,16 +44,45 @@ describe('agents api', () => {
 
   // Review 2026-11-11, defect 2.5: the route answers newest first, so the newest
   // runs are its first page; reading the last page showed the oldest.
-  it('reads the newest platform runs as the first page of the newest-first list', async () => {
-    const sent = installAdapter(() => ({ status: 200, data: { items: [{ id: 'r-new' }, { id: 'r-old' }], total: 130 } }));
-    expect((await agents.listRecentPlatformRuns()).items.map((run) => run.id)).toEqual(['r-new', 'r-old']);
+  it("reads one agent's newest platform runs from the first page of the newest-first list, without a bank's run", async () => {
+    const items = [
+      { id: 'r-new', agent: 'watch-sweeper', tenantAgentId: null },
+      { id: 'r-bank', agent: 'watch-sweeper', tenantAgentId: 'ta1' },
+      { id: 'r-other', agent: 'library-confirmer', tenantAgentId: null },
+      { id: 'r-old', agent: 'watch-sweeper', tenantAgentId: null },
+    ];
+    const sent = installAdapter(() => ({ status: 200, data: { items, total: 4 } }));
+    const recent = await agents.listRecentPlatformRunsOf('watch-sweeper', 20);
+    expect(recent.runs.map((run) => run.id)).toEqual(['r-new', 'r-old']);
+    expect(recent.cutShort).toBe(false);
     expect(sent.map((s) => [s.path, s.params])).toEqual([['/api/v1/console/agent-runs', { limit: 100, offset: 0 }]]);
   });
 
-  it('reads one page whatever the total, never learning it first', async () => {
-    const sent = installAdapter(() => ({ status: 200, data: { items: [], total: 12 } }));
-    await agents.listRecentPlatformRuns();
-    expect(sent).toHaveLength(1);
+  it('reads on past the first page for an agent that runs seldom, and stops once it holds enough', async () => {
+    const other = Array.from({ length: 100 }, (_, i) => ({ id: `o${i}`, agent: 'library-confirmer', tenantAgentId: null }));
+    const sent = installAdapter((s) => {
+      const offset = (s.params as { offset: number }).offset;
+      return { status: 200, data: { items: offset === 100 ? [{ id: 'r-rare', agent: 'watch-sweeper', tenantAgentId: null }, ...other.slice(1)] : other, total: 1000 } };
+    });
+    const recent = await agents.listRecentPlatformRunsOf('watch-sweeper', 1);
+    expect(recent).toEqual({ runs: [{ id: 'r-rare', agent: 'watch-sweeper', tenantAgentId: null }], cutShort: false });
+    expect(sent.map((s) => (s.params as { offset: number }).offset)).toEqual([0, 100]);
+  });
+
+  it('stops after a few pages of a long history and says the search was cut short', async () => {
+    const other = Array.from({ length: 100 }, (_, i) => ({ id: `o${i}`, agent: 'library-confirmer', tenantAgentId: null }));
+    const sent = installAdapter(() => ({ status: 200, data: { items: other, total: 100_000 } }));
+    expect(await agents.listRecentPlatformRunsOf('watch-sweeper', 20)).toEqual({ runs: [], cutShort: true });
+    expect(sent).toHaveLength(agents.RUN_PAGES_MAX);
+  });
+
+  it('reads every page of the definitions', async () => {
+    const sent = installAdapter((s) => ({ status: 200, data: { items: [{ key: `a${(s.params as { offset: number }).offset}` }], total: 150 } }));
+    expect((await agents.listAgentDefinitions()).items.map((d) => d.key)).toEqual(['a0', 'a100']);
+    expect(sent.map((s) => s.params)).toEqual([
+      { limit: 100, offset: 0 },
+      { limit: 100, offset: 100 },
+    ]);
   });
 
   it("works a bank's own agents, their runs, its cap and its research requests", async () => {

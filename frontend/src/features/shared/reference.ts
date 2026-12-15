@@ -2,6 +2,7 @@
 
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 
+import { everyPage } from '@/features/shared/pages';
 import { api } from '@/shared/utils/api-client';
 import type { components } from '@/types/api.generated';
 
@@ -17,9 +18,6 @@ export type ReferenceTeam = Schemas['TenantTeam'];
 export type TermRow = Schemas['TaxonomyTermRow'];
 
 const V1 = '/api/v1';
-
-/** The server's maximum page: a bank's teams fit on it. */
-const TEAMS_PAGE = 100;
 
 export const referenceKeys = {
   /** Who may be picked, all members or only those holding `permission`. */
@@ -37,9 +35,9 @@ export function usePeople(permission: string | null = null, enabled = true): Use
   return useQuery({ queryKey: referenceKeys.people(permission), queryFn: () => listPeople(permission), enabled, staleTime: 60_000 });
 }
 
-/** Every team, active and retired, in the list's order. */
+/** Every team, active and retired, in the list's order: every page, since a picker must offer them all. */
 export async function listTeams(): Promise<ReferenceTeam[]> {
-  return (await api.get<Schemas['TenantTeamPage']>(`${V1}/tenant/teams`, { params: { limit: TEAMS_PAGE } })).data.items;
+  return (await everyPage(async (page) => (await api.get<Schemas['TenantTeamPage']>(`${V1}/tenant/teams`, { params: page })).data)).items;
 }
 
 export function useTeams(enabled = true): UseQueryResult<ReferenceTeam[]> {

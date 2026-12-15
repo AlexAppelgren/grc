@@ -282,6 +282,15 @@ describe('console agent definition', () => {
     expect(within(panel).getByRole('link', { name: 'Sources and coverage' })).toHaveAttribute('href', '/console/sources');
   });
 
+  it('says when the search for runs stopped short of the whole history, and does not claim there are none', async () => {
+    const other = Array.from({ length: 100 }, (_, i) => run(`o${i}`, { agent: 'library-confirmer' }));
+    server((sent) => (sent.path === RUNS_PATH ? { status: 200, data: { items: other, total: 100_000 } } : undefined));
+    renderIn(<AgentDefinitionScreen agentKey="watch-sweeper" />);
+    const panel = (await screen.findByText('Recent runs')).closest('[data-platform-runs]') as HTMLElement;
+    expect(await within(panel).findByText('Only the newest 500 runs of all agents were searched. Older runs of this agent are not listed here.')).toBeInTheDocument();
+    expect(within(panel).queryByText('No runs yet')).toBeNull();
+  });
+
   it('gives a definition for banks no settings and no platform runs', async () => {
     const sent = server(undefined, { status: 200, data: { ...definition, scope: 'tenant' } });
     renderIn(<AgentDefinitionScreen agentKey="watch-sweeper" />);

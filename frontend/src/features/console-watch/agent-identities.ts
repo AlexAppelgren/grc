@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient, type UseMutationResult, type UseQueryResult } from '@tanstack/react-query';
 
 import type { Principal } from '@/features/machine-principals/presentation';
+import { everyPage } from '@/features/shared/pages';
 import { api, segment } from '@/shared/utils/api-client';
 import type { components } from '@/types/api.generated';
 
@@ -36,11 +37,9 @@ export const AGENT_SCOPES = [
   'tenant:read',
 ] as const;
 
-/** One page at the route's maximum; paging joins the screen when the list outgrows it. */
-export const AGENT_PRINCIPALS_PAGE = 100;
-
+/** Every identity, revoked ones included: the screen lists them all, so it reads every page. */
 export async function listAgentPrincipals(): Promise<AgentPrincipalPage> {
-  return (await api.get<AgentPrincipalPage>(PRINCIPALS, { params: { limit: AGENT_PRINCIPALS_PAGE, offset: 0 } })).data;
+  return everyPage(async (page) => (await api.get<AgentPrincipalPage>(PRINCIPALS, { params: page })).data);
 }
 
 export async function registerAgentPrincipal(body: AgentPrincipalInput): Promise<Principal> {

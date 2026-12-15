@@ -95,5 +95,6 @@
   "console.agents.runs.sourcesChecked": "{count, plural, one {# source checked} other {# sources checked}}",
   "console.agents.runs.findings": "{count, plural, one {# finding} other {# findings}}",
   "console.agents.runs.proposals": "{count, plural, one {# proposal} other {# proposals}}",
-  "console.agents.runs.noCost": "No cost reported"
+  "console.agents.runs.noCost": "No cost reported",
+  "console.agents.runs.olderNotSearched": "Only the newest {count} runs of all agents were searched. Older runs of this agent are not listed here."
 }

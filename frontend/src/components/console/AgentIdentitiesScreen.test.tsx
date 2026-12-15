@@ -95,6 +95,21 @@ describe('console agent identities', () => {
     vi.useRealTimers();
   });
 
+  it('lists the identities past the first hundred, reading every page', async () => {
+    const page = (offset: number) => Array.from({ length: offset === 0 ? 100 : 1 }, (_, i) => ({ ...sweeper, id: `p${offset + i}`, name: `Identity ${offset + i}` }));
+    const sent = installAdapter((s) => {
+      if (s.path === ME_PATH) return { status: 200, data: admin };
+      if (s.path === PRINCIPALS_PATH) return { status: 200, data: { items: page((s.params as { offset: number }).offset), total: 101 } };
+      return { status: 200, data: definitions };
+    });
+    renderIn(<AgentIdentitiesScreen />);
+    expect(await screen.findByText('Identity 100')).toBeInTheDocument();
+    expect(sent.filter((s) => s.path === PRINCIPALS_PATH).map((s) => s.params)).toEqual([
+      { limit: 100, offset: 0 },
+      { limit: 100, offset: 100 },
+    ]);
+  });
+
   it('lists each identity with its agent, its issuer, its subject, its scopes and what it is doing now', async () => {
     server({ status: 200, data: { items: [sweeper, revoked], total: 2 } });
     renderIn(<AgentIdentitiesScreen />);

@@ -19,6 +19,7 @@ import type {
   TenantAgentPage,
   TenantAgentUpdate,
 } from '@/features/agents/types';
+import { everyPage } from '@/features/shared/pages';
 import { api, segment } from '@/shared/utils/api-client';
 
 // Thin typed wrappers returning `.data` (playbook 6.1) over every operation a
@@ -40,9 +41,9 @@ export const MAX_PAGE = 100;
 // The console: the platform's definitions, versions, settings and runs
 // ---------------------------------------------------------------------------
 
-/** The platform ships a handful of agents; one page at the route's maximum holds them all. */
+/** Every definition: the list and the pickers show them all, so this reads every page. */
 export async function listAgentDefinitions(): Promise<AgentDefinitionPage> {
-  return (await api.get<AgentDefinitionPage>(DEFINITIONS, { params: { limit: MAX_PAGE, offset: 0 } })).data;
+  return everyPage(async (page) => (await api.get<AgentDefinitionPage>(DEFINITIONS, { params: page })).data);
 }
 
 export async function getAgentDefinition(agentKey: string): Promise<AgentDefinitionDetail> {
@@ -69,9 +70,31 @@ export async function listPlatformRuns(page: PageParams = {}): Promise<AgentRunP
   return (await api.get<AgentRunPage>(`${V1}/console/agent-runs`, { params: page })).data;
 }
 
-/** The newest runs of bleqq's own agents: the route answers newest first, so they are its first page at the route's maximum. */
-export async function listRecentPlatformRuns(): Promise<AgentRunPage> {
-  return listPlatformRuns({ limit: MAX_PAGE, offset: 0 });
+/** The most pages of the run history one read of an agent's recent runs goes through. */
+export const RUN_PAGES_MAX = 5;
+
+export interface RecentPlatformRuns {
+  runs: AgentRun[];
+  /** True when the read stopped at RUN_PAGES_MAX pages, short of `count`, with history left unread. */
+  cutShort: boolean;
+}
+
+/**
+ * The newest `count` platform runs of one agent. The route takes no agent filter and
+ * answers every agent's runs newest first, so one page can hold none of an agent that
+ * runs seldom. This reads page after page until it holds `count`, the history ends or
+ * RUN_PAGES_MAX pages were read. A bank's run of a definition is that bank's and is
+ * left out.
+ */
+export async function listRecentPlatformRunsOf(agentKey: string, count: number): Promise<RecentPlatformRuns> {
+  const runs: AgentRun[] = [];
+  for (let page = 0; page < RUN_PAGES_MAX; page += 1) {
+    const offset = page * MAX_PAGE;
+    const answer = await listPlatformRuns({ limit: MAX_PAGE, offset });
+    runs.push(...answer.items.filter((run) => run.agent === agentKey && run.tenantAgentId === null));
+    if (runs.length >= count || answer.items.length === 0 || offset + answer.items.length >= answer.total) return { runs: runs.slice(0, count), cutShort: false };
+  }
+  return { runs, cutShort: true };
 }
 
 // ---------------------------------------------------------------------------
