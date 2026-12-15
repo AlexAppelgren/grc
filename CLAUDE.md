@@ -61,7 +61,7 @@ Chunks are in `docs/plans/Build_Plan.md`; their state is in
 | Layer | Pinned |
 |---|---|
 | Runtime | Python 3.12 (`py -3.12`), Node 22.23.2 in CI (22.19 minimum), npm 10.9, Poetry 2.0.1 |
-| Backend | Django 6.1.1 (newest release, ADR 0025; D-17 superseded), django-ninja 1.7.0, psycopg[binary] 3.3.6, pgvector 0.5.0, celery 5.6.3, redis 8.1.0, webauthn 3.0.0, gunicorn 26.2.0, sentry-sdk 2.69.2, django-cors-headers 4.9.0, dj-database-url 3.1.2, python-json-logger 4.2.0, boto3 1.43.98 |
+| Backend | Django 6.1.4 (6.1.1 at the pin date, moved for nine security advisories; newest release, ADR 0025; D-17 superseded), django-ninja 1.7.0, psycopg[binary] 3.3.6, pgvector 0.5.0, celery 5.6.3, redis 8.1.0, webauthn 3.0.0, gunicorn 26.2.0, sentry-sdk 2.69.2, django-cors-headers 4.9.0, dj-database-url 3.1.2, python-json-logger 4.2.0, boto3 1.43.98 |
 | Backend dev | ruff 0.16.10, mypy 2.4.0, django-stubs and django-stubs-ext 6.1.1, coverage 7.16.2, pyyaml 6.0.3 |
 | Database | PostgreSQL 16 with pgvector (`pgvector/pgvector:pg16`), extensions `vector`, `citext`, `pg_trgm`. Redis 7 |
 | Frontend | next 16.4.5, react 19.3.0, react-dom 19.3.0, TypeScript 7.0.2 as the compiler with @typescript/typescript6 6.0.3 under the `typescript` name for tools (ADR 0025), tailwindcss 4.3.3, @tailwindcss/postcss 4.3.3, postcss 8.5.28, @tanstack/react-query 5.104.1, axios 1.20.0, next-themes 0.4.6 |
