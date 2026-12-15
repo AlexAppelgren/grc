@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 
 import { AuthPanel } from '@/components/auth/AuthFrame';
 import { useT } from '@/shared/i18n/LocaleProvider';
+import { useDocumentTitle } from '@/shared/utils/document-title';
 
 // Where the step-up popup lands (SEB edition): the API ran the fresh Entra ID
 // sign-in and sent the popup here, with `error` when it did not go through.
@@ -22,6 +23,7 @@ export interface StepUpMessage {
 
 export function StepUpDone({ failed }: { failed: boolean }) {
   const t = useT();
+  useDocumentTitle(t(failed ? 'stepUp.failed.title' : 'stepUp.done.title'));
   useEffect(() => {
     const message: StepUpMessage = { type: STEP_UP_MESSAGE, ok: !failed };
     if (window.opener === null) return;

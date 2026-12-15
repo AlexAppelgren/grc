@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/Button';
 import { useT } from '@/shared/i18n/LocaleProvider';
 import { NETWORK_PROBLEM_CODE, problemFrom } from '@/shared/utils/problem';
+import { useDocumentTitle } from '@/shared/utils/document-title';
 import { humaniseKey } from '@/shared/utils/format';
 
 // The states every screen has (playbook 4.4, design/README.md): loading,
@@ -55,6 +56,7 @@ export function QueryState<T>({ query, rows, errorTitle, children }: { query: Us
 // tenant's record (playbook 4.4): never the Restricted screen.
 export function NotFoundScreen({ body, backHref = '/', backLabel }: { body?: string; backHref?: string; backLabel?: string }) {
   const t = useT();
+  useDocumentTitle(t('notFound.title'));
   return (
     <section className="mx-auto max-w-[60ch] py-16 text-center" data-not-found="">
       <h1>{t('notFound.title')}</h1>

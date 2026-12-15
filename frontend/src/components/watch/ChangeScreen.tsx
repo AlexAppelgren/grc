@@ -19,6 +19,7 @@ import { CHANGE_SLOT_ORDER, machineConfirmedBy, presentChange, urgencyOf, workfl
 import { useChange } from '@/features/watch/hooks';
 import type { Translate } from '@/shared/i18n';
 import { useT } from '@/shared/i18n/LocaleProvider';
+import { useDocumentTitle } from '@/shared/utils/document-title';
 import { RestrictedScreen, forbiddenFrom } from '@/shared/navigation/require-permission';
 import { externalHref } from '@/shared/utils/external-href';
 import { formatDate, formatPartialDate, type DatePrecision, type FormatContext } from '@/shared/utils/format';
@@ -112,6 +113,7 @@ export function ChangeScreen({ changeId }: { changeId: string }) {
   const t = useT();
   const ctx = useFormatContext();
   const query = useChange(changeId);
+  useDocumentTitle(query.data?.title);
   const forbidden = forbiddenFrom(query.error);
 
   if (query.isPending) return <LoadingState rows={3} />;

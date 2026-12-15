@@ -5,6 +5,7 @@ import { Component, createContext, useContext, type ErrorInfo, type ReactNode } 
 
 import { useT } from '@/shared/i18n/LocaleProvider';
 import { unlocks } from '@/shared/navigation/registry';
+import { useDocumentTitle } from '@/shared/utils/document-title';
 import { humaniseKey } from '@/shared/utils/format';
 
 // The client gate (playbook 6.2). `permissions` is the signed-in user's
@@ -53,6 +54,7 @@ export function forbiddenFrom(error: unknown): Forbidden | null {
 
 export function RestrictedScreen({ detail, code, requiredPermission }: Partial<Forbidden>) {
   const t = useT();
+  useDocumentTitle(t('restricted.title'));
   return (
     <section role="alert" className="mx-auto max-w-[60ch] py-16 text-center">
       <h1>{t('restricted.title')}</h1>

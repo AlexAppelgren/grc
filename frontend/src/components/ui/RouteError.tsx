@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { Button, buttonVariants } from '@/components/ui/Button';
 import { useT } from '@/shared/i18n/LocaleProvider';
 import { cn } from '@/shared/utils/cn';
+import { useDocumentTitle } from '@/shared/utils/document-title';
 import { logger } from '@/shared/utils/logger';
 
 // What a route shows when a screen throws while it renders (Next's error.tsx and
@@ -23,6 +24,7 @@ export interface RouteErrorProps {
 
 export function RouteError({ error, reset }: RouteErrorProps) {
   const t = useT();
+  useDocumentTitle(t('crash.title'));
   useEffect(() => {
     logger.error('A screen failed to render', { name: error.name, digest: error.digest });
   }, [error]);

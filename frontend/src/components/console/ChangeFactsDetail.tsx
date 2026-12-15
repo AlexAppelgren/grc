@@ -35,6 +35,7 @@ import { slotTone } from '@/features/shared/tone-by-kind';
 import { useVocabularyValues } from '@/features/vocabularies/hooks';
 import type { Translate } from '@/shared/i18n';
 import { useT } from '@/shared/i18n/LocaleProvider';
+import { useDocumentTitle } from '@/shared/utils/document-title';
 
 // One change in the console (design/screens/console-change-facts.html,
 // WAT-03, WAT-04): what an agent put forward about a reform, each fact with
@@ -278,6 +279,7 @@ function Detail({ change }: { change: ConsoleChangeRow }) {
 export function ChangeFactsDetail({ changeId }: { changeId: string }) {
   const t = useT();
   const change = useConsoleChange(changeId);
+  useDocumentTitle(change.change?.title);
   if (change.isPending) return <LoadingState rows={3} />;
   if (change.isError) return <ErrorState title={t('console.changeFacts.changeErrorTitle')} onRetry={change.refetch} />;
   if (change.change === null) return <NotFoundScreen body={t('console.changeFacts.notFoundBody')} backHref="/console/change-facts" backLabel={t('console.changeFacts.backToList')} />;

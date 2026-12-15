@@ -15,9 +15,12 @@ test.describe('SEB sign-in through Entra ID @seb', () => {
     await page.goto('/watch');
     await expect(page).toHaveURL((url) => url.pathname === '/sign-in' && url.searchParams.get('returnTo') === '/watch');
     await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
+    // Each screen names its own browser tab.
+    await expect(page).toHaveTitle('Sign in · Compliance Watch');
     await page.getByRole('link', { name: 'Sign in with Entra ID' }).click();
     await answerEntra(page, SEB_PEOPLE.officer);
     await expect(page).toHaveURL((url) => url.pathname === '/watch');
+    await expect(page).toHaveTitle('Watch · Compliance Watch');
     await expect(page.locator('[data-who-panel]')).toContainText(SEB_PEOPLE.officer.name);
     await expect(page.getByRole('navigation', { name: 'Main' }).first()).toBeVisible();
   });
