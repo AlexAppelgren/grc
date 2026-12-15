@@ -27,7 +27,8 @@ internal static class FetchSourceCommand
             errors.WriteLine(Usage);
             return 2;
         }
-        var summary = args.Contains("--summary");
+        // A deployed container's output is its log, and a page's text never goes to a log.
+        var summary = args.Contains("--summary") || services.GetRequiredService<Platform.Settings>().IsProduction;
         var outcome = await services.GetRequiredService<SourceFetcher>().Fetch(addresses[0], ct);
         var page = outcome.Page ?? PageRead.Nothing;
         output.WriteLine(JsonSerializer.Serialize(new

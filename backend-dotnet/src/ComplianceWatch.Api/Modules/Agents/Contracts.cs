@@ -332,7 +332,7 @@ public sealed record AgentPrincipalInput(
     [property: Description("A name to tell principals apart, 1 to 200 characters.")] string Name,
     [property: Description("`google` or `entra`.")] string Issuer,
     [property: Description("The service account email (google) or the app id (entra), 1 to 320 characters, unique per issuer, else 409 `duplicate_key`.")] string Subject,
-    [property: Description("Scope keys. A review agent holds no filing scope (`sources:write`, `changes:write`, `proposals:write`) and every other agent no `proposals:review`, else 422 `scope_not_for_kind`.")] IReadOnlyList<string> Scopes);
+    [property: Description("Scope keys. A review agent holds no filing scope (`sources:write`, `changes:write`, `proposals:write`) and every other agent no `proposals:review`. An agent the organisation runs itself holds none of `sources:write`, `changes:write` and `proposals:review`. A scope outside these rules answers 422 `scope_not_for_kind`.")] IReadOnlyList<string> Scopes);
 
 [Description("`POST /agent-access/{entryId}/principals`: register the workload identity an agent access entry reads with.")]
 public sealed record AgentAccessPrincipalInput(

@@ -298,6 +298,7 @@ public sealed class AgentsModule : IModule
             .WithSummary("Let an agent call with its service account")
             .WithDescription("Binds a Google service account email or an Entra app id to one agent definition with scopes; its tokens then call as that agent. No secret is created or stored. " +
                              "A review agent holds `proposals:review` and no filing scope; every other agent the reverse. " +
+                             "An agent the organisation runs itself never holds `sources:write`, `changes:write` or `proposals:review`, because the watch feed and the review queue belong to the library team. " +
                              "`agents.manage` is enough only for an agent the organisation runs itself; an agent of the library team also needs `agent_definitions.manage`. " +
                              $"Errors: `permission_denied` (403) naming `agent_definitions.manage` for a library team agent; `unknown_key` (422) for an unknown agent or scope; `scopes_required` (422); `agent_inactive` (422) for a retired or switched-off definition; `scope_not_for_kind` (422); " +
                              $"`name_required` (422); `duplicate_key` (409) for an identity already registered; `validation_error` (422); {StepUpErrors}; {PersonErrors}.");

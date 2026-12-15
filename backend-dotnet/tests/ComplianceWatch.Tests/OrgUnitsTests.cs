@@ -42,6 +42,20 @@ public sealed class OrgUnitsTests(TestApp app)
     private static string Unique(string name) => $"{name} {Guid.NewGuid().ToString()[..8]}";
 
     [Fact]
+    public void A_register_page_reads_as_its_lines_and_a_page_of_unclosed_comments_is_unavailable_in_bounded_time()
+    {
+        var lines = LiveRegisters.Page("<h1>Example Bank</h1><!-- note --><dl><dt>Branches</dt><dd>Oslo</dd></dl><script>var x = '<b>';</script>"u8.ToArray());
+        Assert.Equal(["Example Bank", "Branches", "Oslo"], lines.Select(l => l.Text));
+        Assert.True(lines[0].Heading && lines[1].Label && !lines[2].Label);
+
+        // Each unclosed comment makes the tag pattern scan to the end of the page: quadratic, so one match is bounded.
+        var hostile = System.Text.Encoding.UTF8.GetBytes(string.Concat(Enumerable.Repeat("<!--", 500_000)));
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        Assert.Throws<RegisterUnavailable>(() => LiveRegisters.Page(hostile));
+        Assert.True(started.Elapsed < TimeSpan.FromSeconds(30), $"the page held the reader for {started.Elapsed}");
+    }
+
+    [Fact]
     public async Task TEN_S2_legal_entities_and_products_are_scoped_like_obligations()
     {
         var admin = await app.Person("admin");

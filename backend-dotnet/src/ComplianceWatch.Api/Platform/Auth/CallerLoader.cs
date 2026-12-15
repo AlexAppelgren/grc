@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using ComplianceWatch.Data;
+using ComplianceWatch.Platform.Http;
 using Microsoft.EntityFrameworkCore;
 
 namespace ComplianceWatch.Platform.Auth;
@@ -32,6 +33,10 @@ public static class CallerLoader
                 } ?? Caller.Anonymous;
             }
             http.Items[typeof(Caller)] = caller;
+            // A form is bound, file included, before its route's gate runs, so a caller nobody
+            // knows is refused here, before the server reads one byte of the upload.
+            if (caller.Kind == CallerKind.Anonymous && http.Request.HasFormContentType)
+                throw Problems.Of("unauthenticated", "Sign in to continue.");
             await next(http);
         });
     }

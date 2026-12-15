@@ -315,7 +315,7 @@ export interface paths {
         put?: never;
         /**
          * Let an agent call with its service account
-         * @description Binds a Google service account email or an Entra app id to one agent definition with scopes; its tokens then call as that agent. No secret is created or stored. A review agent holds `proposals:review` and no filing scope; every other agent the reverse. `agents.manage` is enough only for an agent the organisation runs itself; an agent of the library team also needs `agent_definitions.manage`. Errors: `permission_denied` (403) naming `agent_definitions.manage` for a library team agent; `unknown_key` (422) for an unknown agent or scope; `scopes_required` (422); `agent_inactive` (422) for a retired or switched-off definition; `scope_not_for_kind` (422); `name_required` (422); `duplicate_key` (409) for an identity already registered; `validation_error` (422); `step_up_required` (403) without a fresh step-up, which the screen answers by stepping up and retrying; `unauthenticated` (401) without a signed-in session; `permission_denied` (403) without the permission, named in `requiredPermission`.
+         * @description Binds a Google service account email or an Entra app id to one agent definition with scopes; its tokens then call as that agent. No secret is created or stored. A review agent holds `proposals:review` and no filing scope; every other agent the reverse. An agent the organisation runs itself never holds `sources:write`, `changes:write` or `proposals:review`, because the watch feed and the review queue belong to the library team. `agents.manage` is enough only for an agent the organisation runs itself; an agent of the library team also needs `agent_definitions.manage`. Errors: `permission_denied` (403) naming `agent_definitions.manage` for a library team agent; `unknown_key` (422) for an unknown agent or scope; `scopes_required` (422); `agent_inactive` (422) for a retired or switched-off definition; `scope_not_for_kind` (422); `name_required` (422); `duplicate_key` (409) for an identity already registered; `validation_error` (422); `step_up_required` (403) without a fresh step-up, which the screen answers by stepping up and retrying; `unauthenticated` (401) without a signed-in session; `permission_denied` (403) without the permission, named in `requiredPermission`.
          */
         post: operations["registerAgentPrincipal"];
         delete?: never;
@@ -5037,7 +5037,7 @@ export interface components {
             issuer: string;
             /** @description A name to tell principals apart, 1 to 200 characters. */
             name: string;
-            /** @description Scope keys. A review agent holds no filing scope (`sources:write`, `changes:write`, `proposals:write`) and every other agent no `proposals:review`, else 422 `scope_not_for_kind`. */
+            /** @description Scope keys. A review agent holds no filing scope (`sources:write`, `changes:write`, `proposals:write`) and every other agent no `proposals:review`. An agent the organisation runs itself holds none of `sources:write`, `changes:write` and `proposals:review`. A scope outside these rules answers 422 `scope_not_for_kind`. */
             scopes: string[];
             /** @description The service account email (google) or the app id (entra), 1 to 320 characters, unique per issuer, else 409 `duplicate_key`. */
             subject: string;

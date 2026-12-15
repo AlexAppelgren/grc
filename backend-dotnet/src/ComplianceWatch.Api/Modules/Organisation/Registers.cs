@@ -162,7 +162,8 @@ internal sealed partial class LiveRegisters(IHttpClientFactory clients, Register
     [GeneratedRegex(@"^(\d{4}-\d{2}-\d{2}) -\s*(.*)$", RegexOptions.Singleline)]
     private static partial Regex LicenceCell();
 
-    [GeneratedRegex("<!--.*?-->|<[!?][^>]*>|<(/?)([a-zA-Z][a-zA-Z0-9]*)([^>]*)>", RegexOptions.Singleline)]
+    // A page of unclosed comments costs this pattern quadratic time, so one match is bounded.
+    [GeneratedRegex("<!--.*?-->|<[!?][^>]*>|<(/?)([a-zA-Z][a-zA-Z0-9]*)([^>]*)>", RegexOptions.Singleline, matchTimeoutMilliseconds: 2000)]
     private static partial Regex Tag();
 
     [GeneratedRegex("""href\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""", RegexOptions.IgnoreCase)]
@@ -419,10 +420,22 @@ internal sealed partial class LiveRegisters(IHttpClientFactory clients, Register
     }
 
     /// <summary>One run of text on a page: whether it is a heading or a label (dt), and the id of the details link it sits in.</summary>
-    private sealed record Line(string Text, bool Heading, bool Label, string? Link);
+    internal sealed record Line(string Text, bool Heading, bool Label, string? Link);
 
-    /// <summary>A page as its lines of text; scripts and styles are skipped and nothing is executed.</summary>
-    private static List<Line> Page(byte[] body)
+    /// <summary>A page as its lines of text; scripts and styles are skipped and nothing is executed. A page that takes too long to read is unavailable.</summary>
+    internal static List<Line> Page(byte[] body)
+    {
+        try
+        {
+            return Lines(body);
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            throw new RegisterUnavailable("FI's register sent a page that does not read");
+        }
+    }
+
+    private static List<Line> Lines(byte[] body)
     {
         string html;
         try

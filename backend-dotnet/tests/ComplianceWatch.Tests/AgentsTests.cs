@@ -727,6 +727,15 @@ public sealed class AgentsTests(TestApp app)
             new { agentId = confirmer, name = "Confirmer", issuer = "google", subject = Subject(), scopes = new[] { "proposals:review", "agent-runs:write", "library:read" } }, Ct);
         Assert.Equal(HttpStatusCode.Created, ok.StatusCode);
         Assert.Equal(["agent-runs:write", "library:read", "proposals:review"], (await Json(ok)).GetProperty("scopes").EnumerateArray().Select(s => s.GetString()).ToArray());
+
+        // An agent the organisation runs itself never writes the watch feed: no person can give it the library team's scopes.
+        var researcher = await AgentId(Researcher);
+        foreach (var scope in new[] { "changes:write", "sources:write" })
+            Assert.Equal("scope_not_for_kind", await Code(await admin.Client.PostAsJsonAsync("/api/v1/agent-principals",
+                new { agentId = researcher, name = "Researcher", issuer = "google", subject = Subject(), scopes = new[] { "library:read", scope } }, Ct), (HttpStatusCode)422));
+        var own = await admin.Client.PostAsJsonAsync("/api/v1/agent-principals",
+            new { agentId = researcher, name = "Researcher", issuer = "google", subject = Subject(), scopes = new[] { "library:read", "search:read", "agent-runs:write", "proposals:write" } }, Ct);
+        Assert.Equal(HttpStatusCode.Created, own.StatusCode);
     }
 
     [Fact]

@@ -126,6 +126,17 @@ public sealed class PlatformTests(TestApp app)
 
     /// <summary>A NUL character in a caller's text, which PostgreSQL does not store, is a bad request and never an internal error; nothing is kept.</summary>
     [Fact]
+    public async Task A_form_from_a_caller_nobody_knows_is_refused_before_it_is_read()
+    {
+        // A form is bound before its route's gate runs. Were this body read, it would answer as a broken form, not as a missing sign-in.
+        using var broken = new StringContent("this is not a form");
+        broken.Headers.ContentType = System.Net.Http.Headers.MediaTypeHeaderValue.Parse("multipart/form-data; boundary=upload");
+        var response = await app.CreateClient().PostAsync($"/api/v1/changes/{Guid.NewGuid()}/evidence", broken, Ct);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("unauthenticated", (await response.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("code").GetString());
+    }
+
+    [Fact]
     public async Task Text_with_a_NUL_character_is_refused_as_a_bad_request()
     {
         var person = await app.Person("reader");

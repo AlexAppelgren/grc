@@ -32,6 +32,12 @@ public sealed class PrincipalsLogic(AppDb db, Caller caller, Auditor auditor, Ag
         Permissions.Scopes.ProposalsReview,
     ];
     private static readonly HashSet<string> FilingScopes = [Permissions.Scopes.SourcesWrite, Permissions.Scopes.ChangesWrite, Permissions.Scopes.ProposalsWrite];
+    /// <summary>
+    /// What only a library team agent may hold: the watch feed and the review queue are shared
+    /// facts, and an agent the organisation runs itself never writes them (ID-10). Such an agent
+    /// keeps `agent-runs:write`, which the log of its own model calls asks for.
+    /// </summary>
+    private static readonly HashSet<string> LibraryTeamScopes = [Permissions.Scopes.SourcesWrite, Permissions.Scopes.ChangesWrite, Permissions.Scopes.ProposalsReview];
     private static readonly string[] Issuers = ["google", "entra"];
 
     public static IQueryable<AgentPrincipalOut> Out(IQueryable<MachinePrincipal> rows) => rows.Select(m => new AgentPrincipalOut(
@@ -57,6 +63,9 @@ public sealed class PrincipalsLogic(AppDb db, Caller caller, Auditor auditor, Ag
         var barred = scopes.Where(s => agent.Kind == "review" ? FilingScopes.Contains(s) : s == Permissions.Scopes.ProposalsReview).ToList();
         if (barred.Count > 0)
             throw Problems.Of("scope_not_for_kind", $"A {agent.Kind} agent may not hold {string.Join(", ", barred)}. A review agent decides and never files; every other agent files and never decides.");
+        var shared = agent.Scope == "tenant" ? scopes.Where(LibraryTeamScopes.Contains).ToList() : [];
+        if (shared.Count > 0)
+            throw Problems.Of("scope_not_for_kind", $"{agent.Key} is an agent the organisation runs itself, so it may not hold {string.Join(", ", shared)}. Only a library team agent writes the watch feed or decides in the review queue.");
         return await Insert(new MachinePrincipal { Kind = "agent", AgentId = agent.Id, Name = name, Issuer = issuer, Subject = subject, Scopes = scopes }, agent.Key, ct);
     }
 
@@ -146,7 +155,7 @@ public sealed class PrincipalsLogic(AppDb db, Caller caller, Auditor auditor, Ag
     private async Task<AgentPrincipalOut> Insert(MachinePrincipal row, string boundTo, CancellationToken ct)
     {
         if (await db.MachinePrincipals.AnyAsync(m => m.Issuer == row.Issuer && m.Subject == row.Subject, ct))
-            throw Problems.Of("duplicate_key", "That identity is already registered; revoke it there first or use another.");
+            throw Problems.Of("duplicate_key", "That identity is registered already, or it was revoked. A revoked identity is never registered again, so use another.");
         var person = await Me(ct);
         row.Id = Guid.CreateVersion7();
         row.CreatedAt = core.Now;

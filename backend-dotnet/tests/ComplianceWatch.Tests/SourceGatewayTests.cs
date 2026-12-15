@@ -1105,6 +1105,14 @@ public sealed class SourceGatewayTests(TestApp app) : IAsyncDisposable
         printed = JsonElement.Parse(output.ToString());
         Assert.Equal((JsonValueKind.Null, JsonValueKind.Null, 1), (printed.GetProperty("text").ValueKind, printed.GetProperty("links").ValueKind, printed.GetProperty("linkCount").GetInt32()));
 
+        // A deployed container's output is its log: there the page's text is never printed, asked for or not.
+        output = new StringWriter();
+        var deployed = new Deployed(Host.Services, Host.Services.GetRequiredService<Settings>() with { Environment = "production" });
+        Assert.Equal(0, await FetchSourceCommand.Run(deployed, [url], output, errors, Ct));
+        printed = JsonElement.Parse(output.ToString());
+        Assert.Equal((JsonValueKind.Null, JsonValueKind.Null, "done"), (printed.GetProperty("text").ValueKind, printed.GetProperty("links").ValueKind, printed.GetProperty("status").GetString()));
+        Assert.DoesNotContain("1 March", output.ToString(), StringComparison.Ordinal);
+
         // The allowlist is the gateway's own: an address off it is refused before anything goes out.
         output = new StringWriter();
         Assert.Equal(1, await FetchSourceCommand.Run(Host.Services, ["https://example.org/page"], output, errors, Ct));
@@ -1116,5 +1124,11 @@ public sealed class SourceGatewayTests(TestApp app) : IAsyncDisposable
         Assert.Equal(2, await FetchSourceCommand.Run(Host.Services, [url, url], output, errors, Ct));
         Assert.Contains("usage: fetch-source URL", errors.ToString(), StringComparison.Ordinal);
         Assert.Equal(before, await app.Db(db => db.SourceFetches.CountAsync(Ct)));
+    }
+
+    /// <summary>The app's services with the settings of a deployed container.</summary>
+    private sealed class Deployed(IServiceProvider inner, Settings settings) : IServiceProvider
+    {
+        public object? GetService(Type serviceType) => serviceType == typeof(Settings) ? settings : inner.GetService(serviceType);
     }
 }
