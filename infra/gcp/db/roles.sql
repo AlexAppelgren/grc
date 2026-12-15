@@ -32,6 +32,9 @@ GRANT ALL ON DATABASE compliance_watch TO cw_migrator;
 CREATE EXTENSION IF NOT EXISTS vector;
 CREATE EXTENSION IF NOT EXISTS citext;
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
+-- pgAudit: Terraform turns the flag on (cloudsql.enable_pgaudit) and sets which statement
+-- classes are recorded (pgaudit.log); Cloud SQL wants the extension created by hand.
+CREATE EXTENSION IF NOT EXISTS pgaudit;
 
 -- The migrations run as cw_migrator and create every table, so cw_migrator owns them.
 -- postgres needs to be able to act as cw_migrator to hand it the schema; it gives that back

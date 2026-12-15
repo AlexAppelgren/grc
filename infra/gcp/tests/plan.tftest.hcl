@@ -192,4 +192,24 @@ run "plan" {
     condition     = length(setintersection(keys(output.agent_deploy), ["egress_proxy_url", "allowed_hosts"])) == 0
     error_message = "The agents' deploy is given no proxy and no host list: they reach nothing outside the app."
   }
+
+  # What the database logs (review finding 13).
+  assert {
+    condition = alltrue([
+      for flag in ["log_connections=on", "log_disconnections=on", "log_checkpoints=on", "log_lock_waits=on", "log_temp_files=0",
+      "cloudsql.enable_pgaudit=on", "pgaudit.log=role,ddl"] :
+      contains([for f in google_sql_database_instance.db.settings[0].database_flags : "${f.name}=${f.value}"], flag)
+    ])
+    error_message = "The database logs connections, disconnections, checkpoints, lock waits and temporary files, and pgAudit records changes to roles and the schema."
+  }
+}
+
+run "pgaudit_never_records_data_statements" {
+  command = plan
+
+  variables {
+    sql_pgaudit_log = "role,ddl,write"
+  }
+
+  expect_failures = [var.sql_pgaudit_log]
 }

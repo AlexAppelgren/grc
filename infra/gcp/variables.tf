@@ -209,6 +209,16 @@ variable "sql_tier" {
   default     = "db-custom-2-8192"
 }
 
+variable "sql_pgaudit_log" {
+  description = "The statement classes pgAudit records as Data Access audit logs (the pgaudit.log flag), comma-separated. The default records changes to roles and grants and to the schema. read, write and all are refused: they would put the text of data statements, which can hold content, in the logs."
+  type        = string
+  default     = "role,ddl"
+  validation {
+    condition     = length(var.sql_pgaudit_log) > 0 && alltrue([for c in split(",", var.sql_pgaudit_log) : contains(["role", "ddl", "function", "misc", "misc_set", "none"], c)])
+    error_message = "sql_pgaudit_log is a comma-separated list of role, ddl, function, misc, misc_set or none, without spaces. read, write and all are refused."
+  }
+}
+
 variable "sql_availability_type" {
   description = "REGIONAL (a standby in a second zone) or ZONAL."
   type        = string
