@@ -113,6 +113,20 @@ public static class Problems
             }
             await Write(http, problem);
         }));
+        // An expected refusal is answered here, before the exception handler sees it: that
+        // middleware logs every exception at Error with its message, and a refusal's detail can
+        // echo what the caller sent. Only the 5xx line above is logged, without any message.
+        app.Use(async (http, next) =>
+        {
+            try
+            {
+                await next(http);
+            }
+            catch (ProblemException problem) when (!http.Response.HasStarted)
+            {
+                await Write(http, problem);
+            }
+        });
         app.UseStatusCodePages(async context =>
         {
             var http = context.HttpContext;
