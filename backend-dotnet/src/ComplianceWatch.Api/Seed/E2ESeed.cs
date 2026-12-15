@@ -69,6 +69,7 @@ public static partial class E2ESeed
         foreach (var (name, count) in await SeedLibrary(seed)) counts[name] = count;
         counts["changes"] = await SeedChanges(seed);
         counts["cases"] = await SeedCases(seed);
+        counts["watch_changes"] = await SeedWatch(seed);
         counts["register_entries"] = await SeedRegister(seed);
         counts["feedback"] = await SeedFeedback(seed);
         await tx.CommitAsync();
