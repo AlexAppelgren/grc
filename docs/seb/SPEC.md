@@ -215,8 +215,10 @@ What changes is who uses it and where it runs:
 - **Every request, from a person or a machine.** A JSON body larger than
   `REQUEST_BODY_MAX_BYTES` (default 2 MiB, between 64 KiB and 30,000,000 bytes) is
   refused with 413 `payload_too_large` before the caller is known; a form that carries
-  a file keeps the limit of its own route. The API reads the client's address and the
-  scheme from the forwarded headers. `FORWARDED_TRUSTED_NETWORKS` names the proxy
+  a file keeps the limit of its own route. Text that holds a NUL character, which
+  PostgreSQL does not store, is refused with 400 `bad_request` on every route. The API
+  reads the client's address and the scheme from the forwarded headers.
+  `FORWARDED_TRUSTED_NETWORKS` names the proxy
   ranges it believes; while it is unset the API believes one hop from any peer, and
   Terraform does not set it yet (section 10). Every answer under `/api` carries
   `Cache-Control: no-store` unless its route sets another value.
@@ -618,11 +620,11 @@ with a reason. The frontend's types are generated from the .NET contract
 (`generate-types-seb.sh`). Not every part of the Django app is ported: the list at the end
 of this section names what is missing.
 
-Each count below comes from a tool, run at commit `12ad41ff` on 2026-12-15 unless the line
+Each count below comes from a tool, run at commit `7c2f1731` on 2026-12-15 unless the line
 says otherwise:
 
 - `dotnet build` with warnings as errors gave 0 warnings and 0 errors. `dotnet test` ran
-  407 tests against PostgreSQL with pgvector: 407 passed, 0 failed, 0 skipped. 96 of them
+  408 tests against PostgreSQL with pgvector: 408 passed, 0 failed, 0 skipped. 96 of them
   are the source gateway's (`SourceGatewayTests`), with a stub in place of the outside
   world.
 - `backend-dotnet/scripts/requirements_coverage_seb.py` reported 133 requirements, 5 of
@@ -683,10 +685,12 @@ Not yet done or not yet proven:
   policy has no nonce for each request.
 - **Tests and journeys.** 90 applying `@integration` scenarios have no .NET test that
   carries their ID, and 144 of the 154 applying `@e2e` scenarios have no journey on the
-  SEB stack: the Django-stack journeys are being ported. Under load, three tests have
-  failed once each and passed when run again (`LibraryTests.INV_S16_INV_S19_...`,
-  `WatchTests.HOM_S3_...`, `WatchTests.HOM_S4_...`); `AgentsTests.ACC_S5_...` fails when
-  it runs alone.
+  SEB stack: the Django-stack journeys are being ported. Three tests that depended on
+  what other test classes left in the shared test database were made independent in
+  commit `7c2f1731`: the briefing test HOM-S3, the cases test that disturbed the
+  library's INV-S16 and INV-S19 test, and the what-applies test ACC-S5. The roadmap test
+  `WatchTests.HOM_S4_...` failed once under load on another branch, and no later run
+  repeated the failure; its cause is not known.
 - **Infrastructure.** No second region (O-19), no image signing or Binary Authorization
   (O-20), no VPC Service Controls (O-21), no customer-managed key for the agents (O-18),
   no service level objectives, budget alert or runbooks for GCP. The `reindex-library`
@@ -695,7 +699,6 @@ Not yet done or not yet proven:
   `gemini_model` and `agent_model` are two variables that can drift apart.
 - **Other limits known today.** Ask's log rows carry no token counts. Rate limits count
   in each API process. A mail can go twice when the worker stops between the relay's
-  answer and the saved row. A NUL character in a text field answers 500. Search timing is
-  measured with a stand-in embedder on invented data (98 to 201 ms for 100,000 chunks
-  inside the scope), not with the real model. Some first reads in the journeys exceed the
-  250 ms budget on a cold process.
+  answer and the saved row. Search timing is measured with a stand-in embedder on
+  invented data (98 to 201 ms for 100,000 chunks inside the scope), not with the real
+  model. Some first reads in the journeys exceed the 250 ms budget on a cold process.
