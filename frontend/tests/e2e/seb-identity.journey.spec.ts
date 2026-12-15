@@ -85,6 +85,33 @@ test.describe('SEB sign-in through Entra ID @seb', () => {
     }
   });
 
+  test('SEB-S10 the security log names a refused sign-in and a sign-in that went through, in words', async ({ page, browser, apiGuard }) => {
+    allowNoSession(apiGuard);
+    // A person with no role tries first, so the refusal is among the newest entries.
+    const strangerContext = await browser.newContext();
+    try {
+      const stranger = await strangerContext.newPage();
+      apiGuard.watch(stranger);
+      await stranger.goto('/sign-in');
+      await stranger.getByRole('link', { name: 'Sign in with Entra ID' }).click();
+      await answerEntra(stranger, SEB_PEOPLE.noRole);
+      await expect(stranger).toHaveURL((url) => url.pathname === '/sign-in' && url.searchParams.get('error') === 'no_access');
+    } finally {
+      await strangerContext.close();
+    }
+
+    await signInWithEntra(page, SEB_PEOPLE.admin, '/admin/security-log');
+    await expect(page.getByRole('heading', { level: 1, name: 'Security log' })).toBeVisible();
+    const log = page.locator('[data-security-log]');
+    const refused = log.locator('[data-event="sign_in"][data-success="false"]').filter({ hasText: SEB_PEOPLE.noRole.email }).first();
+    await expect(refused).toContainText('Sign-in refused');
+    await expect(refused).toContainText('No role in Compliance Watch');
+    await expect(refused).toContainText('Entra ID');
+    const signedIn = log.locator('[data-event="sign_in"][data-success="true"]').filter({ hasText: SEB_PEOPLE.admin.email }).first();
+    await expect(signedIn).toContainText('Signed in');
+    await expect(signedIn).toContainText('Entra ID');
+  });
+
   test('SEB-S4 a guarded action asks the person to sign in again in a window, then finishes', async ({ page, apiGuard }) => {
     allowNoSession(apiGuard);
     await signInWithEntra(page, SEB_PEOPLE.officer, '/me/calendar-feeds');

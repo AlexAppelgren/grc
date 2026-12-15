@@ -47,8 +47,10 @@ export interface HeaderRule {
  * unaffected. Permissions-Policy denies what no screen uses, WebAuthn included:
  * sign-in and step-up are Entra ID's, on its own pages.
  *
- * What the API answers is one person's data at one moment, so no browser and no
- * proxy on the way may keep it: every /api answer is no-store.
+ * None of these rules reaches an answer passed on from the API: it leaves with the
+ * API's own headers alone (measured on the production build, 2026-12-15). A rule
+ * for /api here would promise what it does not do, so there is none; the API sets
+ * its own Cache-Control.
  */
 export function responseHeaderRules(development: boolean): HeaderRule[] {
   return [
@@ -68,6 +70,5 @@ export function responseHeaderRules(development: boolean): HeaderRule[] {
       ],
     },
     { source: '/step-up-done', headers: [{ key: 'Cross-Origin-Opener-Policy', value: 'unsafe-none' }] },
-    { source: '/api/:path*', headers: [{ key: 'Cache-Control', value: 'no-store' }] },
   ];
 }

@@ -22,8 +22,8 @@ describe('the headers the web server sends', () => {
     expect(contentSecurityPolicy(true)).toContain("'unsafe-eval'");
   });
 
-  it('tells every browser and proxy to keep no answer of the API', () => {
-    expect(header('/api/:path*', 'Cache-Control')).toBe('no-store');
+  it('has no rule for the API, since a header rule does not reach an answer passed on from it', () => {
+    expect(responseHeaderRules(false).some((rule) => rule.source.startsWith('/api'))).toBe(false);
   });
 
   it("keeps the step-up popup's opener on the page it reports back from, after the rule for every path", () => {

@@ -10,9 +10,16 @@ import { holdsSession } from '@/shared/navigation/session-marker';
 export function proxy(request: NextRequest): NextResponse {
   // The API's paths: next.config.ts passes them on to the API. Only a body the API must
   // never be handed is answered here.
+  //
+  // An answer passed on from the API leaves with the API's own headers and nothing else:
+  // neither a header set here nor a header rule in next.config.ts reaches it (measured on
+  // the production build, 2026-12-15). So "keep no copy" on what the API answers has to be
+  // said by the API. The one answer this server writes itself under /api says it here.
   if (request.nextUrl.pathname.startsWith('/api/')) {
     const refusal = bodyRefusal(request.headers.get('content-length'), request.headers.get('transfer-encoding'), API_MAX_BODY_BYTES);
-    return refusal === null ? NextResponse.next() : NextResponse.json(refusal, { status: refusal.status, headers: { 'Content-Type': 'application/problem+json' } });
+    return refusal === null
+      ? NextResponse.next()
+      : NextResponse.json(refusal, { status: refusal.status, headers: { 'Content-Type': 'application/problem+json', 'Cache-Control': 'no-store' } });
   }
   const move = frontDoor(request.nextUrl.pathname, holdsSession(request.cookies));
   if (move === null) return NextResponse.next();
