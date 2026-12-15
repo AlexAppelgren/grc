@@ -17,6 +17,8 @@ import importlib
 import json
 from pathlib import Path
 
+from cw_agents.settings import LIMITS, Settings
+
 HERE = Path(__file__).resolve().parent
 DEFINITIONS = HERE.parent / "backend" / "agents"
 PACKAGES = {"watch-sweeper": "watch_sweeper", "library-confirmer": "library_confirmer", "scope-researcher": "scope_researcher"}
@@ -56,6 +58,12 @@ def main() -> None:
     }
     if args.ca_pem:
         env["CW_CA_PEM"] = args.ca_pem.read_text(encoding="utf-8")
+    # The runner's own limits, when the settings file sets any.
+    limits = {name: str(value) for name, value in s.get("runner_env", {}).items()}
+    if refused := sorted(set(limits) - set(LIMITS)):
+        raise SystemExit(f"runner_env sets the runner's limits only ({', '.join(LIMITS)}), not {', '.join(refused)}")
+    env.update(limits)
+    Settings.from_env(env)  # a value out of bounds stops the deploy, not the first run
     config = {
         "display_name": f"cw-{args.agent}-{folder.name}",
         "description": root.description,

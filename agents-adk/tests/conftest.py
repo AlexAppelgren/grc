@@ -1,6 +1,7 @@
 """A scripted model and a recorded agent API, so a whole run executes offline: the real
 ADK runner, the real tools and guard, no network and no model endpoint."""
 
+import asyncio
 import json
 import sys
 from collections.abc import AsyncGenerator, Callable
@@ -69,7 +70,7 @@ def api() -> Recorder:
 
 class ScriptedLlm(BaseLlm):
     """Answers each model call with the next scripted step: a list of function calls, a
-    text, or an exception to raise."""
+    text, an exception to raise, or a number of seconds to take."""
 
     steps: ClassVar[list[Any]] = []
 
@@ -77,6 +78,9 @@ class ScriptedLlm(BaseLlm):
         step = self.steps.pop(0) if self.steps else "done"
         if isinstance(step, Exception):
             raise step
+        if isinstance(step, float):  # a model call that takes this many seconds
+            await asyncio.sleep(step)
+            step = "done"
         if isinstance(step, str):
             parts = [types.Part(text=step)]
         else:

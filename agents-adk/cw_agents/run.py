@@ -2,9 +2,12 @@
 the counters a run reports, and the guard that takes the run the app opened, hands it to
 the model and closes it as failed whatever happened, unless the agent closed it itself."""
 
+import asyncio
+import contextlib
 import hashlib
 import json
 import logging
+import time
 import uuid
 from collections.abc import AsyncGenerator
 from dataclasses import dataclass, field
@@ -62,13 +65,37 @@ class Definition:
             key=spec["id"],
             version=int(spec["version"]),
             prompt=prompt,
-            budgets={k: int(v) for k, v in spec["budget_defaults"].items()},
+            budgets={k: int(v) for k, v in (spec.get("budget_defaults") or {}).items()},
             closes_run="finishAgentRun" in tools,
         )
 
 
 class BudgetSpent(Exception):
     pass
+
+
+class BudgetMissing(Exception):
+    """The definition sets no limit for something the run counts. Never read as "no limit"."""
+
+
+# What a run counts, as (the counter, the definition's budget it is held to): model calls,
+# and each tool call that spends something. The app holds fetches, changes, proposals and
+# re-checks to limits of its own as well; the runner's count stops the run's own model first.
+SPENDS = {
+    "modelCall": ("modelCalls", "max_model_calls_per_run"),
+    "fetch": ("fetches", "max_fetches_per_run"),
+    "recordSourceCheck": ("rechecks", "max_rechecks_per_run"),  # a re-check; a sweep is not counted
+    "createChange": ("changesRegistered", "max_changes_per_run"),
+    "createProposal": ("proposalsSubmitted", "max_proposals_per_run"),
+    "proposeInstrument": ("proposalsSubmitted", "max_proposals_per_run"),
+    "proposeObligation": ("proposalsSubmitted", "max_proposals_per_run"),
+    "approveProposal": ("decisions", "max_decisions_per_run"),
+    "rejectProposal": ("decisions", "max_decisions_per_run"),
+}
+
+
+def budgets_needed(tool_names: set[str]) -> set[str]:
+    return {budget for what, (_, budget) in SPENDS.items() if what == "modelCall" or what in tool_names}
 
 
 @dataclass
@@ -83,11 +110,14 @@ class RunState:
     finished: bool = False
     report: dict[str, Any] = field(default_factory=dict)  # scope-researcher: what the app reads back
 
-    def spend(self, stat: str, budget: str) -> None:
-        """Count one unit; refuse it once the definition's budget is used up."""
-        limit = self.budgets.get(budget)
-        if limit is not None and self.stats.get(stat, 0) >= limit:
-            raise BudgetSpent(f"{budget} ({limit}) is used up; finish the run")
+    def spend(self, what: str) -> None:
+        """Count one unit of `what` (a key of SPENDS); refuse it once the definition's budget
+        is used up. A budget the definition does not set stops the run."""
+        stat, budget = SPENDS[what]
+        if budget not in self.budgets:
+            raise BudgetMissing(f"the definition sets no {budget}; the run stops")
+        if self.stats.get(stat, 0) >= self.budgets[budget]:
+            raise BudgetSpent(f"{budget} ({self.budgets[budget]}) is used up; finish the run")
         self.stats[stat] = self.stats.get(stat, 0) + 1
 
 
@@ -171,7 +201,8 @@ class RunGuard(BaseAgent):
     model_name: str
 
     async def _run_async_impl(self, ctx: InvocationContext) -> AsyncGenerator[Event, None]:
-        run_id = run_of_start(ctx, self.definition, Settings.from_env().run_message_max_chars)
+        settings = Settings.from_env()
+        run_id = run_of_start(ctx, self.definition, settings.run_message_max_chars)
         api = machine_api()
         state = RunState(
             run_id=run_id,
@@ -182,14 +213,27 @@ class RunGuard(BaseAgent):
         )
         RUNS[ctx.invocation_id] = state
         error = ""
+        ends_at = time.monotonic() + settings.run_max_seconds
         try:
-            async for event in self.sub_agents[0].run_async(ctx):
-                yield event
+            async with contextlib.aclosing(self.sub_agents[0].run_async(ctx)) as events:
+                while True:
+                    # Each step gets what is left of the run's time, so a step that hangs
+                    # is cut off too.
+                    try:
+                        event = await asyncio.wait_for(anext(events), max(0.0, ends_at - time.monotonic()))
+                    except StopAsyncIteration:
+                        break
+                    yield event
         except RunStopped as stopped:
             state.finished = True  # the server closed it; nothing left to close
             log.info("run %s stopped by the server: %s", run_id, stopped)
-        except BudgetSpent as spent:
-            error = str(spent)
+        except (BudgetSpent, BudgetMissing) as budget:
+            error = str(budget)
+        except TimeoutError:
+            # Also a timeout from inside a step; then the run's own time is not the reason.
+            error = "TimeoutError: the agent stopped on an error"
+            if time.monotonic() >= ends_at:
+                error = f"the run passed its {settings.run_max_seconds:g} seconds (CW_RUN_MAX_SECONDS)"
         except Exception as failure:  # noqa: BLE001 - any failure must still close the run
             error = f"{type(failure).__name__}: the agent stopped on an error"
             # The type only: a message or a trace could carry page or bank text into the logs.
@@ -233,7 +277,7 @@ async def finish(api: MachineApi, state: RunState, status: str, error: str | Non
 
 def count_model_call(callback_context: CallbackContext, llm_request: LlmRequest) -> LlmResponse | None:
     """Every model call is counted against the definition's budget before it is made."""
-    run_of(callback_context.invocation_id).spend("modelCalls", "max_model_calls_per_run")
+    run_of(callback_context.invocation_id).spend("modelCall")
     return None
 
 
@@ -258,6 +302,10 @@ def build_root(
     model_location: str,
     llm: Any = None,
 ) -> RunGuard:
+    missing = budgets_needed({tool.__name__ for tool in tools}) - set(definition.budgets)
+    if missing:
+        # Refused at build time, so a definition without a limit is never deployed.
+        raise ValueError(f"{definition.pipeline_version} sets no {', '.join(sorted(missing))} under budget_defaults")
     worker = LlmAgent(
         name=definition.key.replace("-", "_") + "_model",
         model=llm or eu_gemini(model, project, model_location),

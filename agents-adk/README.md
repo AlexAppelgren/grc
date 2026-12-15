@@ -51,9 +51,20 @@ definition.
    the run ends with an error, an exhausted budget or no `finishAgentRun` call, the guard
    closes it as `failed`. It closes nothing that the server already closed
    (`run_finished`, `run_not_open`, `run_budget_exhausted`).
-3. Budgets come from the definition's `budget_defaults`. The guard counts model calls and
-   fetches itself, and those counts replace whatever the model reports. The app counts
-   fetches again, per run, and refuses the one over the budget.
+3. Budgets come from the definition's `budget_defaults`.
+   - The guard counts model calls and fetches itself, and those counts replace whatever
+     the model reports. It also counts changes, proposals, decisions and re-checks
+     (`SPENDS` in `cw_agents/run.py`).
+   - A definition that leaves out a budget its tools count is not built, so it cannot
+     be deployed. If a key is missing at run time anyway, the run stops as `failed` and
+     names the key. A missing key never means "no limit".
+   - The app holds fetches, changes, proposals and re-checks to limits of its own as
+     well (`max_fetches_per_run` of the pinned version, `WATCH_RUN_MAX_CHANGES`,
+     `WATCH_RUN_MAX_PROPOSALS`, `WATCH_RUN_MAX_RECHECKS`).
+   - A run may take `CW_RUN_MAX_SECONDS` (default 10800, three hours). A run over it,
+     also one stuck inside a step, is cut off and closed as `failed`. Keep it under the
+     app's `AGENT_RUN_MAX_MINUTES` (default 360), after which the app closes the run
+     itself.
 4. scope-researcher files nothing: the only thing it asks the app to write is a page
    fetch. Its `proposeInstrument`, `proposeObligation` and `report` calls are collected,
    and the last event of the stream is
@@ -125,6 +136,21 @@ python deploy.py scope-researcher --settings agent-deploy.json --ca-pem seb-inte
 - After the first deploy, a platform admin adds a `machine_principal` row for each agent,
   with issuer `google` and subject the service account email from `agent_deploy`, holding
   that definition's scopes.
+
+## Limits
+
+The runner's limits are settings with a default and bounds (`cw_agents/settings.py`). To
+change one, add it to `runner_env` in the settings file that `deploy.py` reads, for
+example `"runner_env": {"CW_RUN_MAX_SECONDS": 7200}`. `deploy.py` refuses a name that is
+not a limit and a value out of bounds. Terraform's `agent_deploy` output does not carry
+`runner_env` yet.
+
+| Setting | Default | Bounds | What it limits |
+|---|---|---|---|
+| `CW_HTTP_TIMEOUT_SECONDS` | 30 | 1 to 300 | One call to the agent API |
+| `CW_FETCH_WAIT_SECONDS` | 120 | 1 to 900 | The wait for the source gateway to end one fetch |
+| `CW_RUN_MESSAGE_MAX_CHARS` | 2000000 | 1000 to 20000000 | The start message a run takes |
+| `CW_RUN_MAX_SECONDS` | 10800 | 1 to 86400 | One run, start to end |
 
 ## Test
 

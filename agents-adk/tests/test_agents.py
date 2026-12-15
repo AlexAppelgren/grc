@@ -1,4 +1,6 @@
 import json
+import shutil
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -80,6 +82,60 @@ async def test_the_model_call_budget_ends_the_run(api: Recorder) -> None:
     closed = api.body("PATCH", f"/agent-runs/{RUN_ID}")
     assert closed["status"] == "failed" and "max_model_calls_per_run" in closed["error"]
     assert closed["stats"]["modelCalls"] == 2
+
+
+def test_a_definition_without_a_budget_it_counts_is_not_built(tmp_path: Path) -> None:
+    folder = shutil.copytree(definition_dir("watch-sweeper"), tmp_path / "v9")
+    spec = (folder / "definition.yaml").read_text(encoding="utf-8")
+    kept = [line for line in spec.splitlines() if "max_rechecks_per_run" not in line and "max_fetches_per_run" not in line]
+    (folder / "definition.yaml").write_text("\n".join(kept), encoding="utf-8")
+    with pytest.raises(ValueError, match="sets no max_fetches_per_run, max_rechecks_per_run under budget_defaults"):
+        sweeper.build(folder, model="gemini-2.5-pro", project="p", llm=ScriptedLlm(model="scripted"))
+
+
+async def test_a_missing_budget_stops_the_run_and_never_means_no_limit(api: Recorder) -> None:
+    root = _sweeper()
+    del root.definition.budgets["max_fetches_per_run"]
+    ScriptedLlm.steps = [[("fetch", {"url": "https://fi.se/a"})], "never reached"]
+    await run_agent(root)
+    assert api.calls() == [("PATCH", f"/agent-runs/{RUN_ID}")]  # nothing was fetched
+    closed = api.body("PATCH", f"/agent-runs/{RUN_ID}")
+    assert closed["status"] == "failed" and closed["error"] == "the definition sets no max_fetches_per_run; the run stops"
+    assert ScriptedLlm.steps == ["never reached"]
+
+
+async def test_the_recheck_budget_refuses_the_recheck_over_it_and_no_sweep(api: Recorder) -> None:
+    root = _sweeper()
+    root.definition.budgets["max_rechecks_per_run"] = 1
+    recheck = {"sourceName": "FI", "status": "ok", "kind": "recheck", "subjectType": "obligation", "subjectId": PROPOSAL_ID}
+    ScriptedLlm.steps = [
+        [("recordSourceCheck", {"check": recheck})],
+        [("recordSourceCheck", {"check": recheck})],
+        [("recordSourceCheck", {"check": {"sourceName": "FI", "status": "ok", "itemsFound": 0}})],
+        "done",
+    ]
+    events = await run_agent(root)
+    checks = [json.loads(r.content) for r in api.requests if r.url.path.endswith("/source-checks")]
+    assert [c.get("kind", "sweep") for c in checks] == ["recheck", "sweep"]
+    refused = [p.function_response.response for e in events for p in e.content.parts if p.function_response][1]
+    assert refused["error"]["code"] == "run_budget_exhausted" and "max_rechecks_per_run (1)" in refused["error"]["detail"]
+
+
+async def test_a_run_over_its_time_is_cut_off_and_closed_as_failed(api: Recorder, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CW_RUN_MAX_SECONDS", "1")
+    ScriptedLlm.steps = [[("listSources", {})], 30.0, "never reached"]
+    await run_agent(_sweeper())
+    closed = api.body("PATCH", f"/agent-runs/{RUN_ID}")
+    assert closed["status"] == "failed" and closed["error"] == "the run passed its 1 seconds (CW_RUN_MAX_SECONDS)"
+    assert ScriptedLlm.steps == ["never reached"]
+
+
+def test_the_run_time_is_a_setting_with_bounds(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert Settings.from_env().run_max_seconds == 10800
+    for bad in ("0", "86401"):
+        monkeypatch.setenv("CW_RUN_MAX_SECONDS", bad)
+        with pytest.raises(RuntimeError, match="CW_RUN_MAX_SECONDS"):
+            Settings.from_env()
 
 
 async def test_a_run_the_server_closed_is_not_closed_again(api: Recorder) -> None:
