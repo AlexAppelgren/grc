@@ -8,11 +8,6 @@ namespace ComplianceWatch.Modules.Watch;
 // components in /openapi.json so the generated TypeScript keeps its names. Inputs refuse an
 // unknown field (additionalProperties false). Values are keys and kinds, never phrases.
 
-[Description("A page or source a model output rests on.")]
-public sealed record AiCitation(
-    [property: Description("What the page is called, 1 to 500 characters.")] string Label,
-    [property: Description("Its address, http or https, at most 2000 characters.")] string Url);
-
 [Description("One curated fact of a change (its type, a flag or a scope term) with who suggested and who confirmed it.")]
 public sealed record WatchFact(
     [property: Description("The fact itself.")] VocabRef Ref,

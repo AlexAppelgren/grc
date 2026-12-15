@@ -71,7 +71,8 @@ public sealed class UserDirectory(AppDb db, Settings settings, SessionStore stor
 
             var auditor = http.RequestServices.GetRequiredService<Auditor>();
             var actor = Actor.System("Entra ID");
-            var held = await db.MembershipRoles.Where(mr => mr.MembershipId == membership.Id).ToListAsync();
+            // Only the system roles follow Entra ID; a custom role an admin gave here survives sign-in.
+            var held = await db.MembershipRoles.Where(mr => mr.MembershipId == membership.Id && mr.Role.EntraAppRole != null).ToListAsync();
             var want = tenantRoles.Select(r => r.Id).ToHashSet();
             var heldIds = held.Select(h => h.RoleId).ToHashSet();
             if (!want.SetEquals(heldIds))
