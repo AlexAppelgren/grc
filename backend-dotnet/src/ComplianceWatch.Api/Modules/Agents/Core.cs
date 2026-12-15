@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using ComplianceWatch.Data;
 using ComplianceWatch.Data.Entities;
+using ComplianceWatch.Platform;
 using ComplianceWatch.Platform.Adapters;
 using ComplianceWatch.Platform.Audit;
 using ComplianceWatch.Platform.Auth;
@@ -360,7 +361,7 @@ public sealed class AgentsCore(AppDb db, Auditor auditor, AgentsSettings setting
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(now, zone));
         var hour = agent.RunHour ?? settings.DefaultRunHour;
         var weekday = agent.RunWeekday ?? 1;
-        DateTime At(DateOnly day) => TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(new TimeOnly(hour, 0)), zone);
+        DateTime At(DateOnly day) => LocalTime.ToUtc(day, hour, zone);
         static int Iso(DateOnly day) => day.DayOfWeek == DayOfWeek.Sunday ? 7 : (int)day.DayOfWeek;
         if (agent.Cadence == "daily") return At(today) > now ? At(today) : At(today.AddDays(1));
         if (agent.Cadence == "weekly")

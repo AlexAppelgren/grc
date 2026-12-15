@@ -178,8 +178,7 @@ public sealed class CaseReminders(AppDb db, Auditor auditor, CaseCore core, Case
             Actor: Actor.System("collab reminders")), ct);
     }
 
-    internal static DateTime At(DateOnly day, int hour, TimeZoneInfo zone) =>
-        TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(new TimeOnly(hour, 0)), zone);
+    internal static DateTime At(DateOnly day, int hour, TimeZoneInfo zone) => LocalTime.ToUtc(day, hour, zone);
 }
 
 /// <summary>

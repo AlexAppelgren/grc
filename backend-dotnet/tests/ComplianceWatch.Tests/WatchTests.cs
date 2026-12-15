@@ -161,6 +161,21 @@ public sealed class WatchTests(TestApp app)
 
     // ------------------------------------------------------------------ WAT-S1, WAT-S11 sources
 
+    /// <summary>Quality finding 33: an agent that files a change twice at once gets no error for the second call.</summary>
+    [Fact]
+    public async Task The_same_change_filed_several_times_at_once_is_registered_once_and_merged_by_the_others()
+    {
+        var editor = await app.Person("library_editor");
+        for (var round = 0; round < 5; round++)
+        {
+            var key = Key("race");
+            var answers = await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => editor.Client.PostAsJsonAsync("/api/v1/changes", Change(key), Ct)));
+            Assert.Equal(1, answers.Count(a => a.StatusCode == HttpStatusCode.Created));
+            Assert.Equal(3, answers.Count(a => a.StatusCode == HttpStatusCode.OK));
+            Assert.Equal(1, await app.Db(db => db.RegulatoryChanges.CountAsync(c => c.StableKey == key, Ct)));
+        }
+    }
+
     [Fact]
     public async Task WAT_S1_checks_are_logged_against_the_run_and_coverage_shows_the_failure()
     {

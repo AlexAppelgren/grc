@@ -108,6 +108,21 @@ public sealed class PlatformTests(TestApp app)
         Assert.DoesNotContain("stored column", problem.Detail, StringComparison.Ordinal);
     }
 
+    /// <summary>Quality finding 34: a reminder or run hour the clocks skip when summer time starts runs an hour later, and fails nothing.</summary>
+    [Fact]
+    public void An_hour_the_clocks_skip_is_read_as_the_hour_after()
+    {
+        var stockholm = TimeZoneInfo.FindSystemTimeZoneById("Europe/Stockholm");
+        var summerTimeStarts = new DateOnly(2027, 3, 28);
+
+        Assert.Equal(new DateTime(2027, 3, 28, 1, 0, 0, DateTimeKind.Utc), LocalTime.ToUtc(summerTimeStarts, 2, stockholm));
+        Assert.Equal(new DateTime(2027, 3, 28, 1, 0, 0, DateTimeKind.Utc), LocalTime.ToUtc(summerTimeStarts, 3, stockholm));
+        Assert.Equal(new DateTime(2027, 3, 28, 0, 0, 0, DateTimeKind.Utc), LocalTime.ToUtc(summerTimeStarts, 1, stockholm));
+        Assert.Equal(new DateTime(2027, 3, 27, 1, 0, 0, DateTimeKind.Utc), LocalTime.ToUtc(summerTimeStarts.AddDays(-1), 2, stockholm));
+        Assert.Equal(LocalTime.ToUtc(summerTimeStarts, 2, stockholm), ComplianceWatch.Modules.Collab.Org.At(summerTimeStarts, 2, stockholm));
+        Assert.Equal(LocalTime.ToUtc(summerTimeStarts, 2, stockholm), ComplianceWatch.Modules.Cases.CaseReminders.At(summerTimeStarts, 2, stockholm));
+    }
+
     [Fact]
     public async Task Me_lists_the_permissions_of_the_roles_Entra_ID_assigned()
     {
