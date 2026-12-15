@@ -1,6 +1,6 @@
 # Compliance Watch, SEB edition: architecture
 
-The spec is `docs/seb/SPEC.md`. A drawn version of the deployment diagram is `docs/seb/site/index.html`. This file shows the parts and how they talk, in four
+The spec is `docs/seb/SPEC.md`. A drawn version of the deployment diagram is `docs/seb/site/index.html`; an editable one is `docs/seb/architecture.excalidraw` (open it at excalidraw.com or in an Excalidraw editor), with a preview in `docs/seb/architecture.png`. This file shows the parts and how they talk, in four
 diagrams: the system in its context, the deployment on Google Cloud, the identity
 flows, and the agents' path from a regulator's page to an approved library record.
 
