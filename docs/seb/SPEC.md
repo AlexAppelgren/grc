@@ -721,6 +721,36 @@ Not yet done or not yet proven:
   command has no Cloud Run job. The end-to-end seed and its data are compiled into the
   production image. Terraform cannot set the agents' limits and prices, and
   `gemini_model` and `agent_model` are two variables that can drift apart.
+- **Smaller findings of the review that are still open.** The review record
+  (`docs/reviews/SEB_EDITION_REVIEW_2026-12-15.md`) gives each one with its evidence.
+  - Logs: the load balancer's request logs keep the query string of a request, a search
+    text included, and the lines that the database library writes itself carry the
+    database's error text. Both go against the rule that tenant content never reaches a
+    log.
+  - API: a body that cannot be bound answers 400 `bad_request` with no list of fields.
+    The check that keeps an agent from approving a kind only a person may approve does
+    not refuse an unknown kind, and filing refuses such a kind first. The agent access
+    and feedback limits count before they insert, and the calendar feed counts for each
+    token prefix. A stream from Agent Runtime that breaks has no test. The checklist for
+    a new organisation cannot finish, because its vocabularies step is always false.
+    Feedback has no export and sends no mail to the people who build the app. No screen
+    shows the system health routes.
+  - Screens: some refusals (`validation_error`, `unknown_key`, `invalid_transition`)
+    show the API's English text in the Swedish screens. The screens exist in English and
+    Swedish only, the sign-in screen is always in the default language, and a time is
+    shown without its zone. A screen that polls a running job keeps the session alive.
+    Five lists read one page of 100 (agent access entries, organisation units, products,
+    the organisation's own agents, the library watch list). No automated accessibility
+    check runs.
+  - Build: the workflow holds no coverage floor for the .NET tests. No lock file pins
+    the NuGet packages, the agents' requirements carry no hashes, and a person deploys
+    the agents from a workstation. The test private keys of the other edition's journeys
+    are still in `frontend/tests/e2e/support/`.
+  - Text beside the code: `backend-dotnet/PORTING.md` still says that the `api_key_id`
+    columns are renamed and gives an example with the prefix `LIB`; a comment in
+    `Permissions.cs` cites section 6 of this spec where it means section 5; the default
+    of `GEMINI_MODEL` in `Settings.cs` names a model that Terraform does not; some lines
+    of "Known gaps" in `infra/gcp/README.md` are stale.
 - **Other limits known today.** Ask's log rows carry no token counts. Rate limits count
   in each API process. A mail can go twice when the worker stops between the relay's
   answer and the saved row. Search timing is measured with a stand-in embedder on
