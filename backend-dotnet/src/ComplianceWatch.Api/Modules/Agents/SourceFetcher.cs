@@ -274,9 +274,13 @@ public sealed class SourceFetchRetention(AppDb db, Auditor auditor, FetchSetting
     public async Task Run(CancellationToken ct)
     {
         var cutoff = clock.GetUtcNow().UtcDateTime.AddDays(-settings.RetentionDays);
-        var deleted = await db.SourceFetches.Where(f => f.RequestedAt < cutoff).ExecuteDeleteAsync(ct);
-        if (deleted == 0) return;
-        await auditor.Record(new AuditEntry("source_fetch.purged", "source_fetch", null, "Source fetches", $"{deleted} source fetches older than {settings.RetentionDays} days were deleted.",
-            After: new { deleted, olderThan = cutoff, retentionDays = settings.RetentionDays }, Actor: SourceFetcher.Fetcher), ct);
+        // The scheduler runs a job with no transaction around it: the deletion and its audit row share this one.
+        await db.InTransaction(async () =>
+        {
+            var deleted = await db.SourceFetches.Where(f => f.RequestedAt < cutoff).ExecuteDeleteAsync(ct);
+            if (deleted == 0) return;
+            await auditor.Record(new AuditEntry("source_fetch.purged", "source_fetch", null, "Source fetches", $"{deleted} source fetches older than {settings.RetentionDays} days were deleted.",
+                After: new { deleted, olderThan = cutoff, retentionDays = settings.RetentionDays }, Actor: SourceFetcher.Fetcher), ct);
+        }, ct);
     }
 }

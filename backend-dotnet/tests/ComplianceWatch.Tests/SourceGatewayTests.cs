@@ -1044,7 +1044,7 @@ public sealed class SourceGatewayTests(TestApp app) : IAsyncDisposable
         {
             var job = scope.ServiceProvider.GetServices<IScheduledJob>().OfType<SourceFetchRetention>().Single();
             Assert.Equal((TimeSpan.FromDays(1), "agents.source_fetch_retention"), (job.Every, job.Name));
-            await scope.ServiceProvider.GetRequiredService<AppDb>().InTransaction(() => job.Run(Ct), Ct);
+            await job.Run(Ct);   // as the scheduler runs it: no transaction around it
         }
 
         var left = await app.Db(db => db.SourceFetches.Where(f => f.AgentRunId == runId).ToDictionaryAsync(f => f.Id, Ct));
