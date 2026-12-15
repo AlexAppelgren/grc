@@ -68,7 +68,8 @@ fetched.
    (`embedded_instructions`) though the model never sees them. The agent's prompt screen
    still applies.
 8. **A fetch ends once.** A problem ends the row as `failed` with a short reason code
-   (`timeout`, `proxy_refused`, `parse_error` and so on) and is not retried. A row that
+   (`timeout`, `proxy_refused`, `parse_error`, `bot_challenge` and so on) and is not
+   retried. A row that
    stays `fetching` longer than `FETCH_STUCK_MINUTES` (5) is ended as `failed` by the
    fetcher itself. Logs name the row, the host and the outcome, never page text.
 9. **A short cache.** A `done` fetch of the same normalised address that went out less
@@ -121,9 +122,36 @@ fetched.
   worker restarts; a PDF built to exhaust memory can still take a worker down once, and
   is not retried; a worker stopped in the middle of a fetch leaves the row `fetching`
   until the stuck check ends it.
-- Not changed here: the app's two older outside calls of its own, the nightly register
-  re-check and the address check of a research request. Neither is made for an agent or
-  by one. Whether they move behind the same fetcher is open (D-157).
-- The definition files still call `fetch` a tool "provided by the runner, not the app".
+- The app's two older outside calls of its own are settled (2026-12-15). The address
+  check of a research request goes through this gateway: the API fetches nothing, the
+  address must pass `SourceAddress.Check` and the standards-publisher rule before the run
+  opens, and the organisation's agent asks the gateway for the page under that run and
+  its fetch budget. The register lookups and the nightly register re-check stay the
+  worker's own calls, because no agent makes them. They leave through the same proxy, on
+  a host list of their own that only the worker's subnet may use (`register_hosts`), and
+  their client names the proxy itself when `EGRESS_PROXY_URL` is set.
+- The older definition files call `fetch` a tool "provided by the runner, not the app".
   The tool is still the runner's; the fetching behind it is now the app's. Pinned versions
-  are not edited; the next version of each definition should say so.
+  are not edited. The newest versions (watch-sweeper v4, library-confirmer v6,
+  scope-researcher v4) say in their prompts that the gateway fetches.
+
+**Amended 2026-12-15.** The first check of the registered sources added one reason code
+and one developer command, and it left one question for the owner.
+A fetch whose answer carries the header `x-amzn-waf-action` or `cf-mitigated: challenge`
+ends as `failed` with `bot_challenge` and no text, because such a site sends a script in
+place of the page and an agent could read an empty page as "nothing new".
+`ComplianceWatch.Api fetch-source URL [--summary]` runs the worker's own fetcher for one
+address with the same allowlist, proxy, limits and screen; it reads no database, stores
+nothing and writes no audit row, and with no proxy set it fetches nothing.
+`scripts/fetch-source-seb.sh` wraps it, and `scripts/check-sources-seb.py` runs it over
+every registered source of the library baseline.
+`docs/runbooks/SEB_SOURCE_CHECK.md` holds the result: from the build container's network,
+46 of 54 registered addresses gave a page with text, and `eur-lex.europa.eu` answered
+every address tried with a browser challenge.
+The rule of this ADR is not changed for that. The fetcher still sends `Accept: */*` and
+no language, and it still refuses a redirect to an address that is not https, so an agent
+reads no EU act through EUR-Lex or through the Publications Office today.
+Reading EU law through the Publications Office would need three changes to items 1, 2 and 4
+(a language on the fetch request, an `Accept` header that prefers a document, and a
+redirect to `http://` on an allowed host followed as the same address over https). Each
+is the owner's decision (`docs/seb/SPEC.md` section 13, O-23).

@@ -572,3 +572,29 @@ the Netherlands, Austria and Switzerland.
 - **Owner-blocked:** publishing the new agent versions in the console, the order of the
   markets' inventory, a person to open the Lithuanian sites, and the questions in
   `docs/TODO_FOR_alex.md` ("Every home market").
+
+## The SEB edition (branch `claude/magical-goodall-g2kekl`, 2026-12-15, D-150 to D-157, ADRs 0071 to 0077)
+
+The SEB edition is built on its own branch and never ships to `main`, so the chunk table
+above does not move for it. `docs/seb/SPEC.md` section 15 holds the counts and the full
+list of what is open; `docs/reviews/SEB_EDITION_REVIEW_2026-12-15.md` holds the review of
+the edition, finding by finding. The words are those of "Definitions" above, read for
+this branch: built means the code is on the branch, tested names the suite that proves
+it, and verified means a person exercised it against a running server. No part of the
+edition is verified in that sense: nothing has run in a GCP project, against SEB's
+Entra ID tenant or on Agent Runtime. Counts are of 2026-12-15.
+
+| Part | Built | Tested | Verified | Open |
+|---|---|---|---|---|
+| One organisation, the derived schema (D-150, ADR 0071) | Ten SQL migrations in `backend-dotnet/db/migrations/`; no `tenant_id`, no row-level security; the role guard at boot | The .NET suite applies the migrations to a fresh database for every run; `MigratorTests`, `PlatformTests` | No | The seeded `agent_version` rows name another provider's model |
+| Entra ID sign-in, step-up and sessions (D-151, D-154, ADR 0072) | Code flow through the API, roles from app roles, the step-up popup, the organisation's session limits, one session for both kinds of role | `IdentityTests` (16 tests, ID-S42 to ID-S51), 8 `@seb` journeys against a stand-in for Entra ID | No | No real token has been checked. A session keeps the stored roles until the next sign-in, step-up or limit. A sign-in in place for an expired session is not built. The `step_up_event` row has no audit row |
+| Machine principals and a person's token (D-152, ADR 0074) | Google and Entra ID tokens map to `machine_principal` rows; a person's token reads only | `AgentsTests`, `PlatformTests`, `ProposalsTests`; the `@seb` journey ACC-S1 | No | scope-researcher's principal needs `agent-runs:write` to log its model calls |
+| The .NET API on the same contract (D-155, ADR 0075) | 16 modules; 264 operations on 220 paths | 410 tests, all passing; `ContractParityTests` against Django's contract with the differences named in `contract-parity.allow` | No | Not built: the retention purge (AUD-04), the SIEM stream (INT-03), every export but the case file, the dashboard (REP-01) |
+| The source gateway (D-157, ADR 0077) | `POST /source-fetches`, the worker's fetcher, the address rule, the budget, the cache, the retention. A research request's address check goes through it | `SourceGatewayTests` (98 test cases) on a stub in place of the outside world | No | The fetcher ran once outside the app, from the build network: 46 of 54 registered source addresses gave a page with text, and EUR-Lex gave none (`docs/runbooks/SEB_SOURCE_CHECK.md`, O-23). The gateway has served no real page to an agent, and the proxy's behaviour is not observed |
+| The agents (D-153, `agents-adk/`) | watch-sweeper, library-confirmer and scope-researcher on the Agent Development Kit; the translator and the baseline filing as jobs of the worker | 121 offline tests in `agents-adk/`; the translator and the baseline in the .NET suite | No | The newest definitions (v4, v6, v4) are drafts and must be released by the steps in `agents-adk/README.md`. No evaluation has run against Gemini. The model-call route takes no idempotency key. The app does not derive a proposal's flags from the fetched pages |
+| The worker | The outbox with retry and backoff, the scheduled jobs, the system health routes, the evidence scan with ClamAV as a sidecar | `WorkerTests`, `ScannerTests`, `CasesTests`, `CollabTests` | No | No retention purge. A mail can go twice when the worker stops between the relay's answer and the saved row |
+| Feedback (D-156, ADR 0076) | The module, "Send feedback" in the account menu, "My feedback", the triage screen | `FeedbackTests` (8 tests, FBK-S1 to FBK-S5), one `@seb` journey | No | Who holds `feedback.manage` at SEB |
+| The frontend | Entra ID sign-in, the step-up popup, the organisation wording, the feedback screens; the multi-bank screens are gone; types generated from the .NET contract | 2,350 unit tests in 218 files; 10 `@seb` journeys (10 of the 154 applying `@e2e` scenarios) | No | The other journeys are being ported from the Django stack. No nonce in the content security policy. The wordmark and the Swedish copy wait for SEB |
+| The infrastructure (D-153, ADR 0073, `infra/gcp/`) | Terraform for the network, the proxy, Cloud Run, Cloud SQL, storage, keys, audit logs, alerts and the agents' identities | 16 plan tests on mocked providers; the misconfiguration scan | No | Never applied. No second region, image signing, VPC Service Controls or customer key for the agents. `FORWARDED_TRUSTED_NETWORKS` and `smtp_relay_cidrs` wait for the first deploy |
+| The checks and the deploy | The workflow "SEB edition" (.NET, Terraform, the scan, agents, dependency advisories, CodeQL, the frontend, the `@seb` journeys); a deploy by hand, by digest, of a commit that passed it; `scripts/prepush-seb.sh` | The workflow runs on a pull request that touches the edition's paths, and by hand | No | No deploy has run |
+| The specs for the edition | The "SEB edition" column in every `app.md`, the two edition lines under scenarios, `backend/apps/feedback/app.md`, the coverage gate `requirements_coverage_seb.py` | The gate: 260 applying `@integration` scenarios, 170 with a .NET test and 90 allowed, 0 problems | No | The 90 allowed scenarios each need a test that carries the ID. The source gateway has no scenarios in `backend/apps/agents/app.md` yet |

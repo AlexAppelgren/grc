@@ -291,7 +291,11 @@ criteria, Gherkin scenarios headed
 `test.fixme()` until built. The PRD wins on conflict. Read app.md before
 writing code in the app; when a feature lands update the status, un-skip, and
 add scenarios for behaviour the PRD did not cover. Cross-app flows live in the
-app that triggers them. Never invent another spec format.
+app that triggers them. Never invent another spec format. On this branch the
+requirements table has an "SEB edition" column (`kept`, `changed (SPEC n)`,
+`removed (SPEC n)` or `new (SPEC n)`), and the line under a scenario's heading may be
+`Not in the SEB edition: SPEC <section>.`, which takes the scenario out of the
+edition, or `SEB edition reads: ...`, which gives its wording for the edition.
 
 ## 11. E2E user-flow testing (MANDATORY)
 

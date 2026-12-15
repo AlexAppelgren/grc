@@ -1297,7 +1297,12 @@ ID in the title; not-yet-built scenarios exist as `@skip` / `test.fixme()`
 stubs; when a feature lands update Status, un-skip, and add scenarios for
 behaviour the PRD does not cover; cross-app flows live in the app that
 triggers them with cross-references; cross-cutting concerns are documented
-where the code lives, not duplicated per app.
+where the code lives, not duplicated per app. On the SEB edition's branch the
+requirements table has one more column, "SEB edition" (`kept`, `changed (SPEC n)`,
+`removed (SPEC n)` or `new (SPEC n)`, where n is a section of `docs/seb/SPEC.md`),
+and the line under a scenario's heading may be `Not in the SEB edition: SPEC <section>.`,
+which takes the scenario out of that edition, or a line that starts `SEB edition reads:`,
+which says how the scenario reads there and changes nothing for a gate.
 
 ## Appendix C: ADR template
 
