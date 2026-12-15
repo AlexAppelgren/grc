@@ -1,4 +1,19 @@
 # Accepted Trivy findings for the SEB edition (scripts/prepush-seb.sh, .github/workflows/dotnet.yml).
 # One entry per finding and path, each with a statement that says why it is accepted and an
 # expiry date, so that the list cannot become a mute. Fix a finding before you accept it.
-misconfigurations: []
+# A path is relative to the folder that is scanned (infra/gcp, backend-dotnet, frontend).
+misconfigurations:
+  # Private Google Access is off on two subnets of infra/gcp/network.tf, on purpose. It is on
+  # for every subnet a workload of ours has an address in, and a plan test holds that
+  # (infra/gcp/tests/plan.tftest.hcl), so this entry cannot hide a third subnet.
+  - id: GCP-0075
+    paths:
+      - "network.tf"
+    statement: >-
+      cw-agents: Private Google Access would give the agents' interfaces a path to every
+      Google API, and the agents reach the app and nothing else (D-157, ADR 0077). The
+      subnet's firewall rule is the first lock and this is the second. cw-proxy-only: the
+      subnet holds only Google's managed proxies of the load balancer and the egress proxy,
+      nothing of ours has an address in it, and Google's documentation does not say that the
+      setting can be made on a proxy-only subnet (infra/gcp/VERIFICATION.md).
+    expired_at: 2027-06-15

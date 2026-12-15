@@ -33,7 +33,9 @@ resource "google_storage_bucket" "evidence" {
 }
 
 # Where the agents' deploy script stages their code bundles for Agent Runtime. Holds code,
-# never content.
+# never content. Encrypted with its own key in agent_region; a bundle that a later deploy
+# overwrites stays as a noncurrent version until the lifecycle rule removes it, so what an
+# agent was deployed from can be read back.
 resource "google_storage_bucket" "agent_staging" {
   name                        = "${var.project_id}-cw-agent-staging"
   location                    = upper(var.agent_region)
@@ -42,14 +44,33 @@ resource "google_storage_bucket" "agent_staging" {
   force_destroy               = true
   labels                      = local.labels
 
+  versioning {
+    enabled = true
+  }
+
+  encryption {
+    default_kms_key_name = google_kms_crypto_key.agent_staging.id
+  }
+
   lifecycle_rule {
     condition {
-      age = 30
+      age = var.agent_staging_days
     }
     action {
       type = "Delete"
     }
   }
+
+  lifecycle_rule {
+    condition {
+      days_since_noncurrent_time = var.agent_staging_days
+    }
+    action {
+      type = "Delete"
+    }
+  }
+
+  depends_on = [google_kms_crypto_key_iam_member.gcs_agent_staging]
 }
 
 resource "google_storage_bucket_iam_member" "evidence" {

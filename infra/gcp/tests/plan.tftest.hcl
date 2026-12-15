@@ -202,6 +202,33 @@ run "plan" {
     ])
     error_message = "The database logs connections, disconnections, checkpoints, lock waits and temporary files, and pgAudit records changes to roles and the schema."
   }
+
+  # Flow logs and Private Google Access (review finding 22). The proxy-only subnet takes no
+  # flow logs; the agents' subnet has no Private Google Access on purpose (.trivyignore.yaml).
+  assert {
+    condition = alltrue([
+      for s in [google_compute_subnetwork.run, google_compute_subnetwork.worker, google_compute_subnetwork.frontend, google_compute_subnetwork.agents] :
+      length(s.log_config) == 1
+    ])
+    error_message = "Every subnet that can carry flow logs has them on."
+  }
+
+  assert {
+    condition = (alltrue([
+      for s in [google_compute_subnetwork.run, google_compute_subnetwork.worker, google_compute_subnetwork.frontend] :
+      s.private_ip_google_access == true
+    ]) && google_compute_subnetwork.agents.private_ip_google_access == false)
+    error_message = "Private Google Access is on for the subnets of the services and the load balancer, and off for the agents' subnet, which reaches the app and nothing else."
+  }
+
+  # The agents' staging bucket (review finding 14).
+  assert {
+    condition = (google_storage_bucket.agent_staging.versioning[0].enabled
+      && google_storage_bucket.agent_staging.public_access_prevention == "enforced"
+      && length(google_storage_bucket.agent_staging.encryption) == 1
+    && google_kms_key_ring.agents.location == lower(google_storage_bucket.agent_staging.location))
+    error_message = "The agents' staging bucket is versioned, closed to the public and encrypted with a key in its own region."
+  }
 }
 
 run "pgaudit_never_records_data_statements" {

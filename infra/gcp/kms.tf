@@ -39,6 +39,24 @@ resource "google_kms_crypto_key" "data_protection" {
   }
 }
 
+# A key has to sit where the data it encrypts sits (VERIFICATION.md). The agents' staging
+# bucket is in agent_region, so its key has a ring of its own there.
+resource "google_kms_key_ring" "agents" {
+  name       = "cw-${var.environment}-agents"
+  location   = var.agent_region
+  depends_on = [google_project_service.this]
+}
+
+resource "google_kms_crypto_key" "agent_staging" {
+  name            = "agent-staging"
+  key_ring        = google_kms_key_ring.agents.id
+  rotation_period = "7776000s"
+  labels          = local.labels
+  lifecycle {
+    prevent_destroy = true
+  }
+}
+
 # The Google service agents that encrypt on our behalf.
 resource "google_project_service_identity" "sql" {
   provider = google-beta
@@ -57,6 +75,12 @@ resource "google_kms_crypto_key_iam_member" "sql_agent" {
 
 resource "google_kms_crypto_key_iam_member" "gcs_agent" {
   crypto_key_id = google_kms_crypto_key.storage.id
+  role          = "roles/cloudkms.cryptoKeyEncrypterDecrypter"
+  member        = data.google_storage_project_service_account.gcs.member
+}
+
+resource "google_kms_crypto_key_iam_member" "gcs_agent_staging" {
+  crypto_key_id = google_kms_crypto_key.agent_staging.id
   role          = "roles/cloudkms.cryptoKeyEncrypterDecrypter"
   member        = data.google_storage_project_service_account.gcs.member
 }

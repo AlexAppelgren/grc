@@ -46,6 +46,9 @@ github_repository_id      = "" # its numeric id
 github_deploy_environment = "gcp-production"
 github_deploy_branch      = "main" # the only branch a deploy may run from
 
+# How long a staged agent bundle, and an overwritten one, is kept.
+agent_staging_days = 30
+
 # What pgAudit records in the database's audit log: changes to roles, grants and the schema.
 # read, write and all are refused, because data statements can hold content.
 sql_pgaudit_log = "role,ddl"

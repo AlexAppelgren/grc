@@ -249,6 +249,16 @@ variable "clamav_image" {
   default     = "clamav/clamav:1.5.5"
 }
 
+variable "agent_staging_days" {
+  description = "How many days a staged agent bundle is kept, and how many days an overwritten bundle is kept after it was replaced."
+  type        = number
+  default     = 30
+  validation {
+    condition     = var.agent_staging_days >= 1 && floor(var.agent_staging_days) == var.agent_staging_days
+    error_message = "agent_staging_days is a whole number of days, 1 or more."
+  }
+}
+
 variable "github_repository" {
   description = "owner/name of the GitHub repository whose deploy workflow may push images and deploy (Workload Identity Federation). Empty creates no federation."
   type        = string

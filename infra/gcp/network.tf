@@ -45,9 +45,16 @@ resource "google_compute_subnetwork" "frontend" {
   network                  = google_compute_network.vpc.id
   ip_cidr_range            = var.frontend_subnet_cidr
   private_ip_google_access = true
+  log_config {
+    aggregation_interval = "INTERVAL_5_SEC"
+    flow_sampling        = 0.5
+    metadata             = "INCLUDE_ALL_METADATA"
+  }
 }
 
 # Envoy proxies of the internal Application Load Balancer and of Secure Web Proxy in region.
+# A proxy-only subnet takes no flow logs (VERIFICATION.md), and nothing of ours has an
+# address in it, so Private Google Access is left as it is (.trivyignore.yaml).
 resource "google_compute_subnetwork" "proxy_only" {
   name          = "cw-proxy-only"
   region        = var.region
@@ -57,12 +64,21 @@ resource "google_compute_subnetwork" "proxy_only" {
   role          = "ACTIVE"
 }
 
-# The agents' Private Service Connect interfaces land here, in the agents' region.
+# The agents' Private Service Connect interfaces land here, in the agents' region. Private
+# Google Access stays off: it would give the agents a path to every Google API, and they
+# reach the app and nothing else (D-157). The firewall below is the first lock, this is the
+# second (.trivyignore.yaml).
 resource "google_compute_subnetwork" "agents" {
-  name          = "cw-agents"
-  region        = var.agent_region
-  network       = google_compute_network.vpc.id
-  ip_cidr_range = var.agent_attachment_cidr
+  name                     = "cw-agents"
+  region                   = var.agent_region
+  network                  = google_compute_network.vpc.id
+  ip_cidr_range            = var.agent_attachment_cidr
+  private_ip_google_access = false
+  log_config {
+    aggregation_interval = "INTERVAL_5_SEC"
+    flow_sampling        = 0.5
+    metadata             = "INCLUDE_ALL_METADATA"
+  }
 }
 
 resource "google_compute_network_attachment" "agents" {
