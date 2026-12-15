@@ -204,7 +204,7 @@ public sealed class UnitsLogic(
         if (body.DryRun || rows.Any(r => r.Problem is not null)) return new RegisterUnitPaste(true, 0, rows);
         var created = await Insert(scope, [.. rows.Select(r => (r.Reference, r.Title))], ct);
         var answers = created.Zip(lines).Where(p => p.Second.Applicability is not null)
-            .Select(p => new Answer(obligationId, null, p.First.Id, p.Second.Applicability!, (p.Second.Reason ?? "").Trim())).ToList();
+            .Select(p => new ApplicabilityAnswer(obligationId, null, p.First.Id, p.Second.Applicability!, (p.Second.Reason ?? "").Trim())).ToList();
         if (answers.Count > 0) await applicability.Store(answers, null, caller.Actor, ct);
         return new RegisterUnitPaste(false, created.Count, [.. rows.Zip(created, (r, u) => r with { Outcome = "created", UnitId = u.Id })]);
     }

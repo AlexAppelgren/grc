@@ -424,6 +424,301 @@
         ],
         "type": "object"
       },
+      "Answer": {
+        "description": "An answer, labelled AI output until a person confirms it.",
+        "properties": {
+          "aiGenerated": {
+            "description": "Always true: written by a model.",
+            "type": "boolean"
+          },
+          "asOf": {
+            "description": "The date the library was read as of.",
+            "format": "date",
+            "type": "string"
+          },
+          "citations": {
+            "description": "The passages cited.",
+            "items": {
+              "$ref": "#/components/schemas/AnswerCitation"
+            },
+            "type": "array"
+          },
+          "createdAt": {
+            "description": "When it was asked.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "description": "The answer's id, also its row in the AI log.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "model": {
+            "description": "The model that wrote it, or empty when none was asked.",
+            "type": "string"
+          },
+          "noAnswer": {
+            "description": "True when nothing could be said with a citation.",
+            "type": "boolean"
+          },
+          "question": {
+            "description": "The question as asked.",
+            "type": "string"
+          },
+          "statements": {
+            "description": "The cited sentences.",
+            "items": {
+              "$ref": "#/components/schemas/AnswerStatement"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "question",
+          "asOf",
+          "statements",
+          "citations",
+          "noAnswer",
+          "model",
+          "aiGenerated",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "AnswerCitation": {
+        "description": "One passage an answer cites.",
+        "properties": {
+          "index": {
+            "description": "The number the statements use, from 1.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "instrumentShortName": {
+            "description": "The instrument's short name.",
+            "type": "string"
+          },
+          "obligationId": {
+            "description": "The obligation.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "provisionId": {
+            "description": "Always null: answers cite obligations.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "refLabel": {
+            "description": "The obligation's reference label.",
+            "type": "string"
+          },
+          "versionNo": {
+            "description": "The version cited.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "index",
+          "obligationId",
+          "versionNo",
+          "instrumentShortName",
+          "refLabel"
+        ],
+        "type": "object"
+      },
+      "AnswerFeedbackBody": {
+        "description": "A reader's verdict on their own answer.",
+        "properties": {
+          "feedback": {
+            "description": "helpful or wrong.",
+            "type": "string"
+          },
+          "note": {
+            "default": "",
+            "description": "Why, at most SEARCH_FEEDBACK_NOTE_MAX_CHARS (2000) characters. Stays on the answer, never in the audit trail.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "feedback"
+        ],
+        "type": "object"
+      },
+      "AnswerStatement": {
+        "description": "One sentence of an answer with the passages it rests on.",
+        "properties": {
+          "citationIndexes": {
+            "description": "The citations it rests on, by their index in the answer's citations.",
+            "items": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            },
+            "type": "array"
+          },
+          "pendingChangeId": {
+            "description": "A registered change that will move a cited obligation after the as-of date, or null.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pendingChangeInForceOn": {
+            "description": "When it takes effect, or null.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pendingChangeInForceOnPrecision": {
+            "description": "day, month, quarter or year, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pendingChangeLabel": {
+            "description": "That change's title, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "text": {
+            "description": "The sentence, citations removed.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "citationIndexes"
+        ],
+        "type": "object"
+      },
+      "AskAnswerEvent": {
+        "description": "The whole answer, last.",
+        "properties": {
+          "answer": {
+            "$ref": "#/components/schemas/Answer"
+          },
+          "event": {
+            "description": "Always answer.",
+            "type": "string"
+          },
+          "stopReason": {
+            "description": "How the model stopped, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "answer"
+        ],
+        "type": "object"
+      },
+      "AskProblemEvent": {
+        "description": "The stream failed after it began.",
+        "properties": {
+          "code": {
+            "description": "model_unavailable.",
+            "type": "string"
+          },
+          "detail": {
+            "description": "What to do.",
+            "type": "string"
+          },
+          "event": {
+            "description": "Always problem.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "detail"
+        ],
+        "type": "object"
+      },
+      "AskRequest": {
+        "description": "A question for Ask.",
+        "properties": {
+          "asOf": {
+            "description": "The date the library is read as of; today when null.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "lang": {
+            "description": "The language the question is read in, or null for the organisation's default.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "question": {
+            "description": "The question, 1 to ASK_QUESTION_MAX_CHARS (2000) characters. Reaches the model, never a log.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "type": "object"
+      },
+      "AskStartEvent": {
+        "description": "First event: the answer's id, before the model is asked.",
+        "properties": {
+          "event": {
+            "description": "Always start.",
+            "type": "string"
+          },
+          "id": {
+            "description": "The answer's id.",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "AskStatementEvent": {
+        "description": "One cited sentence as the model writes it.",
+        "properties": {
+          "event": {
+            "description": "Always statement.",
+            "type": "string"
+          },
+          "statement": {
+            "$ref": "#/components/schemas/AnswerStatement"
+          }
+        },
+        "required": [
+          "statement"
+        ],
+        "type": "object"
+      },
       "AuditActorRef": {
         "description": "Who did it: a person, an agent or the system.",
         "properties": {
@@ -1486,6 +1781,129 @@
         ],
         "type": "object"
       },
+      "CollabCommentCreated": {
+        "description": "The comment as written, with the mentioned people the notice did not reach.",
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/NamedRef",
+            "description": "Who wrote it."
+          },
+          "body": {
+            "description": "What the author wrote.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "canDelete": {
+            "description": "True for the author.",
+            "type": "boolean"
+          },
+          "canEdit": {
+            "description": "True while the author may still edit it.",
+            "type": "boolean"
+          },
+          "createdAt": {
+            "description": "When it was written.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletedAt": {
+            "description": "When it was deleted, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "editedAt": {
+            "description": "When it was last edited, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "id": {
+            "description": "The comment's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "mentions": {
+            "description": "The people the comment names.",
+            "items": {
+              "$ref": "#/components/schemas/NamedRef"
+            },
+            "type": "array"
+          },
+          "subjectId": {
+            "description": "The record's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "subjectType": {
+            "description": "The kind of record, at most 64 characters.",
+            "type": "string"
+          },
+          "undeliveredMentions": {
+            "description": "Mentioned people who were not told, because they cannot read the record or switched mentions off; never the reason.",
+            "items": {
+              "$ref": "#/components/schemas/NamedRef"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "subjectType",
+          "subjectId",
+          "body",
+          "mentions",
+          "author",
+          "createdAt",
+          "editedAt",
+          "deletedAt",
+          "canEdit",
+          "canDelete",
+          "undeliveredMentions"
+        ],
+        "type": "object"
+      },
+      "CollabCommentInput": {
+        "description": "A new comment on one record.",
+        "properties": {
+          "body": {
+            "description": "What you want to say, 1 character to COMMENT_MAX_CHARS (4000 by default).",
+            "type": "string"
+          },
+          "mentionUserIds": {
+            "description": "The members to mention, each told once if they can read the record; at most the members of the organisation.",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "subjectId": {
+            "description": "The record's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "subjectType": {
+            "description": "The kind of record: obligation, change_case, action, tenant_obligation or tenant_agent; at most 64 characters.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "subjectType",
+          "subjectId",
+          "body"
+        ],
+        "type": "object"
+      },
       "CollabCommentPage": {
         "description": "`{items, total}` with `limit` and `offset`.",
         "properties": {
@@ -1498,6 +1916,223 @@
           },
           "total": {
             "description": "How many comments in total, deleted ones included.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
+      "CollabCommentPatch": {
+        "description": "The new text of a comment.",
+        "properties": {
+          "body": {
+            "description": "The new text, 1 character to COMMENT_MAX_CHARS (4000 by default).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "type": "object"
+      },
+      "CollabMyComment": {
+        "description": "A comment the caller wrote or was mentioned in, with its record's title.",
+        "properties": {
+          "author": {
+            "$ref": "#/components/schemas/NamedRef",
+            "description": "Who wrote it."
+          },
+          "body": {
+            "description": "What the author wrote.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "canDelete": {
+            "description": "True when the caller wrote it.",
+            "type": "boolean"
+          },
+          "canEdit": {
+            "description": "True while the caller may still edit it.",
+            "type": "boolean"
+          },
+          "changeId": {
+            "description": "For a case, the change whose page holds it; otherwise null.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdAt": {
+            "description": "When it was written.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "deletedAt": {
+            "description": "Always null: deleted comments are left out.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "editedAt": {
+            "description": "When it was last edited, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "id": {
+            "description": "The comment's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "mentions": {
+            "description": "The people the comment names, by name.",
+            "items": {
+              "$ref": "#/components/schemas/NamedRef"
+            },
+            "type": "array"
+          },
+          "subjectId": {
+            "description": "The record's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "subjectTitle": {
+            "description": "The record's own title in the reader's language.",
+            "type": "string"
+          },
+          "subjectType": {
+            "description": "The kind of record, at most 64 characters.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "subjectType",
+          "subjectId",
+          "subjectTitle",
+          "changeId",
+          "body",
+          "mentions",
+          "author",
+          "createdAt",
+          "editedAt",
+          "deletedAt",
+          "canEdit",
+          "canDelete"
+        ],
+        "type": "object"
+      },
+      "CollabMyCommentPage": {
+        "description": "One page of the caller's comments or mentions, newest first.",
+        "properties": {
+          "items": {
+            "description": "The comments on this page.",
+            "items": {
+              "$ref": "#/components/schemas/CollabMyComment"
+            },
+            "type": "array"
+          },
+          "permissionLimitedKinds": {
+            "description": "Kinds of record with matching comments the caller's role cannot read; never the records themselves.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many there are on kinds the caller can read.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "permissionLimitedKinds"
+        ],
+        "type": "object"
+      },
+      "CollabNotification": {
+        "description": "One thing a person was told about.",
+        "properties": {
+          "createdAt": {
+            "description": "When it was written.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "description": "The notification's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "description": "What happened: assigned, mention, signoff_requested, approval_requested, due_soon, overdue, escalation, proposal_waiting, saved_search_hit, participant_added, involved_item_changed, review_due or feedback_triaged.",
+            "type": "string"
+          },
+          "readAt": {
+            "description": "When the person marked it read, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "subjectId": {
+            "description": "The record's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "subjectType": {
+            "description": "The kind of record, at most 64 characters.",
+            "type": "string"
+          },
+          "title": {
+            "description": "The record's own title in the person's language when they were told.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "subjectType",
+          "subjectId",
+          "title",
+          "createdAt",
+          "readAt"
+        ],
+        "type": "object"
+      },
+      "CollabNotificationPage": {
+        "description": "One page of the caller's notifications, newest first.",
+        "properties": {
+          "items": {
+            "description": "The notifications on this page.",
+            "items": {
+              "$ref": "#/components/schemas/CollabNotification"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many match in all.",
             "format": "int32",
             "pattern": "^-?(?:0|[1-9]\\d*)$",
             "type": [
@@ -1561,6 +2196,40 @@
         ],
         "type": "object"
       },
+      "CollabParticipantInput": {
+        "description": "A person or a team to name on a register entry or a case: exactly one of userId and teamKey.",
+        "properties": {
+          "subjectId": {
+            "description": "The obligation's or the change's id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "subjectType": {
+            "description": "What they take part in: obligation (the register entry) or change (its case).",
+            "type": "string"
+          },
+          "teamKey": {
+            "description": "The key of the team to add, or null when a person is added.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "userId": {
+            "description": "The member to add, or null when a team is added.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "subjectType",
+          "subjectId"
+        ],
+        "type": "object"
+      },
       "CollabParticipantPage": {
         "description": "`{items, total}` of a register entry's participants.",
         "properties": {
@@ -1602,6 +2271,393 @@
         "required": [
           "op",
           "text"
+        ],
+        "type": "object"
+      },
+      "EvalBaselineOut": {
+        "description": "The retrieval track of the gate's baseline in this build; a score nobody recorded is null, never zero.",
+        "properties": {
+          "mrr": {
+            "description": "Mean reciprocal rank, or null.",
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ]
+          },
+          "recallAt10": {
+            "description": "Recall at 10, or null.",
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ]
+          },
+          "recorded": {
+            "description": "Whether the retrieval track was recorded.",
+            "type": "boolean"
+          },
+          "recordedAt": {
+            "description": "When, or null.",
+            "format": "date-time",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "recorded",
+          "recordedAt",
+          "recallAt10",
+          "mrr"
+        ],
+        "type": "object"
+      },
+      "EvalQuestionInput": {
+        "description": "A new evaluation question.",
+        "properties": {
+          "asOf": {
+            "description": "The as-of date, or null.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "expected": {
+            "description": "The stable keys a good answer returns, at most 100.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "key": {
+            "description": "Its key, 1 to 40 characters of a-z, 0-9 and hyphens, starting with a letter or digit.",
+            "type": "string"
+          },
+          "lang": {
+            "description": "A content language key.",
+            "type": "string"
+          },
+          "matchKind": {
+            "description": "keyword, concept or both.",
+            "type": "string"
+          },
+          "notes": {
+            "default": "",
+            "description": "Notes, at most 2000 characters.",
+            "type": "string"
+          },
+          "question": {
+            "description": "The question, 1 to 500 characters.",
+            "type": "string"
+          },
+          "via": {
+            "default": "search",
+            "description": "search (default) or ask.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "lang",
+          "question",
+          "matchKind"
+        ],
+        "type": "object"
+      },
+      "EvalQuestionOut": {
+        "description": "A question of the search evaluation set.",
+        "properties": {
+          "active": {
+            "description": "Whether it is scored.",
+            "type": "boolean"
+          },
+          "asOf": {
+            "description": "The as-of date, or null.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "expected": {
+            "description": "The stable keys a good answer returns.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "description": "Its id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "inGate": {
+            "description": "Whether the gate that built this deployment scores it.",
+            "type": "boolean"
+          },
+          "key": {
+            "description": "Its key, for good.",
+            "type": "string"
+          },
+          "lang": {
+            "description": "Its language key.",
+            "type": "string"
+          },
+          "matchKind": {
+            "description": "keyword, concept or both.",
+            "type": "string"
+          },
+          "notes": {
+            "description": "Notes.",
+            "type": "string"
+          },
+          "question": {
+            "description": "The question.",
+            "type": "string"
+          },
+          "via": {
+            "description": "search or ask.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "lang",
+          "question",
+          "expected",
+          "matchKind",
+          "asOf",
+          "via",
+          "notes",
+          "active",
+          "inGate"
+        ],
+        "type": "object"
+      },
+      "EvalQuestionPage": {
+        "description": "One page of the evaluation set.",
+        "properties": {
+          "items": {
+            "description": "The questions, by key.",
+            "items": {
+              "$ref": "#/components/schemas/EvalQuestionOut"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many there are, 0 or more.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
+      "EvalQuestionResult": {
+        "description": "One scored question of a run.",
+        "properties": {
+          "mrr": {
+            "description": "Reciprocal rank, 0 to 1.",
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "questionKey": {
+            "description": "The question's key.",
+            "type": "string"
+          },
+          "recallAt10": {
+            "description": "Recall at 10, 0 to 1.",
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "returned": {
+            "description": "What came back, stable keys.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "questionKey",
+          "returned",
+          "recallAt10",
+          "mrr"
+        ],
+        "type": "object"
+      },
+      "EvalRunConfig": {
+        "description": "What a run scored with.",
+        "properties": {
+          "isMock": {
+            "description": "Whether it ran on mock adapters.",
+            "type": "boolean"
+          },
+          "questions": {
+            "description": "How many questions, 0 or more.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "retriever": {
+            "description": "The retriever's name.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "retriever",
+          "isMock",
+          "questions"
+        ],
+        "type": "object"
+      },
+      "EvalRunMetrics": {
+        "description": "A run's scores overall and by slice.",
+        "properties": {
+          "overall": {
+            "$ref": "#/components/schemas/EvalScores",
+            "description": "Over every question."
+          },
+          "perLanguage": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/EvalScores"
+            },
+            "description": "By language key.",
+            "type": "object"
+          },
+          "perMatchKind": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/EvalScores"
+            },
+            "description": "By match kind.",
+            "type": "object"
+          }
+        },
+        "required": [
+          "overall",
+          "perLanguage",
+          "perMatchKind"
+        ],
+        "type": "object"
+      },
+      "EvalRunOut": {
+        "description": "A recorded evaluation run.",
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/EvalRunConfig",
+            "description": "What it ran with."
+          },
+          "id": {
+            "description": "Its id.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "metrics": {
+            "$ref": "#/components/schemas/EvalRunMetrics",
+            "description": "Its scores."
+          },
+          "results": {
+            "description": "Per question.",
+            "items": {
+              "$ref": "#/components/schemas/EvalQuestionResult"
+            },
+            "type": "array"
+          },
+          "runAt": {
+            "description": "When it ran.",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "runAt",
+          "config",
+          "metrics",
+          "results"
+        ],
+        "type": "object"
+      },
+      "EvalRunPage": {
+        "description": "One page of runs, newest first.",
+        "properties": {
+          "items": {
+            "description": "The runs.",
+            "items": {
+              "$ref": "#/components/schemas/EvalRunOut"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "How many there are, 0 or more.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
+      "EvalScores": {
+        "description": "A pair of scores.",
+        "properties": {
+          "mrr": {
+            "description": "Mean reciprocal rank, 0 to 1.",
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "recallAt10": {
+            "description": "Recall at 10, 0 to 1.",
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "recallAt10",
+          "mrr"
         ],
         "type": "object"
       },
@@ -2608,6 +3664,85 @@
         ],
         "type": "object"
       },
+      "Home": {
+        "description": "Everything the timeline home shows.",
+        "properties": {
+          "briefingCount": {
+            "description": "How many items this week's briefing holds, or null without watch.read.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          },
+          "comingUp": {
+            "description": "The next roadmap items, at most HOME_COMING_UP_ITEMS (5 by default).",
+            "items": {
+              "$ref": "#/components/schemas/HomeRoadmapItem"
+            },
+            "type": "array"
+          },
+          "date": {
+            "description": "Today in the organisation's time zone.",
+            "format": "date",
+            "type": "string"
+          },
+          "lead": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/WatchChangeRow",
+                "description": "The week's lead change, or null in a quiet week or without watch.read."
+              }
+            ]
+          },
+          "roadmapCount": {
+            "description": "How many roadmap items there are in all, 0 or more.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "sources": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/HomeSourceHealth",
+                "description": "The source panel, or null without watch.read."
+              }
+            ]
+          },
+          "standing": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/HomeStanding",
+                "description": "The standing panel, or null without register.read."
+              }
+            ]
+          }
+        },
+        "required": [
+          "date",
+          "comingUp",
+          "roadmapCount",
+          "lead",
+          "briefingCount",
+          "sources",
+          "standing"
+        ],
+        "type": "object"
+      },
       "HomeBriefing": {
         "description": "A week's briefing: the in-footprint changes first seen that week, the lead and what is coming up.",
         "properties": {
@@ -2918,6 +4053,110 @@
         ],
         "type": "object"
       },
+      "HomeSourceHealth": {
+        "description": "The source panel's figures.",
+        "properties": {
+          "checked": {
+            "description": "Active sources read on time, 0 or more.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "failed": {
+            "description": "The active sources that failed or are overdue.",
+            "items": {
+              "$ref": "#/components/schemas/WatchSourceCoverage"
+            },
+            "type": "array"
+          },
+          "total": {
+            "description": "Active sources, 0 or more.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "checked",
+          "total",
+          "failed"
+        ],
+        "type": "object"
+      },
+      "HomeStanding": {
+        "description": "How the in-scope obligations stand.",
+        "properties": {
+          "applying": {
+            "description": "Obligations that apply, 0 or more.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "compliant": {
+            "description": "Of those, compliant.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "gap": {
+            "description": "Of those, with a gap.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "notAssessed": {
+            "description": "Of those, not assessed.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "openGaps": {
+            "description": "Open or remediating gaps on in-scope obligations.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "partly": {
+            "description": "Of those, partly compliant.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "applying",
+          "compliant",
+          "partly",
+          "gap",
+          "notAssessed",
+          "openGaps"
+        ],
+        "type": "object"
+      },
       "HomeUpcomingItem": {
         "description": "A dated change ahead.",
         "properties": {
@@ -2983,6 +4222,309 @@
           "keyDateLabel",
           "suggestedUrgency",
           "sourceUrl"
+        ],
+        "type": "object"
+      },
+      "HomeWorkCounts": {
+        "description": "How many rows each section holds.",
+        "properties": {
+          "aware": {
+            "description": "Changed lately, 0 or more.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "dueSoon": {
+            "description": "Due within MY_WORK_DUE_SOON_DAYS, 0 or more.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "open": {
+            "description": "Everything else, 0 or more.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "overdue": {
+            "description": "Overdue, 0 or more.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "overdue",
+          "dueSoon",
+          "aware",
+          "open"
+        ],
+        "type": "object"
+      },
+      "HomeWorkDate": {
+        "description": "The date that put a row in its section.",
+        "properties": {
+          "kind": {
+            "description": "review, gap_target, duty_due, internal_deadline, action_due, key_date, linked, version_applied or commented.",
+            "type": "string"
+          },
+          "precision": {
+            "description": "day, month, quarter or year.",
+            "type": "string"
+          },
+          "value": {
+            "description": "The date.",
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "kind",
+          "precision"
+        ],
+        "type": "object"
+      },
+      "HomeWorkItem": {
+        "description": "One row of My work.",
+        "properties": {
+          "bucket": {
+            "description": "overdue, due_soon, aware or open.",
+            "type": "string"
+          },
+          "date": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/HomeWorkDate",
+                "description": "The date shown, or null."
+              }
+            ]
+          },
+          "entity": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/NamedRef",
+                "description": "The legal entity the date belongs to, or null."
+              }
+            ]
+          },
+          "itemKind": {
+            "description": "tenant_obligation, internal_item or change_case.",
+            "type": "string"
+          },
+          "openChangeCount": {
+            "description": "Open changes linked to the obligation, 0 or more.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "reasons": {
+            "description": "Why it is listed.",
+            "items": {
+              "$ref": "#/components/schemas/HomeWorkReason"
+            },
+            "type": "array"
+          },
+          "status": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VocabRef",
+                "description": "The compliance status of a register row, or null."
+              }
+            ]
+          },
+          "subject": {
+            "$ref": "#/components/schemas/HomeWorkSubject",
+            "description": "The record."
+          },
+          "urgency": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VocabRef",
+                "description": "The case's urgency, or null."
+              }
+            ]
+          }
+        },
+        "required": [
+          "bucket",
+          "itemKind",
+          "subject",
+          "entity",
+          "date",
+          "reasons",
+          "status",
+          "urgency",
+          "openChangeCount"
+        ],
+        "type": "object"
+      },
+      "HomeWorkPage": {
+        "description": "One page of My work.",
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/HomeWorkCounts",
+            "description": "Rows per section."
+          },
+          "items": {
+            "description": "The rows on this page.",
+            "items": {
+              "$ref": "#/components/schemas/HomeWorkItem"
+            },
+            "type": "array"
+          },
+          "permissionLimited": {
+            "description": "Kinds left out because the reader's role cannot read them.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "scope": {
+            "description": "mine or unit.",
+            "type": "string"
+          },
+          "total": {
+            "description": "How many rows match, 0 or more.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "unit": {
+            "description": "The department listed, or null.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "scope",
+          "unit",
+          "counts",
+          "permissionLimited",
+          "items",
+          "total"
+        ],
+        "type": "object"
+      },
+      "HomeWorkReason": {
+        "description": "Why a row is on the list.",
+        "properties": {
+          "reason": {
+            "description": "owner or participant.",
+            "type": "string"
+          },
+          "via": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/HomeWorkVia",
+                "description": "The obligation a change is listed through, or null."
+              }
+            ]
+          },
+          "who": {
+            "$ref": "#/components/schemas/HomeWorkWho",
+            "description": "Who."
+          }
+        },
+        "required": [
+          "reason",
+          "who",
+          "via"
+        ],
+        "type": "object"
+      },
+      "HomeWorkSubject": {
+        "description": "The record a row names.",
+        "properties": {
+          "changeId": {
+            "description": "The change, or null.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "internalItemId": {
+            "description": "The internal item, or null.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "obligationId": {
+            "description": "The obligation, or null.",
+            "format": "uuid",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "description": "Its title.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "obligationId",
+          "changeId",
+          "internalItemId",
+          "title"
+        ],
+        "type": "object"
+      },
+      "HomeWorkVia": {
+        "description": "The obligation a change's row is listed through.",
+        "properties": {
+          "obligationId": {
+            "description": "The obligation.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "title": {
+            "description": "Its title.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "obligationId",
+          "title"
         ],
         "type": "object"
       },
@@ -9955,6 +11497,225 @@
         ],
         "type": "object"
       },
+      "SearchFilters": {
+        "description": "Filters applied before ranking, so a filter never answers a short page of a long list.",
+        "properties": {
+          "binding": {
+            "description": "Binding rules only (true) or guidance only (false), or null for both.",
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "dutyType": {
+            "description": "A duty type key, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "footprint": {
+            "default": "in",
+            "description": "in (the regulatory scope, the default), all (lift it) or watched (only what the watched markets add).",
+            "type": "string"
+          },
+          "instrument": {
+            "description": "An instrument's stable key, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "jurisdiction": {},
+          "term": {
+            "description": "Taxonomy terms as dimension:key, at most 20; a record must carry every one.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "SearchHit": {
+        "description": "One record found.",
+        "properties": {
+          "binding": {
+            "description": "Whether the instrument binds, or null.",
+            "type": [
+              "null",
+              "boolean"
+            ]
+          },
+          "id": {
+            "description": "The record's id: what opens when the hit is clicked.",
+            "format": "uuid",
+            "type": "string"
+          },
+          "instrumentShortName": {
+            "description": "The instrument's short name, or null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "matchKind": {
+            "description": "keyword, concept or both: which leg found it.",
+            "type": "string"
+          },
+          "score": {
+            "description": "The fused reciprocal-rank score, higher is better.",
+            "format": "double",
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ]
+          },
+          "snippet": {
+            "description": "The text around the match, at most SEARCH_SNIPPET_CHARS (240) characters and the ellipses.",
+            "type": "string"
+          },
+          "title": {
+            "description": "The record's heading in the language searched.",
+            "type": "string"
+          },
+          "type": {
+            "description": "obligation, provision or change.",
+            "type": "string"
+          },
+          "urgency": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/VocabRef",
+                "description": "Always null here; the change page shows the urgency."
+              }
+            ]
+          },
+          "validFrom": {
+            "description": "The first day the text applies, or null.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "validTo": {
+            "description": "The last day the text applies, or null.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "versionNo": {
+            "description": "The obligation version found, or null.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "title",
+          "snippet",
+          "matchKind",
+          "score"
+        ],
+        "type": "object"
+      },
+      "SearchRequest": {
+        "description": "A search of the shared library.",
+        "properties": {
+          "asOf": {
+            "description": "The date the library is read as of; today when null.",
+            "format": "date",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "filters": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SearchFilters",
+                "description": "Filters, or null."
+              }
+            ]
+          },
+          "lang": {
+            "description": "The language the query is read in, a content language key; the organisation's default language when null.",
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "limit": {
+            "default": 20,
+            "description": "How many hits, 1 to 100, 20 by default.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "q": {
+            "description": "What to look for, 1 to SEARCH_QUERY_MAX_CHARS (500) characters: an identifier or a phrase.",
+            "type": "string"
+          },
+          "types": {
+            "description": "The kinds to search: obligation, provision or change; all when empty.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          }
+        },
+        "required": [
+          "q"
+        ],
+        "type": "object"
+      },
+      "SearchResponse": {
+        "description": "One ranked page of hits, best first.",
+        "properties": {
+          "asOf": {
+            "description": "The date the library was read as of.",
+            "format": "date",
+            "type": "string"
+          },
+          "items": {
+            "description": "The hits.",
+            "items": {
+              "$ref": "#/components/schemas/SearchHit"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "asOf"
+        ],
+        "type": "object"
+      },
       "SecurityEventOut": {
         "description": "One entry of the security log: a sign-in, a refusal, a step-up or a session ended.",
         "properties": {
@@ -10214,6 +11975,39 @@
           "lastSeenAt",
           "ip",
           "userAgent"
+        ],
+        "type": "object"
+      },
+      "SimilarRequest": {
+        "description": "A piece of text to find the nearest library records to.",
+        "properties": {
+          "limit": {
+            "default": 20,
+            "description": "How many hits, 1 to 100, 20 by default.",
+            "format": "int32",
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ]
+          },
+          "text": {
+            "description": "The text, 1 to SEARCH_SIMILAR_MAX_CHARS (8000) characters. Untrusted, never stored.",
+            "type": "string"
+          },
+          "types": {
+            "description": "The kinds to search: obligation, provision or change; all when empty.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          }
+        },
+        "required": [
+          "text"
         ],
         "type": "object"
       },
@@ -14474,6 +16268,42 @@
         ]
       }
     },
+    "/api/v1/answers/{answer_id}/feedback": {
+      "post": {
+        "description": "Marks the caller's own answer helpful or wrong, with an optional note of at most SEARCH_FEEDBACK_NOTE_MAX_CHARS (2000) that stays on the answer and never reaches the audit trail. The same verdict again writes nothing. Errors: `not_found` (404) for an answer the caller was not given, `validation_error` (422), `permission_denied` or `read_only_credential` (403).",
+        "operationId": "rateAnswer",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "answer_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerFeedbackBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "summary": "Say whether an answer helped",
+        "tags": [
+          "Search"
+        ]
+      }
+    },
     "/api/v1/applicability": {
       "post": {
         "description": "One to REGISTER_BULK_MAX answers in one transaction: all are stored or none. Each target at most once. Errors: as `setApplicability`.",
@@ -14755,6 +16585,51 @@
         "summary": "See one regulation's obligations for one company, with the answer so far",
         "tags": [
           "Register"
+        ]
+      }
+    },
+    "/api/v1/ask": {
+      "post": {
+        "description": "Streams server-sent events, one `data:` line of JSON each: `start` with the answer's id before the model is asked, a `statement` per sentence that cites a passage, then `answer` (labelled AI-generated) or `problem` (`model_unavailable`). Only obligations inside the regulatory scope are cited, never one under a standard; a question no passage answers gets `noAnswer` without a model call. Every model call is logged. `question` at most ASK_QUESTION_MAX_CHARS (2000). Errors before the stream opens: `feature_off` (403) with AI features off, `rate_limited` (429) past ASK_RATE_PER_USER_PER_MINUTE (10) or ASK_STREAMS_PER_USER (2) open streams, `unknown_key` (422) for a language, `validation_error` (422), `permission_denied` (403).",
+        "operationId": "ask",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/AskStartEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AskStatementEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AskAnswerEvent"
+                    },
+                    {
+                      "$ref": "#/components/schemas/AskProblemEvent"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Ask a question and get an answer cited to the shared library",
+        "tags": [
+          "Search"
         ]
       }
     },
@@ -16399,6 +18274,168 @@
         ]
       }
     },
+    "/api/v1/comments": {
+      "get": {
+        "description": "A record's comments, oldest first, a deleted one without its text. The gate is in the logic: a person whose roles read the record's kind (library.read for an obligation, cases.read for a case or an action, register.read for a register entry, agents.manage for an agent). Errors: `unauthenticated` (401), `unsupported_subject` (422) for a kind that takes no comments, `not_found` (404) for a record that does not exist or the caller may not read.",
+        "operationId": "listComments",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "subjectType",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subjectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollabCommentPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Read a record's comments",
+        "tags": [
+          "Collab"
+        ]
+      },
+      "post": {
+        "description": "Writes a comment on one record, optionally mentioning members, each told once if they can read the record. The audit event holds the comment's and the mentioned people's ids, never the text. Errors: `permission_denied` (403) without comments.write, `not_found` (404), `unsupported_subject` (422), `validation_error` (422) for an empty text, `comment_too_long` (422) above COMMENT_MAX_CHARS, `unknown_member` (422) for a mention that is not a member.",
+        "operationId": "addComment",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollabCommentInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollabCommentCreated"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "Comment on a record",
+        "tags": [
+          "Collab"
+        ]
+      }
+    },
+    "/api/v1/comments/{comment_id}": {
+      "delete": {
+        "description": "Marks the author's own comment deleted; it keeps its place without its text. A second delete changes nothing. Errors: `not_found` (404), `not_author` (403).",
+        "operationId": "deleteComment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "comment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "summary": "Delete your comment",
+        "tags": [
+          "Collab"
+        ]
+      },
+      "patch": {
+        "description": "The author's own comment, within COMMENT_EDIT_MINUTES of writing it; the replaced text is kept in an append-only revision. Errors: `not_found` (404), `not_author` (403), `edit_window_closed` (409), `validation_error` or `comment_too_long` (422).",
+        "operationId": "editComment",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "comment_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollabCommentPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollabComment"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Edit your comment",
+        "tags": [
+          "Collab"
+        ]
+      }
+    },
     "/api/v1/console/changes": {
       "get": {
         "description": "Changes with unconfirmed curation (confirmed=false, the default) or all of them, by authority and text. Errors: `validation_error` (422) for a bad filter.",
@@ -16534,6 +18571,154 @@
         "summary": "Read the mail a test run sent (test environments only)",
         "tags": [
           "Shared"
+        ]
+      }
+    },
+    "/api/v1/eval/baseline": {
+      "get": {
+        "description": "The retrieval track of the gate's baseline in this build: recall at 10 and MRR, null while nobody recorded them, never zero. Errors: `permission_denied` (403).",
+        "operationId": "getEvalBaseline",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvalBaselineOut"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Read the retrieval baseline",
+        "tags": [
+          "Search"
+        ]
+      }
+    },
+    "/api/v1/eval/questions": {
+      "get": {
+        "description": "One page of the evaluation questions by key, retired ones included, each saying whether the gate that built this deployment scores it. `limit` 20 by default and 100 at most. Errors: `permission_denied` (403), `validation_error` (422).",
+        "operationId": "listEvalQuestions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvalQuestionPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "List the search evaluation set",
+        "tags": [
+          "Search"
+        ]
+      },
+      "post": {
+        "description": "Adds one labelled question and its audit row. The gate scores it once it is in the shipped question file. Errors: `duplicate_key` (409) for a key already used, `unknown_key` (422) for a language that is not one, `validation_error` (422), `permission_denied` (403).",
+        "operationId": "createEvalQuestion",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvalQuestionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvalQuestionOut"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "Add a question to the search evaluation set",
+        "tags": [
+          "Search"
+        ]
+      }
+    },
+    "/api/v1/eval/runs": {
+      "get": {
+        "description": "One page of recorded runs, newest first, with their scores overall, per language, per match kind and per question. `limit` 20 by default and 100 at most. Errors: `permission_denied` (403), `validation_error` (422).",
+        "operationId": "listEvalRuns",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvalRunPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "List recorded evaluation runs",
+        "tags": [
+          "Search"
         ]
       }
     },
@@ -17201,6 +19386,28 @@
         ]
       }
     },
+    "/api/v1/home": {
+      "get": {
+        "description": "Everything Today shows in one call: the date, the next roadmap items and their total, the week's lead change, the source panel and the standing panel. A panel the caller's role cannot read is null: `lead`, `briefingCount` and `sources` need `watch.read`, `standing` and the register's deadlines need `register.read`, the case workflow's deadlines need `cases.read`. Errors: `unauthenticated` (401), `permission_denied` (403) without `roadmap.read`.",
+        "operationId": "getHome",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Home"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Read the timeline home",
+        "tags": [
+          "Home"
+        ]
+      }
+    },
     "/api/v1/instruments": {
       "get": {
         "description": "The instruments inside the organisation's footprint unless footprint is all or watched, narrowed by regime term key or a phrase matching the official reference, short name or a title, in stable key order, each with how many of its duties the same footprint value shows. A read: it changes nothing and writes no audit row. It takes a person holding `library.read` or a machine credential holding the scope `library:read`; otherwise 401 `unauthenticated` or 403 `permission_denied`. An agent access credential reads inside the footprint only (422 `unknown_filter`). Errors: `validation_error` (422) for a malformed value, `retired` (422) for outsideFootprint.",
@@ -17572,6 +19779,62 @@
         ]
       }
     },
+    "/api/v1/me/comments": {
+      "get": {
+        "description": "`about=written` lists the caller's comments, `about=mentioned` others' comments that name the caller, newest first, on kinds the caller can read; the other kinds are named in `permissionLimitedKinds`. Errors: `validation_error` (422) for another `about`.",
+        "operationId": "listMyComments",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "about",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollabMyCommentPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "List your comments or your mentions",
+        "tags": [
+          "Collab"
+        ]
+      }
+    },
     "/api/v1/me/out-of-office": {
       "get": {
         "description": "The caller's last day away, their delegate and whether they are away today. It changes nothing. Errors: `not_found` (404) for a person without a membership.",
@@ -17687,6 +19950,172 @@
         "summary": "Mark the library as seen, so what is new is new to you",
         "tags": [
           "Identity"
+        ]
+      }
+    },
+    "/api/v1/me/work": {
+      "get": {
+        "description": "What the caller, or with `scope=unit` a department and every unit below it, owns or takes part in, in four sections: overdue, due within MY_WORK_DUE_SOON_DAYS, changed lately (within MY_WORK_AWARE_DAYS) and the rest, with a count per section. Register rows need `register.read`, case rows `cases.read`; a kind left out is named in `permissionLimited`. Paged by `limit` (20 by default, 100 at most) and `offset`. Errors: `unauthenticated` (401), `not_found` (404) for an unknown unit, `validation_error` (422).",
+        "operationId": "getMyWork",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "scope",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "unit",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "bucket",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HomeWorkPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See what you answer for",
+        "tags": [
+          "Home"
+        ]
+      }
+    },
+    "/api/v1/notifications": {
+      "get": {
+        "description": "The caller's own notifications, newest first; `unread=true` lists only those not yet read. A notification on a record the caller can no longer read keeps the title it was written with. Errors: `unauthenticated` (401).",
+        "operationId": "listNotifications",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "unread",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollabNotificationPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "See what you have been told about",
+        "tags": [
+          "Collab"
+        ]
+      }
+    },
+    "/api/v1/notifications/read-all": {
+      "post": {
+        "description": "Stamps every unread notification of the caller read and records one `notification.read` audit event with their ids. Errors: `unauthenticated` (401), `read_only_credential` (403).",
+        "operationId": "markAllNotificationsRead",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "summary": "Mark every notification read",
+        "tags": [
+          "Collab"
+        ]
+      }
+    },
+    "/api/v1/notifications/{notification_id}/read": {
+      "post": {
+        "description": "Once; again changes nothing. Errors: `not_found` (404) for another person's notification, never 403; `read_only_credential` (403).",
+        "operationId": "markNotificationRead",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "notification_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "summary": "Mark one notification read",
+        "tags": [
+          "Collab"
         ]
       }
     },
@@ -18854,6 +21283,144 @@
         ]
       }
     },
+    "/api/v1/participants": {
+      "get": {
+        "description": "The live participants of the register entry for an obligation, or of the case for a change, in the order they were added. The gate is in the logic: register.read for an obligation, cases.read for a change. Errors: `permission_denied` (403) naming the permission, `not_found` (404) for an obligation that does not exist or a change with no case.",
+        "operationId": "listParticipants",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "subjectType",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subjectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "pattern": "^-?(?:0|[1-9]\\d*)$",
+              "type": [
+                "integer",
+                "string"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollabParticipantPage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "List who takes part in an obligation or a case",
+        "tags": [
+          "Collab"
+        ]
+      },
+      "post": {
+        "description": "Names a person or a team on the register entry (created on the first add) or the case; it grants nothing. The gate is in the logic: register.edit for an obligation, cases.contribute for a change. Errors: `permission_denied` (403), `not_found` (404), `invalid_transition` (409) for a closed or dismissed case, `already_participant` (409), `validation_error` (422) for both or neither of userId and teamKey, `unknown_member`, `unknown_key`, `participant_cannot_read` and `too_many_participants` (422).",
+        "operationId": "addParticipant",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollabParticipantInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CollabParticipant"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "summary": "Add a person or a team to an obligation or a case",
+        "tags": [
+          "Collab"
+        ]
+      }
+    },
+    "/api/v1/participants/{participant_id}": {
+      "delete": {
+        "description": "Ends one participation, never deleting it: a person may always leave (`participant.left`); removing anyone else (`participant.removed`) needs register.edit on an obligation or cases.contribute on a case, and an obligation needs register.read. Errors: `permission_denied` (403) naming the permission, `not_found` (404) for a participation that is not live on this record.",
+        "operationId": "removeParticipant",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "participant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subjectType",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "subjectId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "summary": "Remove a participant, or leave an obligation or a case",
+        "tags": [
+          "Collab"
+        ]
+      }
+    },
     "/api/v1/problem-reports": {
       "get": {
         "description": "Newest first. A member holding `proposals.create` reads every report; everyone else reads only their own. It changes nothing. Errors: `permission_denied` (403) without `problems.report`.",
@@ -19294,6 +21861,70 @@
         "summary": "Read the roadmap",
         "tags": [
           "Home"
+        ]
+      }
+    },
+    "/api/v1/search": {
+      "post": {
+        "description": "One ranked page of library records, best first, found by their words and by meaning, as they stood on `asOf`. A person needs `search.use`, a machine the `search:read` scope; an agent access entry finds only what its footprint and entry scope admit. The regulatory scope and every filter apply before ranking. With AI features off the query reaches no model and every hit is a keyword match. `q` at most SEARCH_QUERY_MAX_CHARS (500), `limit` 1 to 100 (20 by default); at most SEARCH_RATE_PER_USER_PER_MINUTE (60) a minute. A read: no audit row. Errors: `rate_limited` (429), `unknown_key` (422) for a language or term that is not one, `validation_error` (422), `unknown_filter` (422) when an agent access credential lifts the scope, `permission_denied` or `scope_missing` (403).",
+        "operationId": "search",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Find an obligation, a provision or a change in the shared library",
+        "tags": [
+          "Search"
+        ]
+      }
+    },
+    "/api/v1/search/similar": {
+      "post": {
+        "description": "The agents' read: the shared library records nearest the text, read in every content language at today, with no organisation scope and nothing of the organisation's own. A machine with `search:read` only. `text` at most SEARCH_SIMILAR_MAX_CHARS (8000), untrusted and never stored; `limit` 1 to 100. Errors: `rate_limited` (429), `validation_error` (422), `unauthenticated` (401), `scope_missing` (403).",
+        "operationId": "findSimilar",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimilarRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "Find the library records nearest a piece of text",
+        "tags": [
+          "Search"
         ]
       }
     },
@@ -21460,6 +24091,9 @@
       "name": "Cases"
     },
     {
+      "name": "Collab"
+    },
+    {
       "name": "Feedback"
     },
     {
@@ -21482,6 +24116,9 @@
     },
     {
       "name": "Reports"
+    },
+    {
+      "name": "Search"
     },
     {
       "name": "Shared"
