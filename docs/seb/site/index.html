@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SEB edition architecture</title>
+<meta name="claude:search" content="An architecture page for the SEB edition of Compliance Watch, a regulatory change and obligations tool. It shows one large diagram of the services on Google Cloud, Entra ID sign-in, agents on Agent Runtime and Gemini on Vertex AI, followed by step lists for sign-in, step-up, an agent call and the path to the library. Reads like a system context and deployment diagram.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1a19);--ink:light-dark(#111111,#ececea);--plane:light-dark(#ecece8,#262624);--zone:light-dark(#f6f6f3,#20201f);--acc:#60cd18;--seb:light-dark(#e6f6da,#24331b);--mute:light-dark(#55554f,#a9a9a3)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,4.4vw,48px);line-height:1.05;font-weight:700;margin:0 0 12px}
+h2{font-size:24px;line-height:1.2;margin:0 0 12px}
+p{max-width:70ch;margin:0 0 12px}
+.lead{font-size:18px}
+.mute{color:var(--mute);font-size:14px}
+figure{margin:20px 0 0}
+.scroll{overflow-x:auto}
+svg{display:block;width:100%;min-width:760px;height:auto;color:var(--ink)}
+svg .t{font:700 13px "Hanken Grotesk",sans-serif;fill:currentColor}
+svg .s{font:400 11.5px "Hanken Grotesk",sans-serif;fill:currentColor}
+svg .a{font:500 11px "Hanken Grotesk",sans-serif;fill:currentColor}
+svg .gl{font:700 12px "Hanken Grotesk",sans-serif;fill:currentColor;opacity:.75}
+svg .zl{font:700 13px "Hanken Grotesk",sans-serif;fill:currentColor;opacity:.7}
+figcaption{color:var(--mute);font-size:14px;margin-top:8px;max-width:90ch}
+.flows{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:28px}
+.flow{border-top:3px solid var(--ink);padding-top:12px}
+.flow h3{margin:0 0 8px;font-size:19px}
+ol{margin:0;padding-inline-start:22px}
+li{margin:0 0 6px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:20px}
+.fact{background:var(--plane);border-radius:10px;padding:16px}
+.fact b{display:block;font-size:17px;margin-bottom:4px}
+.key{display:flex;flex-wrap:wrap;gap:16px;margin-top:10px;font-size:14px;color:var(--mute)}
+.sw{display:inline-block;width:14px;height:14px;border:1px solid var(--ink);border-radius:3px;vertical-align:-2px;margin-inline-end:6px}
+code{font-size:.92em;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<section class="band">
+<div class="wrap">
+<h1>Compliance Watch, SEB edition: architecture</h1>
+<p class="lead">Everything runs in SEB's own Google Cloud project in the EU and is reachable only from SEB's network. People sign in with Entra ID through the .NET 11 API, research agents run on Agent Runtime with Gemini, and PostgreSQL with pgvector holds the library, the register and the audit trail.</p>
+<figure>
+<div class="scroll"><svg viewBox="0 0 1180 800" role="img" aria-label="Compliance Watch SEB edition on Google Cloud: people reach the web and api services through an internal load balancer; the api signs people in with Entra ID and holds every rule; the worker starts agents on Agent Runtime, which call back with Google ID tokens; data sits in Cloud SQL with pgvector and Cloud Storage; models run on Vertex AI in the EU; agents fetch regulator sites through an egress allowlist." xmlns="http://www.w3.org/2000/svg">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="currentColor"/></marker></defs>
+<rect x="240" y="100" width="940" height="600" rx="14" fill="var(--zone)" stroke="currentColor" stroke-opacity=".35"/>
+<text x="256" y="688" class="zl">SEB's Google Cloud project, EU region</text>
+<rect x="455" y="130" width="370" height="300" rx="10" fill="var(--plane)" stroke="none"/>
+<text x="469" y="150" class="gl">Cloud Run, internal ingress</text>
+<rect x="855" y="130" width="300" height="190" rx="10" fill="var(--plane)" stroke="none"/>
+<text x="869" y="150" class="gl">Data</text>
+<rect x="855" y="340" width="300" height="90" rx="10" fill="var(--plane)" stroke="none"/>
+<text x="869" y="360" class="gl">Keys and secrets</text>
+<rect x="455" y="460" width="370" height="190" rx="10" fill="var(--plane)" stroke="none"/>
+<text x="470" y="642" class="gl">Gemini Enterprise Agent Platform</text>
+<rect x="240" y="20" width="200" height="56" rx="8" fill="var(--seb)" stroke="currentColor"/>
+<text x="340" y="44" text-anchor="middle" class="t">Entra ID</text>
+<text x="340" y="60" text-anchor="middle" class="s">sign-in, app roles, step-up</text>
+<rect x="470" y="20" width="170" height="56" rx="8" fill="var(--seb)" stroke="currentColor"/>
+<text x="555" y="44" text-anchor="middle" class="t">SMTP relay</text>
+<text x="555" y="60" text-anchor="middle" class="s">notifications, digest</text>
+<rect x="670" y="20" width="170" height="56" rx="8" fill="var(--seb)" stroke="currentColor"/>
+<text x="755" y="44" text-anchor="middle" class="t">SEB SIEM</text>
+<text x="755" y="60" text-anchor="middle" class="s">audit stream</text>
+<rect x="20" y="170" width="190" height="56" rx="8" fill="var(--seb)" stroke="currentColor"/>
+<text x="115" y="194" text-anchor="middle" class="t">SEB people</text>
+<text x="115" y="210" text-anchor="middle" class="s">browser on SEB network</text>
+<rect x="20" y="250" width="190" height="56" rx="8" fill="var(--seb)" stroke="currentColor"/>
+<text x="115" y="274" text-anchor="middle" class="t">SEB tools, own agents</text>
+<text x="115" y="290" text-anchor="middle" class="s">Entra ID tokens, MCP</text>
+<rect x="20" y="640" width="190" height="56" rx="8" fill="var(--bg)" stroke="currentColor" stroke-dasharray="5 4"/>
+<text x="115" y="664" text-anchor="middle" class="t">GitHub Actions</text>
+<text x="115" y="680" text-anchor="middle" class="s">build and deploy</text>
+<rect x="855" y="730" width="300" height="60" rx="8" fill="var(--bg)" stroke="currentColor" stroke-dasharray="5 4"/>
+<text x="1005" y="756" text-anchor="middle" class="t">Regulator and register sites</text>
+<text x="1005" y="772" text-anchor="middle" class="s">EU, 12 home markets, GLEIF</text>
+<rect x="265" y="160" width="160" height="64" rx="8" fill="var(--bg)" stroke="currentColor"/>
+<text x="345" y="188" text-anchor="middle" class="t">Internal load balancer</text>
+<text x="345" y="204" text-anchor="middle" class="s">TLS, SEB network only</text>
+<rect x="475" y="160" width="150" height="56" rx="8" fill="var(--bg)" stroke="currentColor"/>
+<text x="550" y="184" text-anchor="middle" class="t">web</text>
+<text x="550" y="200" text-anchor="middle" class="s">Next.js 16</text>
+<rect x="655" y="160" width="150" height="74" rx="8" fill="var(--acc)" stroke="currentColor"/>
+<text x="730" y="185" text-anchor="middle" class="t" fill="#111">api</text>
+<text x="730" y="201" text-anchor="middle" class="s" fill="#111">.NET 11, Entra BFF</text>
+<text x="730" y="217" text-anchor="middle" class="s" fill="#111">every rule, audit</text>
+<rect x="475" y="280" width="150" height="56" rx="8" fill="var(--bg)" stroke="currentColor"/>
+<text x="550" y="304" text-anchor="middle" class="t">clamav</text>
+<text x="550" y="320" text-anchor="middle" class="s">scans each upload</text>
+<rect x="655" y="280" width="150" height="56" rx="8" fill="var(--bg)" stroke="currentColor"/>
+<text x="730" y="304" text-anchor="middle" class="t">worker</text>
+<text x="730" y="320" text-anchor="middle" class="s">outbox, schedules</text>
+<rect x="655" y="356" width="150" height="56" rx="8" fill="var(--bg)" stroke="currentColor"/>
+<text x="730" y="380" text-anchor="middle" class="t">migrate (job)</text>
+<text x="730" y="396" text-anchor="middle" class="s">SQL migrations</text>
+<rect x="875" y="160" width="260" height="64" rx="8" fill="var(--bg)" stroke="currentColor"/>
+<text x="1005" y="188" text-anchor="middle" class="t">Cloud SQL, PostgreSQL 16</text>
+<text x="1005" y="204" text-anchor="middle" class="s">pgvector, IAM auth, CMEK, PITR</text>
+<rect x="875" y="242" width="260" height="56" rx="8" fill="var(--bg)" stroke="currentColor"/>
+<text x="1005" y="266" text-anchor="middle" class="t">Cloud Storage</text>
+<text x="1005" y="282" text-anchor="middle" class="s">evidence, exports, CMEK</text>
+<rect x="875" y="366" width="125" height="52" rx="8" fill="var(--bg)" stroke="currentColor"/>
+<text x="938" y="388" text-anchor="middle" class="t">Cloud KMS</text>
+<text x="938" y="404" text-anchor="middle" class="s">SQL, files, sessions</text>
+<rect x="1010" y="366" width="125" height="52" rx="8" fill="var(--bg)" stroke="currentColor"/>
+<text x="1072" y="388" text-anchor="middle" class="t">Secret Manager</text>
+<text x="1072" y="404" text-anchor="middle" class="s">only without WIF</text>
+<rect x="475" y="480" width="150" height="130" rx="8" fill="var(--bg)" stroke="currentColor"/>
+<text x="550" y="517" text-anchor="middle" class="t">Agent Runtime</text>
+<text x="550" y="533" text-anchor="middle" class="s">watch-sweeper</text>
+<text x="550" y="549" text-anchor="middle" class="s">library-confirmer</text>
+<text x="550" y="565" text-anchor="middle" class="s">translator, baseline</text>
+<text x="550" y="581" text-anchor="middle" class="s">scope-researcher</text>
+<rect x="665" y="480" width="140" height="130" rx="8" fill="var(--bg)" stroke="currentColor"/>
+<text x="735" y="533" text-anchor="middle" class="t">Vertex AI</text>
+<text x="735" y="549" text-anchor="middle" class="s">Gemini, EU endpoint</text>
+<text x="735" y="565" text-anchor="middle" class="s">embeddings 1024</text>
+<rect x="855" y="480" width="300" height="64" rx="8" fill="var(--bg)" stroke="currentColor"/>
+<text x="1005" y="508" text-anchor="middle" class="t">Cloud NAT + egress allowlist</text>
+<text x="1005" y="524" text-anchor="middle" class="s">only listed regulator hosts</text>
+<rect x="265" y="540" width="160" height="56" rx="8" fill="var(--bg)" stroke="currentColor"/>
+<text x="345" y="564" text-anchor="middle" class="t">Cloud Logging</text>
+<text x="345" y="580" text-anchor="middle" class="s">Error Reporting</text>
+<rect x="265" y="610" width="160" height="56" rx="8" fill="var(--bg)" stroke="currentColor"/>
+<text x="345" y="634" text-anchor="middle" class="t">Artifact Registry</text>
+<text x="345" y="650" text-anchor="middle" class="s">one image, three roles</text>
+<path d="M210 198 L263 188" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="237" y="182" text-anchor="middle" class="a">HTTPS</text>
+<path d="M210 278 L263 212" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="226" y="266" text-anchor="middle" class="a">token</text>
+<path d="M425 186 L473 186" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="449" y="180" text-anchor="middle" class="a">/</text>
+<path d="M425 212 H445 V250 H730 V236" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="540" y="266" text-anchor="middle" class="a">/api/*</text>
+<path d="M625 188 L653 188" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="639" y="182" text-anchor="middle" class="a">fetch</text>
+<path d="M730 160 V88 H340 V78" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#ah)"/>
+<path d="M555 88 V78" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#ah)"/>
+<path d="M730 88 H755 V78" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#ah)"/>
+<path d="M825 190 L873 190" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="849" y="184" text-anchor="middle" class="a">SQL</text>
+<path d="M825 270 L873 270" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="849" y="264" text-anchor="middle" class="a">files</text>
+<path d="M740 430 V478" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="748" y="458" text-anchor="start" class="a">Gemini, embeddings</text>
+<path d="M560 430 V478" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="566" y="458" text-anchor="start" class="a">start run</text>
+<path d="M625 545 L663 545" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="644" y="539" text-anchor="middle" class="a">model</text>
+<path d="M475 520 H400 V226" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#ah)"/>
+<path d="M550 610 V626 H840 V512 H853" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="690" y="621" text-anchor="middle" class="a">fetch sources</text>
+<path d="M1005 544 V728" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="1012" y="640" text-anchor="start" class="a">allowlisted HTTPS</text>
+<path d="M210 668 L263 645" fill="none" stroke="currentColor" stroke-width="1.4" marker-end="url(#ah)"/>
+<text x="232" y="650" text-anchor="middle" class="a">push</text>
+<text x="406" y="372" class="a">Google</text><text x="406" y="386" class="a">ID token</text>
+<text x="738" y="120" class="a">OIDC, mail,</text><text x="738" y="134" class="a">audit</text>
+</svg></div>
+<figcaption>The api service holds every rule and writes every audit row. The worker and the migrate job run the same image. Agents never write the library: they file proposals that a second, independent principal approves, and only that apply path passes the database's library-door trigger.</figcaption>
+</figure>
+<div class="key"><span><span class="sw" style="background:var(--seb)"></span>SEB's own services</span><span><span class="sw" style="background:var(--acc)"></span>the API, where every rule runs</span><span><span class="sw" style="border-style:dashed"></span>outside the project</span></div>
+</div>
+</section>
+<section class="band" style="background:var(--plane)">
+<div class="wrap">
+<h2>How a request moves</h2>
+<div class="flows">
+<div class="flow"><h3>A person signs in</h3><ol>
+<li>The screen calls <code>/api/v1/me</code>; with no session the API answers 401.</li>
+<li>The browser goes to <code>/api/v1/auth/sign-in</code>; the API sends it to Entra ID with the code flow and PKCE.</li>
+<li>Entra ID applies SEB's policies and returns to <code>/api/v1/auth/callback</code>.</li>
+<li>The API redeems the code with a federated credential from its Google service account, so it keeps no secret.</li>
+<li>It finds the person by object id or creates them, sets their roles from the token's app roles with an audit row, and opens a server-side session.</li>
+<li>The browser gets one HttpOnly cookie; no token reaches script.</li>
+</ol></div>
+<div class="flow"><h3>A person steps up before an approval</h3><ol>
+<li>The approval answers 403 <code>step_up_required</code> with the step-up address.</li>
+<li>A popup sends the person to Entra ID with a fresh sign-in under the Conditional Access authentication context.</li>
+<li>The API checks the context in <code>acrs</code> and the sign-in time, and keeps a <code>step_up_event</code>.</li>
+<li>The popup closes, the screen retries, and the approval's audit row names the step-up. It stays valid for five minutes.</li>
+</ol></div>
+<div class="flow"><h3>An agent calls the API</h3><ol>
+<li>The agent asks the metadata server for a Google ID token for the API's audience.</li>
+<li>It calls the agent API through the internal load balancer, with an idempotency key on every write.</li>
+<li>The API checks the token and finds the machine principal by service account; the route's scope decides.</li>
+<li>The write, its audit row and its outbox row commit in one transaction.</li>
+</ol></div>
+<div class="flow"><h3>From a regulator's page to the library</h3><ol>
+<li>The worker opens a run within the agent's budget and starts it on Agent Runtime.</li>
+<li>The sweeper fetches allowlisted sources, screens them as untrusted, and files changes and proposals.</li>
+<li>The confirmer, another agent with another service account, or a library team member with a step-up, decides each proposal.</li>
+<li>Approval applies it in one transaction: a new version, never an overwrite, the audit row and the re-index.</li>
+<li>Each change opens a case that SEB's people triage, assess, act on and sign off with a second person.</li>
+</ol></div>
+</div>
+</div>
+</section>
+<section class="band">
+<div class="wrap">
+<h2>What holds it together</h2>
+<div class="facts">
+<div class="fact"><b>One image, three roles</b>The .NET 11 image runs <code>api</code>, <code>worker</code> or <code>migrate</code>. Plain SQL migrations, applied under an advisory lock.</div>
+<div class="fact"><b>No keys to leak</b>People use Entra ID; agents use Google ID tokens; tools use Entra ID tokens. Each maps to a principal with scopes.</div>
+<div class="fact"><b>Data stays in the EU</b>Cloud SQL, Cloud Storage and Cloud KMS in an EU region; Gemini through Vertex AI's EU multi-region endpoint.</div>
+<div class="fact"><b>The rules are in the database too</b>The library door, append-only ledgers and four-eyes checks are triggers and constraints; the app role owns nothing.</div>
+<div class="fact"><b>Every route has a gate</b>A permission, a scope or a named reason to be open; a test fails when a route has none.</div>
+<div class="fact"><b>Feedback from every screen</b>Ideas, improvements and bugs go to the product team, who answer in the app. The text never reaches a log.</div>
+</div>
+<p class="mute" style="margin-top:20px">Source: <code>docs/seb/SPEC.md</code> and <code>docs/seb/ARCHITECTURE.md</code> in the repository, 2026-12-15. Region, network connection and model version are SEB's to confirm.</p>
+</div>
+</section>
+</body>
+</html>

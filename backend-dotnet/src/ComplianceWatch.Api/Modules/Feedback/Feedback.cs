@@ -34,20 +34,18 @@ public sealed record FeedbackOut(
     [property: Description("When the answer was last changed, or null.")] DateTime? RespondedAt,
     [property: Description("The record's version: send it in If-Match to change the status.")] int Version);
 
-public sealed record NamedRef(Guid Id, string Name);
-
 [Description("A new piece of feedback.")]
 public sealed record FeedbackCreate(
     [property: Description("The category's key: idea, improvement or bug, or another active key of the feedback_category list.")] string CategoryKey,
     [property: Description("A short title, 1 to 200 characters.")] string Title,
     [property: Description("What you want to tell the team, 1 to 5000 characters.")] string Description,
-    [property: Description("The page you were on. Only the path is kept; a query or fragment is dropped.")] string? PagePath,
-    [property: Description("The app version your browser ran, at most 64 characters.")] string? AppVersion);
+    [property: Description("The page you were on. Only the path is kept; a query or fragment is dropped.")] string? PagePath = null,
+    [property: Description("The app version your browser ran, at most 64 characters.")] string? AppVersion = null);
 
 [Description("The product team's decision on a piece of feedback.")]
 public sealed record FeedbackTriage(
     [property: Description("The new status's key, an active key of the feedback_status list.")] string StatusKey,
-    [property: Description("The answer the sender sees, at most 5000 characters. Required when the status's kind is closed.")] string? Response);
+    [property: Description("The answer the sender sees, at most 5000 characters. Required when the status's kind is closed.")] string? Response = null);
 
 public sealed class FeedbackLogic(AppDb db, Caller caller, Auditor auditor, Settings settings, TimeProvider clock, IHttpContextAccessor http)
 {
@@ -169,7 +167,7 @@ public sealed class FeedbackModule : IModule
         var group = api.MapGroup("/feedback").WithTags("Feedback");
 
         group.MapPost("", async (FeedbackCreate body, FeedbackLogic logic, CancellationToken ct) =>
-                Results.Created((string?)null, await logic.Create(body, ct)))
+                TypedResults.Created((string?)null, await logic.Create(body, ct)))
             .RequirePermission(Permissions.FeedbackCreate)
             .WithName("createFeedback")
             .WithSummary("Send feedback")

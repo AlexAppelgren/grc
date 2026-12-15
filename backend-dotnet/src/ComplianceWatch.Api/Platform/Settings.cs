@@ -141,5 +141,8 @@ public sealed record Settings
             throw new InvalidOperationException("DATA_PROTECTION_KMS_KEY is required in production");
         if (StorageBucket.Length == 0 || LocalStoragePath.Length > 0)
             throw new InvalidOperationException("Production stores files in STORAGE_BUCKET only");
+        // Which Gemini version processes inside the EU changes by model; SEB names it (docs/seb/SPEC.md, O-03).
+        if (System.Environment.GetEnvironmentVariable("GEMINI_MODEL") is null or "")
+            throw new InvalidOperationException("Set GEMINI_MODEL in production to a model the EU endpoint serves");
     }
 }

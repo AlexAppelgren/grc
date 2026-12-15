@@ -85,6 +85,15 @@ never a phrase, and no tenant content in a log.
   `auditor.Record(new AuditEntry(...), ct)` for every write, with the same `action`
   and `topic` strings as Django, so outbox consumers keep working. A background job
   opens its own transaction with `db.InTransaction(...)`.
+- Typed contract: every success response carries its schema. Return the record (or a
+  Task of it) or use `TypedResults` (for example `TypedResults.Created((string?)null,
+  value)`), never the untyped `Results.X`; for an `IResult` add `.Produces<T>(status)`.
+  An optional request field gets a constructor default (`string? PagePath = null`) so
+  OpenAPI does not mark it required. The committed `backend-dotnet/openapi.json` is
+  checked by a test; `generate-types-seb.sh` rewrites it and the frontend's types.
+- Shared references: `VocabRef`, `NamedRef` and `AgentRef` live once in
+  `Modules/SharedRefs.cs`; use them, never redefine them. A test fails when two modules
+  define a public type of the same name, because OpenAPI would publish one schema for both.
 - Errors: throw `ProblemException`. Use `Problems.Of(code, detail)` for a code in
   `Problems.StatusByCode` (unknown codes give 422), `Problems.NotFound()`,
   `Problems.Invalid(field, code, detail)`, or `new ProblemException(status, code,

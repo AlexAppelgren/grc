@@ -1,5 +1,22 @@
 # Compliance Watch (brand: bleqq)
 
+## 0. SEB edition (this branch)
+
+This branch builds the SEB edition (Alex, 2026-12-15): Compliance Watch for SEB only, in
+SEB's own Google Cloud project, Entra ID sign-in, agents on Gemini Enterprise Agent
+Platform, a .NET 11 backend in `backend-dotnet/` on the same API contract, and a feedback
+button. `docs/seb/SPEC.md` amends the PRD and this file for that edition and wins where
+they differ; the diagrams are in `docs/seb/ARCHITECTURE.md`; the decisions are D-150 to
+D-156 and ADRs 0071 to 0076. In short: one organisation, so no `tenant_id` and no
+row-level security (the library door, append-only triggers and four-eyes checks stay);
+no passkeys, codes, invitations, API keys or tokens (Entra ID for people, workload
+identities for machines); step-up is a fresh Entra ID sign-in under a Conditional Access
+authentication context; GCP replaces Railway, Redis, Celery and Sentry. Port a Django app
+with `backend-dotnet/PORTING.md`; build and test with `dotnet build` and `dotnet test` in
+`backend-dotnet/` (PostgreSQL with pgvector on localhost); regenerate the contract and the
+frontend's types with `bash generate-types-seb.sh`. Nothing on this branch ships to `main`
+or Railway.
+
 ## 1. What Compliance Watch is
 
 Compliance Watch keeps one obligations inventory current and carries every

@@ -77,6 +77,12 @@ if behaviour changes. Numbering never reuses a number.
 | [0068](0068-the-browser-reaches-the-api-through-the-app-host.md) | The browser reaches the API through the app host, on an address that does not pass Cloudflare, in two steps | D-134; keeps D-06 | accepted (Alex, 2026-11-11 and 2026-11-12) |
 | [0069](0069-a-reason-is-drafted-from-the-licence-facts-only.md) | A reason may be drafted by AI from the licence facts only, the third exception beside Ask | D-143 (amends D-07) | accepted (Alex, 2026-11-13) |
 | [0070](0070-the-twelve-home-markets.md) | The platform covers the European Union and twelve home markets, in ten content languages | D-145 (answers D-33; amends D-142, ADR 0023 and ADR 0026) | accepted (Alex, 2026-11-14) |
+| [0071](0071-one-organisation-and-a-derived-sql-baseline.md) | The SEB edition serves one organisation, on a schema derived from the multi-bank one | D-150 | accepted |
+| [0072](0072-entra-id-sign-in-through-the-api.md) | People sign in with Entra ID through the API, and step up with an authentication context | D-151, D-154 | accepted |
+| [0073](0073-gcp-hosting-and-gemini-in-the-eu.md) | The SEB edition runs on Google Cloud, and its models are Gemini through the EU endpoint | D-153 | accepted |
+| [0074](0074-workload-identities-replace-api-keys.md) | Workload identities replace API keys and personal access tokens | D-152 | accepted by default |
+| [0075](0075-dotnet-11-backend.md) | The SEB edition's backend is .NET 11, on the same API contract | D-155 | accepted |
+| [0076](0076-feedback-from-every-screen.md) | Feedback from every screen, triaged in the app | D-156 | accepted |
 
 Still to write, when the playbook's Appendix C says so:
 the switch from one branch to `staging` and `main` (supersedes 0015), the
