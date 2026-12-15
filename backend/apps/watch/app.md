@@ -261,3 +261,18 @@ Then the library holds the corrected version, and the re-verification stamp stay
 When nothing has drifted
 Then the re-check writes no proposal
 ```
+
+### WAT-S13 — A page the source gateway flagged is flagged on the change, whatever the agent reports `@integration` (WAT-02, AGT-07)
+```gherkin
+Given an agent's machine principal with an open run
+And the source gateway fetched three pages under that run: one flagged "embedded_instructions", one flagged that redirected to another address, one clean
+When the agent registers a change under that run naming the first page with an upper-case host, the port 443 and a fragment, the address the redirect ended at, the clean page and a page flagged under another run
+Then the first two documents carry "embedded_instructions" and the other two carry no flag, though the agent reported none
+And an agent's confirmation of that change answers 409 "risk_flagged"
+When the agent registers a change whose sourceUrl is the flagged page and sends no documents
+Then the change keeps the flag on one document, its source page, marked primary
+When a later run, in which the clean page came back flagged, registers the same change again
+Then the page the change already carries gains the flag
+When the agent adds a document to a change, a call that names no run
+Then a page the gateway flagged for that principal within the fetch retention window is flagged, and one flagged longer ago is not
+```

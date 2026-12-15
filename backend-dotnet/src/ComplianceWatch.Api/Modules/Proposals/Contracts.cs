@@ -54,7 +54,7 @@ public record ProposalRow(
     [property: Description("Per changed field, an https link or a provision's stable key, each at most 2000 characters."), Optional] IReadOnlyDictionary<string, string> FieldSources,
     [property: Description("The source in words, at most 500 characters."), Required] string SourceLabel,
     [property: Description("The page the proposal was drawn from, or empty."), Required] string SourceUrl,
-    [property: Description("What the injection screen found: empty, or `embedded_instructions`, which keeps the approval for a person."), Optional] IReadOnlyList<string> RiskFlags,
+    [property: Description("What the injection screen found in the proposal's own text, and what the source gateway's screen found on a page the filing agent fetched and the proposal cites: empty, or `embedded_instructions`. A proposal with a flag is decided by a person: an agent's approval answers 409 `risk_flagged`."), Optional] IReadOnlyList<string> RiskFlags,
     [property: Description("The legal date the change comes into force, or null."), Optional] DateOnly? EffectiveFrom,
     [property: Description("Who made it. The values are `agent` and `user`."), Required] string Origin,
     [property: Description("The agent run that filed it, or null for a person's."), Optional] Guid? AgentRunId,

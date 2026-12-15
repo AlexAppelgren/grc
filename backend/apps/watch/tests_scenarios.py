@@ -940,3 +940,10 @@ class WatchScenarioTests(TestCase):
         self.assertEqual(steady.versions.count(), 1)
         after = self.client.get(f"/api/v1/obligations/{drifted.id}/sources", **as_agent)
         self.assertEqual(sorted(item["field"] for item in after.json()["items"]), ["effectiveFrom", "summaries.en"])
+
+    @skip("pending: WAT-S13 (SEB edition, not built in Django; an xUnit test of the same ID in backend-dotnet proves it)")
+    def test_wat_s13(self) -> None:
+        """WAT-S13
+
+        A page the source gateway flagged is flagged on the change, whatever the agent reports (WAT-02, AGT-07).
+        """

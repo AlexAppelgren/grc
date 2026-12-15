@@ -99,7 +99,10 @@ public sealed class WatchModule : IModule
             .Ungated(UngatedReason.InLogic)
             .WithName("createChange")
             .WithSummary("Register a change")
-            .WithDescription("An agent with `changes:write` inside its open run, or a person with `proposals.review`, files a regulatory change; a known stable key merges into the existing one (200) rather than creating (201). Fetched content is screened and flagged. Errors: `scope_missing`, `permission_denied`, `read_only_credential` (403), `run_not_open`, `run_budget_exhausted`, `unknown_key`, `regime_required`, `standard_term_only_on_standards`, `jurisdiction_term_mirrored`, `validation_error` (422).");
+            .WithDescription("An agent with `changes:write` inside its open run, or a person with `proposals.review`, files a regulatory change; a known stable key merges into the existing one (200) rather than creating (201). Fetched content is screened and flagged: each document's `riskFlags` holds what the run reported, what the screen finds in the change's title and summary and in the page's headline, and, " +
+                             "for an agent, what the source gateway's screen found on a page fetched under the run named in `agentRunId` at the document's `url`, at `sourceUrl` or at an event's `sourceUrl`, whatever the agent reported: the app reads its own fetch rows. " +
+                             "Addresses are compared as the gateway stores them (https, lower-case host, no port, no fragment), against the address a fetch asked for and the address it ended at after redirects. " +
+                             "A flagged change filed with no document keeps its flags on a document for `sourceUrl`, and on a merge a page the change already carries gains the flags the new sighting brings. An agent never confirms a change with a flagged page. Errors: `scope_missing`, `permission_denied`, `read_only_credential` (403), `run_not_open`, `run_budget_exhausted`, `unknown_key`, `regime_required`, `standard_term_only_on_standards`, `jurisdiction_term_mirrored`, `validation_error` (422).");
 
         g.MapGet("/changes/{changeId:guid}", (Guid changeId, ReadingLogic logic, CancellationToken ct) => logic.Get(changeId, ct))
             .RequirePermission(Permissions.WatchRead)
@@ -125,7 +128,8 @@ public sealed class WatchModule : IModule
             .RequireScope(Permissions.Scopes.ChangesWrite)
             .WithName("addChangeDocument")
             .WithSummary("Attach a document to a change")
-            .WithDescription("An agent attaches a fetched document; the same address again is a replay and changes nothing. Errors: `not_found` (404), `validation_error` (422), including a second primary document.");
+            .WithDescription("An agent attaches a fetched document; the same address again is a replay and changes nothing. Its `riskFlags` holds what the run reported, what the screen finds in the change's title and summary and in the page's headline, and what the source gateway's screen found on a page at this address. " +
+                             "The route names no run, so the pages are those this machine principal asked the gateway for within FETCH_RETENTION_DAYS (90 unless configured), compared as the gateway stores an address (https, lower-case host, no port, no fragment) against the address a fetch asked for and the address it ended at. Errors: `not_found` (404), `validation_error` (422), including a second primary document.");
 
         g.MapPost("/changes/{changeId:guid}/events", async (Guid changeId, WatchChangeEventInput body, ChangesLogic logic, CancellationToken ct) =>
                 TypedResults.Created((string?)null, await logic.AddEvent(changeId, body, ct)))

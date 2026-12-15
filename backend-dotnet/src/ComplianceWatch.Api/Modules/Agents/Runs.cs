@@ -84,33 +84,53 @@ public sealed class RunsLogic(AppDb db, Caller caller, Auditor auditor, AgentsCo
         return Out(run, run.Agent.Key);
     }
 
-    public async Task<AgentModelCallOut> ModelCall(Guid runId, AgentModelCallInput body, CancellationToken ct)
+    /// <summary>
+    /// Log one model call under the caller's run and add it to the run's spend. A call that failed is
+    /// logged too, with the stop reason `failed` and no answer. A retry with the Idempotency-Key of a call
+    /// this run already logged answers that row and adds nothing; it is answered before the run's state is
+    /// asked, because the first attempt may be the one that stopped the run. The lock on the run keeps two
+    /// attempts apart, and the unique index on (run, key) is the database's word on it.
+    /// </summary>
+    public async Task<AgentModelCallOut> ModelCall(Guid runId, AgentModelCallInput body, string? idempotencyKey, CancellationToken ct)
     {
         var run = await OwnRun(runId, ct);
-        if (run.Status != "running") throw Problems.Of("run_not_open", "That run is closed. Open a run before logging anything against it.");
         Require("model", body.Model, 1, 120);
         Require("modelVersion", body.ModelVersion, 1, 120);
         if (body.InputTokens < 0 || body.OutputTokens < 0 || body.CostMinor < 0)
             throw Problems.Invalid("costMinor", "negative", "Tokens and cost are whole numbers of at least 0.");
         if (body.PromptTemplate is { Length: > 200 } || body.PromptHash is { Length: > 128 } || body.StopReason is { Length: > 40 })
             throw Problems.Invalid("promptTemplate", "too_long", "promptTemplate is at most 200, promptHash 128 and stopReason 40 characters.");
-        var before = new { status = run.Status, cost = AgentsCore.Money(run.Cost), tokensIn = run.TokensIn, tokensOut = run.TokensOut };
+        if (body.Failed && (body.Output is { Length: > 0 } || body.StopReason is { Length: > 0 }))
+            throw Problems.Invalid("failed", "invalid", "A call that failed gave no answer: leave out output and stopReason.");
+        var key = (idempotencyKey ?? "").Trim();
+        if (key.Length > 200) throw Problems.Invalid("Idempotency-Key", "too_long", "An Idempotency-Key is at most 200 characters.");
         var output = body.Output ?? "";
         var generation = new AiGeneration
         {
             Id = Guid.CreateVersion7(), Purpose = "agent_turn", SubjectType = "agent_run", SubjectId = run.Id, Model = body.Model.Trim(),
             ModelVersion = body.ModelVersion.Trim(), ModelMetadataReportedByAgent = true, PromptTemplate = body.PromptTemplate ?? "",
             PromptHash = body.PromptHash ?? "", Output = output.Length <= settings.OutputMaxChars ? output : output[..settings.OutputMaxChars],
-            Citations = "[]", Status = "draft", InputTokens = body.InputTokens, OutputTokens = body.OutputTokens, StopReason = body.StopReason ?? "",
-            CostMinor = body.CostMinor, Feedback = "", FeedbackNote = "", CreatedAt = core.Now, AgentRunId = run.Id,
+            Citations = "[]", Status = "draft", InputTokens = body.InputTokens, OutputTokens = body.OutputTokens,
+            StopReason = body.Failed ? "failed" : body.StopReason ?? "", CostMinor = body.CostMinor, Feedback = "", FeedbackNote = "",
+            CreatedAt = core.Now, AgentRunId = run.Id, IdempotencyKey = key,
         };
+        if (key.Length > 0 && await db.AiGenerations.FirstOrDefaultAsync(g => g.AgentRunId == run.Id && g.IdempotencyKey == key, ct) is { } logged)
+        {
+            var same = (logged.Model, logged.ModelVersion, logged.PromptTemplate, logged.PromptHash, logged.Output, logged.InputTokens, logged.OutputTokens, logged.StopReason, logged.CostMinor)
+                       == (generation.Model, generation.ModelVersion, generation.PromptTemplate, generation.PromptHash, generation.Output, generation.InputTokens, generation.OutputTokens, generation.StopReason, generation.CostMinor);
+            if (!same) throw Problems.Of("idempotency_conflict", "This Idempotency-Key was already used to log a different model call under this run.");
+            await Replayed(run, "A retried model-call log answered the call it already logged.", ct);
+            return new AgentModelCallOut(logged.Id, await core.Item(run.Id, ct));
+        }
+        if (run.Status != "running") throw Problems.Of("run_not_open", "That run is closed. Open a run before logging anything against it.");
+        var before = new { status = run.Status, cost = AgentsCore.Money(run.Cost), tokensIn = run.TokensIn, tokensOut = run.TokensOut };
         db.AiGenerations.Add(generation);
         run.Cost = (run.Cost ?? 0m) + body.CostMinor / 100m;
         run.TokensIn = (run.TokensIn ?? 0) + body.InputTokens;
         run.TokensOut = (run.TokensOut ?? 0) + body.OutputTokens;
         await db.SaveChangesAsync(ct);
         await auditor.Record(new AuditEntry("agent_run.runner_event", "agent_run", run.Id, run.Agent.Key,
-            $"{run.Agent.Key} logged a model call.", Before: before,
+            $"{run.Agent.Key} logged a {(body.Failed ? "failed " : "")}model call.", Before: before,
             After: new { status = run.Status, cost = AgentsCore.Money(run.Cost), tokensIn = run.TokensIn, tokensOut = run.TokensOut }), ct);
         if (run.TenantAgentId is not null) await HoldToTheCap(run, ct);
         return new AgentModelCallOut(generation.Id, await core.Item(run.Id, ct));

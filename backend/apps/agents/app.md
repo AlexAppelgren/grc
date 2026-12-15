@@ -460,6 +460,43 @@ Then it is refused with 409 "already_in_our_library" and nothing is stored
 And no API key of any scope files a proposal into tenant A's own queue
 ```
 
+### AGT-S17 — A retried model-call log answers the first one and is counted once `@integration` (AGT-01, AUD-02)
+```gherkin
+Given an agent's machine principal with an open run of its own definition
+When it logs a model call with an Idempotency-Key and sends the same log again with the same key
+Then both answer 200 with the same log row, the AI output log holds one row for the run, and the run's cost and tokens count the call once
+And the repeat left one audit row "agent_run.replayed"
+When it sends other values under that key
+Then the API answers 409 "idempotency_conflict" and nothing is stored
+And a key of more than 200 characters answers 422 "validation_error"
+And the same key under another run of the agent logs a call of its own, and a log with no key is a new call every time
+When the run is closed and the first log is sent again with its key
+Then it still answers 200 with the first row, while a call the run never logged answers 422 "run_not_open"
+```
+
+### AGT-S18 — A model call that failed is logged as failed `@integration` (AGT-01, AUD-02)
+```gherkin
+Given an agent's machine principal with an open run
+When it logs a model call that failed, with the tokens and the cost it estimates and no answer
+Then the AI output log holds the call with the stop reason "failed" and an empty output
+And the run's cost counts it, and the audit row says a failed model call was logged
+When it logs a failed call together with an output or a stop reason
+Then the API answers 422 "validation_error" and nothing is stored
+```
+
+### AGT-S19 — A finding's risk flags reach the proposal it becomes, with the gateway's own `@integration` (AGT-07, AGT-06, OWN-02)
+```gherkin
+Given a scope-item research run of the organisation's own agent
+And the source gateway fetched a page under that run and its screen flagged it "embedded_instructions"
+When the run's report carries a finding with riskFlags ["hidden_text"] whose sources name another page
+Then the proposal filed from it carries "hidden_text"
+When a finding with no riskFlags names the flagged page as a source, its address written with an upper-case host, the port 443 and a fragment
+Then the proposal filed from it carries "embedded_instructions", because the server found the page among the run's fetches
+And a finding that reports a flag and names the flagged page carries both, and a finding that names only a clean page carries none
+When a finding's riskFlags is not a list of at most 50 keys of 1 to 40 characters
+Then the finding is refused as "invalid_runner_event" and nothing is filed for it
+```
+
 ### ACC-S1 — An entry is registered, narrowed to a department, and revoking it stops its credentials `@integration` `@e2e` (ACC-01, J-11)
 SEB edition reads: No key is issued: the administrator registers an identity (a Google service account or an Entra ID application) on the entry with a fresh Entra ID step-up, and the agent calls with that identity's own token. An obligation outside the entry's department answers 404, and revoking the entry makes the principal's next call answer 401.
 ```gherkin

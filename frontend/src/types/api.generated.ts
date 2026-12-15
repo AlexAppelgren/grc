@@ -419,7 +419,7 @@ export interface paths {
         put?: never;
         /**
          * Log one model call an agent on Agent Runtime made
-         * @description Every model call is logged (AUD-02): the agent reports each call of its open run with its model, version, tokens and cost in minor units, and the run's cost and tokens grow by it. A run of the organisation's own agent that passes the monthly cap is stopped and the agent paused; one whose organisation switched AI off is stopped. Errors: `not_found` (404) for no such run or another principal's; `run_not_open` (409) for a closed run; `validation_error` (422); `unauthenticated` (401) without a valid Google or Entra ID token of a registered principal; `scope_missing` (403) without the scope, named in `requiredPermission`.
+         * @description Every model call is logged (AUD-02): the agent reports each call of its open run with its model, version, tokens and cost in minor units, and the run's cost and tokens grow by it. A call that failed is reported too, with `failed` true and no answer, and is kept with the stop reason `failed`. The agent sends one `Idempotency-Key` header (at most 200 characters) per model call, the same on every retry of that call: a repeat with the same key and the same values under the same run answers the row the first attempt logged, logs nothing more and adds nothing to the run's cost, also when the first attempt stopped the run. Without the header every request is logged as a call of its own. A run of the organisation's own agent that passes the monthly cap is stopped and the agent paused; one whose organisation switched AI off is stopped. Errors: `not_found` (404) for no such run or another principal's; `idempotency_conflict` (409) for a key this run already used with other values; `run_not_open` (422) for a closed run; `validation_error` (422), also for a key that is too long and for a failed call that carries an answer; `unauthenticated` (401) without a valid Google or Entra ID token of a registered principal; `scope_missing` (403) without the scope, named in `requiredPermission`.
          */
         post: operations["recordAgentModelCall"];
         delete?: never;
@@ -1066,7 +1066,7 @@ export interface paths {
         put?: never;
         /**
          * Register a change
-         * @description An agent with `changes:write` inside its open run, or a person with `proposals.review`, files a regulatory change; a known stable key merges into the existing one (200) rather than creating (201). Fetched content is screened and flagged. Errors: `scope_missing`, `permission_denied`, `read_only_credential` (403), `run_not_open`, `run_budget_exhausted`, `unknown_key`, `regime_required`, `standard_term_only_on_standards`, `jurisdiction_term_mirrored`, `validation_error` (422).
+         * @description An agent with `changes:write` inside its open run, or a person with `proposals.review`, files a regulatory change; a known stable key merges into the existing one (200) rather than creating (201). Fetched content is screened and flagged: each document's `riskFlags` holds what the run reported, what the screen finds in the change's title and summary and in the page's headline, and, for an agent, what the source gateway's screen found on a page fetched under the run named in `agentRunId` at the document's `url`, at `sourceUrl` or at an event's `sourceUrl`, whatever the agent reported: the app reads its own fetch rows. Addresses are compared as the gateway stores them (https, lower-case host, no port, no fragment), against the address a fetch asked for and the address it ended at after redirects. A flagged change filed with no document keeps its flags on a document for `sourceUrl`, and on a merge a page the change already carries gains the flags the new sighting brings. An agent never confirms a change with a flagged page. Errors: `scope_missing`, `permission_denied`, `read_only_credential` (403), `run_not_open`, `run_budget_exhausted`, `unknown_key`, `regime_required`, `standard_term_only_on_standards`, `jurisdiction_term_mirrored`, `validation_error` (422).
          */
         post: operations["createChange"];
         delete?: never;
@@ -1130,7 +1130,7 @@ export interface paths {
         put?: never;
         /**
          * Attach a document to a change
-         * @description An agent attaches a fetched document; the same address again is a replay and changes nothing. Errors: `not_found` (404), `validation_error` (422), including a second primary document.
+         * @description An agent attaches a fetched document; the same address again is a replay and changes nothing. Its `riskFlags` holds what the run reported, what the screen finds in the change's title and summary and in the page's headline, and what the source gateway's screen found on a page at this address. The route names no run, so the pages are those this machine principal asked the gateway for within FETCH_RETENTION_DAYS (90 unless configured), compared as the gateway stores an address (https, lower-case host, no port, no fragment) against the address a fetch asked for and the address it ended at. Errors: `not_found` (404), `validation_error` (422), including a second primary document.
          */
         post: operations["addChangeDocument"];
         delete?: never;
@@ -3014,7 +3014,7 @@ export interface paths {
         put?: never;
         /**
          * Propose one change to many library records
-         * @description Files a re-tag of many shared obligations as one batch with a row per obligation, each previewed as its scope before and after; nothing changes until a second person decides the rows. Answers 201, or 200 with the batch an earlier submission with the same `Idempotency-Key` and body made. A person needs `proposals.review`; an agent's machine principal needs `proposals:write` and its open run. Errors: `permission_denied` (403), `unknown_key` (422) for a kind, obligation or term that names nothing, `batch_too_large` (422) past PROPOSAL_BATCH_MAX_ROWS, `source_missing` (422), `validation_error` (422), `licensed_text` (422), `run_not_open` (422), `run_budget_exhausted` (422), `idempotency_conflict` (409).
+         * @description Files a re-tag of many shared obligations as one batch with a row per obligation, each previewed as its scope before and after; nothing changes until a second person decides the rows. Answers 201, or 200 with the batch an earlier submission with the same `Idempotency-Key` and body made. A person needs `proposals.review`; an agent's machine principal needs `proposals:write` and its open run. When an agent files and `sourceUrl` or a row's `source` is the address of a page the source gateway fetched under the run named in `agentRunId` and its screen flagged, `riskFlags` holds that flag beside what the screen of the proposal's own text finds, whatever the agent says: the app reads its own fetch rows. A machine principal that names no run is held to the pages it asked the gateway for within FETCH_RETENTION_DAYS (90 unless configured). Addresses are compared as the gateway stores them (https, lower-case host, no port, no fragment), against the address a fetch asked for and the address it ended at after redirects. A proposal whose `riskFlags` is not empty is decided by a person. Errors: `permission_denied` (403), `unknown_key` (422) for a kind, obligation or term that names nothing, `batch_too_large` (422) past PROPOSAL_BATCH_MAX_ROWS, `source_missing` (422), `validation_error` (422), `licensed_text` (422), `run_not_open` (422), `run_budget_exhausted` (422), `idempotency_conflict` (409).
          */
         post: operations["createProposalBatch"];
         delete?: never;
@@ -3078,7 +3078,7 @@ export interface paths {
         put?: never;
         /**
          * Propose a change to the shared library
-         * @description Files one change with the source behind every value it would write; nothing in the library changes until a second, independent person or agent approves it. Answers 201 with the new proposal, or 200 with the one an earlier submission with the same `Idempotency-Key` (at most 200 characters) and the same body made. A person needs `proposals.create` or `library_vocab.manage`; an agent's machine principal needs `proposals:write` and names its open run in `agentRunId`. Errors: `permission_denied` (403), `read_only_credential` (403), `unknown_key` (422) for a kind or key that names nothing, `validation_error` (422) for a malformed payload, `source_missing` (422) for a changed value without its source, `licensed_text` (422) for a standard's text, `run_not_open` (422), `run_budget_exhausted` (422), `not_found` (404) for another principal's run, `idempotency_conflict` (409), `duplicate_key` (409).
+         * @description Files one change with the source behind every value it would write; nothing in the library changes until a second, independent person or agent approves it. Answers 201 with the new proposal, or 200 with the one an earlier submission with the same `Idempotency-Key` (at most 200 characters) and the same body made. A person needs `proposals.create` or `library_vocab.manage`; an agent's machine principal needs `proposals:write` and names its open run in `agentRunId`. When an agent files and `sourceUrl`, a `fieldSources` value or a string of the payload is the address of a page the source gateway fetched under the run named in `agentRunId` and its screen flagged, `riskFlags` holds that flag beside what the screen of the proposal's own text finds, whatever the agent says: the app reads its own fetch rows. A machine principal that names no run is held to the pages it asked the gateway for within FETCH_RETENTION_DAYS (90 unless configured). Addresses are compared as the gateway stores them (https, lower-case host, no port, no fragment), against the address a fetch asked for and the address it ended at after redirects. A proposal whose `riskFlags` is not empty is decided by a person. Errors: `permission_denied` (403), `read_only_credential` (403), `unknown_key` (422) for a kind or key that names nothing, `validation_error` (422) for a malformed payload, `source_missing` (422) for a changed value without its source, `licensed_text` (422) for a standard's text, `run_not_open` (422), `run_budget_exhausted` (422), `not_found` (404) for another principal's run, `idempotency_conflict` (409), `duplicate_key` (409).
          */
         post: operations["createProposal"];
         delete?: never;
@@ -3142,7 +3142,7 @@ export interface paths {
         put?: never;
         /**
          * Let a proposed change into the shared library
-         * @description Applies the proposal to the library in the same transaction, as a new version with its effective date where the record is versioned; nothing is overwritten. A person may correct the payload first, giving the fresh source of every value they change, and approves with a fresh step-up. An agent approves as filed, names the model call behind its decision in `decision` and its open run in `agentRunId`, and the record it writes reads as machine-confirmed, naming both agents. The approver is never the proposer: not the same person, machine principal or agent definition. A person holding `proposals.review`, or an agent's machine principal holding the scope `proposals:review` and bound to an agent definition (403 `permission_denied` without it, 403 `agent_not_bound` for a principal bound to none). Errors: `step_up_required` (403), `not_found` (404), `four_eyes_violation` (409), `invalid_transition` (409) for a proposal already decided or a batch, `person_review_required` (409) for a kind, a correction or an organisation's own record an agent may not approve, `risk_flagged` (409) for flagged text before an agent, `stale_write` (409), `duplicate_key` (409), `validation_error` (422), `source_missing` (422), `run_not_open` (422).
+         * @description Applies the proposal to the library in the same transaction, as a new version with its effective date where the record is versioned; nothing is overwritten. A person may correct the payload first, giving the fresh source of every value they change, and approves with a fresh step-up. An agent approves as filed, names the model call behind its decision in `decision` and its open run in `agentRunId`, and the record it writes reads as machine-confirmed, naming both agents. The approver is never the proposer: not the same person, machine principal or agent definition. A person holding `proposals.review`, or an agent's machine principal holding the scope `proposals:review` and bound to an agent definition (403 `permission_denied` without it, 403 `agent_not_bound` for a principal bound to none). Errors: `step_up_required` (403), `not_found` (404), `four_eyes_violation` (409), `invalid_transition` (409) for a proposal already decided or a batch, `person_review_required` (409) for a kind, a correction or an organisation's own record an agent may not approve, `risk_flagged` (409) when an agent approves a proposal whose `riskFlags` is not empty, which a person holding `proposals.review` decides with a fresh step-up, `stale_write` (409), `duplicate_key` (409), `validation_error` (422), `source_missing` (422), `run_not_open` (422).
          */
         post: operations["approveProposal"];
         delete?: never;
@@ -3162,7 +3162,7 @@ export interface paths {
         put?: never;
         /**
          * Refuse a proposed change with a reason
-         * @description Refuses the proposal with a live reason from the rejection reason list and a note the proposer reads; nothing in the library changes. The reviewer is never the proposer. An agent names the model call behind its decision and its open run. A person holding `proposals.review`, or an agent's machine principal holding the scope `proposals:review` and bound to an agent definition (403 `permission_denied` without it, 403 `agent_not_bound` for a principal bound to none). Errors: `not_found` (404), `four_eyes_violation` (409), `invalid_transition` (409), `reason_required` (422) without a live reason and a note, `validation_error` (422), `run_not_open` (422).
+         * @description Refuses the proposal with a live reason from the rejection reason list and a note the proposer reads; nothing in the library changes. The reviewer is never the proposer. An agent names the model call behind its decision and its open run, and may reject a proposal whose `riskFlags` is not empty, which it may never approve. A person holding `proposals.review`, or an agent's machine principal holding the scope `proposals:review` and bound to an agent definition (403 `permission_denied` without it, 403 `agent_not_bound` for a principal bound to none). Errors: `not_found` (404), `four_eyes_violation` (409), `invalid_transition` (409), `reason_required` (422) without a live reason and a note, `validation_error` (422), `run_not_open` (422).
          */
         post: operations["rejectProposal"];
         delete?: never;
@@ -4981,13 +4981,18 @@ export interface components {
              */
             total: number;
         };
-        /** @description `POST /agent-runs/{runId}/model-calls`: one model call an agent made under its open run, logged in the AI log (AUD-02) and added to the run's spend. */
+        /** @description `POST /agent-runs/{runId}/model-calls`: one model call an agent made under its open run, answered or failed, logged in the AI log (AUD-02) and added to the run's spend. */
         AgentModelCallInput: {
             /**
              * Format: int32
              * @description What the call cost, in euro cents, a whole number of at least 0.
              */
             costMinor: number;
+            /**
+             * @description True when the call failed: it was sent and no answer came back. The row is kept with the stop reason `failed` and no answer, and `output` and `stopReason` must be left out. Its tokens and cost are the agent's estimate of what was sent, or 0. False, the default, for a call that answered.
+             * @default false
+             */
+            failed: boolean;
             /**
              * Format: int32
              * @description Input tokens, a whole number of at least 0.
@@ -4997,7 +5002,7 @@ export interface components {
             model: string;
             /** @description The model version the provider reported, 1 to 120 characters. */
             modelVersion: string;
-            /** @description What the model answered, kept in the AI log; at most AI_GENERATION_OUTPUT_MAX_CHARS characters are kept. */
+            /** @description What the model answered, kept in the AI log; at most AI_GENERATION_OUTPUT_MAX_CHARS characters are kept. Left out for a call that failed. */
             output?: null | string;
             /**
              * Format: int32
@@ -5008,14 +5013,14 @@ export interface components {
             promptHash?: null | string;
             /** @description The prompt template's name, at most 200 characters. */
             promptTemplate?: null | string;
-            /** @description Why the model stopped, at most 40 characters. */
+            /** @description Why the model stopped, as the provider reported it, at most 40 characters. Left out for a call that failed. */
             stopReason?: null | string;
         };
         /** @description The model call as logged, and the run it was logged under. */
         AgentModelCallOut: {
             /**
              * Format: uuid
-             * @description The AI log row's identifier.
+             * @description The AI log row's identifier: the same one when a retry with the same `Idempotency-Key` is answered.
              */
             id: string;
             /** @description The run after the call: still `running`, or `interrupted` when the call took the organisation past its cap or the AI switch is off, in which case the agent stops. */
@@ -8680,7 +8685,7 @@ export interface components {
             reviewedAt?: null | string;
             reviewedBy?: null | components["schemas"]["NamedRef"];
             reviewedByAgent?: null | components["schemas"]["ProposalAgentRef"];
-            /** @description What the injection screen found: empty, or `embedded_instructions`, which keeps the approval for a person. */
+            /** @description What the injection screen found in the proposal's own text, and what the source gateway's screen found on a page the filing agent fetched and the proposal cites: empty, or `embedded_instructions`. A proposal with a flag is decided by a person: an agent's approval answers 409 `risk_flagged`. */
             riskFlags?: string[];
             /**
              * Format: int32
@@ -8957,7 +8962,7 @@ export interface components {
             reviewedAt?: null | string;
             reviewedBy?: null | components["schemas"]["NamedRef"];
             reviewedByAgent?: null | components["schemas"]["ProposalAgentRef"];
-            /** @description What the injection screen found: empty, or `embedded_instructions`, which keeps the approval for a person. */
+            /** @description What the injection screen found in the proposal's own text, and what the source gateway's screen found on a page the filing agent fetched and the proposal cites: empty, or `embedded_instructions`. A proposal with a flag is decided by a person: an agent's approval answers 409 `risk_flagged`. */
             riskFlags?: string[];
             /**
              * Format: int32
@@ -9071,7 +9076,7 @@ export interface components {
             reviewedAt?: null | string;
             reviewedBy?: null | components["schemas"]["NamedRef"];
             reviewedByAgent?: null | components["schemas"]["ProposalAgentRef"];
-            /** @description What the injection screen found: empty, or `embedded_instructions`, which keeps the approval for a person. */
+            /** @description What the injection screen found in the proposal's own text, and what the source gateway's screen found on a page the filing agent fetched and the proposal cites: empty, or `embedded_instructions`. A proposal with a flag is decided by a person: an agent's approval answers 409 `risk_flagged`. */
             riskFlags?: string[];
             /**
              * Format: int32
@@ -9182,7 +9187,7 @@ export interface components {
             reviewedAt?: null | string;
             reviewedBy?: null | components["schemas"]["NamedRef"];
             reviewedByAgent?: null | components["schemas"]["ProposalAgentRef"];
-            /** @description What the injection screen found: empty, or `embedded_instructions`, which keeps the approval for a person. */
+            /** @description What the injection screen found in the proposal's own text, and what the source gateway's screen found on a page the filing agent fetched and the proposal cites: empty, or `embedded_instructions`. A proposal with a flag is decided by a person: an agent's approval answers 409 `risk_flagged`. */
             riskFlags?: string[];
             /**
              * Format: int32
@@ -13025,7 +13030,7 @@ export interface components {
             isPrimary: boolean;
             /** @description Its publisher, or null. */
             publisher: null | string;
-            /** @description What the content screen found, for example embedded_instructions. A flag marks the page, not the reform. */
+            /** @description What the content screen found, for example embedded_instructions: in the change's text, in what the run reported, and on the page as the source gateway fetched it for the filing agent. A flag marks the page, not the reform. */
             riskFlags: string[];
             /** @description Its headline, or null. */
             title: null | string;
@@ -13053,7 +13058,7 @@ export interface components {
             isPrimary: boolean;
             /** @description Who published it, at most 200 characters. */
             publisher?: null | string;
-            /** @description Risk flags the run's own screen found in the body, at most 50 keys of 40 characters. */
+            /** @description Risk flags the run's own screen found in the body, at most 50 keys of 40 characters. The app adds what the source gateway's screen found when the filing agent fetched this address, so leaving a flag out here does not remove it. */
             riskFlags?: string[];
             /** @description The page's headline, at most 500 characters. */
             title?: null | string;
@@ -14282,7 +14287,9 @@ export interface operations {
     recordAgentModelCall: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
             path: {
                 runId: string;
             };

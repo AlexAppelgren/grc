@@ -92,7 +92,7 @@ public sealed record WatchChangeDocumentInput(
     [property: Description("A hash of the fetched body, at most 128 characters.")] string? ContentHash = null,
     [property: Description("True for the one page the change is chiefly about.")] bool IsPrimary = false,
     [property: Description("True for a further sighting of the same text.")] bool IsDuplicate = false,
-    [property: Description("Risk flags the run's own screen found in the body, at most 50 keys of 40 characters.")] IReadOnlyList<string> RiskFlags = null!);
+    [property: Description("Risk flags the run's own screen found in the body, at most 50 keys of 40 characters. The app adds what the source gateway's screen found when the filing agent fetched this address, so leaving a flag out here does not remove it.")] IReadOnlyList<string> RiskFlags = null!);
 
 [Description("One milestone of a change's path. The date is a plain date with its precision.")]
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -194,7 +194,7 @@ public sealed record WatchChangeDocument(
     [property: Description("When it was fetched, or null.")] DateTime? FetchedAt,
     [property: Description("True for the page the change is chiefly about.")] bool IsPrimary,
     [property: Description("True for a further sighting.")] bool IsDuplicate,
-    [property: Description("What the content screen found, for example embedded_instructions. A flag marks the page, not the reform.")] IReadOnlyList<string> RiskFlags);
+    [property: Description("What the content screen found, for example embedded_instructions: in the change's text, in what the run reported, and on the page as the source gateway fetched it for the filing agent. A flag marks the page, not the reform.")] IReadOnlyList<string> RiskFlags);
 
 [Description("One milestone of a change's timeline.")]
 public sealed record WatchChangeEvent(

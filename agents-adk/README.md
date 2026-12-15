@@ -98,13 +98,20 @@ can trip (AUD-02, D-147).
   or the last failed attempt, closes the run as `failed` and names the reason. The run
   fails instead of going on because an unlogged call breaks "every model call is
   logged" and hides spend from the cap. It is retried first because one dropped
-  connection should not cost a sweep. The route takes no idempotency key, so a retry
-  whose first answer was lost can log a call twice. That counts too much, never too
-  little.
+  connection should not cost a sweep.
+- **One key per call.** Each model call's log row is sent with an `Idempotency-Key` made
+  for that call, the same on every attempt. The app answers a retry whose first answer
+  was lost with the row it already wrote, so a call is never logged or counted twice.
 - **The app can stop the run here.** When the answer says the run is no longer `running`
   (the cap was passed or AI is switched off), the agent stops and closes nothing.
-- **Not logged:** a model call that failed returns no usage, so it is counted against the
-  budget and not logged.
+- **A call that failed is logged too.** `log_failed_model_call` is the
+  `on_model_error_callback`. It posts the same row with `failed: true` and no output or
+  stop reason, before the error closes the run as `failed` and before anything asks the
+  model again. A call the run's time cut off is logged the same way. A failed call
+  returns no usage and a call that was sent is never logged as free, so its input is
+  taken to be the instruction and the turns it sent at four characters a token, its
+  output 0. Nothing of the error is sent. When the app does not take that row the run
+  stops for that reason, like any other call that was not logged.
 - scope-researcher's principal needs the scope `agent-runs:write` for this route. Without
   it the first model call stops the run with `scope_missing`.
 
@@ -125,6 +132,12 @@ What this rests on in the ADK documentation (fetched 2026-12-15):
   `cached_content_token_count`), and an event builds on `LlmResponse`. That
   `LlmResponse` itself carries `usage_metadata`, `model_version`, `finish_reason` and
   `partial` is read from the pinned `google-adk` package, not from a documentation page.
+- The model-error callback is read from the pinned `google-adk` 2.16.1 package as well
+  (`LlmAgent.on_model_error_callback` and `flows/llm_flows/core/_finalizer.py`, read
+  2026-12-15), not from a documentation page: it is called with
+  `callback_context, llm_request, error` when the model call raises, the error is raised
+  again when it returns nothing, and it is also called with an `asyncio.CancelledError`
+  when a call in flight is cancelled.
 - <https://aistudio.google.com/docs/thinking> (where `ai.google.dev/gemini-api/docs/thinking`
   redirects): "When thinking is turned on, response pricing is the sum of output tokens
   and thinking tokens."
@@ -176,11 +189,14 @@ for and the address the fetch ended at, and writes the flags itself:
   the API does for a proposal that is flagged itself. `rejectProposal` is sent, with a
   line of the runner's own at the end of the decision's text that names the flags.
 - **A scope researcher's finding.** A finding whose `fieldSources` name a flagged page
-  carries `riskFlags` beside `kind` and `payload` in the run's report. The app does not
-  read that field yet.
-- **A proposal.** `POST /proposals` has no field for it, so a proposal the sweeper files
-  from a flagged page carries only what the API's own screen finds in its text. The API
-  holds every fetch of the run and could add the flags itself.
+  carries `riskFlags` beside `kind` and `payload` in the run's report. The app stores them
+  on the proposal it files from the finding.
+- **A proposal.** `POST /proposals` has no field for it and needs none.
+
+The app does not rest on any of this. It holds every fetch of the run, and when a
+proposal, a batch, a change or a finding names a page the gateway flagged for that run,
+the app adds the flags itself, whatever the runner sent. A flagged proposal is decided by
+a person: an agent's approval answers 409 `risk_flagged`.
 
 ## What a tool takes from the model
 

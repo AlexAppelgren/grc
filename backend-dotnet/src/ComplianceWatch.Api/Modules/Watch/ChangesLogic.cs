@@ -16,10 +16,12 @@ internal sealed record TermRow(Guid Id, string Key, Guid DimensionId, string Dim
 /// agent suggests and somebody else confirms. Everything filed is a suggestion naming its
 /// suggester; only Confirm writes a confirmation. Fetched text is untrusted: every string
 /// read off a page goes through the content screen and what it finds goes in
-/// change_document.risk_flags, never followed. Every write goes through the watch door and
-/// the audit; every refusal comes before the write.
+/// change_document.risk_flags, never followed. What the source gateway's screen found on a
+/// page the filing agent read goes there too, from the app's own fetch rows and whatever the
+/// agent reported (FetchedFlags). Every write goes through the watch door and the audit;
+/// every refusal comes before the write.
 /// </summary>
-public sealed class ChangesLogic(AppDb db, Caller caller, Auditor auditor, WatchSettings settings, TimeProvider clock, IHttpContextAccessor http, ReadingLogic reading)
+public sealed class ChangesLogic(AppDb db, Caller caller, Auditor auditor, WatchSettings settings, TimeProvider clock, IHttpContextAccessor http, ReadingLogic reading, Agents.FetchedFlags fetched)
 {
     private const string Subject = "regulatory_change";
 
@@ -118,14 +120,19 @@ public sealed class ChangesLogic(AppDb db, Caller caller, Auditor auditor, Watch
         var authorityId = await AuthorityNamed(body.AuthorityCode, ct);
         var links = OneLinkPerObligation(linkInputs);
         await ActiveObligations(links.Keys, ct);
-        var riskFlags = ContentScreen.ScreenAll([body.Title, body.Summary]);
+        // The change's own flags: the screen of its text, and what the gateway found on the pages it names as its source.
+        var read = await fetched.For(run?.Id, caller.MachineId, ct);
+        var riskFlags = ContentScreen.ScreenAll([body.Title, body.Summary]).Union(read.Of([body.SourceUrl, .. events.Select(e => e.SourceUrl)]))
+            .Order(StringComparer.Ordinal).ToList();
         if (documents.Count(d => d.IsPrimary) > 1)
             throw Problems.Of("validation_error", "Only one page of a change is the primary one. Mark the page the reform is chiefly about and attach the rest beside it.");
+        // A flag is kept on a page: a flagged change filed with none keeps it on its source page.
+        if (documents.Count == 0 && riskFlags.Count > 0) documents = [new WatchChangeDocumentInput(body.SourceUrl, IsPrimary: true)];
 
         // Two calls filing the same change at once: the second waits here and merges into the first's row, where it would have failed on the unique key.
         await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtext({"watch:change:" + body.StableKey}))", ct);
         var existing = await db.RegulatoryChanges.AsTracking().FirstOrDefaultAsync(c => c.StableKey == body.StableKey, ct);
-        if (existing is not null) return (false, await Merge(existing, body, events, documents, riskFlags, run, ct));
+        if (existing is not null) return (false, await Merge(existing, body, events, documents, riskFlags, read, run, ct));
 
         await RequireRegime(terms, ct);
         await RequireStandardsBody(terms, authorityId, ct);
@@ -167,7 +174,7 @@ public sealed class ChangesLogic(AppDb db, Caller caller, Auditor auditor, Watch
                 await Runs.Spend(db, run.Id, () => db.RegulatoryChanges.CountAsync(c => c.AgentRunId == run.Id, ct), settings.WatchRunMaxChanges, "change", "changes", ct);
             db.RegulatoryChanges.Add(change);
             foreach (var entry in events) db.ChangeEvents.Add(NewEvent(change.Id, entry));
-            foreach (var page in documents) db.ChangeDocuments.Add(NewDocument(change.Id, page, riskFlags, page.IsDuplicate));
+            foreach (var page in documents) db.ChangeDocuments.Add(NewDocument(change.Id, page, riskFlags, read, page.IsDuplicate));
             foreach (var flag in flags)
                 db.ChangeTerms.Add(new ChangeTerm { Id = Guid.CreateVersion7(), ChangeId = change.Id, FlagId = flag.Id, Suggested = true, SuggestedById = byPerson, SuggestedByAgentId = byAgent, SuggestedByApiKeyId = byKey });
             foreach (var term in terms)
@@ -197,9 +204,10 @@ public sealed class ChangesLogic(AppDb db, Caller caller, Auditor auditor, Watch
         return (true, await reading.ChangeOut(change.Id, ct));
     }
 
-    /// <summary>A second sighting (AC-WAT1): missing pages, milestones and a missing draft are added; the change's own fields stay.</summary>
+    /// <summary>A second sighting (AC-WAT1): missing pages, milestones and a missing draft are added; the change's own fields stay.
+    /// A page the change already carries keeps its flags and gains the ones this sighting brings.</summary>
     private async Task<WatchChange> Merge(RegulatoryChange change, WatchChangeInput body, IReadOnlyList<WatchChangeEventInput> events,
-        IReadOnlyList<WatchChangeDocumentInput> documents, List<string> riskFlags, AgentRun? run, CancellationToken ct)
+        IReadOnlyList<WatchChangeDocumentInput> documents, List<string> riskFlags, Agents.FlaggedPages read, AgentRun? run, CancellationToken ct)
     {
         var addedDocuments = new List<string>();
         var addedEvents = new List<string>();
@@ -213,14 +221,20 @@ public sealed class ChangesLogic(AppDb db, Caller caller, Auditor auditor, Watch
             }
             foreach (var page in documents)
             {
-                if (await db.ChangeDocuments.AnyAsync(d => d.ChangeId == change.Id && d.Url == page.Url, ct) || addedDocuments.Contains(page.Url)) continue;
-                db.ChangeDocuments.Add(NewDocument(change.Id, page, riskFlags, duplicate: true));
+                if (addedDocuments.Contains(page.Url)) continue;
+                if (await db.ChangeDocuments.AsTracking().FirstOrDefaultAsync(d => d.ChangeId == change.Id && d.Url == page.Url, ct) is { } held)
+                {
+                    var flags = held.RiskFlags.Union(PageFlags(page, riskFlags, read)).Order(StringComparer.Ordinal).ToList();
+                    if (!flags.SequenceEqual(held.RiskFlags)) held.RiskFlags = flags;
+                    continue;
+                }
+                db.ChangeDocuments.Add(NewDocument(change.Id, page, riskFlags, read, duplicate: true));
                 addedDocuments.Add(page.Url);
             }
             await db.SaveChangesAsync(ct);
             if (body.SoWhat is not null && change.SoWhatDraft.Length == 0) await StoreSoWhat(change, body.SoWhat, run?.Id, ct);
             await auditor.Record(new AuditEntry("change.updated", Subject, change.Id, change.Title, $"{caller.Label} sighted a registered change again.",
-                After: new { stableKey = change.StableKey, documents = addedDocuments, events = addedEvents }), ct);
+                After: new { stableKey = change.StableKey, documents = addedDocuments, events = addedEvents, riskFlags }), ct);
         }
         return await reading.ChangeOut(change.Id, ct);
     }
@@ -239,7 +253,8 @@ public sealed class ChangesLogic(AppDb db, Caller caller, Auditor auditor, Watch
         }
         if (body.IsPrimary && await db.ChangeDocuments.AnyAsync(d => d.ChangeId == changeId && d.IsPrimary, ct))
             throw Problems.Of("validation_error", "This change already has a primary page. Attach the new one as a further page, or correct the one that is already there.");
-        var document = NewDocument(change.Id, body, ContentScreen.ScreenAll([change.Title, change.Summary]), body.IsDuplicate);
+        // The route names no run, so the pages are the ones this principal asked the gateway for.
+        var document = NewDocument(change.Id, body, ContentScreen.ScreenAll([change.Title, change.Summary]), await fetched.For(null, caller.MachineId, ct), body.IsDuplicate);
         await using (await WatchDoor.Open(db, ct))
         {
             db.ChangeDocuments.Add(document);
@@ -609,13 +624,17 @@ public sealed class ChangesLogic(AppDb db, Caller caller, Auditor auditor, Watch
         Occurred = e.Occurred, SortOrder = e.SortOrder, SourceUrl = e.SourceUrl ?? "",
     };
 
-    /// <summary>One page, with the screen's findings on the change's text, the run's own flags, and the screen of this page's headline.</summary>
-    private static ChangeDocument NewDocument(Guid changeId, WatchChangeDocumentInput page, List<string> riskFlags, bool duplicate) => new()
+    private static ChangeDocument NewDocument(Guid changeId, WatchChangeDocumentInput page, List<string> riskFlags, Agents.FlaggedPages read, bool duplicate) => new()
     {
         Id = Guid.CreateVersion7(), ChangeId = changeId, Url = page.Url, Title = page.Title ?? "", Publisher = page.Publisher ?? "",
         FetchedAt = page.FetchedAt?.ToUniversalTime(), ContentHash = page.ContentHash ?? "", IsPrimary = page.IsPrimary && !duplicate, IsDuplicate = duplicate,
-        RiskFlags = riskFlags.Concat(page.RiskFlags ?? []).Concat(ContentScreen.Screen(page.Title ?? "")).Distinct().Order(StringComparer.Ordinal).ToList(),
+        RiskFlags = PageFlags(page, riskFlags, read),
     };
+
+    /// <summary>One page's flags: the change's own, what the run reported, the screen of this page's headline, and what the
+    /// source gateway's screen found when the filing agent read this address.</summary>
+    private static List<string> PageFlags(WatchChangeDocumentInput page, List<string> riskFlags, Agents.FlaggedPages read) =>
+        riskFlags.Concat(page.RiskFlags ?? []).Concat(ContentScreen.Screen(page.Title ?? "")).Concat(read.Of([page.Url])).Distinct().Order(StringComparer.Ordinal).ToList();
 
     private static Dictionary<Guid, WatchObligationLinkInput> OneLinkPerObligation(IReadOnlyList<WatchObligationLinkInput> body)
     {

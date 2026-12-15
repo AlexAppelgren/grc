@@ -17,7 +17,7 @@ namespace ComplianceWatch.Modules.Proposals;
 /// are applied through the library door and everything commits together.
 /// </summary>
 internal sealed class ProposalBatches(AppDb db, ProposalChecks checks, ProposalLogic logic, ProposalApplier applier, ProposalReading reading,
-    Auditor auditor, ProposalsSettings settings, TimeProvider clock)
+    Auditor auditor, ProposalsSettings settings, Agents.FetchedFlags fetched, TimeProvider clock)
 {
     public const string BatchKind = Kinds.ObligationScope;
     private static readonly string[] Decisions = ["approved", "rejected"];
@@ -133,7 +133,10 @@ internal sealed class ProposalBatches(AppDb db, ProposalChecks checks, ProposalL
             }
         }
         var rows = await Preview(payload, sourceLabel, ct);
-        var riskFlags = ContentScreen.ScreenAll([title, body.Model, sourceLabel, sourceUrl, .. payload.Changes.Select(c => c.Source)]);
+        // The screen of the batch's own text, and what the source gateway's screen found on a cited page this agent read.
+        var cited = (await fetched.For(run?.Id, proposer.MachineId, ct)).Of([sourceUrl, .. payload.Changes.Select(c => c.Source)]);
+        var riskFlags = ContentScreen.ScreenAll([title, body.Model, sourceLabel, sourceUrl, .. payload.Changes.Select(c => c.Source)])
+            .Union(cited).Order(StringComparer.Ordinal).ToList();
         if (run is not null) await logic.Spend(run, ct);
         var proposal = new Proposal
         {
