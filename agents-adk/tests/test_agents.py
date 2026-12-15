@@ -26,6 +26,22 @@ def test_tools_are_exactly_the_definitions_tools(module) -> None:
     assert {fn.__name__ for fn in module.TOOLS} == {tool["name"] for tool in spec["tools"]}
 
 
+@pytest.mark.parametrize("module", [sweeper, confirmer, researcher])
+def test_the_newest_definition_says_how_a_run_works_in_this_edition(module) -> None:
+    folder = definition_dir(module.KEY)
+    spec = yaml.safe_load((folder / "definition.yaml").read_text(encoding="utf-8"))
+    tools = {tool["name"]: tool for tool in spec["tools"]}
+    prompt = (folder / "prompt.md").read_text(encoding="utf-8")
+    # Written for the provider this edition runs on, and read by the app's reader as a plain scalar.
+    assert spec["model"].startswith("gemini-")
+    # The app's source gateway fetches, from allowlisted hosts only; no agent sweeps the open web.
+    assert "source gateway" in tools["fetch"]["purpose"] and "allowlisted hosts only" in tools["fetch"]["purpose"]
+    assert "source gateway" in prompt and "allowlist" in prompt and "open web sweep when" not in prompt
+    # The app opens the run: no definition lists the operation that opens one.
+    assert all(tool.get("operation") != "POST /agent-runs" for tool in spec["tools"])
+    assert "the run you open" not in prompt
+
+
 def test_proposer_and_confirmer_cannot_reach_each_others_doors() -> None:
     proposer = {fn.__name__ for fn in sweeper.TOOLS}
     decider = {fn.__name__ for fn in confirmer.TOOLS}
@@ -58,7 +74,7 @@ async def test_a_confirmer_run_decides_and_closes_the_run_the_app_opened(api: Re
     decision = api.body("POST", "/approve")
     assert decision["agentRunId"] == RUN_ID
     assert decision["decision"]["modelVersion"] == "gemini-test-001"
-    assert decision["decision"]["promptTemplate"] == "library-confirmer/v5/prompt.md"
+    assert decision["decision"]["promptTemplate"] == "library-confirmer/v6/prompt.md"
     assert len(decision["decision"]["promptHash"]) == 64
     closed = api.body("PATCH", f"/agent-runs/{RUN_ID}")
     # The model said 0 model calls; the guard's own count wins.
