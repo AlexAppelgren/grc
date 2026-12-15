@@ -24,6 +24,7 @@ on:
       - infra/db/**
       - agents-adk/**
       - backend/agents/**
+      - backend/apps/library/baseline/**
       - .github/workflows/dotnet.yml
       - .github/actions/init-db/**
   pull_request:
@@ -33,6 +34,7 @@ on:
       - infra/db/**
       - agents-adk/**
       - backend/agents/**
+      - backend/apps/library/baseline/**
       - .github/workflows/dotnet.yml
       - .github/actions/init-db/**
   workflow_dispatch:
@@ -88,7 +90,7 @@ jobs:
         run: dotnet test --solution ComplianceWatch.slnx -c Release --no-build
 
       - name: API image builds
-        run: docker build --build-context agents=../backend/agents --build-arg APP_VERSION=ci -t cw-api:ci .
+        run: docker build --build-context agents=../backend/agents --build-context baseline=../backend/apps/library/baseline --build-arg APP_VERSION=ci -t cw-api:ci .
 
       - name: Web image builds
         working-directory: frontend

@@ -1,0 +1,43 @@
+{
+  "tranche": "hash-check",
+  "researchedOn": "2026-12-15",
+  "instruments": [
+    {
+      "title": "Add the invented Regulation (EU) 2099/1 on \"quoted\" disclosure",
+      "source": "https://eur-lex.europa.eu/eli/reg/2099/1/oj",
+      "sourceLabel": "EUR-Lex, an invented regulation for the retry key's test — Förordning, § 1",
+      "fieldSources": {"inForceFrom": "https://eur-lex.europa.eu/eli/reg/2099/1/oj#art_99"},
+      "payload": {
+        "key": "hash-check-reg",
+        "titles": {"en": "Invented regulation on disclosure", "sv": "Påhittad förordning om offentliggörande"},
+        "originalLanguage": "en",
+        "isMachine": false,
+        "shortName": "Hash check",
+        "officialRef": "Regulation (EU) 2099/1",
+        "level": "eu_regulation",
+        "jurisdiction": "eu",
+        "authority": "eu-legislator",
+        "regime": "regime:securities",
+        "inForceFrom": "2099-01-01"
+      },
+      "obligations": [
+        {
+          "title": "Add the duty: tell the public\tat once",
+          "source": "https://eur-lex.europa.eu/eli/reg/2099/1/oj",
+          "sourceLabel": "EUR-Lex, Article 1 \\ paragraph 2",
+          "payload": {
+            "key": "obl-hash-check-tell",
+            "titles": {"en": "Tell the public"},
+            "summaries": {"en": "The firm tells the public what it must, in a \"plain\" way.\nIt keeps a record — für immer."},
+            "originalLanguage": "en",
+            "isMachine": false,
+            "refLabel": "Art. 1",
+            "dutyType": "disclosure",
+            "effectiveFrom": "2099-07-01",
+            "terms": ["legal_entity:bank"]
+          }
+        }
+      ]
+    }
+  ]
+}

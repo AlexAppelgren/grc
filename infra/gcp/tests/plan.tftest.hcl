@@ -86,4 +86,11 @@ run "plan" {
     condition     = google_service_account.agent["watch-sweeper"].account_id != google_service_account.agent["library-confirmer"].account_id
     error_message = "The proposer and the confirmer run as different service accounts."
   }
+
+  assert {
+    condition = (google_cloud_run_v2_job.file_library_baseline.template[0].template[0].containers[0].args == tolist(["file-library-baseline"])
+      && contains(keys(local.env.baseline), "DATABASE_URL") && local.env.baseline.DB_IAM_AUTH == "true"
+    && google_cloud_run_v2_job.file_library_baseline.template[0].template[0].max_retries == 0)
+    error_message = "The baseline job runs the baseline command on a database user signed in through IAM, and is never retried blind."
+  }
 }

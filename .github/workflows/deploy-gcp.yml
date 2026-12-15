@@ -5,11 +5,12 @@
 # Steps:
 #   1. Sign in to Google Cloud with workload identity federation. GitHub's OIDC token is
 #      exchanged for the deploy service account; no key exists.
-#   2. Build the API image (api, worker and migrate share it) and the web image, and push
+#   2. Build the API image (api, worker and both jobs share it) and the web image, and push
 #      both to Artifact Registry, tagged with the commit. Tags are immutable, so an image
 #      that already exists for this commit is reused, never overwritten.
 #   3. Point the migrate job at the new image and run it, waiting for it to finish. A failed
-#      migration stops the deploy before any service moves.
+#      migration stops the deploy before any service moves. Point the file-library-baseline
+#      job at it too, without running it: a person files the baseline (infra/gcp/README.md).
 #   4. Move api, worker and web to the new images. `services update` changes the image and
 #      nothing else; Terraform owns every other setting.
 #
@@ -68,7 +69,7 @@ jobs:
           if gcloud artifacts docker images describe "$image" > /dev/null 2>&1; then
             echo "$image exists; reusing it"
           else
-            docker build --build-context agents=backend/agents --build-arg APP_VERSION="$TAG" -t "$image" backend-dotnet
+            docker build --build-context agents=backend/agents --build-context baseline=backend/apps/library/baseline --build-arg APP_VERSION="$TAG" -t "$image" backend-dotnet
             docker push "$image"
           fi
           echo "API_IMAGE=$image" >> "$GITHUB_ENV"
@@ -93,6 +94,10 @@ jobs:
           set -euo pipefail
           gcloud run jobs update migrate --region "$REGION" --image "$API_IMAGE" --quiet
           gcloud run jobs execute migrate --region "$REGION" --wait
+
+      - name: Baseline job image
+        # Only the image moves; filing the baseline is a decision a person takes (infra/gcp/README.md).
+        run: gcloud run jobs update file-library-baseline --region "$REGION" --image "$API_IMAGE" --quiet
 
       - name: Deploy api
         run: gcloud run services update api --region "$REGION" --image "$API_IMAGE" --quiet

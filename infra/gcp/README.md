@@ -13,7 +13,7 @@ is sourced in `VERIFICATION.md`.
 people (SEB network) --Interconnect / VPN--> internal Application Load Balancer (app_host, TLS)
     /api/*  -> Cloud Run api      ingress internal, Direct VPC egress (all traffic)
     /*      -> Cloud Run web      ingress internal, Direct VPC egress
-Cloud Run worker (min 1, CPU always on) with a ClamAV sidecar      Cloud Run job migrate
+Cloud Run worker (min 1, CPU always on) with a ClamAV sidecar      Cloud Run jobs migrate, file-library-baseline
 Cloud SQL PostgreSQL 16: private IP only, IAM auth, CMEK, PITR     GCS evidence bucket (CMEK, versioned)
 Agents on Agent Runtime (agent_region) --PSC interface--> this VPC
     the API through the internal load balancer; the internet only through Secure Web Proxy
@@ -31,7 +31,7 @@ Internet egress: Secure Web Proxy (explicit, host allowlists) and its own Cloud 
 | `database.tf` | Cloud SQL, the database, the IAM database users, and the migrator's connection secret (no version) |
 | `storage.tf` | Evidence bucket, the agents' staging bucket, Artifact Registry (app images and a Docker Hub remote for ClamAV) |
 | `iam.tf` | One service account per service, per agent and for the deploy, each least-privilege; workload identity federation for GitHub |
-| `run.tf` | Services `api`, `worker` (with the `clamav` sidecar) and `web`, the job `migrate`, and every `Settings.cs` variable |
+| `run.tf` | Services `api`, `worker` (with the `clamav` sidecar) and `web`, the jobs `migrate` and `file-library-baseline`, and every `Settings.cs` variable |
 | `lb.tf` | Internal Application Load Balancer, HTTPS only, TLS 1.2+ |
 | `outputs.tf` | What the steps below and the deploy workflow read |
 | `db/roles.sql` | The one-time database role setup |
@@ -109,11 +109,27 @@ Steps marked **(SEB)** need a decision or an access only SEB has.
    - No keys are created.
 6. **Deploy.** Run the workflow **Deploy to GCP (SEB)** (`.github/workflows/deploy-gcp.yml`).
    It builds and pushes both images, runs `migrate` and waits for it, then moves `api`,
-   `worker` and `web` to the new images.
+   `worker` and `web` to the new images. It gives the job `file-library-baseline` the new
+   image too, but never runs it (step 8).
 7. **Agents.** Follow `agents-adk/README.md`:
    - `terraform output -json agent_deploy`, then `python deploy.py <agent>` for each agent.
    - A platform admin adds each agent's `machine_principal` row (issuer `google`, subject
      the agent's service account email).
+8. **Library baseline.** The image carries the sourced library baseline
+   (`backend/apps/library/baseline`, ADR 0065). The job `file-library-baseline` files it as
+   proposals from the agent `library-baseline`, which people then approve. The library
+   changes only through those approvals. The job runs as the worker's account and database
+   user.
+   - Look first. A dry run prints what each tranche would file and writes nothing:
+     `gcloud run jobs execute file-library-baseline --region <region> --wait --args=file-library-baseline,--dry-run`
+   - File: `gcloud run jobs execute file-library-baseline --region <region> --wait`.
+     This registers the baseline's watch sources (weekly) and files every tranche's
+     instruments. Add `--args=file-library-baseline,--tranche,<name>` to file one tranche.
+   - Run it again after each round of approvals. The duties, summaries and provisions of an
+     approved instrument file next, then the corrections of an approved duty. A rerun files
+     only what is due and never refiles an open or decided proposal.
+   - Read the job's log. It prints the counts per tranche, then every refused entry with its
+     reason. A refused entry stops nothing else.
 
 ## How SEB's network reaches the app
 

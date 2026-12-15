@@ -1,6 +1,6 @@
-# Cloud Run: services api, worker and web, and the job migrate. All ingress is internal (the
-# internal load balancer, or this VPC); all egress goes through the VPC (Direct VPC egress,
-# all traffic), so the egress proxy is the only way to the internet.
+# Cloud Run: services api, worker and web, and the jobs migrate and file-library-baseline. All
+# ingress is internal (the internal load balancer, or this VPC); all egress goes through the VPC
+# (Direct VPC egress, all traffic), so the egress proxy is the only way to the internet.
 #
 # Terraform owns everything but the image: the deploy workflow (.github/workflows/deploy-gcp.yml)
 # sets the image, and Terraform ignores it afterwards.
@@ -67,6 +67,9 @@ locals {
     # and connects only as cw_migrator, with the password in its secret (database.tf);
     # DATABASE_URL is not read by it.
     migrate = merge(local.app_settings, { DB_IAM_AUTH = "false" })
+    # Files the library baseline as proposals: the worker's account and database user, as
+    # Django's command ran as the app role, so it reaches the library only through proposals.
+    baseline = merge(local.app_settings, { DATABASE_URL = local.database_url["worker"] })
   }
 
   vpc_egress = {
@@ -347,4 +350,51 @@ resource "google_cloud_run_v2_job" "migrate" {
     ignore_changes = [template[0].template[0].containers[0].image, client, client_version]
   }
   depends_on = [google_secret_manager_secret_iam_member.migrator_url]
+}
+
+# ---------------------------------------------------------------------- file-library-baseline
+
+# Files the library baseline (backend/apps/library/baseline, baked into the image) as proposals
+# for people to approve, ADR 0065. Never run by the deploy: a person executes it, first with
+# --dry-run, and again after each round of approvals (README.md).
+resource "google_cloud_run_v2_job" "file_library_baseline" {
+  name                = "file-library-baseline"
+  location            = var.region
+  deletion_protection = var.deletion_protection
+  labels              = local.labels
+
+  template {
+    task_count = 1
+    template {
+      service_account = google_service_account.run["worker"].email
+      max_retries     = 0 # a refused or failed filing is read by a person; a rerun files only what is due
+      timeout         = "3600s"
+      vpc_access {
+        egress = "ALL_TRAFFIC"
+        network_interfaces {
+          network    = local.vpc_egress.network
+          subnetwork = local.vpc_egress.subnetwork
+        }
+      }
+      containers {
+        image = var.bootstrap_image
+        args  = ["file-library-baseline"]
+        resources {
+          limits = { cpu = "1", memory = "1Gi" }
+        }
+        dynamic "env" {
+          for_each = local.env.baseline
+          content {
+            name  = env.key
+            value = env.value
+          }
+        }
+      }
+    }
+  }
+
+  lifecycle {
+    ignore_changes = [template[0].template[0].containers[0].image, client, client_version]
+  }
+  depends_on = [google_project_iam_member.sql]
 }

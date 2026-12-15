@@ -4,7 +4,7 @@
 #   people (SEB network) --Interconnect/VPN--> internal ALB (app_host, TLS)
 #        /api/*  -> Cloud Run "api"   (ingress internal, Direct VPC egress)
 #        /*      -> Cloud Run "web"   (ingress internal, Direct VPC egress)
-#   Cloud Run "worker" (min 1, always-on CPU, ClamAV sidecar)  Cloud Run job "migrate"
+#   Cloud Run "worker" (min 1, always-on CPU, ClamAV sidecar)  Cloud Run jobs "migrate", "file-library-baseline"
 #   Cloud SQL PostgreSQL 16 (private IP, IAM auth, CMEK, PITR)  GCS evidence (CMEK)
 #   Agents on Agent Runtime (agent_region) --PSC interface--> this VPC:
 #        the API through the internal ALB, the internet only through Secure Web Proxy

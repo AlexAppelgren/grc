@@ -1,12 +1,14 @@
-# Compliance Watch API, SEB edition. One image, three commands (Program.cs):
+# Compliance Watch API, SEB edition. One image, four commands (Program.cs):
 #   (no argument) or api   the API             Cloud Run service "api"
 #   worker                 outbox and schedules Cloud Run service "worker"
 #   migrate                applies db/migrations Cloud Run job "migrate"
+#   file-library-baseline  files the library baseline as proposals  Cloud Run job "file-library-baseline"
 # Cloud Run passes the command as the container's args, which replace CMD below.
 #
-# Build context: backend-dotnet/, plus the named context agents=backend/agents (the versioned
-# agent definitions the worker reads, AGT-01):
-#   docker build --build-context agents=backend/agents backend-dotnet
+# Build context: backend-dotnet/, plus two named contexts: agents=backend/agents (the versioned
+# agent definitions the worker reads, AGT-01) and baseline=backend/apps/library/baseline (the
+# library baseline file-library-baseline files, ADR 0065; only its data, not its notes or checker):
+#   docker build --build-context agents=backend/agents --build-context baseline=backend/apps/library/baseline backend-dotnet
 # Both stages are pinned by digest, so a rebuild of the same
 # commit gets the same base (infra/gcp/VERIFICATION.md names the tags and where they came from).
 
@@ -30,6 +32,10 @@ FROM mcr.microsoft.com/dotnet/aspnet:11.0.1-resolute-chiseled-extra@sha256:d593c
 WORKDIR /app
 COPY --from=build /app ./
 COPY --from=agents . ./agents/
+COPY --from=baseline *.json ./baseline/
+COPY --from=baseline summaries/*.json ./baseline/summaries/
+COPY --from=baseline provisions/*.json ./baseline/provisions/
+COPY --from=baseline corrections/*.json ./baseline/corrections/
 # The version /health/ reports. Set by the deploy workflow to the commit it builds.
 ARG APP_VERSION=dev
 ENV APP_VERSION=$APP_VERSION

@@ -21,6 +21,8 @@ internal sealed class ProposalsSettings
     public int DiffMaxSentences { get; init; } = 50;
     public int LibraryTextMaxChars { get; init; } = 20_000;
     public int ShortNameMaxWords { get; init; } = 3;
+    /// <summary>The library baseline's folder (backend/apps/library/baseline), which the image carries beside the app.</summary>
+    public string BaselineDir { get; init; } = "";
 
     public static ProposalsSettings Load(IConfiguration config)
     {
@@ -50,6 +52,7 @@ internal sealed class ProposalsSettings
             DiffMaxSentences = Int("LIBRARY_DIFF_MAX_SENTENCES", 50, 1, 200),
             LibraryTextMaxChars = Int("LIBRARY_TEXT_MAX_CHARS", 20_000, 1, 1_000_000),
             ShortNameMaxWords = Int("INSTRUMENT_SHORT_NAME_MAX_WORDS", 3, 1, 20),
+            BaselineDir = config["LIBRARY_BASELINE_DIR"] is { Length: > 0 } dir ? dir : Path.Combine(AppContext.BaseDirectory, "baseline"),
         };
     }
 }
