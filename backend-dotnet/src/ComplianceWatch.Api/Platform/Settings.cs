@@ -1,0 +1,145 @@
+using System.Globalization;
+
+namespace ComplianceWatch.Platform;
+
+/// <summary>
+/// Every threshold and every address the app needs, read once at boot from environment
+/// variables (CONVENTIONS: every threshold is a setting with an env override). The names
+/// match the Django settings they replace where one existed. Bounds are enforced here, so a
+/// mistyped value stops the boot instead of weakening a control.
+/// </summary>
+public sealed record Settings
+{
+    /// <summary>local, test or production. Production refuses mocks, E2E mode and missing identity settings.</summary>
+    public required string Environment { get; init; }
+    public bool IsProduction => Environment == "production";
+
+    public required string DatabaseUrl { get; init; }
+    public required string MigratorDatabaseUrl { get; init; }
+    /// <summary>Cloud SQL IAM database authentication: the password is a short-lived Google token.</summary>
+    public bool DbIamAuth { get; init; }
+
+    /// <summary>The address people open, for example https://compliance.seb.internal. The API sits under /api on it (ADR 0068).</summary>
+    public required string AppBaseUrl { get; init; }
+
+    public string EntraTenantId { get; init; } = "";
+    public string EntraClientId { get; init; } = "";
+    /// <summary>Only where the federated credential is not set up. Read from Secret Manager, never logged.</summary>
+    public string EntraClientSecret { get; init; } = "";
+    /// <summary>Use the service account's Google ID token as the Entra client assertion (workload identity federation, ADR 0072).</summary>
+    public bool EntraFederatedCredential { get; init; }
+    /// <summary>The Conditional Access authentication context a step-up must satisfy (ID-06 as amended).</summary>
+    public string StepUpAuthContext { get; init; } = "c1";
+    public int StepUpFreshnessMinutes { get; init; } = 5;
+    public int SessionIdleMinutes { get; init; } = 30;
+    public int SessionAbsoluteHours { get; init; } = 10;
+
+    /// <summary>The audience a Google ID token from an agent must carry (machine sign-in, ADR 0074).</summary>
+    public string MachineAudience { get; init; } = "";
+    /// <summary>The Entra application ID URI that integration tokens name as audience.</summary>
+    public string EntraApiAudience { get; init; } = "";
+
+    public int ApiBudgetMs { get; init; } = 250;
+    public int PageSizeDefault { get; init; } = 20;
+    public int PageSizeMax { get; init; } = 100;
+    public int FeedbackPerHour { get; init; } = 20;
+
+    public bool MockAdapters { get; init; }
+    public bool E2EMode { get; init; }
+
+    public string GcpProject { get; init; } = "";
+    /// <summary>Where Gemini models are called. The EU multi-region keeps processing in the EU (ADR 0073).</summary>
+    public string GeminiLocation { get; init; } = "eu";
+    public string GeminiModel { get; init; } = "gemini-3.1-pro";
+    public string EmbeddingModel { get; init; } = "gemini-embedding-001";
+    public int EmbeddingDimensions { get; init; } = 1024;
+    public string StorageBucket { get; init; } = "";
+    public string LocalStoragePath { get; init; } = "";
+    public string ScannerHost { get; init; } = "";
+    public int ScannerPort { get; init; } = 3310;
+    public string SmtpHost { get; init; } = "";
+    public int SmtpPort { get; init; } = 25;
+    public string MailFrom { get; init; } = "";
+    public string AppVersion { get; init; } = "dev";
+    /// <summary>projects/P/locations/L/keyRings/R/cryptoKeys/K: encrypts the data protection keys at rest.</summary>
+    public string DataProtectionKmsKey { get; init; } = "";
+
+    public static Settings Load(IConfiguration config)
+    {
+        string Str(string key, string fallback = "") => config[key] is { Length: > 0 } v ? v : fallback;
+        bool Bool(string key, bool fallback = false) => config[key] is { Length: > 0 } v
+            ? v.Equals("true", StringComparison.OrdinalIgnoreCase) || v == "1"
+            : fallback;
+        int Int(string key, int fallback, int min, int max)
+        {
+            if (config[key] is not { Length: > 0 } raw) return fallback;
+            var value = int.Parse(raw, CultureInfo.InvariantCulture);
+            if (value < min || value > max)
+                throw new InvalidOperationException($"{key}={value} is outside {min} to {max}");
+            return value;
+        }
+
+        var settings = new Settings
+        {
+            Environment = Str("CW_ENVIRONMENT", "local"),
+            DatabaseUrl = Str("DATABASE_URL", "postgres://cw_app:cw-app-dev-only@localhost:5432/compliance_watch"),
+            MigratorDatabaseUrl = Str("MIGRATOR_DATABASE_URL", "postgres://cw_migrator:cw-migrator-dev-only@localhost:5432/compliance_watch"),
+            DbIamAuth = Bool("DB_IAM_AUTH"),
+            AppBaseUrl = Str("APP_BASE_URL", "http://localhost:3000").TrimEnd('/'),
+            EntraTenantId = Str("ENTRA_TENANT_ID"),
+            EntraClientId = Str("ENTRA_CLIENT_ID"),
+            EntraClientSecret = Str("ENTRA_CLIENT_SECRET"),
+            EntraFederatedCredential = Bool("ENTRA_FEDERATED_CREDENTIAL"),
+            StepUpAuthContext = Str("STEP_UP_AUTH_CONTEXT", "c1"),
+            StepUpFreshnessMinutes = Int("STEP_UP_FRESHNESS_MINUTES", 5, 1, 15),
+            SessionIdleMinutes = Int("SESSION_IDLE_MINUTES", 30, 5, 240),
+            SessionAbsoluteHours = Int("SESSION_ABSOLUTE_HOURS", 10, 1, 24),
+            MachineAudience = Str("MACHINE_AUDIENCE"),
+            EntraApiAudience = Str("ENTRA_API_AUDIENCE"),
+            ApiBudgetMs = Int("API_BUDGET_MS", 250, 50, 5000),
+            PageSizeDefault = Int("PAGE_SIZE_DEFAULT", 20, 1, 100),
+            PageSizeMax = Int("PAGE_SIZE_MAX", 100, 1, 500),
+            FeedbackPerHour = Int("FEEDBACK_PER_HOUR", 20, 1, 1000),
+            MockAdapters = Bool("MOCK_ADAPTERS"),
+            E2EMode = Bool("E2E_MODE"),
+            GcpProject = Str("GCP_PROJECT"),
+            GeminiLocation = Str("GEMINI_LOCATION", "eu"),
+            GeminiModel = Str("GEMINI_MODEL", "gemini-3.1-pro"),
+            EmbeddingModel = Str("EMBEDDING_MODEL", "gemini-embedding-001"),
+            EmbeddingDimensions = Int("EMBEDDING_DIMENSIONS", 1024, 1024, 1024),
+            StorageBucket = Str("STORAGE_BUCKET"),
+            LocalStoragePath = Str("LOCAL_STORAGE_PATH"),
+            ScannerHost = Str("SCANNER_HOST"),
+            ScannerPort = Int("SCANNER_PORT", 3310, 1, 65535),
+            SmtpHost = Str("SMTP_HOST"),
+            SmtpPort = Int("SMTP_PORT", 25, 1, 65535),
+            MailFrom = Str("MAIL_FROM"),
+            AppVersion = Str("APP_VERSION", "dev"),
+            DataProtectionKmsKey = Str("DATA_PROTECTION_KMS_KEY"),
+        };
+        settings.Guard();
+        return settings;
+    }
+
+    /// <summary>The boot guards (playbook 11.1). A deployed process never runs on test shortcuts.</summary>
+    private void Guard()
+    {
+        if (Environment is not ("local" or "test" or "production"))
+            throw new InvalidOperationException($"CW_ENVIRONMENT must be local, test or production, not '{Environment}'");
+        if (!IsProduction) return;
+        if (MockAdapters) throw new InvalidOperationException("MOCK_ADAPTERS is refused in production");
+        if (E2EMode) throw new InvalidOperationException("E2E_MODE is refused in production");
+        if (!AppBaseUrl.StartsWith("https://", StringComparison.Ordinal))
+            throw new InvalidOperationException("APP_BASE_URL must be https in production");
+        if (EntraTenantId.Length == 0 || EntraClientId.Length == 0)
+            throw new InvalidOperationException("ENTRA_TENANT_ID and ENTRA_CLIENT_ID are required in production");
+        if (!EntraFederatedCredential && EntraClientSecret.Length == 0)
+            throw new InvalidOperationException("Set ENTRA_FEDERATED_CREDENTIAL or ENTRA_CLIENT_SECRET in production");
+        if (MachineAudience.Length == 0)
+            throw new InvalidOperationException("MACHINE_AUDIENCE is required in production");
+        if (DataProtectionKmsKey.Length == 0)
+            throw new InvalidOperationException("DATA_PROTECTION_KMS_KEY is required in production");
+        if (StorageBucket.Length == 0 || LocalStoragePath.Length > 0)
+            throw new InvalidOperationException("Production stores files in STORAGE_BUCKET only");
+    }
+}

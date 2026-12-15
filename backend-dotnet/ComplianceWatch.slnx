@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/ComplianceWatch.Api/ComplianceWatch.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/ComplianceWatch.Tests/ComplianceWatch.Tests.csproj" />
+  </Folder>
+</Solution>

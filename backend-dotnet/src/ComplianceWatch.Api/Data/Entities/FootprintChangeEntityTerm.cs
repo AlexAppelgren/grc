@@ -1,0 +1,25 @@
+using System;
+using System.Collections.Generic;
+
+namespace ComplianceWatch.Data.Entities;
+
+public partial class FootprintChangeEntityTerm
+{
+    public Guid Id { get; set; }
+
+    public string Action { get; set; } = null!;
+
+    public DateTime CreatedAt { get; set; }
+
+    public Guid RequestId { get; set; }
+
+    public Guid TermId { get; set; }
+
+    public Guid OrgUnitId { get; set; }
+
+    public virtual OrgUnit OrgUnit { get; set; } = null!;
+
+    public virtual FootprintChangeRequest Request { get; set; } = null!;
+
+    public virtual TaxonomyTerm Term { get; set; } = null!;
+}

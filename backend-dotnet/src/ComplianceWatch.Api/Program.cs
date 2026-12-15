@@ -1,0 +1,79 @@
+using System.Text.Json;
+using ComplianceWatch.Data;
+using ComplianceWatch.Platform;
+using ComplianceWatch.Platform.Adapters;
+using ComplianceWatch.Platform.Audit;
+using ComplianceWatch.Platform.Auth;
+using ComplianceWatch.Platform.Db;
+using ComplianceWatch.Platform.Http;
+using ComplianceWatch.Platform.Jobs;
+using Microsoft.AspNetCore.HttpOverrides;
+
+// One image, three commands (docs/seb/SPEC.md section 8):
+//   ComplianceWatch.Api            the API (Cloud Run service "api")
+//   ComplianceWatch.Api worker     the outbox and the schedules (Cloud Run service "worker")
+//   ComplianceWatch.Api migrate    applies db/migrations as the migrator (Cloud Run job "migrate")
+var command = args.FirstOrDefault(a => a is "api" or "worker" or "migrate") ?? "api";
+var builder = WebApplication.CreateBuilder(args.Where(a => a != command).ToArray());
+var settings = Settings.Load(builder.Configuration);
+
+if (command == "migrate")
+{
+    var applied = await Migrator.Migrate(settings.MigratorDatabaseUrl, settings.DbIamAuth);
+    Console.WriteLine(applied.Count == 0 ? "migrate: nothing to apply" : $"migrate: applied {string.Join(", ", applied)}");
+    return;
+}
+
+builder.Logging.ClearProviders();
+// Structured JSON on stdout: Cloud Logging reads it. A person's name and id at most, tenant content never.
+builder.Logging.AddJsonConsole(o => o.IncludeScopes = false);
+builder.Services.AddSingleton(settings);
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddAppDb(settings);
+builder.Services.AddScoped<Auditor>();
+builder.Services.AddScoped<WriteTransactionFilter>();
+builder.Services.AddKeyRing(settings);
+builder.Services.AddEntraAuth(settings);
+builder.Services.AddAdapters(settings);
+builder.Services.AddModules();
+builder.Services.ConfigureHttpJsonOptions(o =>
+{
+    o.SerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+    o.SerializerOptions.RespectNullableAnnotations = true;
+});
+builder.Services.AddOpenApi(o => o.AddDocumentTransformer((doc, _, _) =>
+{
+    doc.Info.Title = "Compliance Watch API";
+    doc.Info.Version = "1";
+    return Task.CompletedTask;
+}));
+builder.Services.Configure<ForwardedHeadersOptions>(o =>
+{
+    // Cloud Run sits behind Google's front end, which sets X-Forwarded-For and -Proto.
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    o.KnownIPNetworks.Clear();
+    o.KnownProxies.Clear();
+});
+if (command == "worker") builder.Services.AddWorker();
+
+var app = builder.Build();
+await DbRoleGuard.Check(app.Services.GetRequiredService<Npgsql.NpgsqlDataSource>());
+
+app.UseForwardedHeaders();
+app.UseRequestIdAndTiming(settings);
+app.UseProblems();
+app.UseSameOriginWrites(settings);
+app.UseAuthentication();
+app.UseCallers();
+app.MapHealth(settings);
+app.MapOpenApi("/api/v1/openapi.json");
+
+var api = app.MapGroup("/api/v1").AddEndpointFilter<WriteTransactionFilter>();
+api.MapAuthEndpoints(settings);
+api.MapModules();
+
+await app.RunAsync();
+
+/// <summary>Visible to the tests' WebApplicationFactory.</summary>
+public partial class Program;
