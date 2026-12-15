@@ -987,3 +987,10 @@ class TenantsScenarioTests(ScenarioTestCase):
         tasks.recheck_tenant_registers(str(self.tenant.id))
         gone = entries()["Example Bank AB"]
         self.assertEqual((gone["facts"]["listed"], gone["mapped"], gone["unmapped"]), (False, [], []))
+
+    @skip("pending: TEN-S17 (SEB edition, not built in Django; an xUnit test of the same ID in backend-dotnet proves it)")
+    def test_ten_s17(self) -> None:
+        """TEN-S17
+
+        The vocabulary step of the checklist is done once a person has changed a list (TEN-01, VOC-01).
+        """

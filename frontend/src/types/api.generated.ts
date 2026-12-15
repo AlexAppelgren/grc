@@ -8201,7 +8201,7 @@ export interface components {
         };
         /** @description Setup progress: the steps and how many are done. */
         Onboarding: {
-            /** @description The steps in order: profile, members, footprint and vocabularies. */
+            /** @description The steps in order: profile (a name, a default language and a content language are set), members (a second person has been added), footprint (the regulatory scope holds a term) and vocabularies (a person has changed one of the organisation's lists). */
             steps: components["schemas"]["OnboardingStep"][];
             /**
              * Format: int32

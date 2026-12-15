@@ -441,3 +441,11 @@ Then it is listed under "Recorded by us", and setting its withdrawal date moves 
 > register facts, so the journey reads the register lines on tenant B after J-13 fills them in
 > (`taxonomy.journey.spec.ts`); the rest of TEN-S16 is its own journey in
 > `tenants.journey.spec.ts`.
+
+### TEN-S17 — The vocabulary step of the checklist is done once a person has changed a list `@integration` (TEN-01, VOC-01)
+SEB edition reads: Unchanged. The .NET API reads the step from the audit log; the Django backend never tracked it and always answered not done.
+```gherkin
+Given an organisation whose checklist shows the vocabulary step as not done
+When an administrator adds a value to one of the organisation's lists
+Then the checklist shows the vocabulary step as done
+```

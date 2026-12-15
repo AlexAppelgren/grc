@@ -36,7 +36,7 @@ public sealed record TenantWorkflow(
 [Description("Setup progress: the steps and how many are done.")]
 public sealed record Onboarding(
     [property: Description("How many steps are done.")] int StepsDone,
-    [property: Description("The steps in order: profile, members, footprint and vocabularies.")] IReadOnlyList<OnboardingStep> Steps);
+    [property: Description("The steps in order: profile (a name, a default language and a content language are set), members (a second person has been added), footprint (the regulatory scope holds a term) and vocabularies (a person has changed one of the organisation's lists).")] IReadOnlyList<OnboardingStep> Steps);
 
 [Description("One setup step.")]
 public sealed record OnboardingStep(
@@ -99,7 +99,8 @@ public sealed partial class TenantLogic(AppDb db, Caller caller, Auditor auditor
             new("profile", profileDone),
             new("members", await db.Memberships.CountAsync(ct) > 1),
             new("footprint", await db.FootprintTerms.AnyAsync(ct)),
-            new("vocabularies", false), // not tracked yet, as in Django
+            // Reviewed when a person has changed one of the organisation's lists: the audit log is the only record of that.
+            new("vocabularies", await db.AuditEvents.AnyAsync(a => a.SubjectType == "vocabulary" && a.ActorType == "user", ct)),
         };
         return new TenantOut(org.Id, org.Name, NotSlug().Replace(org.Name.ToLowerInvariant(), "-").Trim('-'), org.Timezone, "active",
             org.DefaultLanguage is null ? null : new VocabRef(org.DefaultLanguage.Key, null, org.DefaultLanguage.Name),

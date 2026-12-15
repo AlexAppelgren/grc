@@ -92,7 +92,7 @@ public sealed class TaxonomyTests(TestApp app)
     }
 
     [Fact]
-    public async Task VOC_S2_an_admin_adds_an_own_value_and_a_library_value_becomes_a_proposal()
+    public async Task VOC_S2_TEN_S17_an_admin_adds_an_own_value_and_a_library_value_becomes_a_proposal()
     {
         var admin = await app.Person("admin");
         var key = Taxonomy.Unique("tag");
@@ -103,6 +103,9 @@ public sealed class TaxonomyTests(TestApp app)
         Assert.Equal(1, row.GetProperty("version").GetInt32());
         Assert.Equal(0, row.GetProperty("usageCount").GetInt32());
         Assert.True(await app.Db(db => db.AuditEvents.AnyAsync(a => a.Action == "vocabulary.created" && a.SubjectTitle.Contains(key) && a.ActorId == admin.Id, Ct)));
+        // TEN-S17: the getting-started checklist follows it.
+        var steps = (await admin.Get("/api/v1/tenant")).GetProperty("onboarding").GetProperty("steps").EnumerateArray();
+        Assert.True(steps.Single(s => s.GetProperty("key").GetString() == "vocabularies").GetProperty("done").GetBoolean());
 
         var sub = await admin.Post("/api/v1/vocab/case_sub_status", new { labels = Labels($"Waiting on legal {key}"), kind = "assessing" });
         Assert.Equal(HttpStatusCode.Created, sub.StatusCode);
