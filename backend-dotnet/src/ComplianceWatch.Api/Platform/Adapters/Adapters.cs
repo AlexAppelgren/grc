@@ -216,7 +216,12 @@ public sealed class AgentRuntimeRunner(HttpClient http) : IAgentRunner
     }
 }
 
-public sealed class SmtpMailer(Settings settings) : IMailer
+/// <summary>
+/// Mail through SEB's relay. A production process requires STARTTLS and sends nothing to a
+/// relay that does not offer it: mail names people and what waits for them, so it never
+/// travels in clear text. Elsewhere TLS is used when the relay offers it.
+/// </summary>
+public sealed class SmtpMailer(Settings settings, IHostEnvironment environment) : IMailer
 {
     public async Task<string> Send(MailMessage message, CancellationToken ct)
     {
@@ -226,7 +231,8 @@ public sealed class SmtpMailer(Settings settings) : IMailer
         mime.Subject = message.Subject;
         mime.Body = new BodyBuilder { TextBody = message.TextBody, HtmlBody = message.HtmlBody }.ToMessageBody();
         using var smtp = new SmtpClient();
-        await smtp.ConnectAsync(settings.SmtpHost, settings.SmtpPort, MailKit.Security.SecureSocketOptions.StartTlsWhenAvailable, ct);
+        var tls = environment.IsProduction() ? MailKit.Security.SecureSocketOptions.StartTls : MailKit.Security.SecureSocketOptions.StartTlsWhenAvailable;
+        await smtp.ConnectAsync(settings.SmtpHost, settings.SmtpPort, tls, ct);
         var result = await smtp.SendAsync(mime, ct);
         await smtp.DisconnectAsync(true, ct);
         return result.ResponseText;

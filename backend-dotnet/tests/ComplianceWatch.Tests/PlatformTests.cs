@@ -342,6 +342,58 @@ public sealed class PlatformTests(TestApp app)
         };
     }
 
+    [Theory]
+    [InlineData("Production", false)]
+    [InlineData("Development", true)]
+    public async Task Mail_goes_to_a_relay_without_STARTTLS_only_outside_production(string environment, bool sent)
+    {
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var relay = Relay(listener);
+        var settings = new Settings
+        {
+            Environment = "test", DatabaseUrl = "", MigratorDatabaseUrl = "", AppBaseUrl = "https://cw.example",
+            SmtpHost = "127.0.0.1", SmtpPort = ((IPEndPoint)listener.LocalEndpoint).Port, MailFrom = "compliance-watch@seb.test",
+        };
+        var mailer = new SmtpMailer(settings, new HostingEnvironment { EnvironmentName = environment });
+        var message = new MailMessage("asta.berg@seb.test", "A case waits for you", "Open Compliance Watch.");
+        if (sent) await mailer.Send(message, Ct);
+        else await Assert.ThrowsAsync<NotSupportedException>(() => mailer.Send(message, Ct));
+        var commands = await relay;
+        Assert.Equal(sent, commands.Contains("DATA"));
+        Assert.Equal(sent, commands.Contains("MAIL"));
+        Assert.DoesNotContain("STARTTLS", commands);
+    }
+
+    /// <summary>A relay that speaks plain SMTP and offers no STARTTLS. Answers the commands it was sent.</summary>
+    private static async Task<List<string>> Relay(TcpListener listener)
+    {
+        var commands = new List<string>();
+        using var client = await listener.AcceptTcpClientAsync(Ct);
+        await using var stream = client.GetStream();
+        using var reader = new StreamReader(stream, Encoding.ASCII);
+        await using var writer = new StreamWriter(stream, Encoding.ASCII) { NewLine = "\r\n", AutoFlush = true };
+        await writer.WriteLineAsync("220 relay.test ESMTP");
+        var inData = false;
+        while (await reader.ReadLineAsync(Ct) is { } line)
+        {
+            if (inData)
+            {
+                if (line != ".") continue;
+                inData = false;
+                await writer.WriteLineAsync("250 queued");
+                continue;
+            }
+            var command = line.Split(' ', ':')[0].ToUpperInvariant();
+            commands.Add(command);
+            if (command == "EHLO") await writer.WriteAsync("250-relay.test\r\n250 SIZE 1000000\r\n");
+            else if (command == "DATA") { inData = true; await writer.WriteLineAsync("354 go on"); }
+            else if (command == "QUIT") { await writer.WriteLineAsync("221 bye"); break; }
+            else await writer.WriteLineAsync("250 ok");
+        }
+        return commands;
+    }
+
     [Fact]
     public async Task The_app_refuses_to_boot_on_the_migrator_role()
     {
