@@ -8,6 +8,7 @@ using ComplianceWatch.Platform.Db;
 using ComplianceWatch.Platform.Http;
 using ComplianceWatch.Platform.Jobs;
 using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.Extensions.Logging.Console;
 
 // One image, three commands (docs/seb/SPEC.md section 8):
 //   ComplianceWatch.Api            the API (Cloud Run service "api")
@@ -19,14 +20,14 @@ var settings = Settings.Load(builder.Configuration);
 
 if (command == "migrate")
 {
-    var applied = await Migrator.Migrate(settings.MigratorDatabaseUrl, settings.DbIamAuth);
+    var applied = await Migrator.Migrate(settings.MigratorDatabaseUrl, settings.DbIamAuth, serverCa: settings.DbServerCa);
     Console.WriteLine(applied.Count == 0 ? "migrate: nothing to apply" : $"migrate: applied {string.Join(", ", applied)}");
     return;
 }
 
 builder.Logging.ClearProviders();
 // Structured JSON on stdout: Cloud Logging reads it. A person's name and id at most, tenant content never.
-builder.Logging.AddJsonConsole(o => o.IncludeScopes = false);
+builder.Logging.AddConsole(o => o.FormatterName = CloudLogFormatter.Name).AddConsoleFormatter<CloudLogFormatter, ConsoleFormatterOptions>();
 builder.Services.AddSingleton(settings);
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddHttpContextAccessor();
