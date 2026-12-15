@@ -733,6 +733,7 @@ public sealed class CasesTests(TestApp app)
     {
         var cast = await People();
         await WaitingForSignoff(cast);
+        await Change();
         var officer = (await Ok(cast.Officer, HttpMethod.Get, "/me")).GetProperty("counts");
         Assert.True(officer.GetProperty("triage").GetInt32() >= 1);
         Assert.Equal(0, officer.GetProperty("signoffs").GetInt32());

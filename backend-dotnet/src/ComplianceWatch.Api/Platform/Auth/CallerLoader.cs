@@ -68,7 +68,7 @@ public static class CallerLoader
         };
     }
 
-    private static async Task<(string Name, IReadOnlySet<string> Permissions)?> Person(AppDb db, Guid uid)
+    internal static async Task<(string Name, IReadOnlySet<string> Permissions)?> Person(AppDb db, Guid uid)
     {
         var row = await db.AppUsers
             .Where(u => u.Id == uid && u.DeactivatedAt == null && u.Status == "active")

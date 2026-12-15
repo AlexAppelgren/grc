@@ -7,11 +7,6 @@ namespace ComplianceWatch.Modules.Taxonomy;
 // VOC-08, FP-01 to FP-05, I18N-01). Keys and kinds go out, never a phrase; a label is the
 // screen's, resolved in the caller's language order.
 
-[Description("An agent named on a proposal: its definition key and the version that acted.")]
-public sealed record ProposalAgentRef(
-    [property: Description("The agent definition's key.")] string Key,
-    [property: Description("The definition's version that acted.")] int Version);
-
 [Description("One vocabulary list: its name, its tier (2 the shared library, 3 the organisation's own), its fixed kinds and how many values it holds.")]
 public sealed record VocabularyListEntry(
     [property: Description("The list's name, as `/vocab/{list}` takes it.")] string List,
@@ -127,41 +122,8 @@ public sealed record VocabularySuggestionPage(
     [property: Description("The suggestions.")] IReadOnlyList<VocabularySuggestionRow> Items,
     [property: Description("How many are waiting.")] int Total);
 
-[Description("A proposal for the shared library, as the queue shows it.")]
-public sealed record ProposalRow(
-    [property: Description("The proposal's id.")] Guid Id,
-    [property: Description("What it proposes, such as `vocabulary_create` or `term_update`.")] string Kind,
-    [property: Description("`open` until a second person or agent decides it.")] string Status,
-    [property: Description("A one-line title.")] string Title,
-    [property: Description("The kind of record it targets, such as a list name or `taxonomy_term`.")] string TargetType,
-    [property: Description("The record it targets, or null for a new one.")] Guid? TargetId,
-    [property: Description("The change it came from, or null.")] Guid? ChangeId,
-    [property: Description("What it proposes, as the approval would write it.")] JsonElement Payload,
-    [property: Description("A source per field, or empty.")] JsonElement FieldSources,
-    [property: Description("The source's label, or empty.")] string SourceLabel,
-    [property: Description("The source's https link, or empty.")] string SourceUrl,
-    [property: Description("Risk flag keys the screen raised; empty when none.")] IReadOnlyList<string> RiskFlags,
-    [property: Description("The legal date it takes effect, or null.")] DateOnly? EffectiveFrom,
-    [property: Description("`user` for a person, `agent` for an agent.")] string Origin,
-    [property: Description("The agent run it was filed under, or null.")] Guid? AgentRunId,
-    [property: Description("The model that drafted it, or empty.")] string Model,
-    [property: Description("The person who proposed it, or null.")] NamedRef? ProposedBy,
-    [property: Description("The agent that proposed it, or null.")] ProposalAgentRef? ProposedByAgent,
-    [property: Description("Always false in this edition: there is one organisation.")] bool FromOrganisation,
-    [property: Description("The person who decided it, or null.")] NamedRef? ReviewedBy,
-    [property: Description("The agent that decided it, or null.")] ProposalAgentRef? ReviewedByAgent,
-    [property: Description("The person who corrected it, or null.")] NamedRef? CorrectedBy,
-    [property: Description("The agent that corrected it, or null.")] ProposalAgentRef? CorrectedByAgent,
-    [property: Description("When it was decided, or null.")] DateTime? ReviewedAt,
-    [property: Description("Why it was rejected, or empty.")] string RejectionCode,
-    [property: Description("The reviewer's note, or empty.")] string ReviewNote,
-    [property: Description("When the approval wrote it, or null.")] DateTime? AppliedAt,
-    [property: Description("Whether it carries many rows.")] bool IsBatch,
-    [property: Description("How many rows a batch carries.")] int RowCount,
-    [property: Description("When it was filed.")] DateTime CreatedAt);
-
 [Description("A library change filed as a proposal: nothing changes until a second person or agent approves it.")]
-public sealed record ProposalAccepted([property: Description("The proposal filed.")] ProposalRow Proposal);
+public sealed record ProposalAccepted([property: Description("The proposal filed.")] ComplianceWatch.Modules.Proposals.ProposalRow Proposal);
 
 [Description("One taxonomy term with its dimension, labels and whether it mirrors a jurisdiction.")]
 public sealed record TaxonomyTermRow(

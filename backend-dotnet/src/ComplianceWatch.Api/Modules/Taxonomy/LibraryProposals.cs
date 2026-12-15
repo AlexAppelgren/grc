@@ -152,10 +152,7 @@ internal sealed class LibraryProposals(AppDb db, Caller caller, Auditor auditor,
         await db.SaveChangesAsync(ct);
         await auditor.Record(new AuditEntry("proposal.created", "proposal", proposal.Id, proposal.Title, $"Proposed: {proposal.Title}",
             After: new { kind, payload, origin = proposal.Origin }), ct);
-        var name = await db.AppUsers.Where(u => u.Id == proposal.ProposedByUserId).Select(u => u.Name).FirstAsync(ct);
-        return new ProposalAccepted(new ProposalRow(
-            proposal.Id, kind, proposal.Status, proposal.Title, targetType, targetId, null, JsonElement.Parse(json),
-            JsonElement.Parse("{}"), "", "", [], null, proposal.Origin, null, "", new NamedRef(proposal.ProposedByUserId.Value, name),
-            null, false, null, null, null, null, null, "", "", null, false, 0, proposal.CreatedAt));
+        var filed = await ComplianceWatch.Modules.Proposals.ProposalLogic.WithPeople(db.Proposals.Where(p => p.Id == proposal.Id)).FirstAsync(ct);
+        return new ProposalAccepted(ComplianceWatch.Modules.Proposals.ProposalLogic.Row(filed));
     }
 }
