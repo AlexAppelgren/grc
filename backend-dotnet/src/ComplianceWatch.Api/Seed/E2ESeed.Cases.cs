@@ -69,6 +69,10 @@ public static partial class E2ESeed
         // J-2 (CAS-S14): first seen this week, so it is in the running week's briefing, and dated
         // after the week's lead, so it never leads it; its "So what?" is still the library's draft.
         new(BriefedChange, "FI shortens the deadline for suspicious transaction reports", "new", "act_now", ThisWeek: true),
+        // The collaboration journeys' cases (E2ESeed.Collab.cs): COL-S1 comments on the first;
+        // COL-S9 and COL-S12 read the people and the comments the seed puts on the second.
+        new(CommentChange, "FI amends the custody rules for client assets", "assigned", "within_3_months", "owner"),
+        new(ParticipationChange, "FI clarifies the reporting of securities lending", "assessing", "six_months_plus", "ownerApprover"),
     ];
 
     private static readonly CaseEvidencePiece[] CaseEvidencePieces =
