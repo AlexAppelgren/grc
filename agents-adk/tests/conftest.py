@@ -84,14 +84,31 @@ class ScriptedLlm(BaseLlm):
         yield LlmResponse(content=types.Content(role="model", parts=parts), model_version="gemini-test-001")
 
 
-async def run_agent(root: Any, message: str = "Start the run.", state: dict[str, Any] | None = None) -> list[Any]:
+def start_message(root: Any, **changed: Any) -> str:
+    """The message the app starts a run with, as AgentsCore.Instructions builds it."""
+    start = {
+        "runId": RUN_ID,
+        "agent": root.definition.key,
+        "agentVersion": str(root.definition.version),
+        "trigger": "schedule",
+        "model": root.model_name,
+        "scope": {"jurisdictions": ["eu", "se"]},
+        "request": None,
+    }
+    return json.dumps({**start, **changed})
+
+
+async def run_agent(root: Any, message: str | None = None, earlier: list[Any] | None = None) -> list[Any]:
     from google.adk.runners import InMemoryRunner
 
     runner = InMemoryRunner(agent=root, app_name="cw-test")
-    session = await runner.session_service.create_session(app_name="cw-test", user_id="app", state=state or {})
+    session = await runner.session_service.create_session(app_name="cw-test", user_id="app")
+    for event in earlier or []:
+        await runner.session_service.append_event(session, event)
+    text = start_message(root) if message is None else message
     events = []
     async for event in runner.run_async(
-        user_id="app", session_id=session.id, new_message=types.Content(role="user", parts=[types.Part(text=message)])
+        user_id="app", session_id=session.id, new_message=types.Content(role="user", parts=[types.Part(text=text)])
     ):
         events.append(event)
     return events

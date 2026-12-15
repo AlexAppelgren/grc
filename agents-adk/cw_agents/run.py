@@ -1,10 +1,11 @@
 """One run of one agent definition: the prompt and budgets of the definition's version,
-the counters a run reports, and the guard that opens the run, hands it to the model and
-closes it as failed whatever happened, unless the agent closed it itself."""
+the counters a run reports, and the guard that takes the run the app opened, hands it to
+the model and closes it as failed whatever happened, unless the agent closed it itself."""
 
 import hashlib
 import json
 import logging
+import uuid
 from collections.abc import AsyncGenerator
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -33,7 +34,7 @@ class Definition:
     version: int
     prompt: str
     budgets: dict[str, int]
-    opens_run: bool  # the definition holds startAgentRun and finishAgentRun
+    closes_run: bool  # the definition holds finishAgentRun; else the app closes the run from the report
 
     @property
     def pipeline_version(self) -> str:
@@ -62,7 +63,7 @@ class Definition:
             version=int(spec["version"]),
             prompt=prompt,
             budgets={k: int(v) for k, v in spec["budget_defaults"].items()},
-            opens_run={"startAgentRun", "finishAgentRun"} <= tools,
+            closes_run="finishAgentRun" in tools,
         )
 
 
@@ -113,22 +114,56 @@ def run_of(invocation_id: str) -> RunState:
     return RUNS[invocation_id]
 
 
-def _run_id_from_message(ctx: InvocationContext) -> str:
-    """The app may pass the run it opened as {"runId": ...} in the message text."""
-    content = ctx.user_content
-    for part in (content.parts or []) if content else []:
-        try:
-            value = json.loads(part.text or "")
-        except json.JSONDecodeError:
-            continue
-        if isinstance(value, dict) and isinstance(value.get("runId"), str):
-            return value["runId"]
-    return ""
+class RunRefused(Exception):
+    """What started the agent is not a run the app handed over. No model saw it."""
+
+
+# The message the app starts a run with (backend-dotnet, AgentsCore.Instructions): exactly
+# these fields. `request` is null or a research request with exactly its own.
+_START_FIELDS = frozenset({"runId", "agent", "agentVersion", "trigger", "model", "scope", "request"})
+_REQUEST_FIELDS = frozenset({"id", "kind", "sourceId", "url", "topic", "fetchedText", "riskFlags", "scopeItem", "untrusted"})
+_TRIGGERS = frozenset({"schedule", "manual", "request"})
+
+
+def run_of_start(ctx: InvocationContext, definition: Definition, max_chars: int) -> str:
+    """The id of the run the app opened, or RunRefused. The app is the scheduler of record:
+    it opens every run and starts the agent with one message, a JSON object naming the run,
+    this definition and the version the app pinned. Anyone allowed to query the deployed
+    agent can send it a message, so anything else is refused here, before a model call:
+    other text, other fields, earlier events put into the session, another definition, or
+    a version this agent was not built from."""
+    parts = (ctx.user_content.parts or []) if ctx.user_content else []
+    if len(ctx.session.events) > 1 or len(parts) != 1 or not parts[0].text:
+        raise RunRefused("a run starts with one text message from the app and nothing else")
+    if len(parts[0].text) > max_chars:
+        raise RunRefused(f"the start message is longer than {max_chars} characters (CW_RUN_MESSAGE_MAX_CHARS)")
+    try:
+        start = json.loads(parts[0].text)
+    except json.JSONDecodeError:
+        raise RunRefused("the start message is not JSON") from None
+    if not isinstance(start, dict) or set(start) != _START_FIELDS:
+        raise RunRefused("the start message does not hold exactly the fields the app sends")
+    request = start["request"]
+    if (
+        not all(isinstance(start[name], str) for name in ("runId", "agent", "agentVersion", "trigger", "model"))
+        or start["trigger"] not in _TRIGGERS
+        or not isinstance(start["scope"], dict)
+        or not (request is None or (isinstance(request, dict) and set(request) == _REQUEST_FIELDS))
+    ):
+        raise RunRefused("a field of the start message is not what the app sends")
+    if start["agent"] != definition.key:
+        raise RunRefused(f"the start message is not for {definition.key}")
+    if start["agentVersion"] != str(definition.version):
+        raise RunRefused(f"the app pinned another version; this agent is built from version {definition.version}")
+    try:
+        return str(uuid.UUID(start["runId"]))
+    except ValueError:
+        raise RunRefused("runId is not a UUID") from None
 
 
 class RunGuard(BaseAgent):
-    """The deployed root agent. Opens the run (or takes the one the app opened), runs the
-    model agent, and closes the run as failed if the model agent did not close it."""
+    """The deployed root agent. Takes the run the app opened and refuses anything else,
+    runs the model agent, and closes the run as failed if the model agent did not close it."""
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
 
@@ -136,21 +171,8 @@ class RunGuard(BaseAgent):
     model_name: str
 
     async def _run_async_impl(self, ctx: InvocationContext) -> AsyncGenerator[Event, None]:
+        run_id = run_of_start(ctx, self.definition, Settings.from_env().run_message_max_chars)
         api = machine_api()
-        run_id = str(ctx.session.state.get("run_id") or _run_id_from_message(ctx))
-        if not run_id:
-            if not self.definition.opens_run:
-                raise RuntimeError(f"{self.definition.key} runs are opened by the app, never by the agent")
-            opened = await api.call(
-                "POST",
-                "/agent-runs",
-                body={
-                    "agent": self.definition.key,
-                    "model": self.model_name,
-                    "pipelineVersion": self.definition.pipeline_version,
-                },
-            )
-            run_id = str(opened["id"])
         state = RunState(
             run_id=run_id,
             budgets=self.definition.budgets,
@@ -174,13 +196,13 @@ class RunGuard(BaseAgent):
             log.error("run %s failed: %s", run_id, type(failure).__name__)
         finally:
             RUNS.pop(ctx.invocation_id, None)
-            if not state.finished and self.definition.opens_run:
+            if not state.finished and self.definition.closes_run:
                 await finish(api, state, "failed", error or "the agent ended without finishing the run")
             elif not state.finished:
                 state.report.setdefault("status", "failed")
                 state.report.setdefault("error", error or "the agent ended without a report")
-        if not self.definition.opens_run:
-            # The app opened this run and closes it from this last event: the counters,
+        if not self.definition.closes_run:
+            # The app closes this run from this last event: the counters,
             # how it ended and the proposal events it validates and files (AGT-06).
             report = {"runId": run_id, **state.report, "counters": {**state.report.get("counters", {}), **state.stats}}
             yield Event(

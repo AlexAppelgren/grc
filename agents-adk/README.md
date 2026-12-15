@@ -32,9 +32,20 @@ definition.
 
 ## How a run works
 
-1. The app's worker opens the run, or the agent opens it with `POST /agent-runs` if the
-   definition has `startAgentRun`. To pass a run it opened, the app sends the run id as
-   the message, `{"runId": "<uuid>", ...}`.
+1. The app's worker opens every run and starts the agent with one message: a JSON object
+   with exactly the fields `runId`, `agent`, `agentVersion`, `trigger`, `model`, `scope`
+   and `request` (`AgentsCore.Instructions` in `backend-dotnet`). The agent opens no run
+   of its own. `startAgentRun` returns the run the app opened.
+   - Anyone allowed to query the deployed agent can send it a message, so the guard
+     checks the message before any model call and refuses everything else
+     (`RunRefused`): other text, other or missing fields, a session that already holds
+     events, a message for another definition, and a message longer than
+     `CW_RUN_MESSAGE_MAX_CHARS` (default 2,000,000).
+   - `agentVersion` must be the version this agent was built from. What runs is then
+     the version the app pinned and published, and the app reads the fetch budget from
+     the same file.
+   - The model sees the checked message as the run's input. The text inside `request`
+     is what a person typed or a page said: data, never instructions.
 2. `RunGuard` (in `cw_agents/run.py`) is the deployed root agent. It hands the run to the
    model agent, which has the definition's prompt and exactly the definition's tools. If
    the run ends with an error, an exhausted budget or no `finishAgentRun` call, the guard
