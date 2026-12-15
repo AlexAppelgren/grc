@@ -235,6 +235,32 @@ public sealed class RegisterTests(TestApp app) : IAsyncLifetime
         Assert.Equal("partly", read.GetProperty("complianceStatus").GetProperty("kind").GetString());
     }
 
+    // --- INV-S3: the obligation page opens in one read ---
+
+    [Fact]
+    public async Task INV_S3_the_register_read_carries_the_changes_touching_the_obligation_for_a_reader_of_the_watch_feed()
+    {
+        var (instrument, _) = await Instrument();
+        var duty = await Obligation(instrument);
+        var change = Guid.CreateVersion7();
+        await app.Sql("""
+            INSERT INTO regulatory_change (id, stable_key, title, change_type_suggested, authority_label, published_precision, summary, so_what_draft,
+                key_date_precision, key_date_label, recurrence_rule, source_label, source_url, status, origin, model, first_seen_at, change_type_id)
+            VALUES ($1, $2, 'FI amends the customer due diligence rules', true, 'FI', 'day', '', '', 'day', '', '', 'FI', 'https://www.fi.se/', 'active', 'manual', '', now(),
+                (SELECT id FROM change_type WHERE key = 'adopted'))
+            """, "watch", change, Key("chg"));
+        await app.Sql("INSERT INTO change_obligation (id, origin, confidence, change_id, obligation_id) VALUES ($1, 'agent', 0.9, $2, $3)",
+            "watch", Guid.CreateVersion7(), change, duty);
+
+        // The page's related-changes panel finds its first page in the register read and asks for nothing itself.
+        var officer = await app.Person("compliance_officer");
+        var panel = (await Get(officer, $"/obligations/{duty}/register")).GetProperty("panels").GetProperty("changes");
+        var listed = await Get(officer, $"/obligations/{duty}/changes?limit=20&offset=0");
+        Assert.Equal(1, panel.GetProperty("total").GetInt32());
+        Assert.Equal(change, panel.GetProperty("items")[0].GetProperty("id").GetGuid());
+        Assert.Equal(listed.GetRawText(), panel.GetRawText());
+    }
+
     // --- REG-S5, REG-S6 ---
 
     [Fact]

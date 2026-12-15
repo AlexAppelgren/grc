@@ -542,7 +542,7 @@ public sealed record RegisterPanels(
     [property: Description("A standard's units for the first applying entity, else null.")] RegisterPanelUnits? Units,
     [property: Description("Up to 100 participants.")] CollabParticipantPage Participants,
     [property: Description("The newest 20 problem reports; null without `problems.report`.")] ProblemReportPage? ProblemReports,
-    [property: Description("The related-changes panel; read it from `GET /obligations/{obligationId}/changes`. Null in this edition until the watch module serves it here.")] ComplianceWatch.Modules.Watch.WatchObligationChangePage? Changes,
+    [property: Description("The first 20 changes touching the obligation, as `GET /obligations/{obligationId}/changes` lists them; null without `watch.read`.")] ComplianceWatch.Modules.Watch.WatchObligationChangePage? Changes,
     [property: Description("The oldest 20 comments; null without `library.read`.")] CollabCommentPage? Comments);
 
 [Description("The bank's decision on the obligation for one of its legal entities.")]
