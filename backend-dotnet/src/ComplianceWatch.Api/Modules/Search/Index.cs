@@ -4,6 +4,7 @@ using ComplianceWatch.Data;
 using ComplianceWatch.Data.Entities;
 using ComplianceWatch.Modules.Collab;
 using ComplianceWatch.Platform.Adapters;
+using ComplianceWatch.Platform.Audit;
 using ComplianceWatch.Platform.Db;
 using ComplianceWatch.Platform.Jobs;
 using Microsoft.EntityFrameworkCore;
@@ -13,17 +14,19 @@ namespace ComplianceWatch.Modules.Search;
 
 /// <summary>
 /// A library door (ADR 0058): the trigger on a library table accepts a write only while the
-/// transaction names a door the table admits. Opened for one piece of work and closed again,
-/// so nothing else in the transaction rides through it.
+/// transaction names a door the table admits. Opened for one piece of work, then the door the
+/// transaction had before is put back: nothing else rides through this one, and an approval that
+/// moves the index goes on through its own.
 /// </summary>
 public static class Door
 {
     public static async Task<T> Through<T>(AppDb db, string door, Func<Task<T>> work, CancellationToken ct)
     {
         if (db.Database.CurrentTransaction is null) throw new InvalidOperationException("A library door opens inside a transaction");
+        var before = await db.Query<string>("SELECT coalesce(current_setting('cw.library_door', true), '') AS \"Value\"").SingleAsync(ct);
         await db.Execute("SELECT set_config('cw.library_door', @door, true)", ct, ("door", door));
         try { return await work(); }
-        finally { await db.Execute("SELECT set_config('cw.library_door', '', true)", CancellationToken.None); }
+        finally { await db.Execute("SELECT set_config('cw.library_door', @door, true)", CancellationToken.None, ("door", before)); }
     }
 }
 
@@ -36,8 +39,41 @@ public static class Door
 /// nothing; a changed text loses its vector and the embedder refills it. Never a chunk's text
 /// in a log or an event.
 /// </summary>
-public sealed class SearchIndex(AppDb db, IEmbedder embedder, SearchSettings settings, TimeProvider clock, ILogger<SearchIndex> log)
+public sealed class SearchIndex(AppDb db, IEmbedder embedder, SearchSettings settings, TimeProvider clock, ILogger<SearchIndex> log, Auditor auditor)
+    : Proposals.IProposalIndex
 {
+    public const string Rebuilt = "search.index_rebuilt";
+    private const int RebuildBatch = 200;
+
+    // An approval moves the index with the library, in its own transaction (SRC-02). The vectors follow from the worker.
+    Task Proposals.IProposalIndex.Obligations(IReadOnlyCollection<Guid> obligationIds, CancellationToken ct) => ReindexObligations(obligationIds, ct);
+
+    Task Proposals.IProposalIndex.Provision(Guid provisionId, CancellationToken ct) => ReindexProvision(provisionId, ct);
+
+    /// <summary>
+    /// Rebuilds the whole index from the library (SRC-01), after a seed or a change to how a chunk is
+    /// built. Safe to run any time and twice: only what differs is written and embeddings are kept.
+    /// One audit row with the counts, whose outbox event has the worker fill the owed embeddings.
+    /// </summary>
+    public Task<Counts> ReindexAll(CancellationToken ct) => db.InTransaction(async () =>
+    {
+        var total = new Counts(0, 0, 0, 0);
+        async Task Add(Task<Counts> written)
+        {
+            var c = await written;
+            total = new Counts(total.Created + c.Created, total.Updated + c.Updated, total.Unchanged + c.Unchanged, total.Deleted + c.Deleted);
+            // Each piece is saved; nothing it tracked is needed after it.
+            db.ChangeTracker.Clear();
+        }
+        foreach (var batch in (await db.Obligations.OrderBy(o => o.Id).Select(o => o.Id).ToListAsync(ct)).Chunk(RebuildBatch)) await Add(ReindexObligations(batch, ct));
+        foreach (var id in await db.Provisions.OrderBy(p => p.Id).Select(p => p.Id).ToListAsync(ct)) await Add(ReindexProvision(id, ct));
+        foreach (var id in await db.RegulatoryChanges.OrderBy(r => r.Id).Select(r => r.Id).ToListAsync(ct)) await Add(ReindexChange(id, ct));
+        await auditor.Record(new AuditEntry(Rebuilt, "search_index", null, "The search index",
+            $"Rebuilt the search index from the library: {total.Created} written, {total.Updated} rewritten, {total.Unchanged} unchanged, {total.Deleted} removed.",
+            After: new { created = total.Created, updated = total.Updated, unchanged = total.Unchanged, deleted = total.Deleted }, Actor: Actor.System("search_index")), ct);
+        return total;
+    }, ct);
+
     public sealed record Chunk(Guid SourceId, string Lang, string Title, string Body, string Path, DateOnly? ValidFrom, DateOnly? ValidTo, string Metadata);
 
     public sealed record Counts(int Created, int Updated, int Unchanged, int Deleted);
@@ -193,10 +229,24 @@ public sealed class SearchIndex(AppDb db, IEmbedder embedder, SearchSettings set
                 $"SELECT * FROM search_chunk WHERE embedding IS NULL AND NOT private ORDER BY id LIMIT {settings.EmbedBatchSize} FOR UPDATE SKIP LOCKED")
             .AsTracking().ToListAsync(ct);
         if (batch.Count == 0) return 0;
-        var vectors = await embedder.Embed(batch.Select(c => $"{c.Title}\n\n{c.Body}").ToList(), "RETRIEVAL_DOCUMENT", ct);
+        // The same words are embedded once: a change holds one chunk per content language, all alike.
+        var texts = batch.Select(c => $"{c.Title}\n\n{c.Body}").ToList();
+        var asked = texts.Distinct().ToList();
+        Dictionary<string, Vector> vectors;
+        try
+        {
+            vectors = asked.Zip(await embedder.Embed(asked, "RETRIEVAL_DOCUMENT", ct)).ToDictionary(p => p.First, p => new Vector(p.Second));
+        }
+        catch (Exception e) when (!ct.IsCancellationRequested)
+        {
+            // A model that is down takes no delivery with it: the chunks stay owed, found by their words, and the
+            // sweep asks again. Only the kind of failure is logged, never a chunk's text.
+            log.LogWarning("search chunks not embedded, left to the sweep: {Chunks} chunks, {Error}", batch.Count, e.GetType().Name);
+            return 0;
+        }
         var now = clock.GetUtcNow().UtcDateTime;
         for (var i = 0; i < batch.Count; i++)
-            (batch[i].Embedding, batch[i].EmbeddingModel, batch[i].EmbeddedAt) = (new Vector(vectors[i]), embedder.Model, now);
+            (batch[i].Embedding, batch[i].EmbeddingModel, batch[i].EmbeddedAt) = (vectors[texts[i]], embedder.Model, now);
         await Door.Through(db, "index", async () => await db.SaveChangesAsync(ct), ct);
         log.LogInformation("search chunks embedded: {Chunks}", batch.Count);
         return batch.Count;
@@ -211,7 +261,7 @@ public sealed class SearchIndex(AppDb db, IEmbedder embedder, SearchSettings set
 public sealed class IndexHandler(AppDb db, SearchIndex index) : IOutboxHandler
 {
     public const string VersionApplied = "obligation.version_applied";
-    public const string IndexRebuilt = "search.index_rebuilt";
+    public const string IndexRebuilt = SearchIndex.Rebuilt;
     private static readonly string[] ChangeTopics = ["change.registered", "change.updated", "regulatory_change.facts_updated"];
 
     public IReadOnlyCollection<string> Topics { get; } = [VersionApplied, IndexRebuilt, .. ChangeTopics];
@@ -238,5 +288,18 @@ public sealed class EmbedSweep(SearchIndex index, SearchSettings settings) : ISc
     public async Task Run(CancellationToken ct)
     {
         while (await index.EmbedBatch(ct) > 0) { }
+    }
+}
+
+/// <summary>`ComplianceWatch.Api reindex-library` (manage.py reindex_library): rebuilds the search index from the
+/// library and says what it wrote. The worker embeds what the rebuild left owing.</summary>
+public static class ReindexLibraryCommand
+{
+    public static async Task<int> Run(IServiceProvider services, TextWriter output, CancellationToken ct)
+    {
+        using var scope = services.CreateScope();
+        var counts = await scope.ServiceProvider.GetRequiredService<SearchIndex>().ReindexAll(ct);
+        output.WriteLine($"search index rebuilt: {counts.Created} written, {counts.Updated} rewritten, {counts.Unchanged} unchanged, {counts.Deleted} removed");
+        return 0;
     }
 }

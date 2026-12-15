@@ -130,11 +130,27 @@ public sealed class GeminiEmbedder(Client client, Settings settings) : IEmbedder
         var vectors = new List<float[]>(texts.Count);
         foreach (var text in texts) // one call per text: the model takes one input per request
         {
-            var response = await client.Models.EmbedContentAsync(Model, text,
-                new EmbedContentConfig { TaskType = taskType, OutputDimensionality = settings.EmbeddingDimensions }, ct);
+            var response = await Within(settings.EmbeddingTimeoutMs, stop => client.Models.EmbedContentAsync(Model, text,
+                new EmbedContentConfig { TaskType = taskType, OutputDimensionality = settings.EmbeddingDimensions }, stop), ct);
             vectors.Add(Normalise(response.Embeddings![0].Values!.Select(v => (float)v).ToArray()));
         }
         return vectors;
+    }
+
+    /// <summary>Runs one call to the model with a time limit of its own (EMBEDDING_TIMEOUT_MS): a call that hangs
+    /// ends as a TimeoutException rather than holding its caller, and the caller's own cancellation stays a cancellation.</summary>
+    internal static async Task<T> Within<T>(int milliseconds, Func<CancellationToken, Task<T>> call, CancellationToken ct)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(milliseconds);
+        try
+        {
+            return await call(limit.Token).WaitAsync(limit.Token);
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw new TimeoutException($"The embedding model did not answer within {milliseconds} ms.");
+        }
     }
 
     /// <summary>A truncated Matryoshka embedding is unit length only after normalising; cosine search expects it.</summary>

@@ -66,6 +66,8 @@ public sealed record Settings
     public string GeminiModel { get; init; } = "gemini-3.1-pro";
     public string EmbeddingModel { get; init; } = "gemini-embedding-001";
     public int EmbeddingDimensions { get; init; } = 1024;
+    /// <summary>How long one call to the embedding model may take before it is given up.</summary>
+    public int EmbeddingTimeoutMs { get; init; } = 10_000;
     public string StorageBucket { get; init; } = "";
     public string LocalStoragePath { get; init; } = "";
     public string ScannerHost { get; init; } = "";
@@ -122,6 +124,7 @@ public sealed record Settings
             GeminiModel = Str("GEMINI_MODEL", "gemini-3.1-pro"),
             EmbeddingModel = Str("EMBEDDING_MODEL", "gemini-embedding-001"),
             EmbeddingDimensions = Int("EMBEDDING_DIMENSIONS", 1024, 1024, 1024),
+            EmbeddingTimeoutMs = Int("EMBEDDING_TIMEOUT_MS", 10_000, 100, 120_000),
             StorageBucket = Str("STORAGE_BUCKET"),
             LocalStoragePath = Str("LOCAL_STORAGE_PATH"),
             ScannerHost = Str("SCANNER_HOST"),

@@ -105,6 +105,7 @@ public sealed class SearchModule : IModule
         services.AddScoped<SearchLogic>();
         services.AddScoped<AskLogic>();
         services.AddScoped<SearchIndex>();
+        services.AddScoped<Proposals.IProposalIndex>(sp => sp.GetRequiredService<SearchIndex>());
         services.AddScoped<EvalLogic>();
         services.AddScoped<IOutboxHandler, IndexHandler>();
         services.AddScoped<IScheduledJob, EmbedSweep>();
