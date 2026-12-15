@@ -1,0 +1,36 @@
+# Compliance Watch API, SEB edition. One image, three commands (Program.cs):
+#   (no argument) or api   the API             Cloud Run service "api"
+#   worker                 outbox and schedules Cloud Run service "worker"
+#   migrate                applies db/migrations Cloud Run job "migrate"
+# Cloud Run passes the command as the container's args, which replace CMD below.
+#
+# Build context: backend-dotnet/. Both stages are pinned by digest, so a rebuild of the same
+# commit gets the same base (infra/gcp/VERIFICATION.md names the tags and where they came from).
+
+FROM mcr.microsoft.com/dotnet/sdk:11.0.101-resolute@sha256:6a14ece77c00a311b43289dd63ba7ae5aec70242374648fb9c32e629a1434f7d AS build
+WORKDIR /src
+ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+# Restore first, from the project files alone, so a code change reuses the restored layer.
+COPY global.json Directory.Build.props Directory.Packages.props ./
+COPY src/ComplianceWatch.Api/ComplianceWatch.Api.csproj src/ComplianceWatch.Api/
+RUN dotnet restore src/ComplianceWatch.Api/ComplianceWatch.Api.csproj
+COPY src/ src/
+COPY db/migrations/ db/migrations/
+# The project copies db/migrations/*.sql into the output, where Migrator looks for them.
+RUN dotnet publish src/ComplianceWatch.Api/ComplianceWatch.Api.csproj -c Release --no-restore -o /app \
+    && test -f /app/db/migrations/0001_baseline.sql
+
+# Chiseled Ubuntu: no shell, no package manager, a non-root user (app) by default. The -extra
+# variant carries ICU and tzdata, which the app needs (InvariantGlobalization is false and
+# organisation time zones are named, such as Europe/Stockholm).
+FROM mcr.microsoft.com/dotnet/aspnet:11.0.1-resolute-chiseled-extra@sha256:d593c0a912867bbc887bc558ac2dce9bee7d78a37d9be693bec77e45a8a00d33
+WORKDIR /app
+COPY --from=build /app ./
+# The version /health/ reports. Set by the deploy workflow to the commit it builds.
+ARG APP_VERSION=dev
+ENV APP_VERSION=$APP_VERSION
+# The base image listens on 8080 (ASPNETCORE_HTTP_PORTS), the port Cloud Run sends to.
+EXPOSE 8080
+USER app
+ENTRYPOINT ["dotnet", "ComplianceWatch.Api.dll"]
+CMD ["api"]

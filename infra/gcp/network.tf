@@ -1,0 +1,127 @@
+# One VPC, private subnets only. Nothing here has an external address; the only way to the
+# internet is the egress proxy (egress.tf), and its Cloud NAT serves the proxy alone.
+
+resource "google_compute_network" "vpc" {
+  name                    = "cw-vpc"
+  auto_create_subnetworks = false
+  routing_mode            = "GLOBAL" # SEB's routes, learned in region, reach the agents' subnet in agent_region too
+  depends_on              = [google_project_service.this]
+}
+
+# Cloud Run's Direct VPC egress. Private Google Access reaches Google APIs without the internet.
+resource "google_compute_subnetwork" "run" {
+  name                     = "cw-run"
+  region                   = var.region
+  network                  = google_compute_network.vpc.id
+  ip_cidr_range            = var.run_subnet_cidr
+  private_ip_google_access = true
+  log_config {
+    aggregation_interval = "INTERVAL_5_SEC"
+    flow_sampling        = 0.5
+    metadata             = "INCLUDE_ALL_METADATA"
+  }
+}
+
+# The internal load balancer's address and the egress proxy's address.
+resource "google_compute_subnetwork" "frontend" {
+  name                     = "cw-frontend"
+  region                   = var.region
+  network                  = google_compute_network.vpc.id
+  ip_cidr_range            = var.frontend_subnet_cidr
+  private_ip_google_access = true
+}
+
+# Envoy proxies of the internal Application Load Balancer and of Secure Web Proxy in region.
+resource "google_compute_subnetwork" "proxy_only" {
+  name          = "cw-proxy-only"
+  region        = var.region
+  network       = google_compute_network.vpc.id
+  ip_cidr_range = var.proxy_only_subnet_cidr
+  purpose       = "REGIONAL_MANAGED_PROXY"
+  role          = "ACTIVE"
+}
+
+# The agents' Private Service Connect interfaces land here, in the agents' region.
+resource "google_compute_subnetwork" "agents" {
+  name          = "cw-agents"
+  region        = var.agent_region
+  network       = google_compute_network.vpc.id
+  ip_cidr_range = var.agent_attachment_cidr
+}
+
+resource "google_compute_network_attachment" "agents" {
+  name                  = "cw-agents"
+  region                = var.agent_region
+  connection_preference = "ACCEPT_AUTOMATIC"
+  subnetworks           = [google_compute_subnetwork.agents.self_link]
+}
+
+# Cloud SQL's private IP: private services access over VPC peering.
+resource "google_compute_global_address" "private_services" {
+  name          = "cw-private-services"
+  purpose       = "VPC_PEERING"
+  address_type  = "INTERNAL"
+  address       = split("/", var.private_services_cidr)[0]
+  prefix_length = tonumber(split("/", var.private_services_cidr)[1])
+  network       = google_compute_network.vpc.id
+}
+
+resource "google_service_networking_connection" "private_services" {
+  network                 = google_compute_network.vpc.id
+  service                 = "servicenetworking.googleapis.com"
+  reserved_peering_ranges = [google_compute_global_address.private_services.name]
+}
+
+# The agents' subnet may reach the load balancer and the egress proxy and nothing else.
+resource "google_compute_firewall" "agents_allow" {
+  name               = "cw-agents-allow-app-and-proxy"
+  network            = google_compute_network.vpc.id
+  direction          = "EGRESS"
+  priority           = 1000
+  source_ranges      = [var.agent_attachment_cidr]
+  destination_ranges = ["${google_compute_address.lb.address}/32", "${google_compute_address.egress_proxy.address}/32"]
+  allow {
+    protocol = "tcp"
+    ports    = ["443", tostring(local.egress_proxy_port)]
+  }
+  log_config {
+    metadata = "INCLUDE_ALL_METADATA"
+  }
+}
+
+resource "google_compute_firewall" "agents_deny" {
+  name               = "cw-agents-deny-all"
+  network            = google_compute_network.vpc.id
+  direction          = "EGRESS"
+  priority           = 65000
+  source_ranges      = [var.agent_attachment_cidr]
+  destination_ranges = ["0.0.0.0/0"]
+  deny {
+    protocol = "all"
+  }
+  log_config {
+    metadata = "INCLUDE_ALL_METADATA"
+  }
+}
+
+# The app host resolves, inside this VPC and for the agents (DNS peering), to the internal
+# load balancer. SEB's own DNS forwards or mirrors it for people (README.md).
+resource "google_dns_managed_zone" "app" {
+  name       = "cw-app"
+  dns_name   = "${var.app_host}."
+  visibility = "private"
+  private_visibility_config {
+    networks {
+      network_url = google_compute_network.vpc.id
+    }
+  }
+  depends_on = [google_project_service.this]
+}
+
+resource "google_dns_record_set" "app" {
+  managed_zone = google_dns_managed_zone.app.name
+  name         = "${var.app_host}."
+  type         = "A"
+  ttl          = 300
+  rrdatas      = [google_compute_address.lb.address]
+}
