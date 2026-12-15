@@ -33,6 +33,7 @@ agent_model     = "gemini-2.5-pro"
 
 # Address plan. Must not overlap SEB's ranges routed over Interconnect or VPN.
 run_subnet_cidr        = "10.20.0.0/24"
+worker_subnet_cidr     = "10.20.1.0/26"
 frontend_subnet_cidr   = "10.20.2.0/28"
 agent_attachment_cidr  = "10.20.3.0/28"
 proxy_only_subnet_cidr = "10.20.4.0/23"

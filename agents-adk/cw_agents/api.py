@@ -75,7 +75,8 @@ class MachineApi:
         verify: ssl.SSLContext | bool = True
         if settings.ca_pem:
             verify = ssl.create_default_context(cadata=settings.ca_pem)
-        # trust_env=False: the API is reached privately, never through the egress proxy.
+        # trust_env=False: the API is reached privately, and nothing about the route or the
+        # trusted certificates is taken from the environment.
         self._client = httpx.AsyncClient(
             base_url=settings.api_base_url,
             verify=verify,

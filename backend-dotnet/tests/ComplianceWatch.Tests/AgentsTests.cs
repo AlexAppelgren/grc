@@ -726,7 +726,7 @@ public sealed class AgentsTests(TestApp app)
             .ToDictionary(o => o.Value.GetProperty("operationId").GetString()!, o => o.Value);
         string[] expected =
         [
-            "startAgentRun", "finishAgentRun", "recordAgentModelCall", "listAgentRuns", "interruptAgentRun", "listAgentDefinitions", "getAgentDefinition",
+            "startAgentRun", "finishAgentRun", "recordAgentModelCall", "listAgentRuns", "interruptAgentRun", "requestSourceFetch", "getSourceFetch", "listAgentDefinitions", "getAgentDefinition",
             "publishAgentVersion", "retireAgentVersion", "getPlatformAgentSettings", "updatePlatformAgentSettings", "listPlatformWatch", "listPlatformRuns",
             "createRetagRequest", "getRetagRequest", "listTenantAgents", "createTenantAgent", "updateTenantAgent", "runTenantAgentNow", "getAgentBudget",
             "putAgentBudget", "listResearchRequests", "createResearchRequest", "listAgentPrincipals", "registerAgentPrincipal", "revokeAgentPrincipal",

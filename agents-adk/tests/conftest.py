@@ -33,8 +33,6 @@ def definition_dir(key: str) -> Path:
 def env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("CW_API_BASE_URL", "https://cw.internal.example/api/v1")
     monkeypatch.setenv("MACHINE_AUDIENCE", "https://cw.internal.example/api")
-    monkeypatch.setenv("CW_EGRESS_PROXY_URL", "http://10.20.2.2:8888")
-    monkeypatch.setenv("CW_FETCH_ALLOWED_HOSTS", "fi.se,eur-lex.europa.eu")
 
 
 class Recorder:

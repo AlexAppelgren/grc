@@ -87,8 +87,6 @@ output "agent_deploy" {
     model_location     = var.gemini_location
     api_base_url       = "${local.app_url}/api/v1"
     machine_audience   = local.machine_audience
-    egress_proxy_url   = local.egress_proxy_url
-    allowed_hosts      = var.regulator_hosts
     network_attachment = google_compute_network_attachment.agents.id
     dns_domain         = "${var.app_host}."
     vpc_network        = google_compute_network.vpc.name

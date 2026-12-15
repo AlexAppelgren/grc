@@ -129,6 +129,22 @@ public static partial class DefinitionReader
     [GeneratedRegex(@"^\s+- name:(.*)$")] private static partial Regex ToolEntry();
     [GeneratedRegex("^[A-Za-z][A-Za-z0-9_]*$")] private static partial Regex ToolName();
     [GeneratedRegex(@"\s+#.*$")] private static partial Regex Comment();
+    [GeneratedRegex(@"^\s+([a-z][a-z0-9_]*):\s*([0-9]{1,9})\s*(?:#.*)?$")] private static partial Regex BudgetEntry();
+
+    /// <summary>The whole numbers under `budget_defaults:` of a definition file, by name. A file the build does not ship, or one without the block, has none.</summary>
+    public static IReadOnlyDictionary<string, int> Budgets(string path)
+    {
+        var budgets = new Dictionary<string, int>(StringComparer.Ordinal);
+        if (!File.Exists(path)) return budgets;
+        var lines = File.ReadAllLines(path);
+        foreach (var line in lines.Skip(Array.IndexOf(lines, "budget_defaults:") is var start and >= 0 ? start + 1 : lines.Length))
+        {
+            if (line.Trim().Length > 0 && !char.IsWhiteSpace(line[0])) break;
+            if (BudgetEntry().Match(line) is { Success: true } entry)
+                budgets[entry.Groups[1].Value] = int.Parse(entry.Groups[2].Value, CultureInfo.InvariantCulture);
+        }
+        return budgets;
+    }
 
     public static Definition Read(string path)
     {

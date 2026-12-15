@@ -142,9 +142,19 @@ variable "settings_overrides" {
 # ----------------------------------------------------------------------------- network
 
 variable "run_subnet_cidr" {
-  description = "The subnet Cloud Run's Direct VPC egress takes its addresses from."
+  description = "The subnet the API's, the web app's and the jobs' Direct VPC egress takes its addresses from."
   type        = string
   default     = "10.20.0.0/24"
+}
+
+variable "worker_subnet_cidr" {
+  description = "The subnet the worker's Direct VPC egress takes its addresses from, apart from the other services so the egress proxy can allow regulator sites to the worker alone. /26 or larger."
+  type        = string
+  default     = "10.20.1.0/26"
+  validation {
+    condition     = can(cidrhost(var.worker_subnet_cidr, 0)) && tonumber(split("/", var.worker_subnet_cidr)[1]) <= 26
+    error_message = "worker_subnet_cidr must be an IPv4 range of /26 or larger: Cloud Run reserves addresses in blocks of 16."
+  }
 }
 
 variable "frontend_subnet_cidr" {
@@ -172,8 +182,12 @@ variable "private_services_cidr" {
 }
 
 variable "regulator_hosts" {
-  description = "The hosts the agents may fetch, as Secure Web Proxy URL list entries. The default is every host the library baseline's registered sources name (backend/apps/library/baseline/sources.json)."
+  description = "The hosts the source gateway may fetch for the agents: plain host names, no wildcard, path or port. One list feeds both checks: the app's FETCH_ALLOWED_HOSTS and the Secure Web Proxy URL list. The default is every host the library baseline's registered sources name (backend/apps/library/baseline/sources.json)."
   type        = list(string)
+  validation {
+    condition     = alltrue([for h in var.regulator_hosts : can(regex("^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])?$", h))])
+    error_message = "Each regulator host must be a plain lower-case host name such as www.fi.se: the app refuses to boot on anything else in FETCH_ALLOWED_HOSTS."
+  }
   default = [
     "data.bka.gv.at", "e-seimas.lrs.lt", "eur-lex.europa.eu", "fedlex.data.admin.ch", "finance.ec.europa.eu",
     "likumi.lv", "lovdata.no", "wetten.overheid.nl", "www.afm.nl", "www.bafin.de", "www.bank.lv",

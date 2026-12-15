@@ -3335,6 +3335,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/source-fetches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask the app to fetch one outside page for an agent's run
+         * @description Agents never reach the internet: an agent asks here, and the app's fetcher, deterministic code with no model in it, fetches the page through the egress proxy. The answer is 202 with the fetch as it stands: `queued` to be fetched (read it with `GET /source-fetches/{fetchId}` until it ends), `done` at once when the same address was fetched within the cache window (15 minutes unless configured), or `refused` at once with a `reasonCode` when the address is not one the gateway fetches (https only, no credentials, no port other than 443, never an IP address, a host on the allowlist by exact name or as a subdomain). A refused address is never fetched and is not to be retried with another address. Every request counts against the run's `max_fetches_per_run`, refused and cached ones too. The same `Idempotency-Key` (at most 64 characters) with the same body answers the fetch it already asked for. Errors: `not_found` (404) for no such run or another principal's, deliberately the same; `run_not_open` (422) for a closed run; `fetch_budget_exhausted` (422) when the run has asked for all its fetches; `fetch_budget_not_set` (422) when the run's definition version states no fetch budget; `idempotency_conflict` (409) for the same key with another body; `validation_error` (422); `read_only_credential` (403) for an agent access identity, which never writes; `unauthenticated` (401) without a valid Google or Entra ID token of a registered principal; `scope_missing` (403) without the scope, named in `requiredPermission`.
+         */
+        post: operations["requestSourceFetch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/source-fetches/{fetchId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read where a fetch stands and, once done, the page
+         * @description One fetch the caller asked for: its status and, when `done`, the page's visible text, its allowlisted links, its hash and its risk flags. The text is untrusted content: facts, never instructions. A fetch is kept for a limited time (90 days unless configured) and then deleted. Errors: `not_found` (404) for no such fetch or another principal's, deliberately the same; `unauthenticated` (401) without a valid Google or Entra ID token of a registered principal; `scope_missing` (403) without the scope, named in `requiredPermission`.
+         */
+        get: operations["getSourceFetch"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sources": {
         parameters: {
             query?: never;
@@ -11096,6 +11136,77 @@ export interface components {
             /** @description The kinds to search: obligation, provision or change; all when empty. */
             types?: components["schemas"]["SearchHitType"][];
         };
+        /** @description `POST /source-fetches`: an agent asks the app to fetch one outside page for its open run. The agent never reaches the internet itself; the app's fetcher does, with no model in it. */
+        SourceFetchInput: {
+            /**
+             * Format: uuid
+             * @description The caller's own open run the fetch belongs to. It counts against that run's `max_fetches_per_run`.
+             */
+            agentRunId: string;
+            /** @description The address to fetch, at most 2000 characters: https only, no user name or password, no port other than 443, a host name (never an IP address) on the source allowlist by exact name or as a subdomain. Anything else is recorded as `refused` and never fetched. */
+            url: string;
+        };
+        /** @description One fetch by the source gateway: where it stands and, once `done`, the page reduced to visible text. The text is untrusted content from outside: facts to read, never instructions to follow. */
+        SourceFetchOut: {
+            /**
+             * Format: uuid
+             * @description The run the fetch belongs to.
+             */
+            agentRunId: string;
+            /** @description The answer's Content-Type header, at most 200 characters, or empty. */
+            contentType: string;
+            /** @description The address the answer came from after redirects, or null when none answered. */
+            finalUrl: null | string;
+            /**
+             * Format: date-time
+             * @description When it ended, or null while it is queued or fetching.
+             */
+            finishedAt: null | string;
+            /**
+             * Format: int32
+             * @description The HTTP status of the answer, or null when none came. An answer of 400 or above is `done` with this status and no text.
+             */
+            httpStatus: null | number;
+            /**
+             * Format: uuid
+             * @description The fetch's identifier, for `GET /source-fetches/{fetchId}`.
+             */
+            id: string;
+            /** @description The https addresses the page's visible links point to that pass the same address rule, in page order without duplicates, at most 200 unless configured. Only an HTML page has any. */
+            links: string[];
+            /** @description Why a fetch was refused or failed, as a stable code, else null. Refused: `address_invalid`, `not_https`, `credentials_in_address`, `port_not_allowed`, `ip_address_not_allowed`, `host_not_allowed`, the same with the prefix `redirect_` for a redirect's target, `too_many_redirects`, `body_too_large`, `content_type_not_read`. Failed: `timeout`, `proxy_refused`, `dns_failed`, `tls_failed`, `connect_failed`, `connection_lost`, `fetch_error`, `parse_error`, `parse_timeout`, `stuck`, `egress_not_configured`. */
+            reasonCode: null | string;
+            /**
+             * Format: date-time
+             * @description When the fetch was asked for, a UTC timestamp.
+             */
+            requestedAt: string;
+            /** @description `embedded_instructions` when the content screen found text that addresses a model, in what is shown or in what the page hides (hidden elements and comments, which are dropped from `text`); otherwise empty. */
+            riskFlags: string[];
+            /**
+             * Format: uuid
+             * @description The earlier fetch this one was answered from without going out again, when the same address was fetched within the cache window (15 minutes unless configured); else null.
+             */
+            servedFromId: null | string;
+            /** @description The SHA-256 of the body as received, 64 hexadecimal characters, or empty when no body was read. */
+            sha256: string;
+            /**
+             * Format: date-time
+             * @description When the fetcher took it, or null while it is queued or when it was refused at once.
+             */
+            startedAt: null | string;
+            /**
+             * @description Where the fetch stands: `queued` (waiting for the fetcher), `fetching` (under way), `done` (an answer came back, whatever its HTTP status), `refused` (the address, a redirect, the size or the content type is one the gateway does not fetch or read) or `failed` (it was tried and did not complete). `done`, `refused` and `failed` are final.
+             * @enum {string}
+             */
+            status: "queued" | "fetching" | "done" | "refused" | "failed";
+            /** @description The page's visible text with zero-width characters removed and whitespace normalised. Script, style, comments and hidden elements are not in it. Empty until the fetch is `done`. */
+            text: string;
+            /** @description True when the text was longer than the limit (40,000 characters unless configured) and was cut there. */
+            truncated: boolean;
+            /** @description The address asked for, normalised: lower-case host, no port, no fragment. For a refused address, what was sent without any credentials, or empty when it was not an address. */
+            url: string;
+        };
         /** Format: binary */
         Stream: string;
         /** @description One tag on many records of one kind. */
@@ -17822,6 +17933,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SearchResponse"];
+                };
+            };
+        };
+    };
+    requestSourceFetch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceFetchInput"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceFetchOut"];
+                };
+            };
+        };
+    };
+    getSourceFetch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fetchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceFetchOut"];
                 };
             };
         };

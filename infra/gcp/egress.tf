@@ -1,9 +1,13 @@
 # Egress to the internet: one Secure Web Proxy in explicit mode, with an allowlist by host
-# name. Chosen over Cloud NGFW firewall rules with FQDN objects because the agents run on
-# Agent Runtime and reach this VPC through a Private Service Connect interface, where Google
-# documents a proxy in the VPC as the way out (VERIFICATION.md); one proxy then serves the
-# agents and the Cloud Run services alike, and it matches the host a client asks for
-# (CONNECT), not addresses resolved from a name, which regulators' CDNs change often.
+# name. It matches the host a client asks for (CONNECT), not addresses resolved from a name,
+# which regulators' CDNs change often, and it does the DNS lookup itself, so no workload
+# resolves or connects to an outside address.
+#
+# Who may ask it for what, by source range:
+#   the worker's subnet   regulator and legislation sites (the source gateway's fetcher),
+#                         and the platform hosts
+#   the API's subnet      the platform hosts
+#   the agents' subnet    nothing: the firewall does not let it reach the proxy (network.tf)
 #
 # Provisioning the proxy creates its own Cloud NAT gateway (swg-autogen-nat) that only the
 # proxy may use. Nothing else in the VPC has a NAT or an external address, so a request that
@@ -34,7 +38,7 @@ resource "google_compute_address" "egress_proxy" {
 resource "google_network_security_url_lists" "regulators" {
   name        = "cw-regulators"
   location    = var.region
-  description = "The regulator and legislation sites the agents fetch."
+  description = "The regulator and legislation sites the worker fetches for the agents."
   values      = var.regulator_hosts
   depends_on  = [google_project_service.this]
 }
@@ -54,14 +58,14 @@ resource "google_network_security_gateway_security_policy" "egress" {
   depends_on  = [google_project_service.this]
 }
 
-resource "google_network_security_gateway_security_policy_rule" "agents_to_regulators" {
-  name                    = "agents-to-regulators"
+resource "google_network_security_gateway_security_policy_rule" "worker_to_regulators" {
+  name                    = "worker-to-regulators"
   location                = var.region
   gateway_security_policy = google_network_security_gateway_security_policy.egress.name
   enabled                 = true
   priority                = 100
   basic_profile           = "ALLOW"
-  session_matcher         = "inIpRange(source.ip, '${var.agent_attachment_cidr}') && inUrlList(host(), '${google_network_security_url_lists.regulators.id}')"
+  session_matcher         = "inIpRange(source.ip, '${var.worker_subnet_cidr}') && inUrlList(host(), '${google_network_security_url_lists.regulators.id}')"
 }
 
 resource "google_network_security_gateway_security_policy_rule" "services_to_platform" {
@@ -74,6 +78,16 @@ resource "google_network_security_gateway_security_policy_rule" "services_to_pla
   session_matcher         = "inIpRange(source.ip, '${var.run_subnet_cidr}') && inUrlList(host(), '${google_network_security_url_lists.platform.id}')"
 }
 
+resource "google_network_security_gateway_security_policy_rule" "worker_to_platform" {
+  name                    = "worker-to-platform"
+  location                = var.region
+  gateway_security_policy = google_network_security_gateway_security_policy.egress.name
+  enabled                 = true
+  priority                = 300
+  basic_profile           = "ALLOW"
+  session_matcher         = "inIpRange(source.ip, '${var.worker_subnet_cidr}') && inUrlList(host(), '${google_network_security_url_lists.platform.id}')"
+}
+
 resource "google_network_services_gateway" "egress" {
   name                                 = "cw-egress"
   location                             = var.region
@@ -84,7 +98,6 @@ resource "google_network_services_gateway" "egress" {
   gateway_security_policy              = google_network_security_gateway_security_policy.egress.id
   network                              = google_compute_network.vpc.id
   subnetwork                           = google_compute_subnetwork.frontend.id
-  allow_global_access                  = true # the agents' interfaces are in agent_region
   delete_swg_autogen_router_on_destroy = true
   labels                               = local.labels
   depends_on                           = [google_compute_subnetwork.proxy_only]

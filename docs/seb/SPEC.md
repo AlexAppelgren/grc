@@ -3,12 +3,13 @@
 | Version | Date | Change | Decided by |
 |---|---|---|---|
 | 1.0 | 2026-12-15 | First SEB edition spec. Compliance Watch serves SEB only, runs inside SEB's own Google Cloud environment, signs people in with Entra ID, runs its agents on Gemini Enterprise Agent Platform, stores data in PostgreSQL with pgvector, has a feedback button on every screen, and has a .NET 11 backend in place of Django | Alex, in chat, 2026-12-15 |
+| 1.1 | 2026-12-15 | The source gateway: agents never reach the internet. They ask the app for a page, and the worker's fetcher, deterministic code with no model in it, is the only code that fetches one for them (sections 2, 3, 6, 7, 8 and 10; D-157, ADR 0077) | Alex, in chat, 2026-12-15 |
 
 This spec amends `PRD.md` (0.12) for the SEB edition. Where the two disagree on the
 SEB edition, this spec wins; everywhere else the PRD and `docs/DECISIONS.md` stay in
 force. `PRD.md` row 0.13 records the change. The architecture with its diagrams is
-`docs/seb/ARCHITECTURE.md`. The decisions are ADRs 0071 to 0076 and
-`docs/DECISIONS.md` rows D-150 to D-156. Requirement IDs refer to the PRD unless this
+`docs/seb/ARCHITECTURE.md`. The decisions are ADRs 0071 to 0077 and
+`docs/DECISIONS.md` rows D-150 to D-157. Requirement IDs refer to the PRD unless this
 spec defines them (FBK).
 
 ## 1. What the SEB edition is
@@ -58,6 +59,7 @@ What changes is who uses it and where it runs:
 | Tenant content never reaches logs, analytics or an unapproved model | Unchanged; "tenant content" now reads "SEB's content". Logs go to Cloud Logging inside SEB's project. Sentry is gone |
 | PostgreSQL with pgvector everywhere | Unchanged: Cloud SQL for PostgreSQL 16 with pgvector |
 | Never lower a gate or mock an API in E2E | Unchanged. E2E signs in through a test OpenID Connect provider that plays Entra ID, through the UI (section 11) |
+| Fetched content is untrusted | Unchanged, and stricter: agents never reach the internet. An agent asks the app for a page; the worker's fetcher is the only code that fetches a page for an agent, and it has no model in it. The agents' subnet reaches the load balancer and nothing else. The fetcher takes no instruction from a page: it checks the address against an allowlist, goes out only through the egress proxy, keeps the visible text and screens it before a model sees it (D-157, ADR 0077) |
 | API keys reach no library row | There are no API keys. Agents and tools call with Google or Entra ID workload tokens that map to machine principals with scopes; no scope reaches a library row (D-152, ADR 0074) |
 
 ## 3. Architecture in short
@@ -73,7 +75,9 @@ What changes is who uses it and where it runs:
   and from tools (Entra ID tokens).
 - **worker** (the same image) dispatches the outbox and runs the scheduled jobs:
   agent schedules, reminders, the digest, the nightly register re-check and the
-  retention purge. It replaces Celery and Redis.
+  retention purge. It replaces Celery and Redis. It also hosts the source fetcher:
+  the one piece of code that fetches a regulator's page for an agent, through the
+  egress proxy, with no model in it (section 8).
 - **migrate** (the same image, a Cloud Run job) applies the SQL migrations in
   `backend-dotnet/db/migrations/` under an advisory lock.
 - **Cloud SQL** for PostgreSQL 16 with pgvector, private IP only, IAM database
@@ -81,8 +85,13 @@ What changes is who uses it and where it runs:
 - **Cloud Storage** for evidence and exports (CMEK), scanned by a ClamAV service
   before they are kept.
 - **Agents** on Agent Runtime, one service account each, call the API with Google ID
-  tokens and use Gemini through Vertex AI in the EU. They fetch public regulator
-  sites through an egress allowlist.
+  tokens and use Gemini through Vertex AI in the EU. They never reach the internet:
+  their network reaches the load balancer and nothing else, and they ask the API for
+  the pages they read (the source gateway, D-157).
+- **Egress** is one Secure Web Proxy with host allowlists. Only the worker's subnet
+  may ask it for a regulator's site; the API and the worker may ask it for the
+  platform's own hosts (Entra ID, Google sign-in, the EU Gemini endpoint, ClamAV's
+  signatures).
 - **Vertex AI** serves Gemini for Ask, drafts and translations, and the embedding
   model for search.
 - **Cloud KMS** holds the keys for the database, the bucket and the ASP.NET Core
@@ -185,7 +194,7 @@ seed row carries over (ADR 0071). The migrations are plain SQL:
 | `0001_baseline.sql` | 155 tables with their constraints, indexes, triggers and functions, without tenants |
 | `0002_reference_data.sql` | Vocabularies, roles, agents, authorities, jurisdictions, languages and the other reference rows |
 | `0003_seb_edition.sql` | Entra ID object ids and app-role mapping, `user_session`, `step_up_event`, `machine_principal`, feedback and its two vocabularies, the organisation row, the role matrix, the data-protection key table |
-| `01x0_*.sql` | Changes a module port needs, one range per module |
+| `01x0_*.sql` | Changes a module port needs, one range per module. `0160_source_fetch.sql` adds `source_fetch`, the source gateway's queue and cache |
 
 Table disposition:
 
@@ -196,6 +205,9 @@ Table disposition:
 - **Removed:** `invitation`, `invitation_role`, `otp_code`, `webauthn_credential`,
   `auth_challenge`, `device_link`, `step_up_assertion`, `support_access`, `api_key`,
   `proposal_tenant`, the Django session table and `django_migrations`.
+- **New:** `source_fetch` (D-157). It is working state, not a ledger: a row is
+  claimed, filled in and read back, and whole rows are deleted after
+  `FETCH_RETENTION_DAYS` (90). The audit rows of each fetch stay.
 - **Kept with their names:** tables whose name says tenant (`tenant_role`,
   `tenant_obligation`, `tenant_agent` and others) keep it, because renaming them
   touches contracts, history and tests without helping anyone. In this edition
@@ -216,8 +228,9 @@ Table disposition:
   `/console/support-access`, billing and tenant exit, and `POST /tenant/members`
   (people come from Entra ID).
 - New: `/auth/sign-in`, `/auth/callback`, `/auth/step-up`, `/auth/sign-out`,
-  `/auth/sessions`, the machine principal routes of the Agents module, and
-  `/feedback` (section 9).
+  `/auth/sessions`, the machine principal routes of the Agents module,
+  `/feedback` (section 9), and the source gateway's `POST /source-fetches` and
+  `GET /source-fetches/{id}` for agents (section 8).
 - `/me` returns `organisation` (`id`, `name`, `timezone`) where it returned the
   tenant, and no list of tenants.
 - The OpenAPI document is served at `/api/v1/openapi.json` and exported in CI;
@@ -243,9 +256,28 @@ Table disposition:
   models SEB allows on Vertex AI in the EU. The embedding model is
   `gemini-embedding-001` truncated to 1024 dimensions (`search_chunk.embedding` is
   `vector(1024)`); changing it re-indexes the library.
-- **What they may reach.** Public regulator and register sites on an egress
-  allowlist, the API, and Vertex AI. Fetched content is untrusted and screened
-  (AGT-07); agents stay inside the sector scope (AGT-08).
+- **What they may reach.** The API and Vertex AI, and nothing else. An agent never
+  reaches the internet (D-157, ADR 0077). Its `fetch` tool asks the source gateway:
+  - `POST /source-fetches` with the run and the address, then
+    `GET /source-fetches/{id}` until the fetch ends. Machine principals only, scope
+    `library:read`, and only under the caller's own open run.
+  - The API refuses an address before anything is queued: `https` only, no
+    credentials, no port but 443, no literal IP address, and a host on
+    `FETCH_ALLOWED_HOSTS` or a subdomain of one. An empty list refuses every fetch.
+  - Each request counts against the definition version's `max_fetches_per_run`,
+    under a lock on the run. Over it the answer is `fetch_budget_exhausted`, which
+    the agent reads as data and which does not end the run.
+  - The worker's fetcher gets the page: deterministic code, no model call, through
+    the egress proxy only, GET only, each redirect hop checked again, with a time
+    limit and a size limit. It keeps the visible text, drops scripts, comments and
+    hidden elements, reads a PDF as text, and screens the result for instructions
+    aimed at a model before any model sees it (AGT-07).
+  - A page fetched less than `FETCH_CACHE_MINUTES` (15) ago answers without going
+    out. Each request and each outcome has an audit row that names the address and
+    never the page's text.
+  - Agents stay inside the sector scope (AGT-08): the allowlist holds regulators'
+    and legislators' hosts only, and a blocked page is a refused fetch that nothing
+    works around.
 - **Budgets.** The monthly budget per agent stays (D-147), counted from the logged
   model calls.
 
@@ -302,7 +334,16 @@ Operations:
   `migrate` job, then deploys `api`, `worker` and `web`. Deploys start by hand
   (O-08). Railway stays for the multi-bank product and is not used by this edition.
 - **Logs and errors.** JSON logs to Cloud Logging with the request id; errors to
-  Error Reporting. A log holds a person's name and id at most.
+  Error Reporting. A log holds a person's name and id at most, and of a fetched page
+  the host and the outcome at most.
+- **Egress allowlist.** One Terraform variable, `regulator_hosts`, feeds the app's
+  `FETCH_ALLOWED_HOSTS` and the proxy's URL list. The proxy matches a listed host
+  exactly; the app also accepts its subdomains, so a subdomain has to be listed to
+  get through. The fetch limits are settings with bounds checked at boot:
+  `FETCH_MAX_BYTES`, `FETCH_MAX_CHARS`, `FETCH_TIMEOUT_SECONDS`,
+  `FETCH_PARSE_SECONDS`, `FETCH_MAX_REDIRECTS`, `FETCH_MAX_LINKS`,
+  `FETCH_CACHE_MINUTES`, `FETCH_RETENTION_DAYS`, `FETCH_STUCK_MINUTES` and
+  `FETCH_CONCURRENCY`.
 - **Mail.** An SMTP relay inside SEB (`SMTP_HOST`) sends notifications and the
   digest.
 - **Calendar feed.** Outlook cannot reach an internal-only address, so the roadmap
@@ -369,7 +410,7 @@ Everything not listed here is kept as the PRD states it, read with "the bank" as
 | O-07 | Which SEB security review replaces the assurance pack | The assurance pack's content as input |
 | O-08 | Whether deploys to production need an approval in GitHub environments | Manual dispatch only |
 | O-09 | Whether data from the multi-bank product moves to the SEB edition | Start from reference data |
-| O-10 | Which regulator and register sites the egress allowlist holds at go-live | The sources seeded in `0002`, GLEIF and Finansinspektionen |
+| O-10 | Which regulator and register sites the egress allowlist holds at go-live | Terraform's `regulator_hosts`: every host the library baseline's registered sources name. The app's own register calls (GLEIF, Finansinspektionen) are not on a proxy list yet |
 | O-11 | Which region hosts the agents, since Agent Runtime is not offered in europe-north1 or europe-north2 | `agent_region = europe-west4` |
 | O-12 | Whether the Entra app signs in with a federated credential or a client secret | Federated credential, no secret |
 | O-13 | The internal host name, its certificate from SEB's CA and the DNS records SEB's clients use | Variables `app_host` and `certificate_manager_certificate` |
@@ -394,20 +435,23 @@ truncates to a smaller `output_dimensionality`.
 
 ## 15. State of the build (2026-12-15)
 
-The .NET API in `backend-dotnet/` serves 253 operations. Every module of the Django app is
+The .NET API in `backend-dotnet/` serves 260 operations. Every module of the Django app is
 ported, and `ContractParityTests` holds the published contract to Django's `/openapi.json`
 except for the differences `backend-dotnet/contract-parity.allow` names with a reason. The
 frontend's types are generated from the .NET contract (`generate-types-seb.sh`).
 
 Gates that pass on this branch:
 
-- `dotnet build` with warnings as errors, and `dotnet test`: 214 tests against PostgreSQL
-  with pgvector, four full runs in a row.
+- `dotnet build` with warnings as errors, and `dotnet test`: 319 tests against PostgreSQL
+  with pgvector. 96 of them are the source gateway's (`SourceGatewayTests`), with a stub in
+  place of the outside world.
 - Frontend: lint, typecheck, 2,315 unit tests with the coverage floors, the message and
   copy checks, and a production build.
 - The `@seb` journeys (SEB-S1 to SEB-S7) against the real .NET API, a stand-in Entra ID
   server and a production Next build: `npm run test:e2e -- --grep @seb`.
-- Terraform `fmt`, `validate` and the mocked plan test; the agents' 33 offline tests.
+- Terraform `fmt`, `validate` and the mocked plan test, which also holds that the agents'
+  subnet reaches only the load balancer and that only the worker's subnet reaches a
+  regulator's site; the agents' 29 offline tests.
 
 Not yet done or not yet proven:
 
@@ -415,6 +459,11 @@ Not yet done or not yet proven:
 - The Django-stack journeys that use passkeys, invitations, keys or the tenant console are
   not ported to the SEB stack; the `@seb` journeys cover sign-in, step-up, feedback and
   agent identities only.
+- The source gateway has fetched no real page: its tests use a stub transport, and the
+  proxy's behaviour (it resolves the name, it matches a listed host exactly) is read from
+  Google's documentation, not observed.
+- The app's two older outside calls of its own, the nightly register re-check and the
+  address check of a research request, do not go through the source fetcher (D-157).
 - No reranker; Ask's log rows carry no token counts; rate limits count per process; a
   retried job can send a mail twice; the live register readers ran only against their
   stand-in.

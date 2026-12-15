@@ -3,6 +3,11 @@
 # One difference per line (a * matches any text), then " # " and why it is on purpose.
 # What changed and why: docs/seb/SPEC.md sections 4 to 7 and backend-dotnet/PORTING.md section 1.
 
+# Operations only the SEB edition has need no line: the test reads Django's operations and finds
+# no difference in one Django never had (a line for one would match nothing and fail). They are
+# the feedback routes (FBK-01 to FBK-04), the agent principal routes (SPEC 4.2) and the source
+# gateway's requestSourceFetch and getSourceFetch (D-157, ADR 0077).
+
 # Operations Django has and the SEB edition dropped (SPEC 7: Entra ID replaces passkeys, codes,
 # invitations, device links, refresh and the context switch; machine principals replace API keys,
 # agent keys, agent access keys and personal tokens; one organisation has no tenant console,
