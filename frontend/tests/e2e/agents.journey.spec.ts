@@ -448,7 +448,7 @@ test.describe('agents journeys', () => {
 
       // A library editor, a different principal from the agent, approves it with a passkey.
       await signInAs(page, LOGINS.editor2);
-      await approveQueueProposal(page, new RegExp(escapeRegExp(title)));
+      await approveQueueProposal(page, LOGINS.editor2, new RegExp(escapeRegExp(title)));
       await signOut(page);
 
       // The bank's officer reads the new version on the duty's own card, with what changed.

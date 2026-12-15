@@ -483,7 +483,7 @@ test.describe('governance journeys', () => {
       await form.getByRole('button', { name: 'Send for review' }).click();
       await expect(page.locator('[data-rename-proposed]').getByText('Change fi on jurisdiction is waiting for review.')).toBeVisible();
       await beforeApproval?.();
-      await approveQueueProposal(approver, /Change fi on jurisdiction/);
+      await approveQueueProposal(approver, LOGINS.editor2, /Change fi on jurisdiction/);
     }
 
     try {

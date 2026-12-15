@@ -2,12 +2,12 @@ import type { Page } from '@playwright/test';
 
 import { expect } from './api-guard';
 
-// Helpers for c5-e2e-watch-journeys-a (WAT-S1, WAT-S2, WAT-S9): the coverage log, a
-// change's timeline and a feed row's pill order. Kept apart from support/watch.ts and
-// support/watch-facts.ts so no helper file has two owners (chunk 5 plan rule 5).
+// Helpers for WAT-S1, WAT-S2 and WAT-S9: the coverage log, a change's timeline and a feed
+// row's pill order. Kept apart from support/watch.ts and support/watch-facts.ts so no helper
+// file has two owners.
 //
-// The literal names below are seeded data (backend/apps/shared/e2e_seed.py,
-// `EXPECTED_CHUNK5_WATCH`), not catalog copy, so they are matched as data rather than
+// The literal names below are seeded data (backend-dotnet, Seed/E2ESeed.Watch.cs), not
+// catalog copy, so they are matched as data rather than
 // looked up by a translated label.
 export const CHUNK5_WATCH = {
   timelineChange: 'chg-e2e-c5-timeline',

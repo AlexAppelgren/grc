@@ -487,7 +487,7 @@ test.describe('taxonomy journeys', () => {
     // the passkey prompt (playbook 4.2); `approveQueueProposal()` confirms it.
     apiGuard.allow(/\/proposals\/.+\/approve$/, 403, 'approving asks for a fresh passkey assertion first, which opens the step-up prompt');
     const editor = await secondPerson(browser, apiGuard, testInfo, LOGINS.editor);
-    await approveQueueProposal(editor, /Add Client money to flag/);
+    await approveQueueProposal(editor, LOGINS.editor, /Add Client money to flag/);
 
     // The rename and the merge below are proposed as editor2 and approved as editor:
     // one editor proposing and then approving its own change would be the four-eyes
@@ -540,7 +540,7 @@ test.describe('taxonomy journeys', () => {
     await renameForm.getByLabel('New label', { exact: true }).fill('Segregated client money');
     await renameForm.getByRole('button', { name: 'Send for review' }).click();
     await expect(editor2.locator('[data-rename-proposed]').getByText(/is waiting for review\.$/)).toBeVisible();
-    await approveQueueProposal(editor, /Change client_money on flag/);
+    await approveQueueProposal(editor, LOGINS.editor, /Change client_money on flag/);
 
     await page.goto(changeUrl);
     await expect(page).toHaveURL(changeUrl);
@@ -559,7 +559,7 @@ test.describe('taxonomy journeys', () => {
     await mergeDialog.getByRole('button', { name: 'Merge 1 record', exact: true }).click();
     await expect(mergeDialog.getByText(/is waiting for review\.$/)).toBeVisible();
     await mergeDialog.getByRole('button', { name: 'Done' }).click();
-    await approveQueueProposal(editor, /Merge client_money into advice_perimeter on flag/);
+    await approveQueueProposal(editor, LOGINS.editor, /Merge client_money into advice_perimeter on flag/);
 
     await page.goto(changeUrl);
     await expect(page).toHaveURL(changeUrl);
