@@ -22,6 +22,7 @@
   "common.pager.next": "Next",
   "common.back": "Back",
   "common.never": "Never",
+  "common.peopleAfterFirstSignIn": "A person appears here after their first sign-in.",
   "common.optional": "Optional.",
   "common.required": "Required",
   "common.errorTitle": "Something went wrong",
