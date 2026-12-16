@@ -366,7 +366,7 @@ test.describe('register journeys @seb', () => {
     // lists its target as "Our deadline" (c8-ui-home-register).
     await signInAs(page, LOGINS.owner);
     await openGapObligation(page, ESMA_INSTRUMENT, ESMA);
-    const title = `The warning choice is not kept with the order, attempt ${testInfo.retry}`;
+    const title = `The warning choice is not kept with the order (${runMark(testInfo)})`;
     await recordGap(page, { title, severity: 'High', target: seededIsoDay(60), plan: 'Store the client\'s choice with the order.' });
 
     const gap = gapRow(page, title);
@@ -408,7 +408,7 @@ test.describe('register journeys @seb', () => {
     allowStepUp(apiGuard, /\/api\/v1\/gaps\/[^/]+\/accept-risk\/approve$/);
     await signInAs(page, LOGINS.complianceOfficer);
     await openGapObligation(page, COSTS_INSTRUMENT, COSTS);
-    const title = `Exchange cost is left out of the ex post report, attempt ${testInfo.retry}`;
+    const title = `Exchange cost is left out of the ex post report (${runMark(testInfo)})`;
     await recordGap(page, { title, severity: 'Medium', target: seededIsoDay(90), plan: 'Add the exchange cost to the yearly report.' });
 
     const gap = gapRow(page, title);

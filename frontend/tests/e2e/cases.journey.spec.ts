@@ -428,8 +428,9 @@ test.describe('cases journeys @seb', () => {
 
   // CAS-S10. The change links one obligation (the seed's SignoffSpotCheckObligation), read
   // before and after as the spot check that the sign-off changed no library or register row.
-  // A closed case is final, so a second run settles on the closed case and still proves the
-  // audit row and the obligation.
+  // A closed case is final, so a second run on the same stack settles on the closed case. Its
+  // audit row is then found only while it is still on the audit log's first page: once the
+  // other case journeys have written twenty case rows after it, a second run fails there.
   test("CAS-S10: A second person signs off with step-up and the inventory is untouched", async ({ page, apiGuard }) => {
     await signInAs(page, LOGINS.approver);
     await openSeededCase(page, CASES.s10);
