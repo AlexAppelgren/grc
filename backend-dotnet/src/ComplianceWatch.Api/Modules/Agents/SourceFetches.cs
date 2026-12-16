@@ -95,12 +95,13 @@ public sealed class SourceFetchLogic(AppDb db, Caller caller, Auditor auditor, A
         return budgets.TryGetValue(Budget, out var allowed) ? allowed : null;
     }
 
-    /// <summary>The newest fetch of this address that went out, ended done and is younger than FETCH_CACHE_MINUTES.</summary>
+    /// <summary>The newest fetch of this address that went out, ended done with an answer below 400 and is younger than
+    /// FETCH_CACHE_MINUTES. A site's refusal or error (a 429, a 503) is no page: the next request asks the site again.</summary>
     private async Task<SourceFetch?> Cached(string url, DateTime now, CancellationToken ct)
     {
         if (settings.CacheMinutes == 0) return null;
         var since = now.AddMinutes(-settings.CacheMinutes);
-        return await db.SourceFetches.Where(f => f.Url == url && f.Status == "done" && f.ServedFromId == null && f.FinishedAt >= since)
+        return await db.SourceFetches.Where(f => f.Url == url && f.Status == "done" && f.HttpStatus < 400 && f.ServedFromId == null && f.FinishedAt >= since)
             .OrderByDescending(f => f.FinishedAt).FirstOrDefaultAsync(ct);
     }
 

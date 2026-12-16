@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace ComplianceWatch.Tests;
 
@@ -111,6 +112,8 @@ internal sealed class TestEmbedder(IEmbedder inner) : IEmbedder
 {
     public bool Down { get; set; }
     public TimeSpan Delay { get; set; }
+    /// <summary>Runs on every call, before it answers.</summary>
+    public Func<Task>? OnEmbed { get; set; }
     public List<string> Asked { get; } = [];
     public string Model => inner.Model;
 
@@ -118,6 +121,7 @@ internal sealed class TestEmbedder(IEmbedder inner) : IEmbedder
     {
         if (Down) throw new HttpRequestException("The embedding model is down.");
         await Task.Delay(Delay, ct);
+        if (OnEmbed is not null) await OnEmbed();
         lock (Asked) Asked.AddRange(texts);
         return await inner.Embed(texts, taskType, ct);
     }
@@ -147,7 +151,7 @@ public sealed class SearchTests(TestApp app)
     }
 
     /// <summary>A host whose embedder the test controls, in the shared database or in one of its own.</summary>
-    private (WebApplicationFactory<Program> Host, TestEmbedder Embedder) WithEmbedder(string? database = null, params (string Key, string Value)[] settings)
+    private (WebApplicationFactory<Program> Host, TestEmbedder Embedder) WithEmbedder(string? database = null, TimeProvider? clock = null, params (string Key, string Value)[] settings)
     {
         var embedder = new TestEmbedder(new MockEmbedder(app.Services.GetRequiredService<Settings>()));
         return (app.WithWebHostBuilder(b =>
@@ -156,6 +160,7 @@ public sealed class SearchTests(TestApp app)
             b.ConfigureTestServices(services =>
             {
                 services.AddSingleton<IEmbedder>(embedder);
+                if (clock is not null) services.AddSingleton(clock);
                 if (database is null) return;
                 var own = Database.DataSource($"postgres://cw_app:cw-app-dev-only@localhost:5432/{database}", iamAuth: false);
                 services.AddSingleton(own);
@@ -402,7 +407,7 @@ public sealed class SearchTests(TestApp app)
         var obligation = await app.Obligation($"Banks report large exposures {code}");
         await app.Index(obligation);
         var reader = await app.Person("reader");
-        var (host, embedder) = WithEmbedder(null, ("SEARCH_EMBED_DEADLINE_MS", "50"));
+        var (host, embedder) = WithEmbedder(settings: ("SEARCH_EMBED_DEADLINE_MS", "50"));
         using var _ = host;
         var client = On(host, reader);
 
@@ -481,6 +486,154 @@ public sealed class SearchTests(TestApp app)
             Assert.Equal(0, await Owed());
             Assert.Equal(2, embedder.Asked.Count);
             Assert.Single(embedder.Asked, t => t.Contains(text, StringComparison.Ordinal));
+        }
+        finally
+        {
+            await TestApp.DropDatabase(database);
+        }
+    }
+
+    [Fact]
+    public async Task The_embedding_sweep_stops_once_its_time_is_up_and_leaves_the_rest_to_its_next_run()
+    {
+        var database = $"cw_test_{Guid.NewGuid():N}";
+        var url = $"postgres://cw_app:cw-app-dev-only@localhost:5432/{database}";
+        await TestApp.CreateDatabase(database);
+        try
+        {
+            for (var i = 0; i < 3; i++)
+                await Seeded.ObligationIn(url, "Know your customer", false, (new DateOnly(2020, 1, 1), [("en", $"Banks verify customers {Word()}")]));
+            var clock = new MovingClock();
+            var (host, embedder) = WithEmbedder(database, clock, ("SEARCH_EMBED_BATCH_SIZE", "1"), ("SEARCH_EMBED_SWEEP_MAX_S", "60"));
+            await using var _ = host;
+            // Each call takes half a minute on the test's clock: two fit in the sweep's minute, the third waits.
+            embedder.OnEmbed = () => { clock.Now += TimeSpan.FromSeconds(30); return Task.CompletedTask; };
+            async Task<T> In<T>(Func<IServiceProvider, Task<T>> work)
+            {
+                await using var scope = host.Services.CreateAsyncScope();
+                return await work(scope.ServiceProvider);
+            }
+            Task<int> Owed() => In(sp => sp.GetRequiredService<AppDb>().Database.SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM search_chunk WHERE embedding IS NULL").SingleAsync(Ct));
+            Task Sweep() => In(async sp => { await sp.GetServices<IScheduledJob>().OfType<EmbedSweep>().Single().Run(Ct); return 0; });
+            await ReindexLibraryCommand.Run(host.Services, new StringWriter(), Ct);
+            Assert.Equal(3, await Owed());
+
+            await Sweep();
+            Assert.Equal(1, await Owed());
+            await Sweep();
+            Assert.Equal(0, await Owed());
+        }
+        finally
+        {
+            await TestApp.DropDatabase(database);
+        }
+    }
+
+    [Fact]
+    public async Task SRC_S1_a_rebuild_commits_each_piece_so_what_it_wrote_is_neither_held_nor_lost_while_it_goes_on()
+    {
+        var database = $"cw_test_{Guid.NewGuid():N}";
+        var url = $"postgres://cw_app:cw-app-dev-only@localhost:5432/{database}";
+        await TestApp.CreateDatabase(database);
+        try
+        {
+            await Seeded.ObligationIn(url, "Know your customer", false, (new DateOnly(2020, 1, 1), [("en", "Banks verify the identity of every customer")]));
+            // A withdrawn change that still has a chunk: the rebuild removes it, after the obligations.
+            var change = Guid.CreateVersion7();
+            await Taxonomy.SqlIn(url, "INSERT INTO regulatory_change (id, stable_key, title, change_type_suggested, authority_label, published_precision, summary, so_what_draft, " +
+                "key_date_precision, key_date_label, recurrence_rule, source_label, source_url, status, origin, model, first_seen_at, change_type_id) " +
+                "VALUES ($1, $2, 'A withdrawn change', true, 'FI', 'day', '', '', 'day', '', '', 'FI', 'https://www.fi.se/', 'withdrawn', 'manual', '', now(), (SELECT id FROM change_type WHERE key = 'proposal'))",
+                "watch", change, Taxonomy.Unique("chg"));
+            await Taxonomy.SqlIn(url, "INSERT INTO search_chunk (id, source_type, source_id, lang, title, body, hierarchy_path, metadata, embedding_model, embedding_version) " +
+                "VALUES ($1, 'change', $2, 'en', 'A withdrawn change', '', '', '{}', '', '')", "index", Guid.CreateVersion7(), change);
+            var (host, _) = WithEmbedder(database);
+            await using var _ = host;
+
+            // Another transaction holds the change's chunk, as an approval moving the same record would, so the rebuild waits there.
+            await using var holder = new NpgsqlConnection(Database.ToConnectionString(url));
+            await holder.OpenAsync(Ct);
+            var holding = await holder.BeginTransactionAsync(Ct);
+            await using (var hold = new NpgsqlCommand("SELECT id FROM search_chunk WHERE source_type = 'change' FOR UPDATE", holder, holding))
+                await hold.ExecuteNonQueryAsync(Ct);
+            var rebuild = ReindexLibraryCommand.Run(host.Services, new StringWriter(), Ct);
+            bool written;
+            try
+            {
+                // What the rebuild wrote before it reached the held row is committed, and anyone can read it now.
+                await using var reader = new NpgsqlConnection(Database.ToConnectionString(url));
+                await reader.OpenAsync(Ct);
+                var waited = System.Diagnostics.Stopwatch.StartNew();
+                do
+                {
+                    await using var count = new NpgsqlCommand("SELECT count(*) FROM search_chunk WHERE source_type = 'obligation_version'", reader);
+                    written = (long)(await count.ExecuteScalarAsync(Ct))! > 0;
+                    if (!written) await Task.Delay(100, Ct);
+                }
+                while (!written && waited.Elapsed < TimeSpan.FromSeconds(10));
+                Assert.False(rebuild.IsCompleted);
+            }
+            finally
+            {
+                await holding.CommitAsync(Ct);
+            }
+            Assert.True(written, "the obligation's chunks were not committed while the rebuild went on");
+            Assert.Equal(0, await rebuild);
+            async Task<T> In<T>(Func<AppDb, Task<T>> work)
+            {
+                await using var scope = host.Services.CreateAsyncScope();
+                return await work(scope.ServiceProvider.GetRequiredService<AppDb>());
+            }
+            Assert.False(await In(db => db.SearchChunks.AnyAsync(c => c.SourceType == "change", Ct)));
+            var audit = await In(db => db.AuditEvents.SingleAsync(a => a.Action == SearchIndex.Rebuilt, Ct));
+            Assert.Equal((1, 1), (JsonElement.Parse(audit.After).GetProperty("created").GetInt32(), JsonElement.Parse(audit.After).GetProperty("deleted").GetInt32()));
+        }
+        finally
+        {
+            await TestApp.DropDatabase(database);
+        }
+    }
+
+    [Fact]
+    public async Task SRC_S1_owed_chunks_are_not_locked_while_the_model_embeds_them_and_a_text_changed_meanwhile_stays_owed()
+    {
+        var database = $"cw_test_{Guid.NewGuid():N}";
+        var url = $"postgres://cw_app:cw-app-dev-only@localhost:5432/{database}";
+        await TestApp.CreateDatabase(database);
+        try
+        {
+            await Seeded.ObligationIn(url, "Know your customer", false, (new DateOnly(2020, 1, 1), [("en", "Banks verify the identity of every customer"), ("sv", "Bankerna kontrollerar kunderna")]));
+            var (host, embedder) = WithEmbedder(database);
+            await using var _ = host;
+            await ReindexLibraryCommand.Run(host.Services, new StringWriter(), Ct);
+            var lockedDuringCall = true;
+            embedder.OnEmbed = async () =>
+            {
+                // An approval rewriting an owed chunk while the model answers: it does not wait, and the Swedish text changes.
+                await using var other = new NpgsqlConnection(Database.ToConnectionString(url));
+                await other.OpenAsync(Ct);
+                await using var tx = await other.BeginTransactionAsync(Ct);
+                await using (var door = new NpgsqlCommand("SELECT set_config('cw.library_door', 'index', true)", other, tx)) await door.ExecuteNonQueryAsync(Ct);
+                await using var rewrite = new NpgsqlCommand("SET LOCAL lock_timeout = '1s'; UPDATE search_chunk SET body = 'Bankerna kontrollerar varje kund' WHERE lang = 'sv'", other, tx);
+                try
+                {
+                    await rewrite.ExecuteNonQueryAsync(Ct);
+                    await tx.CommitAsync(Ct);
+                    lockedDuringCall = false;
+                }
+                catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.LockNotAvailable)
+                {
+                    lockedDuringCall = true;
+                }
+            };
+            await using (var scope = host.Services.CreateAsyncScope())
+                await scope.ServiceProvider.GetRequiredService<SearchIndex>().EmbedBatch(Ct);
+            embedder.OnEmbed = null;
+
+            Assert.False(lockedDuringCall, "the owed chunks were locked while the model answered");
+            await using var verify = host.Services.CreateAsyncScope();
+            var owed = await verify.ServiceProvider.GetRequiredService<AppDb>().SearchChunks.Where(c => c.Embedding == null).Select(c => c.Lang).ToListAsync(Ct);
+            // The vector made from the old Swedish words is not stored on the new ones; the English one is.
+            Assert.Equal(["sv"], owed);
         }
         finally
         {

@@ -220,6 +220,12 @@ public sealed class SourceFetcher(IServiceScopeFactory scopes, FetchSettings set
         {
             return new FetchOutcome("failed", "connection_lost");
         }
+        catch (Exception e) when (e is InvalidDataException or InvalidOperationException)
+        {
+            // The handler undoes gzip and deflate (InvalidDataException) and brotli (InvalidOperationException) as the
+            // body is read: a body that is not what its encoding says is a failed fetch, not an error of the fetcher.
+            return new FetchOutcome("failed", "decode_failed", current);
+        }
     }
 
     /// <summary>The body, or null when it is larger than FETCH_MAX_BYTES. Reading stops at the cap, so a body that never ends costs no more than the cap.</summary>

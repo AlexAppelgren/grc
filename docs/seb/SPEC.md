@@ -352,8 +352,9 @@ Table disposition:
   and `scope-researcher`. `library-translator` and `library-baseline` (D-149) are
   jobs of the .NET worker and are not deployed as agents: the translator calls the
   model through the app's own adapter every `LIBRARY_TRANSLATION_MINUTES` (10), for at
-  most `LIBRARY_TRANSLATION_RUN_MAX` (100) records a run, and the baseline filing
-  files what is due every `LIBRARY_BASELINE_FILING_MINUTES` (60).
+  most `LIBRARY_TRANSLATION_RUN_MAX` (100) records and `LIBRARY_TRANSLATION_RUN_MAX_S`
+  (300) seconds a run, each call within `LIBRARY_TRANSLATION_TIMEOUT_MS` (120,000), and
+  the baseline filing files what is due every `LIBRARY_BASELINE_FILING_MINUTES` (60).
   `tenant-source-watch` stays retired.
 - **Model calls.** An agent logs every model call through
   `POST /agent-runs/{runId}/model-calls` (scope `agent-runs:write`): the model, the
@@ -439,7 +440,7 @@ Table disposition:
     and the organisation's agent asks the gateway for it under that run and its fetch
     budget.
   - A page fetched less than `FETCH_CACHE_MINUTES` (15) ago answers without going
-    out. Each request and each outcome has an audit row that names the address and
+    out, unless the site answered it with a status of 400 or above. Each request and each outcome has an audit row that names the address and
     never the page's text.
   - Agents stay inside the sector scope (AGT-08): the allowlist holds regulators'
     and legislators' hosts only, and a blocked page is a refused fetch that nothing
@@ -635,7 +636,10 @@ Everything not listed here is kept as the PRD states it, read with "the bank" as
    does. People approve them, and a later filing files what those approvals made due.
    The worker files what is due every `LIBRARY_BASELINE_FILING_MINUTES` (60; 0 switches
    it off), so no person reruns the job. Unlike Django, an approval does not queue the
-   next filing or the translations at once: both wait for their schedule.
+   next filing or the translations at once: both wait for their schedule. An entry the
+   proposal door refused is audited once (`library_baseline.entry_refused`) and the
+   schedule files it again only when its words change; the command asks again, and a
+   source the registry refuses stops no other.
    If SEB has used the multi-bank product, a one-off export of its tenant zone and the
    library is loaded by a migration script (O-09).
 6. When the .NET backend passes the whole suite, the Django backend is removed from

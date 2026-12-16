@@ -4,7 +4,9 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using ComplianceWatch.Data;
 using ComplianceWatch.Modules.Reports;
+using ComplianceWatch.Platform.Adapters;
 using ComplianceWatch.Platform.Jobs;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -80,6 +82,40 @@ public sealed class ReportsTests(TestApp app)
         await app.Db(db => db.ExportJobs.Where(j => j.Id == id).ExecuteUpdateAsync(u => u.SetProperty(j => j.ExpiresAt, DateTime.UtcNow.AddMinutes(-1)), Ct));
         var expired = await client.GetAsync($"/api/v1/exports/{id}/download", Ct);
         Assert.Equal("export_expired", (await expired.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("code").GetString());
+    }
+
+    [Fact]
+    public async Task REP_S2_a_file_that_cannot_be_deleted_keeps_its_export_and_holds_up_no_other()
+    {
+        var (_, stuck) = await Built("inventory", "json");
+        var (_, next) = await Built("inventory", "json");
+        var keys = await app.Db(db => db.ExportJobs.Where(j => j.Id == stuck || j.Id == next).ToDictionaryAsync(j => j.Id, j => j.StorageKey!, Ct));
+        // The undeletable file expired first, so the sweep comes to it first.
+        await app.Db(db => db.ExportJobs.Where(j => j.Id == stuck).ExecuteUpdateAsync(u => u.SetProperty(j => j.ExpiresAt, DateTime.UtcNow.AddHours(-2)), Ct));
+        await app.Db(db => db.ExportJobs.Where(j => j.Id == next).ExecuteUpdateAsync(u => u.SetProperty(j => j.ExpiresAt, DateTime.UtcNow.AddMinutes(-1)), Ct));
+        var storage = app.Services.GetRequiredService<IObjectStorage>();
+        await using var host = app.WithWebHostBuilder(b => b.ConfigureTestServices(s => s.AddSingleton<IObjectStorage>(new Undeletable(storage, keys[stuck]))));
+
+        using (var scope = host.Services.CreateScope())
+            await scope.ServiceProvider.GetServices<IScheduledJob>().OfType<ExpiredExports>().Single().Run(Ct);
+
+        Assert.True(await app.Db(db => db.AuditEvents.AnyAsync(a => a.SubjectId == next && a.Action == ExpiredExports.Deleted, Ct)));
+        await Assert.ThrowsAsync<FileNotFoundException>(() => storage.Get(keys[next], Ct));
+        // The file that would not go keeps its export: no audit row, and the next run tries it again.
+        Assert.False(await app.Db(db => db.AuditEvents.AnyAsync(a => a.SubjectId == stuck && a.Action == ExpiredExports.Deleted, Ct)));
+        await (await storage.Get(keys[stuck], Ct)).DisposeAsync();
+        using (var scope = app.Services.CreateScope())
+            await scope.ServiceProvider.GetServices<IScheduledJob>().OfType<ExpiredExports>().Single().Run(Ct);
+        Assert.True(await app.Db(db => db.AuditEvents.AnyAsync(a => a.SubjectId == stuck && a.Action == ExpiredExports.Deleted, Ct)));
+    }
+
+    /// <summary>Storage that refuses to delete one file, as a bucket's retention policy or a lost permission would.</summary>
+    private sealed class Undeletable(IObjectStorage inner, string key) : IObjectStorage
+    {
+        public Task Put(string k, Stream content, string contentType, CancellationToken ct) => inner.Put(k, content, contentType, ct);
+        public Task<Stream> Get(string k, CancellationToken ct) => inner.Get(k, ct);
+        public Task Delete(string k, CancellationToken ct) =>
+            k == key ? throw new Google.GoogleApiException("storage", "The object is under a retention policy.") { HttpStatusCode = HttpStatusCode.Forbidden } : inner.Delete(k, ct);
     }
 
     /// <summary>Asks for an export on the extended host and delivers its event to the runner, as the worker does.</summary>

@@ -916,6 +916,26 @@ public sealed class AgentsTests(TestApp app)
     }
 
     [Fact]
+    public async Task ACC_S5_the_summary_holds_no_lock_on_the_spend_while_the_model_answers()
+    {
+        var admin = await Person("admin");
+        await admin.StepUp();
+        Assert.Equal(HttpStatusCode.OK, (await admin.Client.PutAsJsonAsync("/api/v1/tenant/agent-budget", new { monthlyCap = "1000.00" }, Ct)).StatusCode);
+        var word = $"router{Guid.NewGuid():N}"[..14];
+        await Obligations(1, $"Best execution for the {word} service", Securities);
+        await Footprint(Securities);
+        var entryId = await Entry(admin, null);
+        var probe = new SpendLockProbe(app.AppUrl);
+        await using var probing = Build(probe);
+        var reader = MachineClient(await MachineSubject("agent_access", null, entryId, Permissions.Scopes.LibraryRead), probing);
+
+        var answer = await Json(await reader.PostAsJsonAsync("/api/v1/agent-access/what-applies?limit=3", new { description = $"A new {word} service" }, Ct));
+        Assert.Equal("drafted", answer.GetProperty("summary").GetProperty("status").GetString());
+        // While the model answered, an own agent could log its model call and a run could open: the spend was not locked.
+        Assert.True(probe.FreeDuringCall, "the spend lock was held while the model answered");
+    }
+
+    [Fact]
     public async Task ACC_S6_a_narrowed_entry_states_its_scope_and_names_what_it_could_not_see()
     {
         var admin = await Person("admin");
@@ -1008,7 +1028,7 @@ public sealed class AgentsTests(TestApp app)
     {
         get
         {
-            lock (Gate) return host ??= Build(false);
+            lock (Gate) return host ??= Build(null);
         }
     }
 
@@ -1016,11 +1036,11 @@ public sealed class AgentsTests(TestApp app)
     {
         get
         {
-            lock (Gate) return failing ??= Build(true);
+            lock (Gate) return failing ??= Build(new FailingLlm());
         }
     }
 
-    private WebApplicationFactory<Program> Build(bool failingLlm) => app.WithWebHostBuilder(b =>
+    private WebApplicationFactory<Program> Build(ILlm? llm) => app.WithWebHostBuilder(b =>
     {
         b.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(new Dictionary<string, string?>
         {
@@ -1039,7 +1059,7 @@ public sealed class AgentsTests(TestApp app)
                 var inner = o.ForwardDefaultSelector!;
                 o.ForwardDefaultSelector = http => http.Request.Headers.ContainsKey(TestMachine.Header) ? TestMachine.Name : inner(http);
             });
-            if (failingLlm) services.AddSingleton<ILlm, FailingLlm>();
+            if (llm is not null) services.AddSingleton(llm);
         });
     });
 
@@ -1264,4 +1284,31 @@ public sealed class FailingLlm : ILlm
     public Task<LlmResult> Generate(LlmRequest request, CancellationToken ct) => throw new HttpRequestException("model unavailable");
 
     public IAsyncEnumerable<string> Stream(LlmRequest request, CancellationToken ct) => throw new HttpRequestException("model unavailable");
+}
+
+/// <summary>A model that, while it answers, looks from a connection of its own whether the spend lock could be taken.
+/// Another request may hold it for a moment, so it looks a few times.</summary>
+public sealed class SpendLockProbe(string databaseUrl) : ILlm
+{
+    public bool FreeDuringCall { get; private set; }
+
+    public async Task<LlmResult> Generate(LlmRequest request, CancellationToken ct)
+    {
+        await using var connection = new NpgsqlConnection(Database.ToConnectionString(databaseUrl));
+        await connection.OpenAsync(ct);
+        for (var attempt = 0; attempt < 20 && !FreeDuringCall; attempt++)
+        {
+            await using var command = new NpgsqlCommand("SELECT pg_try_advisory_lock(hashtext('agent_spend'))", connection);
+            FreeDuringCall = (bool)(await command.ExecuteScalarAsync(ct))!;
+            if (!FreeDuringCall) await Task.Delay(50, ct);
+        }
+        if (FreeDuringCall)
+        {
+            await using var unlock = new NpgsqlCommand("SELECT pg_advisory_unlock(hashtext('agent_spend'))", connection);
+            await unlock.ExecuteScalarAsync(ct);
+        }
+        return new LlmResult("The service must route each order for the best result [1].", "probe", 10, 10);
+    }
+
+    public IAsyncEnumerable<string> Stream(LlmRequest request, CancellationToken ct) => throw new NotSupportedException();
 }

@@ -795,6 +795,26 @@ public sealed class SourceGatewayTests(TestApp app) : IAsyncDisposable
         Assert.DoesNotContain(Logs.Lines, line => line.Contains("ZEBRA", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task A_body_that_does_not_decompress_is_a_failed_fetch_and_never_an_error_of_the_fetcher()
+    {
+        // The proxy's handler undoes gzip, deflate and brotli as the body is read; a body that is not what its encoding says fails there.
+        var garbage = Enumerable.Repeat((byte)0xFF, 32).ToArray();
+        foreach (var decoding in new Func<Stream>[]
+                 {
+                     () => new System.IO.Compression.GZipStream(new MemoryStream(garbage), System.IO.Compression.CompressionMode.Decompress),
+                     () => new System.IO.Compression.DeflateStream(new MemoryStream(garbage), System.IO.Compression.CompressionMode.Decompress),
+                     () => new System.IO.Compression.BrotliStream(new MemoryStream(garbage), System.IO.Compression.CompressionMode.Decompress),
+                 })
+        {
+            var url = Page();
+            Web.Pages[url] = _ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(decoding()) });
+            var outcome = await Fetcher.Fetch(url, Ct);
+            Assert.Equal(("failed", "decode_failed", url), (outcome.Status, outcome.ReasonCode, outcome.FinalUrl));
+            Assert.Null(outcome.Page);
+        }
+    }
+
     /// <summary>A body that sends nothing until its read is cancelled.</summary>
     private sealed class NeverEnds : Stream
     {
@@ -851,6 +871,24 @@ public sealed class SourceGatewayTests(TestApp app) : IAsyncDisposable
         var again = await Json(await Ask(first, firstRun, url));
         Assert.Equal("queued", again.GetProperty("status").GetString());
         while (await Fetcher.FetchNext(Ct)) { }
+        Assert.Equal(2, Web.Requests(url));
+    }
+
+    [Fact]
+    public async Task AGT_S25_an_answer_of_400_or_above_is_never_served_from_the_cache()
+    {
+        var first = await Principal("library-confirmer", Permissions.Scopes.LibraryRead);
+        var second = await Principal("library-confirmer", Permissions.Scopes.LibraryRead);
+        var url = Page();
+        Serve(url, "text/plain", "busy", HttpStatusCode.TooManyRequests);
+        var refused = await Fetch(first, await OpenRun(first), url);
+        Assert.Equal(("done", 429), (refused.GetProperty("status").GetString(), refused.GetProperty("httpStatus").GetInt32()));
+
+        // A site that was busy a minute ago is asked again, not answered with its refusal for the cache's quarter of an hour.
+        Serve(url, "text/html", "<p>The rule.</p>");
+        var again = await Fetch(second, await OpenRun(second), url);
+        Assert.Equal((JsonValueKind.Null, 200), (again.GetProperty("servedFromId").ValueKind, again.GetProperty("httpStatus").GetInt32()));
+        Assert.Equal("The rule.", again.GetProperty("text").GetString());
         Assert.Equal(2, Web.Requests(url));
     }
 

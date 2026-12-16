@@ -132,7 +132,8 @@ public sealed class ChangesLogic(AppDb db, Caller caller, Auditor auditor, Watch
         // Two calls filing the same change at once: the second waits here and merges into the first's row, where it would have failed on the unique key.
         await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock(hashtext({"watch:change:" + body.StableKey}))", ct);
         var existing = await db.RegulatoryChanges.AsTracking().FirstOrDefaultAsync(c => c.StableKey == body.StableKey, ct);
-        if (existing is not null) return (false, await Merge(existing, body, events, documents, riskFlags, read, run, ct));
+        // Under the change's lock, as a confirmation checks its pages: a page added here is seen by it or waits for it.
+        if (existing is not null) return (false, await Merge(await Lock(existing.Id, ct), body, events, documents, riskFlags, read, run, ct));
 
         await RequireRegime(terms, ct);
         await RequireStandardsBody(terms, authorityId, ct);
@@ -243,7 +244,8 @@ public sealed class ChangesLogic(AppDb db, Caller caller, Auditor auditor, Watch
     public async Task<WatchChangeDocument> AddDocument(Guid changeId, WatchChangeDocumentInput body, CancellationToken ct)
     {
         Check.Document(body);
-        var change = await db.RegulatoryChanges.FirstOrDefaultAsync(c => c.Id == changeId, ct) ?? throw Problems.NotFound();
+        // Under the change's lock, as a confirmation checks its pages: a page added here is seen by it or waits for it.
+        var change = await Lock(changeId, ct);
         var existing = await db.ChangeDocuments.FirstOrDefaultAsync(d => d.ChangeId == changeId && d.Url == body.Url, ct);
         if (existing is not null)
         {

@@ -222,7 +222,10 @@ internal sealed class LibraryTranslator(
         LlmResult? result = null;
         try
         {
-            result = await llm.Generate(new LlmRequest(Purpose, asking.System, prompt, model.Length > 0 ? model : null), ct);
+            // A time limit of its own: the scheduler runs its jobs one after another, so a call that hangs would hold every later one.
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            deadline.CancelAfter(settings.TranslationTimeoutMs);
+            result = await llm.Generate(new LlmRequest(Purpose, asking.System, prompt, model.Length > 0 ? model : null), deadline.Token).WaitAsync(deadline.Token);
         }
         catch (Exception e) when (!ct.IsCancellationRequested)
         {
@@ -299,11 +302,12 @@ internal sealed class LibraryTranslator(
 
 /// <summary>
 /// The translator's schedule, every LIBRARY_TRANSLATION_MINUTES (0 switches it off): asks about at
-/// most LIBRARY_TRANSLATION_RUN_MAX records that lack a content language (D-129). Each record is
-/// asked in a scope of its own, so one record's failure or slow answer costs no other its work
-/// and nothing here waits inside the scheduler's transaction.
+/// most LIBRARY_TRANSLATION_RUN_MAX records that lack a content language (D-129), and no further one
+/// once LIBRARY_TRANSLATION_RUN_MAX_S have passed, so the worker's other jobs are not held; the next
+/// run asks the rest. Each record is asked in a scope of its own, so one record's failure or slow
+/// answer costs no other its work and nothing here waits inside the scheduler's transaction.
 /// </summary>
-internal sealed class LibraryTranslations(IServiceScopeFactory scopes, ProposalsSettings settings) : IScheduledJob
+internal sealed class LibraryTranslations(IServiceScopeFactory scopes, ProposalsSettings settings, TimeProvider clock) : IScheduledJob
 {
     public string Name => "proposals.library_translations";
     public TimeSpan Every => TimeSpan.FromMinutes(Math.Max(settings.TranslationMinutes, 1));
@@ -314,8 +318,10 @@ internal sealed class LibraryTranslations(IServiceScopeFactory scopes, Proposals
         List<(string Target, Guid Id)> due;
         await using (var scope = scopes.CreateAsyncScope())
             due = await scope.ServiceProvider.GetRequiredService<LibraryTranslator>().Due(settings.TranslationRunMax, ct);
+        var until = clock.GetUtcNow().AddSeconds(settings.TranslationRunMaxSeconds);
         foreach (var (target, id) in due)
         {
+            if (clock.GetUtcNow() >= until) return;
             await using var scope = scopes.CreateAsyncScope();
             await scope.ServiceProvider.GetRequiredService<LibraryTranslator>().Translate(target, id, ct);
         }
