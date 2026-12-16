@@ -228,15 +228,16 @@ public sealed class SearchIndex(AppDb db, IEmbedder embedder, SearchSettings set
     /// chunks, and the one that finds it held leaves the backlog to the one that holds it. The model is asked
     /// with no transaction open and no chunk locked, so an approval that rewrites a chunk never waits on the
     /// model; a vector is stored only on a chunk still owed whose words are still the ones embedded. Shared
-    /// chunks only: an organisation's own record never reaches a model. Answers how many it stored.
+    /// chunks only: an organisation's own record never reaches a model. Answers how many it stored, or null
+    /// when another embedder holds the lock.
     /// </summary>
-    public async Task<int> EmbedBatch(CancellationToken ct)
+    public async Task<int?> EmbedBatch(CancellationToken ct)
     {
         if (db.Database.CurrentTransaction is not null) throw new InvalidOperationException("The embedder asks the model outside a transaction");
         await db.Database.OpenConnectionAsync(ct);
         try
         {
-            if (!await db.Database.SqlQuery<bool>($"SELECT pg_try_advisory_lock(hashtext({EmbedLock})) AS \"Value\"").SingleAsync(ct)) return 0;
+            if (!await db.Database.SqlQuery<bool>($"SELECT pg_try_advisory_lock(hashtext({EmbedLock})) AS \"Value\"").SingleAsync(ct)) return null;
             try { return await EmbedHeld(ct); }
             finally { await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_unlock(hashtext({EmbedLock}))", CancellationToken.None); }
         }
@@ -311,7 +312,8 @@ public sealed class IndexHandler(AppDb db, SearchIndex index, IServiceScopeFacto
 
 /// <summary>The embedding sweep, every SEARCH_EMBED_SWEEP_INTERVAL_S: fills what the index still owes, a batch at a time,
 /// and starts no batch once SEARCH_EMBED_SWEEP_MAX_S have passed, so a large backlog never holds the worker's other jobs.
-/// The next run goes on where this one stopped.</summary>
+/// The next run goes on where this one stopped. While another embedder (a delivery) holds the lock, the sweep waits
+/// and tries again within its time, so a backlog never waits a whole interval behind one delivery's batch.</summary>
 public sealed class EmbedSweep(SearchIndex index, SearchSettings settings, TimeProvider clock) : IScheduledJob
 {
     public string Name => "search.embed_backlog";
@@ -320,8 +322,16 @@ public sealed class EmbedSweep(SearchIndex index, SearchSettings settings, TimeP
     public async Task Run(CancellationToken ct)
     {
         var until = clock.GetUtcNow().AddSeconds(settings.EmbedSweepMaxSeconds);
-        while (clock.GetUtcNow() < until && await index.EmbedBatch(ct) > 0) { }
+        while (clock.GetUtcNow() < until)
+        {
+            var stored = await index.EmbedBatch(ct);
+            if (stored == 0) return;
+            if (stored is null) await Task.Delay(BusyWait, ct);
+        }
     }
+
+    // How long the sweep waits before it asks again for the lock another embedder holds: one batch is short.
+    private static readonly TimeSpan BusyWait = TimeSpan.FromSeconds(1);
 }
 
 /// <summary>`ComplianceWatch.Api reindex-library` (manage.py reindex_library): rebuilds the search index from the

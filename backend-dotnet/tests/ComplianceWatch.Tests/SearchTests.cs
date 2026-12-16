@@ -530,6 +530,44 @@ public sealed class SearchTests(TestApp app)
     }
 
     [Fact]
+    public async Task The_embedding_sweep_waits_for_a_delivery_that_is_embedding_and_then_fills_the_backlog()
+    {
+        // Before, the sweep read a lock another embedder held as "nothing owed" and left the backlog for its
+        // next interval; at the worker's start, a delivery and the sweep always meet.
+        var database = $"cw_test_{Guid.NewGuid():N}";
+        var url = $"postgres://cw_app:cw-app-dev-only@localhost:5432/{database}";
+        await TestApp.CreateDatabase(database);
+        try
+        {
+            for (var i = 0; i < 3; i++)
+                await Seeded.ObligationIn(url, "Know your customer", false, (new DateOnly(2020, 1, 1), [("en", $"Banks verify customers {Word()}")]));
+            var (host, _) = WithEmbedder(database, new MovingClock(), ("SEARCH_EMBED_BATCH_SIZE", "1"));
+            await using var _ = host;
+            await using var scope = host.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDb>();
+            Task<int> Owed() => db.Database.SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM search_chunk WHERE embedding IS NULL").SingleAsync(Ct);
+            await ReindexLibraryCommand.Run(host.Services, new StringWriter(), Ct);
+
+            await using var delivery = new Npgsql.NpgsqlConnection(new Npgsql.NpgsqlConnectionStringBuilder { Host = "localhost", Port = 5432, Database = database, Username = "cw_app", Password = "cw-app-dev-only" }.ConnectionString);
+            await delivery.OpenAsync(Ct);
+            await using (var hold = new Npgsql.NpgsqlCommand("SELECT pg_advisory_lock(hashtext('search.embed'))", delivery)) await hold.ExecuteNonQueryAsync(Ct);
+            await using var sweepScope = host.Services.CreateAsyncScope();
+            var sweep = sweepScope.ServiceProvider.GetServices<IScheduledJob>().OfType<EmbedSweep>().Single().Run(Ct);
+            await Task.Delay(TimeSpan.FromSeconds(1.5), Ct);
+            Assert.False(sweep.IsCompleted, "the sweep gave up while a delivery held the lock");
+            Assert.Equal(3, await Owed());
+
+            await using (var release = new Npgsql.NpgsqlCommand("SELECT pg_advisory_unlock(hashtext('search.embed'))", delivery)) await release.ExecuteNonQueryAsync(Ct);
+            await sweep.WaitAsync(TimeSpan.FromSeconds(30), Ct);
+            Assert.Equal(0, await Owed());
+        }
+        finally
+        {
+            await TestApp.DropDatabase(database);
+        }
+    }
+
+    [Fact]
     public async Task SRC_S1_a_rebuild_commits_each_piece_so_what_it_wrote_is_neither_held_nor_lost_while_it_goes_on()
     {
         var database = $"cw_test_{Guid.NewGuid():N}";
