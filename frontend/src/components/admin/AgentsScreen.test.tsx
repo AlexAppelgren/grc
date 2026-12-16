@@ -58,7 +58,7 @@ const run = (id: string, extra: Record<string, unknown> = {}) => ({
   status: 'succeeded',
   model: 'large-eu',
   pipelineVersion: '1',
-  stats: { modelCalls: 2, fetches: 9, sourcesChecked: 4, changesRegistered: 3, proposalsSubmitted: 0, outOfScope: 0, recordsRechecked: 0, correctionsProposed: 0 },
+  stats: { modelCalls: 2, fetches: 9, sourcesChecked: 4, changesRegistered: 0, proposalsSubmitted: 3, outOfScope: 0, recordsRechecked: 0, correctionsProposed: 0 },
   outputRef: null,
   error: null,
   tenantAgentId: 'ta1',
@@ -343,7 +343,7 @@ describe('research requests', () => {
     });
     open(ADMIN);
     const panel = await found('[data-research-panel]');
-    fireEvent.click(within(panel).getByLabelText('Research a topic'));
+    fireEvent.click(within(panel).getByLabelText('Look for a topic (counts only)'));
     fireEvent.change(within(panel).getByLabelText('Topic'), { target: { value: 'DORA subcontracting' } });
     fireEvent.click(within(panel).getByRole('button', { name: 'Ask' }));
     expect(await within(panel).findByText('Asked. The request is at the top of Our requests.')).toBeInTheDocument();

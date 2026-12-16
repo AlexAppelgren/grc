@@ -31,7 +31,7 @@ export async function askOurAgent(page: Page, ask: { source: string } | { topic:
     await panel.getByLabel('Check this source now').check();
     await panel.getByLabel('Source', { exact: true }).selectOption({ label: ask.source });
   } else {
-    await panel.getByLabel('Research a topic').check();
+    await panel.getByLabel('Look for a topic (counts only)').check();
     await panel.getByLabel('Topic', { exact: true }).fill(ask.topic);
   }
   const request = await answered(page, '/api/v1/research-requests', () => panel.getByRole('button', { name: 'Ask', exact: true }).click());

@@ -38,6 +38,7 @@ const people = [
   { id: 'u-gustav', name: 'Gustav Sjöberg' },
   { id: 'u-sara', name: 'Sara Lindqvist' },
 ];
+const erik = { id: 'u-erik', name: 'Erik Holm' };
 const openWork = {
   member: { id: 'u-gustav', name: 'Gustav Sjöberg' },
   items: [
@@ -56,6 +57,7 @@ const stillOwns = {
 
 const role = (key: string, label: string, isSystem: boolean) => ({ key, kind: null, label, labels: { en: label }, usageNote: '', permissions: [], isSystem, active: true });
 let roleList: unknown[] = [];
+let work: typeof openWork = openWork;
 
 function server(
   write: (sent: Sent) => { status: number; data?: unknown } = () => ({ status: 204 }),
@@ -64,11 +66,11 @@ function server(
   return installAdapter((sent) => {
     if (sent.path === MEMBER && sent.method === 'get') return member(sent);
     if (sent.path === `${MEMBER}/sessions`) return { status: 200, data: [] };
-    if (sent.path === `${MEMBER}/open-work`) return { status: 200, data: openWork };
+    if (sent.path === `${MEMBER}/open-work`) return { status: 200, data: work };
     if (sent.path === '/api/v1/tenant/roles') return { status: 200, data: roleList };
     if (sent.path === '/api/v1/tenant/teams') return { status: 200, data: { items: teams, total: teams.length } };
     if (sent.path === '/api/v1/tenant/org-units') return { status: 200, data: { items: [retail], total: 1 } };
-    if (sent.path === '/api/v1/reference/people') return { status: 200, data: people };
+    if (sent.path === '/api/v1/reference/people') return { status: 200, data: (sent.params as { permission?: string } | undefined)?.permission === 'cases.work' ? people.slice(0, 2) : [...people, erik] };
     if (sent.method !== 'get') return write(sent);
     return { status: 404, data: { code: 'not_found', detail: 'Not for this test.' } };
   });
@@ -91,6 +93,7 @@ const writes = (sent: Sent[]) => sent.filter((s) => s.method !== 'get');
 beforeEach(() => {
   resetApiForTests();
   roleList = [];
+  work = openWork;
   push.mockReset();
   setStepUpHandler(() => Promise.resolve(true));
 });
@@ -201,6 +204,7 @@ describe("a member's removal", () => {
     await within(owner).findByRole('option', { name: 'Sara Lindqvist' });
     expect(within(owner).queryByRole('option', { name: 'Gustav Sjöberg' })).not.toBeInTheDocument();
     expect(within(owner).queryByRole('option', { name: 'Old desk' })).not.toBeInTheDocument();
+    expect(within(dialog).getByText('A person appears here after their first sign-in.')).toBeInTheDocument();
     fireEvent.change(owner, { target: { value: 'team:retail_compliance' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -234,6 +238,22 @@ describe("a member's removal", () => {
     expect(within(dialog).getByRole('combobox', { name: 'New owner of 1 gap' })).toHaveAttribute('aria-invalid', 'true');
     expect(within(dialog).getByRole('combobox', { name: 'New owner of 3 obligations' })).toHaveAttribute('aria-invalid', 'false');
     expect(push).not.toHaveBeenCalled();
+  });
+
+  it('offers a case only people who work cases and an action only people, never a team', async () => {
+    work = { ...openWork, items: [{ kind: 'case', count: 2 }, { kind: 'action', count: 1 }] };
+    server();
+    await renderScreen();
+    fireEvent.click(screen.getByRole('button', { name: 'Deactivate' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Deactivate Gustav Sjöberg' });
+    const action = await within(dialog).findByRole('combobox', { name: 'New owner of 1 action' });
+    await within(action).findByRole('option', { name: 'Erik Holm' });
+    expect(within(action).queryByRole('option', { name: 'Cards' })).not.toBeInTheDocument();
+    const caseOwner = within(dialog).getByRole('combobox', { name: 'New owner of 2 cases' });
+    await within(caseOwner).findByRole('option', { name: 'Sara Lindqvist' });
+    expect(within(caseOwner).queryByRole('option', { name: 'Erik Holm' })).not.toBeInTheDocument();
+    expect(within(caseOwner).queryByRole('option', { name: 'Gustav Sjöberg' })).not.toBeInTheDocument();
+    expect(within(caseOwner).queryByRole('option', { name: 'Cards' })).not.toBeInTheDocument();
   });
 
   it('says nothing changed when the passkey prompt is cancelled', async () => {

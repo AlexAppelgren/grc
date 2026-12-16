@@ -59,6 +59,7 @@ function serve(route: (sent: Sent) => Answer | undefined, items: CaseAction[] = 
     const scripted = route(sent);
     if (scripted !== undefined) return scripted;
     if (sent.method === 'get' && sent.path === '/api/v1/changes/c-1/actions') return { status: 200, data: { items, total: items.length } };
+    if (sent.path === '/api/v1/reference/people') return { status: 200, data: [person('u-2', 'Sara Lindqvist'), person('u-1', 'Johan Berg')] };
     return { status: 200, data: SESSION };
   });
 }
@@ -156,8 +157,27 @@ describe('adding an action', () => {
     fireEvent.change(screen.getByLabelText('New action'), { target: { value: 'Brief the investment committee' } });
     fireEvent.change(screen.getByLabelText('Due'), { target: { value: day(14) } });
     fireEvent.click(screen.getByRole('button', { name: 'Add action' }));
-    await waitFor(() => expect(writes(sent)).toEqual([['post', '/api/v1/changes/c-1/actions', { title: 'Brief the investment committee', dueDate: day(14) }]]));
+    await waitFor(() => expect(writes(sent)).toEqual([['post', '/api/v1/changes/c-1/actions', { title: 'Brief the investment committee', dueDate: day(14), ownerId: 'u-2' }]]));
     await waitFor(() => expect(screen.getByLabelText('New action')).toHaveValue(''));
+  });
+
+  it('gives the action to another person who works cases, picked from the list', async () => {
+    const sent = serve((request) => (request.method === 'post' ? { status: 201, data: AHEAD } : undefined));
+    renderPanel(WORKER);
+    await screen.findByText(LATE.title);
+    const owner = screen.getByLabelText('Owner');
+    expect(owner).toHaveValue('u-2');
+    expect(screen.getByText('A person appears here after their first sign-in.')).toBeInTheDocument();
+    await screen.findByRole('option', { name: 'Johan Berg' });
+    expect(sent.find((request) => request.path === '/api/v1/reference/people')?.params).toEqual({ permission: 'cases.work' });
+
+    fireEvent.change(owner, { target: { value: 'u-1' } });
+    expect(screen.queryByText("Sara Lindqvist owns it, as the case's owner.")).toBeNull();
+    fireEvent.change(screen.getByLabelText('New action'), { target: { value: 'Brief the investment committee' } });
+    fireEvent.change(screen.getByLabelText('Due'), { target: { value: day(14) } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add action' }));
+    await waitFor(() => expect(writes(sent)).toEqual([['post', '/api/v1/changes/c-1/actions', { title: 'Brief the investment committee', dueDate: day(14), ownerId: 'u-1' }]]));
+    await waitFor(() => expect(screen.getByLabelText('Owner')).toHaveValue('u-2'));
   });
 
   it('renders the server’s 422 against the title', async () => {

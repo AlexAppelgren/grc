@@ -7,7 +7,7 @@
   "caseTriage.urgencyChoose": "Choose urgency",
   "caseTriage.owner": "Owner",
   "caseTriage.ownerChoose": "Choose owner",
-  "caseTriage.ownerHint": "People who can work cases",
+  "caseTriage.ownerHint": "People who can work cases.",
   "caseTriage.ownerRequired": "Choose who owns this case.",
   "caseTriage.team": "Owner team (optional)",
   "caseTriage.teamNone": "No team",

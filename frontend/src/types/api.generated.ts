@@ -5257,7 +5257,7 @@ export interface components {
             outOfScope: number;
             /**
              * Format: int32
-             * @description Proposals the run put in the library queue, counted by the server.
+             * @description Proposals the run filed, counted by the server: into the library queue for one of the library team's agents, into the organisation's own records for its own agent.
              * @default 0
              */
             proposalsSubmitted: number;

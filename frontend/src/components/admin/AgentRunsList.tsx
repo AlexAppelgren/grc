@@ -11,8 +11,9 @@ import { formatDateTime, type FormatContext } from '@/shared/utils/format';
 
 // Recent runs of one of our agents (admin-agents.html section 1; AGT-04):
 // when it ran, what started it and who asked, how long it took, what it
-// found, how it ended and what it cost. A run lists findings, never
-// proposals: our own agent writes only to our own records.
+// found, how it ended and what it cost. Its findings are the proposals it
+// filed into our own records, the only place our own agent writes, counted
+// by the server; it registers no change on the watch feed.
 
 /** The facts line of one run, in the order the card reads them. */
 export function runFacts(run: AgentRun, t: Translate, ctx: FormatContext): string[] {
@@ -23,7 +24,7 @@ export function runFacts(run: AgentRun, t: Translate, ctx: FormatContext): strin
     formatDateTime(run.startedAt, ctx),
     trigger,
     minutes === null ? null : t('adminAgents.run.minutes', { count: minutes }),
-    state === 'done' ? t('adminAgents.run.findings', { count: run.stats.changesRegistered }) : null,
+    state === 'done' ? t('adminAgents.run.findings', { count: run.stats.proposalsSubmitted }) : null,
   ].filter((fact): fact is string => fact !== null);
 }
 

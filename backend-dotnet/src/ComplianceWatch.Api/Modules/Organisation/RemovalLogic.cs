@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using System.ComponentModel;
 using ComplianceWatch.Data;
 using ComplianceWatch.Data.Entities;
+using ComplianceWatch.Modules.Cases;
 using ComplianceWatch.Modules.Me;
 using ComplianceWatch.Platform.Audit;
 using ComplianceWatch.Platform.Auth;
@@ -35,7 +36,8 @@ public sealed record TenantRemovalOwner(
 /// Removing a member who owns open work (TEN-05, TEN-03, COL-04). The removal names one new
 /// owner per kind, a person or a team, moves every row, ends the member's participations and
 /// team memberships and deactivates the membership, in one transaction under the step-up.
-/// What a team owns is never touched. Every check runs before the first write.
+/// What a team owns is never touched. Every check runs before the first write. The new owner
+/// of each moved case and action is told, as a triage tells a case's owner.
 /// </summary>
 public sealed class RemovalLogic(AppDb db, Caller caller, Auditor auditor, MembersLogic members, SessionLogic sessions, TimeProvider clock)
 {
@@ -186,7 +188,8 @@ public sealed class RemovalLogic(AppDb db, Caller caller, Auditor auditor, Membe
                     var before = new { ownerId = row.OwnerId, ownerTeamId = row.OwnerTeamId };
                     row.OwnerId = person;
                     row.Version += 1;
-                    await Save("change_case", row.Id, row.Change.Title, summary, before, new { ownerId = row.OwnerId, ownerTeamId = row.OwnerTeamId }, kind, ct);
+                    await Save("change_case", row.Id, row.Change.Title, summary, before, new { ownerId = row.OwnerId, ownerTeamId = row.OwnerTeamId }, kind, ct,
+                        Assigned("change_case", row.Id, person!.Value));
                 }
                 break;
             case "action":
@@ -195,17 +198,21 @@ public sealed class RemovalLogic(AppDb db, Caller caller, Auditor auditor, Membe
                     var before = new { ownerId = row.OwnerId };
                     row.OwnerId = person!.Value;
                     row.Version += 1;
-                    await Save("action", row.Id, row.Title, summary, before, new { ownerId = row.OwnerId }, kind, ct);
+                    await Save("action", row.Id, row.Title, summary, before, new { ownerId = row.OwnerId }, kind, ct, Assigned("action", row.Id, row.OwnerId));
                 }
                 break;
         }
     }
 
-    private async Task Save(string subjectType, Guid id, string title, string summary, object before, object after, string kind, CancellationToken ct)
+    private async Task Save(string subjectType, Guid id, string title, string summary, object before, object after, string kind, CancellationToken ct, object? payload = null)
     {
         await db.SaveChangesAsync(ct);
-        await auditor.Record(new AuditEntry($"{kind}.reassigned", subjectType, id, title, summary, before, after), ct);
+        await auditor.Record(new AuditEntry($"{kind}.reassigned", subjectType, id, title, summary, before, after, Payload: payload), ct);
     }
+
+    /// <summary>The outbox payload that tells a moved case's or action's new owner, in the shape a triage's move carries.</summary>
+    private object Assigned(string subjectType, Guid id, Guid owner) =>
+        new { notify = new Notice("assigned", subjectType, id, [new NoticeCandidate(owner, "owner")], caller.UserId) };
 
     private async Task<string> Heading(Guid obligationId, CancellationToken ct) =>
         await db.Obligations.Where(o => o.Id == obligationId)

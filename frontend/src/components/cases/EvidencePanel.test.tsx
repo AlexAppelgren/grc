@@ -3,6 +3,7 @@ import { AxiosError, type AxiosResponse, type InternalAxiosRequestConfig } from 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { fileNameOf } from '@/features/cases/api';
+import { EVIDENCE_POLL_MS } from '@/features/cases/hooks';
 import { presentScanState } from '@/features/cases/case-presentation';
 import type { CaseEvidence, CaseWorkflow } from '@/features/cases/types';
 import { createT } from '@/shared/i18n';
@@ -60,6 +61,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   localStorage.clear();
 });
@@ -87,6 +89,40 @@ describe('the scan state', () => {
     expect(row('e-4').getByText('Could not be checked').closest('[data-pill]')).toHaveAttribute('data-pill', 'warning');
     expect(row('e-4').getByText('Nobody can open it. Remove it and attach the file again.')).toBeInTheDocument();
     for (const id of ['e-5', 'e-7']) expect(row(id).queryByText('Checked')).toBeNull();
+  });
+});
+
+describe('a file being checked', () => {
+  it('reads the list again until the scan answers, then reloads the case so sign-off can count it', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let reads = 0;
+    serve((sent) => {
+      if (sent.method !== 'get' || sent.path !== '/api/v1/changes/c-1/evidence') return undefined;
+      reads += 1;
+      const items = [reads < 3 ? PENDING : { ...PENDING, scanState: 'clean' as const }];
+      return { status: 200, data: { items, total: 1 } };
+    });
+    const { queryClient } = renderWith(<EvidencePanel change={{ id: 'c-1' } as never} workflow={{ category: 'implementing', version: 6 } as CaseWorkflow} />, { permissions: WORKER });
+    const reload = vi.spyOn(queryClient, 'invalidateQueries');
+    await screen.findByText(PENDING.name);
+    expect(row(PENDING.id).getByText('Being checked')).toBeInTheDocument();
+
+    await vi.advanceTimersByTimeAsync(EVIDENCE_POLL_MS * 2);
+    expect(await row(PENDING.id).findByText('Checked')).toBeInTheDocument();
+    await waitFor(() => expect(reload).toHaveBeenCalledWith({ queryKey: ['watch'] }));
+    // Settled: the list stops reading again.
+    const settledAt = reads;
+    await vi.advanceTimersByTimeAsync(EVIDENCE_POLL_MS * 2);
+    expect(reads).toBe(settledAt);
+  });
+
+  it('reads a list with nothing being checked once', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const sent = serve(() => undefined, [CLEAN, LINK]);
+    renderPanel(READER);
+    await screen.findByText(CLEAN.name);
+    await vi.advanceTimersByTimeAsync(EVIDENCE_POLL_MS * 2);
+    expect(sent.filter((request) => request.path === '/api/v1/changes/c-1/evidence')).toHaveLength(1);
   });
 });
 

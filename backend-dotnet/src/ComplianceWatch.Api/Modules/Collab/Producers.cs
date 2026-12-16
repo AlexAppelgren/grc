@@ -147,11 +147,12 @@ public sealed class AgentPaused(AppDb db, Notifier notifier) : IOutboxHandler
 /// `notify` block of kind, record, candidates with reasons, actor and mail facts in their
 /// outbox payload, and this turns the block into notification rows through the recipient
 /// check, preferences and delegation, then mails the reminders and escalations. The block holds
-/// ids, dates and counts only; titles are read here, per reader.
+/// ids, dates and counts only; titles are read here, per reader. A member's removal carries the
+/// same block on each case and action it moved, so the new owner is told.
 /// </summary>
 public sealed class CaseNotices(AppDb db, Notifier notifier, MailDesk desk, Settings settings, CollabSettings collab, TimeProvider clock) : IOutboxHandler
 {
-    public IReadOnlyCollection<string> Topics { get; } = ["case.moved", "case.reminder_due_soon", "case.reminder_overdue", "action.escalated"];
+    public IReadOnlyCollection<string> Topics { get; } = ["case.moved", "case.reassigned", "action.reassigned", "case.reminder_due_soon", "case.reminder_overdue", "action.escalated"];
 
     public async Task Handle(OutboxEvent evt, CancellationToken ct)
     {
