@@ -51,7 +51,6 @@ export const SCREEN_BUDGETS: Readonly<Record<string, ScreenBudget>> = {
   'admin-vocabularies': { ready: '[data-vocabulary-lists] [data-vocabulary-list]' },
   'admin-footprint': { ready: '[data-footprint-dimensions] [data-dimension]' },
   'admin-security-log': { ready: '[data-security-log] [data-event]' },
-  'admin-support-access': { ready: `[data-support-section] [data-grant-id]${OR_EMPTY}` },
   // c11-fe-admin-security: the session limits form, drawn once the bank's policy is read.
   'admin-security': { ready: '[data-session-policy]' },
   'admin-audit-log': { ready: '[data-audit-log] [data-audit-row]' },
@@ -59,26 +58,30 @@ export const SCREEN_BUDGETS: Readonly<Record<string, ScreenBudget>> = {
   // c11-fe-admin-agents: what bleqq watches, read by every member; the seed may publish none.
   'admin-agents': { ready: `[data-platform-watch] [data-platform-agent]${OR_EMPTY}` },
   'admin-workflow': { ready: '[data-workflow-form] [data-workflow-field]' },
+  // The feedback people sent, which the seed may leave empty.
+  'admin-feedback': { ready: `[data-feedback-triage] [data-feedback-id]${OR_EMPTY}` },
   // The seed may hold no notification for the reader measured: the empty inbox is an answer too.
   notifications: { ready: `[data-notifications-list] [data-notification-id]${OR_EMPTY}` },
   // acc-fe-admin
   'admin-agents-access': { ready: `[data-access-list] [data-entry-id]${OR_EMPTY}` },
-  'me-passkeys': { ready: '[data-passkey-id]' },
   'me-sessions': { ready: '[data-session-id]' },
   // r2-perf: the row c10-fe-prefs-and-ooo registered its destination without. The
   // screen answers with the away panel or, for a member at work, the form.
   'me-out-of-office': { ready: '[data-away], [data-out-of-office-form]' },
   'me-calendar-feeds': { ready: `[data-feeds-list] [data-feed-id]${OR_EMPTY}` },
-  'me-tokens': { ready: `[data-tokens-list] [data-token-id]${OR_EMPTY}` },
+  // The person's own feedback, none until they send some.
+  'me-feedback': { ready: `[data-my-feedback] [data-feedback-id]${OR_EMPTY}` },
+  // The private proposals waiting for a second person, none once every one is decided.
+  'private-records': { ready: `[data-private-proposals] [data-private-proposal-id]${OR_EMPTY}` },
   'console-queue': { ready: `[data-proposal-rows] [data-proposal-id]${OR_EMPTY}` },
   'console-vocabularies': { ready: '[data-vocabulary-lists] [data-vocabulary-list]' },
   'console-change-facts': { ready: `[data-change-facts-list] [data-change-id]${OR_EMPTY}` },
   'console-sources': { ready: '[data-sources-list] [data-source-id]' },
-  'console-tenants': { ready: '[data-tenants-list] [data-tenant-id]' },
   'console-agent-identities': { ready: `[data-principals-list] [data-principal-id]${OR_EMPTY}` },
   'console-agents': { ready: `[data-agent-definitions] [data-agent-definition]${OR_EMPTY}` },
   'console-evaluation': { ready: `[data-eval-questions] [data-question-key]${OR_EMPTY}` },
-  'console-support-access': { ready: `[data-support-grants] [data-grant-id]${OR_EMPTY}` },
+  // The scheduled jobs the worker reports, drawn once system health is read.
+  'console-system-health': { ready: '[data-jobs]' },
 };
 
 /**
