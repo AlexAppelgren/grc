@@ -2,8 +2,8 @@ import type { Page } from '@playwright/test';
 
 import { expect } from './api-guard';
 
-// Research requests (AGT-05) as a person makes them on screen: a bank's admin on Agents
-// asks one of the bank's own agents, and a library editor asks for a re-tag in the queue.
+// Research requests (AGT-05) as a person makes them on screen: an administrator on Agents
+// asks the organisation's own agent, and a library editor asks for a re-tag in the queue.
 // Each returns the request the server answered with, read off the real response.
 
 export interface AskedRequest {
@@ -22,11 +22,10 @@ async function answered(page: Page, path: string, submit: () => Promise<void>): 
   return (await answer.json()) as AskedRequest;
 }
 
-/** Asks the bank's own agent on /admin/agents: check the source labelled `source`, or research `topic`. */
+/** Asks the organisation's own agent on /admin/agents: check the source labelled `source`, or research `topic`. */
 export async function askOurAgent(page: Page, ask: { source: string } | { topic: string }): Promise<AskedRequest> {
   const panel = page.locator('[data-research-panel]');
-  // Tenant A runs two agents of its own; these requests are the source checker's.
-  await panel.getByLabel('Which agent').selectOption({ label: 'Source checker' });
+  await panel.getByLabel('Which agent').selectOption({ label: 'Research and watch' });
   if ('source' in ask) {
     await panel.getByLabel('Check this source now').check();
     await panel.getByLabel('Source', { exact: true }).selectOption({ label: ask.source });
@@ -39,7 +38,7 @@ export async function askOurAgent(page: Page, ask: { source: string } | { topic:
   return request;
 }
 
-/** Asks bleqq's agent for a re-tag from the console queue: add the term labelled `term` to `records`. */
+/** Asks the library's agent for a re-tag from the console queue: add the term labelled `term` to `records`. */
 export async function askForRetag(page: Page, retag: { term: string; records: string }): Promise<AskedRequest> {
   await page.getByRole('button', { name: 'Ask for a re-tag' }).click();
   const form = page.locator('[data-retag-form]');

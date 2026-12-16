@@ -1,45 +1,23 @@
-import { execFileSync } from 'node:child_process';
-import path from 'node:path';
+import type { Page, Response } from '@playwright/test';
 
-import type { APIRequestContext, Page, PlaywrightWorkerArgs, Response } from '@playwright/test';
+import { type ApiGuard, expect } from './api-guard';
+import { type Person, stepUpIfAsked } from './sign-in';
 
-import { expect, test, type ApiGuard } from './api-guard';
-import { BACKEND_URL } from './sign-in';
-
-// Agent access as a tenant admin works it (ACC-01, ACC-03, ACC-08, J-11), through
-// /admin/agents/access and /admin/security and their passkey step-ups, and the
-// agent itself, which is the REST API and its key and nothing else. The plain
-// key is returned to the caller and nowhere else: never written to disk,
-// attached or logged, and the one-time panel is closed before returning.
+// Agent access as an administrator works it (ACC-01, ACC-03 as amended, ACC-08, J-11), through
+// /admin/agents/access and /admin/security, each write behind a fresh Entra ID sign-in. The
+// agent itself is an Entra ID application registered on its entry (docs/seb/SPEC.md 4.2):
+// support/machine.ts gives it its own token, and nothing secret is made or shown here.
 
 const ACCESS_ROUTES = /\/api\/v1\/agent-access(\/[^?]*)?$/;
 const REACH_ROUTES = /\/api\/v1\/tenant\/reach\/(requests|off)(\/[^?]*)?$/;
 
-/** The step-up answers every agent access write gives before the passkey prompt opens. */
+/** The first answer of every agent access and reach write: 403 step_up_required, which opens the prompt. */
 export function allowAccessStepUps(apiGuard: ApiGuard): void {
-  apiGuard.allow(ACCESS_ROUTES, 403, 'an agent access write answers step_up_required first and opens the passkey prompt');
-  apiGuard.allow(REACH_ROUTES, 403, 'a tenant reach write answers step_up_required first and opens the passkey prompt');
+  apiGuard.allow(ACCESS_ROUTES, 403, 'an agent access write is not recent enough and asks for a fresh Entra ID sign-in first');
+  apiGuard.allow(REACH_ROUTES, 403, 'a reach write is not recent enough and asks for a fresh Entra ID sign-in first');
 }
 
-/**
- * Clicks `trigger` and waits for the write it sends to be answered past its step-up: the
- * prompt opens unless this session's passkey assertion is still fresh, and is confirmed.
- */
-async function withStepUp(page: Page, matches: (response: Response) => boolean, trigger: () => Promise<void>): Promise<Response> {
-  const answered = page.waitForResponse((r) => matches(r) && r.status() !== 403);
-  await trigger();
-  const prompt = page.getByRole('dialog', { name: 'Confirm with your passkey' });
-  const prompted = prompt.waitFor({ state: 'visible' }).then(
-    () => true,
-    () => false,
-  );
-  if (await Promise.race([answered.then(() => false), prompted])) await prompt.getByRole('button', { name: 'Use passkey' }).click();
-  const response = await answered;
-  expect(response.ok(), `${response.url()} answered ${response.status()}`).toBe(true);
-  return response;
-}
-
-const writeTo = (suffix: RegExp, method: string) => (r: Response) => suffix.test(new URL(r.url()).pathname) && r.request().method() === method;
+const writeTo = (suffix: RegExp, method: string) => (r: Response) => suffix.test(new URL(r.url()).pathname) && r.request().method() === method && r.ok();
 
 export interface EntryRequest {
   /** Unique to the attempt, so a retry never finds an earlier attempt's entry. */
@@ -51,8 +29,8 @@ export interface EntryRequest {
   departments: readonly string[];
 }
 
-/** Registers an entry on /admin/agents/access and returns its id. */
-export async function registerEntry(page: Page, request: EntryRequest): Promise<string> {
+/** Registers an entry on /admin/agents/access as `person` and returns its id. */
+export async function registerEntry(page: Page, person: Person, request: EntryRequest): Promise<string> {
   await page.goto('/admin/agents/access');
   await page.getByRole('button', { name: 'Register an agent' }).click();
   const form = page.locator('[data-entry-form]');
@@ -62,86 +40,78 @@ export async function registerEntry(page: Page, request: EntryRequest): Promise<
   for (const department of request.departments) {
     await form.getByRole('checkbox', { name: new RegExp(`^${department}`) }).check();
   }
-  const created = await withStepUp(page, writeTo(/\/api\/v1\/agent-access$/, 'POST'), () => form.getByRole('button', { name: 'Register', exact: true }).click());
-  await expect(page.getByText('Registered. Issue it a key to let it read.', { exact: true })).toBeVisible();
-  return ((await created.json()) as { id: string }).id;
+  const created = page.waitForResponse(writeTo(/\/api\/v1\/agent-access$/, 'POST'));
+  await form.getByRole('button', { name: 'Register', exact: true }).click();
+  await stepUpIfAsked(page, person, page.getByText('Registered. Register the identity it runs as so it can read.', { exact: true }));
+  return ((await (await created).json()) as { id: string }).id;
 }
 
-/** Issues a key on the entry's page and returns its id and plain key, shown once. */
-export async function issueEntryKey(page: Page, entryId: string, name: string, scopes: readonly string[]): Promise<{ id: string; plainKey: string }> {
+/**
+ * Registers the Entra ID application `applicationId` as the identity the entry's agent reads
+ * with, holding `scopes`, on the entry's page as `person`.
+ */
+export async function registerEntryIdentity(page: Page, person: Person, entryId: string, applicationId: string, scopes: readonly string[]): Promise<void> {
   await page.goto(`/admin/agents/access/${entryId}`);
-  await page.locator('[data-credentials]').getByRole('button', { name: 'Issue a key' }).click();
-  const form = page.locator('[data-issue-form]');
+  const identities = page.locator('[data-identities]');
+  await identities.getByRole('button', { name: 'Register an identity' }).click();
+  const form = page.locator('[data-principal-form]');
+  const name = `Build server ${applicationId.slice(-8)}`;
   await form.getByLabel('Name', { exact: true }).fill(name);
-  for (const scope of scopes) await form.locator(`[id="issue-scope-${scope}"]`).check();
-  const created = await withStepUp(page, writeTo(/\/keys$/, 'POST'), () => form.getByRole('button', { name: 'Issue key' }).click());
-  const { id } = (await created.json()) as { id: string };
-  const panel = page.locator('[data-new-key]');
-  const plainKey = ((await panel.locator('[data-plain-key]').textContent()) ?? '').trim();
-  expect(plainKey, 'the entry showed a plain key').toMatch(/^cw_/);
-  await panel.getByRole('button', { name: 'Done' }).click();
-  await expect(panel).toHaveCount(0);
-  return { id, plainKey };
+  await form.getByLabel('Issued by').selectOption({ label: 'Entra ID' });
+  await form.getByLabel('Application (client) ID').fill(applicationId);
+  for (const scope of scopes) await form.locator(`[id="principal-scope-${scope}"]`).check();
+  await form.getByRole('button', { name: 'Register', exact: true }).click();
+  await stepUpIfAsked(page, person, identities.getByText(`${name} is registered. Its next call gets in.`));
 }
 
-/** Switches the entry's own half of tenant reach on, on its page. */
-export async function enableEntryReach(page: Page, entryId: string): Promise<void> {
+/** Switches the entry's own half of reach on, on its page, as `person`. */
+export async function enableEntryReach(page: Page, person: Person, entryId: string): Promise<void> {
   await page.goto(`/admin/agents/access/${entryId}`);
   const toggle = page.locator('[data-entry-reach]').getByRole('checkbox', { name: /^Reads our register decisions/ });
   await expect(toggle).toBeEnabled();
   // The box follows the server's answer, so it is clicked rather than checked.
-  await withStepUp(page, writeTo(/\/tenant-reach$/, 'PUT'), () => toggle.click());
-  await expect(toggle).toBeChecked();
+  await toggle.click();
+  await stepUpIfAsked(page, person, page.locator('[data-entry-reach] input[type="checkbox"]:checked'));
 }
 
-/** Revokes the entry on its page, if it is still active; safe from a teardown. */
-export async function revokeEntry(page: Page, entryId: string): Promise<void> {
+/** Revokes the entry on its page as `person`, if it is still active; safe from a teardown. */
+export async function revokeEntry(page: Page, person: Person, entryId: string): Promise<void> {
   await page.goto(`/admin/agents/access/${entryId}`);
-  // The entry's own Revoke heads the page; each live key has one of its own further down.
+  // The entry's own Revoke heads the page; each live identity has one of its own further down.
   const revoke = page.getByRole('button', { name: 'Revoke', exact: true }).first();
   await expect(revoke.or(page.locator('[data-entry-revoked]')).first()).toBeVisible();
   if (!(await revoke.isVisible())) return;
   await revoke.click();
-  await withStepUp(page, writeTo(/\/revoke$/, 'POST'), () => page.getByRole('button', { name: 'Revoke the agent' }).click());
-  await expect(page.getByText('Revoked. Its credentials stopped working.', { exact: true })).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Revoke the agent' }).click();
+  await stepUpIfAsked(page, person, page.getByText('Revoked. Its identities stopped working.', { exact: true }));
 }
 
-/** The organisation's half of tenant reach: `requester` asks on Security, `approver` approves. */
-export async function switchTenantReachOn(requester: Page, approver: Page): Promise<void> {
+/** The organisation's half of reach: `requester` asks on Security, `approver`, another holder of security.manage, approves. */
+export async function switchTenantReachOn(requester: Page, requesterPerson: Person, approver: Page, approverPerson: Person): Promise<void> {
   await requester.goto('/admin/security');
   const panel = requester.locator('[data-tenant-reach]');
   await expect(panel).toHaveAttribute('data-tenant-reach', /^(on|off|pending)$/);
   if ((await panel.getAttribute('data-tenant-reach')) === 'off') {
-    await withStepUp(requester, writeTo(/\/tenant\/reach\/requests$/, 'POST'), () => panel.getByRole('button', { name: 'Ask to switch it on' }).click());
+    await panel.getByRole('button', { name: 'Ask to switch it on' }).click();
+    await stepUpIfAsked(requester, requesterPerson, requester.locator('[data-tenant-reach="pending"]'));
   }
   await approver.goto('/admin/security');
   const other = approver.locator('[data-tenant-reach]');
   await expect(other).toHaveAttribute('data-tenant-reach', /^(on|pending)$/);
   if ((await other.getAttribute('data-tenant-reach')) === 'pending') {
-    await withStepUp(approver, writeTo(/\/approve$/, 'POST'), () => other.getByRole('button', { name: 'Approve and confirm' }).click());
+    await other.getByRole('button', { name: 'Approve and confirm' }).click();
+    await stepUpIfAsked(approver, approverPerson, approver.locator('[data-tenant-reach="on"]'));
   }
   await expect(other).toHaveAttribute('data-tenant-reach', 'on');
 }
 
-/** Switches the organisation's tenant reach off on Security if it is on; safe from a teardown. */
-export async function switchTenantReachOff(page: Page): Promise<void> {
+/** Switches the organisation's reach off on Security as `person` if it is on; safe from a teardown. */
+export async function switchTenantReachOff(page: Page, person: Person): Promise<void> {
   await page.goto('/admin/security');
   const panel = page.locator('[data-tenant-reach]');
   await expect(panel).toHaveAttribute('data-tenant-reach', /^(on|off|pending)$/);
   if ((await panel.getAttribute('data-tenant-reach')) !== 'on') return;
   await panel.getByRole('button', { name: 'Switch off' }).click();
-  await withStepUp(page, writeTo(/\/tenant\/reach\/off$/, 'POST'), () => page.getByRole('dialog').getByRole('button', { name: 'Switch off' }).click());
-  await expect(panel).toHaveAttribute('data-tenant-reach', 'off');
-}
-
-/** No entry of tenant A reaches the register any more (`manage.py e2e_reach_off`), for a teardown. */
-export function entriesReachOff(): void {
-  // Forward slashes: bash opens the script by this path, and a Windows checkout hands path.join backslashes.
-  const script = path.join(test.info().project.testDir, 'support', 'start-backend.sh').split(path.sep).join('/');
-  execFileSync('bash', [script, 'manage', 'e2e_reach_off'], { encoding: 'utf8' });
-}
-
-/** The agent: the REST API and its key, nothing else. */
-export async function agentWith(playwright: PlaywrightWorkerArgs['playwright'], plainKey: string): Promise<APIRequestContext> {
-  return playwright.request.newContext({ baseURL: BACKEND_URL, extraHTTPHeaders: { 'X-API-Key': plainKey } });
+  await page.getByRole('dialog').getByRole('button', { name: 'Switch off' }).click();
+  await stepUpIfAsked(page, person, page.locator('[data-tenant-reach="off"]'));
 }
