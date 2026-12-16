@@ -53,10 +53,14 @@ public sealed class SearchIndex(AppDb db, IEmbedder embedder, SearchSettings set
     /// <summary>
     /// Rebuilds the whole index from the library (SRC-01), after a seed or a change to how a chunk is
     /// built. Safe to run any time and twice: only what differs is written and embeddings are kept.
-    /// One audit row with the counts, whose outbox event has the worker fill the owed embeddings.
+    /// Each piece (a batch of obligations, a provision, a change) commits on its own, so the rebuild
+    /// holds no row for longer than one piece takes and an approval that moves the same record waits
+    /// that long at most; a search meanwhile reads an index part rebuilt. Then one audit row with the
+    /// counts, whose outbox event has the worker fill the owed embeddings.
     /// </summary>
-    public Task<Counts> ReindexAll(CancellationToken ct) => db.InTransaction(async () =>
+    public async Task<Counts> ReindexAll(CancellationToken ct)
     {
+        if (db.Database.CurrentTransaction is not null) throw new InvalidOperationException("A rebuild commits as it goes, so it runs outside a transaction");
         var total = new Counts(0, 0, 0, 0);
         async Task Add(Task<Counts> written)
         {
@@ -68,11 +72,11 @@ public sealed class SearchIndex(AppDb db, IEmbedder embedder, SearchSettings set
         foreach (var batch in (await db.Obligations.OrderBy(o => o.Id).Select(o => o.Id).ToListAsync(ct)).Chunk(RebuildBatch)) await Add(ReindexObligations(batch, ct));
         foreach (var id in await db.Provisions.OrderBy(p => p.Id).Select(p => p.Id).ToListAsync(ct)) await Add(ReindexProvision(id, ct));
         foreach (var id in await db.RegulatoryChanges.OrderBy(r => r.Id).Select(r => r.Id).ToListAsync(ct)) await Add(ReindexChange(id, ct));
-        await auditor.Record(new AuditEntry(Rebuilt, "search_index", null, "The search index",
+        await db.InTransaction(() => auditor.Record(new AuditEntry(Rebuilt, "search_index", null, "The search index",
             $"Rebuilt the search index from the library: {total.Created} written, {total.Updated} rewritten, {total.Unchanged} unchanged, {total.Deleted} removed.",
-            After: new { created = total.Created, updated = total.Updated, unchanged = total.Unchanged, deleted = total.Deleted }, Actor: Actor.System("search_index")), ct);
+            After: new { created = total.Created, updated = total.Updated, unchanged = total.Unchanged, deleted = total.Deleted }, Actor: Actor.System("search_index")), ct), ct);
         return total;
-    }, ct);
+    }
 
     public sealed record Chunk(Guid SourceId, string Lang, string Title, string Body, string Path, DateOnly? ValidFrom, DateOnly? ValidTo, string Metadata);
 
@@ -219,19 +223,35 @@ public sealed class SearchIndex(AppDb db, IEmbedder embedder, SearchSettings set
         }, ct), ct);
 
     /// <summary>
-    /// Fills at most one batch of owed embeddings (SEARCH_EMBED_BATCH_SIZE): rows locked with
-    /// SKIP LOCKED and re-read, so a delivery and the sweep split the backlog rather than pay
-    /// twice. Shared chunks only: an organisation's own record never reaches a model.
+    /// Fills at most one batch of owed embeddings (SEARCH_EMBED_BATCH_SIZE). One embedder at a time, by a
+    /// session lock that is tried, never waited for: a delivery and the sweep never pay twice for the same
+    /// chunks, and the one that finds it held leaves the backlog to the one that holds it. The model is asked
+    /// with no transaction open and no chunk locked, so an approval that rewrites a chunk never waits on the
+    /// model; a vector is stored only on a chunk still owed whose words are still the ones embedded. Shared
+    /// chunks only: an organisation's own record never reaches a model. Answers how many it stored.
     /// </summary>
-    public Task<int> EmbedBatch(CancellationToken ct) => db.InTransaction(async () =>
+    public async Task<int> EmbedBatch(CancellationToken ct)
     {
-        var batch = await db.SearchChunks.FromSql(
-                $"SELECT * FROM search_chunk WHERE embedding IS NULL AND NOT private ORDER BY id LIMIT {settings.EmbedBatchSize} FOR UPDATE SKIP LOCKED")
-            .AsTracking().ToListAsync(ct);
-        if (batch.Count == 0) return 0;
+        if (db.Database.CurrentTransaction is not null) throw new InvalidOperationException("The embedder asks the model outside a transaction");
+        await db.Database.OpenConnectionAsync(ct);
+        try
+        {
+            if (!await db.Database.SqlQuery<bool>($"SELECT pg_try_advisory_lock(hashtext({EmbedLock})) AS \"Value\"").SingleAsync(ct)) return 0;
+            try { return await EmbedHeld(ct); }
+            finally { await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_unlock(hashtext({EmbedLock}))", CancellationToken.None); }
+        }
+        finally { await db.Database.CloseConnectionAsync(); }
+    }
+
+    private const string EmbedLock = "search.embed";
+
+    private async Task<int> EmbedHeld(CancellationToken ct)
+    {
+        var owed = await db.SearchChunks.FromSql($"SELECT * FROM search_chunk WHERE embedding IS NULL AND NOT private ORDER BY id LIMIT {settings.EmbedBatchSize}")
+            .Select(c => new { c.Id, Text = c.Title + "\n\n" + c.Body }).ToListAsync(ct);
+        if (owed.Count == 0) return 0;
         // The same words are embedded once: a change holds one chunk per content language, all alike.
-        var texts = batch.Select(c => $"{c.Title}\n\n{c.Body}").ToList();
-        var asked = texts.Distinct().ToList();
+        var asked = owed.Select(c => c.Text).Distinct().ToList();
         Dictionary<string, Vector> vectors;
         try
         {
@@ -241,24 +261,33 @@ public sealed class SearchIndex(AppDb db, IEmbedder embedder, SearchSettings set
         {
             // A model that is down takes no delivery with it: the chunks stay owed, found by their words, and the
             // sweep asks again. Only the kind of failure is logged, never a chunk's text.
-            log.LogWarning("search chunks not embedded, left to the sweep: {Chunks} chunks, {Error}", batch.Count, e.GetType().Name);
+            log.LogWarning("search chunks not embedded, left to the sweep: {Chunks} chunks, {Error}", owed.Count, e.GetType().Name);
             return 0;
         }
+        var ids = owed.Select(c => c.Id).ToArray();
         var now = clock.GetUtcNow().UtcDateTime;
-        for (var i = 0; i < batch.Count; i++)
-            (batch[i].Embedding, batch[i].EmbeddingModel, batch[i].EmbeddedAt) = (vectors[texts[i]], embedder.Model, now);
-        await Door.Through(db, "index", async () => await db.SaveChangesAsync(ct), ct);
-        log.LogInformation("search chunks embedded: {Chunks}", batch.Count);
-        return batch.Count;
-    }, ct);
+        var stored = await db.InTransaction(async () =>
+        {
+            var rows = await db.SearchChunks.FromSql($"SELECT * FROM search_chunk WHERE id = ANY({ids}) AND embedding IS NULL FOR UPDATE").AsTracking().ToListAsync(ct);
+            var still = rows.Where(r => vectors.ContainsKey($"{r.Title}\n\n{r.Body}")).ToList();
+            foreach (var row in still) (row.Embedding, row.EmbeddingModel, row.EmbeddedAt) = (vectors[$"{row.Title}\n\n{row.Body}"], embedder.Model, now);
+            await Door.Through(db, "index", async () => await db.SaveChangesAsync(ct), ct);
+            return still.Count;
+        }, ct);
+        db.ChangeTracker.Clear();
+        log.LogInformation("search chunks embedded: {Chunks}", stored);
+        return stored;
+    }
 }
 
 /// <summary>
 /// The search app's outbox consumers (search/tasks.py): an applied obligation version is
 /// re-chunked and a batch embedded; a full rebuild embeds; a registered or updated change is
-/// re-chunked from the watch's own events. Idempotent: a replay finds nothing owing.
+/// re-chunked from the watch's own events. Idempotent: a replay finds nothing owing. The batch is
+/// embedded on a scope of its own, outside the delivery's transaction, so the delivery holds
+/// nothing while the model answers.
 /// </summary>
-public sealed class IndexHandler(AppDb db, SearchIndex index) : IOutboxHandler
+public sealed class IndexHandler(AppDb db, SearchIndex index, IServiceScopeFactory scopes) : IOutboxHandler
 {
     public const string VersionApplied = "obligation.version_applied";
     public const string IndexRebuilt = SearchIndex.Rebuilt;
@@ -275,7 +304,8 @@ public sealed class IndexHandler(AppDb db, SearchIndex index) : IOutboxHandler
             return;
         }
         if (evt.Topic == VersionApplied && subject is { } obligation) await index.ReindexObligations([obligation], ct);
-        await index.EmbedBatch(ct);
+        using var own = scopes.CreateScope();
+        await own.ServiceProvider.GetRequiredService<SearchIndex>().EmbedBatch(ct);
     }
 }
 
