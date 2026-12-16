@@ -198,10 +198,10 @@ default stays. The review that raised most of them is
       in the account menu; the sender is told when the team sets the status or answers;
       the audit row holds the category and the status. The spec's section 9 now says the
       same as the PRD.
-- [ ] **Three small product gaps the review left.** "This looks wrong" tells no reviewer.
-      The getting-started list never finishes, because its vocabularies step is always
-      false, as in Django. A re-tag asked in the console does not file its batch. Say
-      which of them the edition needs.
+- [ ] **Two small product gaps the review left.** "This looks wrong" tells no reviewer,
+      and a re-tag asked in the console does not file its batch. Say which of them the
+      edition needs. (The getting-started list can now finish: its vocabularies step
+      follows the audit log since `075581c3`.)
 - [ ] **Replace the wordmark and the favicon.** Both are still the vendor's mark; only its
       name for screen readers changed, to "Compliance Watch".
 - [ ] **Have a Swedish speaker read the Swedish copy.** No native reader has reviewed it.
@@ -229,27 +229,43 @@ default stays. The review that raised most of them is
       it needs for the database, the files and the services.
 - [ ] **Signed images and Binary Authorization (O-20).** Not built. A deploy takes a commit
       that passed the checks and names each image by its digest.
-- [ ] **VPC Service Controls (O-21).** Not built. The firewall and the proxy are the
-      limits today.
+- [ ] **VPC Service Controls (O-21).** Not built. The firewall and the proxy limit hosts
+      outside Google; nothing stops a call to a Google API of another project (a bucket,
+      a run.app service) through Private Google Access. Only a perimeter closes that.
 - [ ] **Service level objectives, a budget alert and runbooks for GCP.** Not built. Alerts
       exist for error logs, the database and the uptime check, and SEB names who is told
       (`alert_notification_channels`).
 - [ ] **A customer key for the agents (O-18).** Not set, because Agent Runtime takes a key
       only in the agents' own region.
-- [ ] **Set the database pool for SEB's size.** `DB_POOL_MAX_SIZE` is 30 for each process
-      and Terraform does not set it; the API may run ten instances.
-- [ ] **Take the end-to-end seed out of the production image.** Its code and data are
-      compiled into the app; a build option is needed.
+- [ ] **Check the database pool against SEB's size.** Terraform sets `DB_POOL_MAX_SIZE` to
+      30 for each process: twelve instances make 360 against the database's 400, and
+      nothing checks the sum when `api_max_instances` changes.
 - [ ] **Grant the worker the right to start each agent, one by one.** Today the grant is on
       the project and so reaches every deployed agent; `deploy.py` can make it for each
       agent.
-- [ ] **A Cloud Run job for `reindex-library`.** The command exists and no job runs it.
 - [ ] **A nightly run for new advisories.** The workflow has none, so an advisory on an
       unchanged pin shows at the next change. The `pgvector/pgvector:pg16` service image
       in `ci.yml` is named by tag, not by digest.
 - [ ] **Renew or close the two scan acceptances before 2027-06-15.** `.trivyignore.yaml`
       accepts GCP-0075 (no Private Google Access on two subnets) and DS-0026 (no
       `HEALTHCHECK` in the API image); the second matches any file named `Dockerfile`.
+- [ ] **Move the image digests before 2027-01-31.** The same file accepts 20 MEDIUM
+      package findings: 14 in the API image's base, which Ubuntu had not fixed on
+      2026-12-15, and 6 in libcurl of the ClamAV sidecar, fixed in Alpine and not yet in
+      ClamAV's image. Each entry is tied to the package version and stops matching when
+      the image moves; move the digest in `backend-dotnet/Dockerfile` and
+      `infra/gcp/variables.tf` when a newer image carries the fixes.
+- [ ] **Point Dependabot at the edition, if the branch lives on.** Every entry in
+      `.github/dependabot.yml` targets `main`, and there is none for `backend-dotnet`,
+      `agents-adk` or `infra/gcp`.
+- [ ] **The load balancer's request log keeps a request's query string.** A search text
+      sent as `q=` lands in Cloud Logging. The calendar feed's requests are excluded;
+      decide whether the request log is kept at all, kept without the query, or the
+      searches move to a body.
+- [ ] **First deploy checks the platform pass could not make.** Whether an agent runs with
+      `aiplatform.endpoints.predict` alone; whether Cloud Monitoring accepts the new
+      alert filters; whether the load balancer counts its own 5xx under `cw-api`; how long
+      the worker's new revision runs beside the old one during a deploy.
 
 ## Switching agents on (2026-11-21, agent review, D-146)
 

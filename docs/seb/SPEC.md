@@ -770,8 +770,9 @@ Not yet done or not yet proven:
   takes the last administrator's role is not refused. A person whose Entra ID account
   was made again with the same address cannot sign in, and no screen repairs it. The
   `step_up_event` row is written without an audit row. A session that ends while a
-  person writes loses the write: there is no sign-in in place. The content security
-  policy has no nonce for each request.
+  person writes keeps the screen and asks them to sign in again in a window; the write
+  is sent again by the person, never by the page. A sign-in that Entra ID refuses
+  there reports to that window.
 - **Tests and journeys.** 90 applying `@integration` scenarios have no .NET test that
   carries their ID, and 144 of the 154 applying `@e2e` scenarios have no journey on the
   SEB stack: the Django-stack journeys are being ported. Three tests that depended on
@@ -782,10 +783,11 @@ Not yet done or not yet proven:
   repeated the failure; its cause is not known.
 - **Infrastructure.** No second region (O-19), no image signing or Binary Authorization
   (O-20), no VPC Service Controls (O-21), no customer-managed key for the agents (O-18),
-  no service level objectives, budget alert or runbooks for GCP. The `reindex-library`
-  command has no Cloud Run job. The end-to-end seed and its data are compiled into the
-  production image. Terraform cannot set the agents' limits and prices, and
-  `gemini_model` and `agent_model` are two variables that can drift apart.
+  no service level objectives, budget alert or runbooks for GCP. Terraform cannot set
+  the agents' limits and prices, and `gemini_model` and `agent_model` are two variables
+  that can drift apart. Dependabot targets `main` and has no entry for the edition's
+  folders, so the edition's branch gets no update pull requests. Agent Runtime installs
+  an agent's packages without checking their hashes.
 - **Smaller findings of the review that are still open.** The review record
   (`docs/reviews/SEB_EDITION_REVIEW_2026-12-15.md`) gives each one with its evidence.
   - Logs: the load balancer's request logs keep the query string of a request, a search
@@ -797,8 +799,7 @@ Not yet done or not yet proven:
     The check that keeps an agent from approving a kind only a person may approve does
     not refuse an unknown kind, and filing refuses such a kind first. The agent access
     and feedback limits count before they insert, and the calendar feed counts for each
-    token prefix. A stream from Agent Runtime that breaks has no test. The checklist for
-    a new organisation cannot finish, because its vocabularies step is always false.
+    token prefix. A stream from Agent Runtime that breaks has no test.
     Feedback has no export and sends no mail to the people who build the app. No screen
     shows the system health routes.
   - Screens: some refusals (`validation_error`, `unknown_key`, `invalid_transition`)
