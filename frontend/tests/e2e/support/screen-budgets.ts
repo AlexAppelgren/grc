@@ -18,7 +18,7 @@ export interface ScreenBudget {
   ready: string;
   /** Milliseconds from navigation to `ready`; the default when absent. */
   budgetMs?: number;
-  /** The path a destination that opens another page lands on for the bank's administrator who measures it; its own href when absent. */
+  /** The path a destination that opens another page lands on for the administrator who measures it; its own href when absent. */
   lands?: string;
 }
 
@@ -29,13 +29,15 @@ export const SCREEN_BUDGETS: Readonly<Record<string, ScreenBudget>> = {
   watch: { ready: '[data-change-rows] [data-change]' },
   inventory: { ready: '[data-obligation-rows] [data-obligation]' },
   roadmap: { ready: '[data-roadmap-card]' },
-  // c8-ui-gaps-risk: the bank's gaps, which another journey may close or accept.
+  // c8-ui-gaps-risk: the organisation's gaps, which another journey may close or accept.
   gaps: { ready: `[data-gap-rows] [data-gap]${OR_EMPTY}` },
   // What applies: the chosen company's regulations, or the empty state once everything is
   // decided (REG-S22 decides some), or the line for a company the register offers nothing for.
   applies: { ready: `[data-regulations] [data-regulation], [data-nothing-offered]${OR_EMPTY}` },
   // c8-ui-mywork: the caller's own work, which may be empty for a person who owns nothing.
   'my-work': { ready: `[data-work-section] [data-work-item]${OR_EMPTY}` },
+  // The organisation's own records waiting for a decision, which may be none.
+  'private-records': { ready: `[data-private-proposals] [data-private-proposal-id]${OR_EMPTY}` },
   briefing: { ready: `[data-lead-card], [data-brief-item]${OR_EMPTY}` },
   // At rest Ask asks nothing of the ask route (the question stays out of the
   // URL); it is ready when the permission gate has read the session and the
@@ -51,38 +53,38 @@ export const SCREEN_BUDGETS: Readonly<Record<string, ScreenBudget>> = {
   'admin-vocabularies': { ready: '[data-vocabulary-lists] [data-vocabulary-list]' },
   'admin-footprint': { ready: '[data-footprint-dimensions] [data-dimension]' },
   'admin-security-log': { ready: '[data-security-log] [data-event]' },
-  'admin-support-access': { ready: `[data-support-section] [data-grant-id]${OR_EMPTY}` },
-  // c11-fe-admin-security: the session limits form, drawn once the bank's policy is read.
+  // c11-fe-admin-security: the session limits form, drawn once the organisation's policy is read.
   'admin-security': { ready: '[data-session-policy]' },
   'admin-audit-log': { ready: '[data-audit-log] [data-audit-row]' },
   'admin-ai-log': { ready: `[data-ai-log] [data-ai-row]${OR_EMPTY}` },
-  // c11-fe-admin-agents: what bleqq watches, read by every member; the seed may publish none.
+  // c11-fe-admin-agents: what the library's agents watch, read by every member; the seed may publish none.
   'admin-agents': { ready: `[data-platform-watch] [data-platform-agent]${OR_EMPTY}` },
+  // SEB edition: the feedback people sent, which may be none.
+  'admin-feedback': { ready: `[data-feedback-id]${OR_EMPTY}` },
   'admin-workflow': { ready: '[data-workflow-form] [data-workflow-field]' },
   // The seed may hold no notification for the reader measured: the empty inbox is an answer too.
   notifications: { ready: `[data-notifications-list] [data-notification-id]${OR_EMPTY}` },
   // acc-fe-admin
   'admin-agents-access': { ready: `[data-access-list] [data-entry-id]${OR_EMPTY}` },
-  'me-passkeys': { ready: '[data-passkey-id]' },
   'me-sessions': { ready: '[data-session-id]' },
+  'me-feedback': { ready: `[data-my-feedback] [data-feedback-id]${OR_EMPTY}` },
   // r2-perf: the row c10-fe-prefs-and-ooo registered its destination without. The
   // screen answers with the away panel or, for a member at work, the form.
   'me-out-of-office': { ready: '[data-away], [data-out-of-office-form]' },
   'me-calendar-feeds': { ready: `[data-feeds-list] [data-feed-id]${OR_EMPTY}` },
-  'me-tokens': { ready: `[data-tokens-list] [data-token-id]${OR_EMPTY}` },
   'console-queue': { ready: `[data-proposal-rows] [data-proposal-id]${OR_EMPTY}` },
   'console-vocabularies': { ready: '[data-vocabulary-lists] [data-vocabulary-list]' },
   'console-change-facts': { ready: `[data-change-facts-list] [data-change-id]${OR_EMPTY}` },
   'console-sources': { ready: '[data-sources-list] [data-source-id]' },
-  'console-tenants': { ready: '[data-tenants-list] [data-tenant-id]' },
   'console-agent-identities': { ready: `[data-principals-list] [data-principal-id]${OR_EMPTY}` },
+  // SEB edition: the worker's queue, drawn once the health is read.
+  'console-system-health': { ready: '[data-queue] [data-pill]' },
   'console-agents': { ready: `[data-agent-definitions] [data-agent-definition]${OR_EMPTY}` },
   'console-evaluation': { ready: `[data-eval-questions] [data-question-key]${OR_EMPTY}` },
-  'console-support-access': { ready: `[data-support-grants] [data-grant-id]${OR_EMPTY}` },
 };
 
 /**
- * What keeps the table and the registry in step: a tenant or console
+ * What keeps the table and the registry in step: an organisation or console
  * destination with no row, or a row with no destination.
  */
 export function budgetGaps(): string[] {

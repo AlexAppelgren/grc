@@ -28,7 +28,7 @@ const READY_TIMEOUT_MS = 10_000;
 
 /** The screen a sample starts from: an account page every signed-in person opens, and never the destination itself. */
 function startOf(destination: Destination): Destination {
-  const start = destinations.find((d) => d.id === (destination.id === 'me-sessions' ? 'me-passkeys' : 'me-sessions'));
+  const start = destinations.find((d) => d.id === (destination.id === 'me-sessions' ? 'me-out-of-office' : 'me-sessions'));
   if (start === undefined) throw new Error('screen timing: the registry lists no account page to start from');
   return start;
 }
