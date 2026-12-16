@@ -628,7 +628,9 @@ public sealed partial class WhatAppliesLogic(AppDb db, Caller caller, AgentsCore
         var facts = ranked.Where(readable.ContainsKey).Take(settings.SummaryFacts).Select(id => readable[id]).ToList();
         if (facts.Count == 0) return NotDrafted("nothing_to_summarise");
         if (!(await core.Organisation(ct)).AiEnabled) return NotDrafted("ai_off");
-        await core.Lock("agent_spend", ct);
+        // Read without the spend lock: the lock is a transaction's, and this one goes on through the model call, so
+        // holding it would keep every own agent's run and model-call log waiting on this summary. Summaries asked at
+        // the same moment may each pass the cap by one call's cost.
         if (await core.AtCap(ct)) return NotDrafted("budget_cap");
         var factIds = facts.Select(f => f.Id).ToList();
         var titles = (await db.ObligationTitles.Where(t => factIds.Contains(t.ObligationId)).ToListAsync(ct)).ToLookup(t => t.ObligationId);
