@@ -534,3 +534,27 @@ A journey stays `test.fixme` where the edition cannot run it yet, with the cause
 Some journeys use up seeded state and pass only once on a stack: VOC-S2, VOC-S3, VOC-S5,
 VOC-S7, VOC-S11, VOC-S15, REG-S7, REG-S22, CAS-S10, TEN-S5 and the hand-back of ADM-S21.
 CI starts a fresh stack for each run, so this holds there.
+
+### 7.8 What writing the use cases found
+
+Writing the twenty use cases (`docs/seb/use-cases/`, ADR 0078) meant reading each step
+against the code and the tests. The faults below are fixed: the coverage gate counted a
+`test.fixme` as a journey and lost the `@seb` tag after a nested group, the contract did not
+list the notification kind `feedback_triaged`, and three sentences of the specs and the code
+no longer matched (commits `b8167e57` and `2a10d570`). The rest is open:
+
+| Finding | Where | What it means |
+|---|---|---|
+| A compliance officer cannot propose a private record (INV-07, PRO-S12) | `Modules/Proposals/ProposalsModule.cs`: the route files with `isPrivate` false; only the organisation's own agent files a private record | The PRO-S12 test calls the logic directly, so it passes. A decision is needed: give the officer a route, or change the scenario |
+| The organisation's own agent cannot file controls (OWN-05, REG-S17) | `Modules/Agents/Launcher.cs` accepts only `new_instrument` and `new_obligation` | UC-08.9 and UC-14.7 stay below Verified |
+| A topic in the scope always reads `waiting_for_agent` (FP-S5) | `Modules/Taxonomy/FootprintLogic.cs`: the status follows only from `in_scope` | The research run's progress does not reach the scope page |
+| Every sign-in creates a membership (ID-S32) | `Platform/Auth/UserDirectory.cs` | The edition line says a person with only library team roles has no membership and gets 404; the code gives them one, and the test does not check the 404 |
+| The health check has no worker ping (ADM-S5) | `/health/` covers the database and pgvector | ADM-S5 needs the edition's wording; its slice is Defined |
+| Search has no reranker (SRC-01, SRC-S1) | `Modules/Search/Hybrid.cs` | Known in SPEC section 15; SRC-S1 has no edition line, so UC-10.1 is held |
+| The exports run with a test-only exporter (REP-S2) | `GovernanceTests.cs` registers `InventoryExporter`; the service registers only the case file's | The committee pack and the other export kinds are not built |
+| A re-tag's batch is not filed (AGT-S7) | the AGT-S7 test checks only that the run opens | Known in SPEC section 15 |
+| WAT-06, REG-06 and COL-03 read `kept` but are not built in .NET | the app.md rows | The edition column and SPEC section 15 need to agree |
+| Retiring a team that owns open work answers 409 `open_work` without a test or a scenario | `Modules/Taxonomy/VocabularyLogic.cs` | A refusal a member meets with no proof |
+| D-125, the sole approver of a scope change, has a test but no scenario | `TaxonomyTests.cs`, `FootprintSoleApproverTests` | The use case cannot name it until a scenario exists |
+| Tests that prove a scenario without its ID in the name | FP-S4, FP-S6, FP-S8, FP-S9, FP-S11 to FP-S17, INV-S12, INV-S13, PRO-S10, PRO-S11, PRO-S16, PRO-S20, PRO-S21, AGT-S3, WAT-S12, ID-S15, ID-S19, ID-S21, ID-S31, ID-S38, AUD-S9, VOC-S10, TEN-S3 | Renaming the tests moves their slices to Verified and shrinks `requirements-coverage.allow`; the FP-S3 test does not prove its whole scenario |
+| ID-S52 names ACC-02, which it does not exercise | `backend/apps/identity/app.md` | A wrong reference in the heading |
