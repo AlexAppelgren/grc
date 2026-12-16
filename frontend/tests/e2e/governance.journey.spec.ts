@@ -154,7 +154,7 @@ test.describe('governance journeys @seb', () => {
     }
   });
 
-  test('the audit log filter offers the kinds of record this edition writes, and a kind shows only its own rows', async ({ page }) => {
+  test('AUD-S10 the audit log filter offers the kinds of record this edition writes, and a kind shows only its own rows', async ({ page }) => {
     await signInAs(page, LOGINS.reader);
     await openAuditLog(page);
     const kind = page.getByLabel('Record kind');
@@ -401,7 +401,7 @@ test.describe('governance journeys @seb', () => {
   // two "system health" journeys below; the scenario needs its wording for the edition.
   test.fixme("ADM-S5: System health names what is wrong", () => {});
 
-  test('a platform administrator opens system health and reads the queue and the scheduled jobs, and nobody else gets in', async ({ page }) => {
+  test('ADM-S20 a platform administrator opens system health and reads the queue and the scheduled jobs, and nobody else gets in', async ({ page }) => {
     await signInAs(page, LOGINS.platform, '/console');
     const nav = page.getByRole('navigation', { name: 'Main' });
     await nav.getByRole('link', { name: 'System health' }).click();
@@ -440,7 +440,7 @@ test.describe('governance journeys @seb', () => {
     await expect(restrictedScreen(page)).toContainText('Needs system health');
   });
 
-  test('a platform administrator hands an event the worker gave up back to it, and the log says who did', async ({ page }) => {
+  test('ADM-S21 a platform administrator hands an event the worker gave up back to it, and the log says who did', async ({ page }) => {
     // The seed holds one event the worker gave up (Seed/E2ESeed.Admin.cs). Handing it back
     // spends it: the worker delivers it and nothing is given up any more, so a second run of
     // this journey needs a fresh stack.

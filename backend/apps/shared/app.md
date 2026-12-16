@@ -304,3 +304,12 @@ When a deadline stored as UTC and an in-force date with quarter precision render
 Then formatDateTime shows the Stockholm time in Swedish and formatPartialDate shows "kv. 4 2026"
 And E2E journeys run in the one pinned language
 ```
+
+### NFR-S21 — Each page runs only the scripts the server marked for it `@e2e` (NFR-04)
+```gherkin
+Given a signed-in person
+When they load two pages
+Then each answer's script-src carries a nonce of its own and no 'unsafe-inline'
+And moving from Watch to Today through the navigation logs no policy violation
+```
+Added for the SEB edition (SPEC 10): the web server sets the content security policy per request.

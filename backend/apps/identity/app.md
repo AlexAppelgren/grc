@@ -798,3 +798,16 @@ Then the next request on that token is refused, without waiting for a sweep
 When a token is minted with no expiry
 Then the request is refused
 ```
+
+### ID-S53 — A session that ends while a person is writing keeps their text for the same person, and never for another `@e2e` (ID-04, ID-08)
+```gherkin
+Given a person typing an absence on Out of office
+And their session is ended from My sessions on another device of theirs
+When they press Set out of office
+Then "Your session has ended" opens and the page stays as it is
+When they sign in again in the window it opens
+Then the prompt closes, the date and the delegate are still there, and the second save marks them away
+But when another person signs in in that window
+Then the page loads afresh for that person, the who panel names them, and the first person's text is gone
+```
+Added for the SEB edition (SPEC 4.1): sign-in again happens in a window, so a page never loses what a person typed, and never shows it to someone else.

@@ -450,3 +450,22 @@ Given an organisation whose checklist shows the vocabulary step as not done
 When an administrator adds a value to one of the organisation's lists
 Then the checklist shows the vocabulary step as done
 ```
+
+### TEN-S18 — A refused name is explained in the reader's language, with the server's own line under the field `@e2e` (TEN-02, I18N-02)
+```gherkin
+Given an administrator who reads Swedish
+When they save a legal entity name of more than 200 characters
+Then the field is marked invalid
+And under it they read the Swedish sentence, followed by the server's own line in quotes
+```
+Added for the SEB edition (SPEC 7): a refusal names its field, and the screen explains it in the reader's language.
+
+### ADM-S22 — Nobody changes their own roles or what a role they hold allows, and the screen says why `@e2e` (ADM-03, ID-09)
+```gherkin
+Given an administrator holding the organisation's own role "Sanctions lead"
+When they untick it on their own member page
+Then they read "You cannot change your own roles. Ask another administrator to change them."
+When they change what "Sanctions lead" allows
+Then they read "You hold this role, so you cannot change what it allows. Ask another administrator to change it."
+```
+Added for the SEB edition (SPEC 5). The rule itself is proven by the .NET test `Nobody_changes_their_own_roles_or_the_permissions_of_a_role_they_hold`.

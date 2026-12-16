@@ -28,7 +28,7 @@ test.describe('app shell @seb', () => {
     await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
   });
 
-  test('a page runs only the scripts the server marked for it, and moving between screens breaks no rule', async ({ page }) => {
+  test('NFR-S21 a page runs only the scripts the server marked for it, and moving between screens breaks no rule', async ({ page }) => {
     const violations: string[] = [];
     page.on('console', (message) => {
       if (/Content Security Policy/i.test(message.text())) violations.push(message.text());

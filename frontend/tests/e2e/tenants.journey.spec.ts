@@ -449,7 +449,7 @@ test.describe('tenants journeys @seb', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Roles' })).toBeVisible();
   });
 
-  test('a refused name is explained in the reader’s language, with the server’s own line under the field', async ({ page, apiGuard }) => {
+  test('TEN-S18 a refused name is explained in the reader’s language, with the server’s own line under the field', async ({ page, apiGuard }) => {
     // A 422 validation_error names the field and the rule. A Swedish administrator reads the
     // catalog's Swedish sentence under the field, and after it the server's English line,
     // which alone carries the limit. Nothing is saved.
@@ -467,7 +467,7 @@ test.describe('tenants journeys @seb', () => {
     await expect(dialog).toBeHidden();
   });
 
-  test('an administrator is told why they cannot change their own roles, or what a role they hold allows', async ({ page, apiGuard }) => {
+  test('ADM-S22 an administrator is told why they cannot change their own roles, or what a role they hold allows', async ({ page, apiGuard }) => {
     // The server answers 422 own_roles after the fresh sign-in either asks for; the screen says
     // in words that another administrator does it, and nothing changes.
     allowStepUp(apiGuard, /\/tenant\/(members\/[^/]+|roles\/[^/]+)$/);

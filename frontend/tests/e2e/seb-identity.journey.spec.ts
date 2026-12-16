@@ -229,7 +229,7 @@ test.describe('a session that ends while a person is writing @seb', () => {
     return opened;
   }
 
-  test('the same person signs in again in a window and saves what they had typed', async ({ page, browser, apiGuard }) => {
+  test('ID-S53 the same person signs in again in a window and saves what they had typed', async ({ page, browser, apiGuard }) => {
     apiGuard.allow(/\/api\/v1\/me\/out-of-office$/, 401, ENDED);
     const deviceContext = await browser.newContext();
     const device = await deviceContext.newPage();
@@ -263,7 +263,7 @@ test.describe('a session that ends while a person is writing @seb', () => {
     }
   });
 
-  test('another person who signs in in that window gets a page loaded afresh, never the first person’s', async ({ page, browser, apiGuard }) => {
+  test('ID-S53 another person who signs in in that window gets a page loaded afresh, never the first person’s', async ({ page, browser, apiGuard }) => {
     apiGuard.allow(/\/api\/v1\/me\/out-of-office$/, 401, ENDED);
     const deviceContext = await browser.newContext();
     const device = await deviceContext.newPage();

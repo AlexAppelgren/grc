@@ -418,3 +418,32 @@ When either of them switches it off with a fresh passkey assertion
 Then reach is off from the next read, with no second person
 And a new request rejected by the second person leaves it off
 ```
+
+### AUD-S10 — The audit log's kind filter offers the kinds this edition writes, and a kind shows only its own rows `@e2e` (AUD-01)
+```gherkin
+Given the audit log
+When a reader opens the record kind filter
+Then it offers the kinds this edition writes (role, member, agent identity, session, background event, legal entity or department) and none it lacks (API key, passkey, invitation, support access)
+When they choose "Legal entity or department"
+Then only rows of that kind are listed
+And clearing the filters brings the other kinds back
+```
+Added for the SEB edition (SPEC 4.3): the kinds that existed only for passkeys, keys, invitations and support access are gone.
+
+### ADM-S20 — A platform administrator reads system health, and nobody else gets in `@e2e` (ADM-02)
+```gherkin
+Given a platform administrator holding `system.health`
+When they open System health from the console
+Then they read the events waiting for the worker, and each scheduled job with its last run and whether it works
+And a library editor or an organisation administrator gets no link, and the address shows a Restricted screen that names "Needs system health"
+```
+Added for the SEB edition (SPEC 10): there is no Sentry, so the console shows the worker's state.
+
+### ADM-S21 — A platform administrator hands an event the worker gave up back to it, and the log says who did `@e2e` (ADM-02, AUD-01)
+```gherkin
+Given an event the worker gave up after its last allowed delivery
+When a platform administrator hands it back and confirms
+Then it leaves the list of given-up events and the worker delivers it
+And the audit log shows "outbox_event.retried" by that administrator
+```
+Added for the SEB edition (SPEC 10). The journey uses up the one given-up event the seed holds, so a second run needs a fresh stack.
