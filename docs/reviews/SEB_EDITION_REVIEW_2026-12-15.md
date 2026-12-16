@@ -389,13 +389,14 @@ The specs notes also held parts without numbers. Their state is as follows.
   `backend/apps/agents/app.md`, each with a .NET test that carries the ID and a skipped
   stub for the other edition's gate in `backend/apps/agents/tests_scenarios.py`.
 
-## 7. Second passes (28 findings and eight frontend items)
+## 7. Second passes (46 findings and eight frontend items)
 
 After the fixes of sections 1 to 6 were merged, three more passes ran on the merged code.
 Two reviewers read it again and changed nothing, one for security and one for the
 platform (Terraform, the workflows and the agents), and a frontend pass took the eight
 items that the first frontend fixes had left. A fix branch or a direct commit then took
-each finding. The totals above do not count this section.
+each finding. A second reliability pass and a second product pass followed on f5b1d2d5
+(sections 7.5 and 7.6). The totals above do not count this section.
 
 ### 7.1 Security, second pass (6 findings)
 
@@ -470,3 +471,62 @@ Cloud Monitoring accepts the new alert filters is not proven.
   corrected (`e303cd13`); the seeded agent versions stay as they are, because the release
   procedure publishes the new ones (O-03).
 
+### 7.5 Reliability, second pass (9 findings)
+
+Each fix has a test that failed before it.
+
+| # | Finding | Severity | Status |
+|---|---|---|---|
+| 1 | A translation call that the model never answers stops every scheduled job, because the worker runs its schedule in one loop | HIGH | Fixed (`f0e9e337`): each call has `LIBRARY_TRANSLATION_TIMEOUT_MS` (120 s). The model client has no client-wide limit, because Ask streams inside a person's request |
+| 2 | The embedding sweep drains the whole backlog in one run, and a translation run makes up to 100 calls, while the worker's other jobs wait | MED | Fixed (`7914eca2`): `SEARCH_EMBED_SWEEP_MAX_S` (120 s) and `LIBRARY_TRANSLATION_RUN_MAX_S` (300 s) end a run, and the next run goes on |
+| 3 | What applies holds the agent spend lock while the model answers | MED | Fixed (`588d603f`): the cap is checked before the call and the lock is taken only to log the cost. Summaries at the same moment can each pass the cap by one call's cost |
+| 4 | A search index rebuild runs in one transaction, and embedding locks rows while the model answers, so approvals wait | MED | Fixed (`dd6850d2`): a rebuild commits each piece; embedding reads without a lock and writes back only where the text is unchanged |
+| 5 | The source gateway's cache serves a 429 or 5xx answer to every agent | LOW-MED | Fixed (`de3f10b7`): only answers below 400 are cached |
+| 6 | A page added to a change while an agent confirms it can escape the check for flagged pages | LOW-MED | Fixed (`acc7e194`): adding a page takes the change's row lock, as a confirmation does |
+| 7 | The library baseline files a refused entry again every hour, one refused source stops the whole filing, and a renamed source is registered again | LOW | Fixed in part (`c5a462b0`): a refusal is recorded once and filed again only when its words change, and each source is registered on its own. A source cannot be renamed, so the third part does not hold |
+| 8 | A broken compressed body escapes the fetcher as an error and leaves the fetch stuck | LOW | Fixed (`1631e161`): it ends as `failed` with `decode_failed` |
+| 9 | One expired export file that cannot be deleted keeps every later one in storage | LOW | Fixed (`fcd89b10`) |
+
+Not verified: whether the Gemini SDK stops a cancelled call (the worker moves on either
+way), real Cloud Storage for finding 9, and the speed of the baseline's audit read on a
+large audit table.
+
+### 7.6 Product, second pass (9 findings)
+
+| # | Finding | Severity | Status |
+|---|---|---|---|
+| 1 | The owner of a case cannot give an action to anyone else | HIGH | Fixed (`278e3a29`) |
+| 2 | Evidence stays "Being checked" and sign-off stays shut until the page is reloaded | MED | Fixed (`171c1111`): the list asks again every `EVIDENCE_POLL_MS` (3 s) while a file is checked |
+| 3 | A removed member can never come back | MED | Owner decision (`docs/TODO_FOR_alex.md`) |
+| 4 | On day one, the people pickers list only people who have signed in | MED | Owner decision; the pickers now say that a person appears after their first sign-in (`18062506`) |
+| 5 | A run of the organisation's own agent reads "no findings" though it filed proposals | MED | Fixed (`c5a7e071`) |
+| 6 | "Research a topic", "Check a web address" and "Run now" return nothing to read | LOW-MED | Owner decision on a result summary; the screen no longer promises an answer (`84e61c4d`) |
+| 7 | The removal dialog offers owners that the server refuses after the step-up | LOW | Fixed (`5f8ffee2`) |
+| 8 | The new owner of work moved by a removal is not told | LOW | Fixed (`a6dc8582`) |
+| 9 | An own agent waits for good when no monthly cap is set | LOW | Not a defect: the agent cannot be switched on without a cap |
+
+### 7.7 Journeys on the .NET stack
+
+The browser journeys were ported to the edition by area. They found and fixed five more
+product defects, each with a test: approving a change to a library list value answered 500
+(`6d7d4b28`, and the same fix found again in `711e8de9`), changing your own language
+answered 500 (`e697ae02`), adding a team without an address answered 500 (`55300c8b`), a
+register read did not carry its related changes (`cab0d25d`), and confirming a triage
+with no owner named the wrong field (`f046935d`). Seven journeys proved behaviour that no
+scenario described; they are AUD-S10, ADM-S20, ADM-S21, ADM-S22, TEN-S18, ID-S53 and
+NFR-S21.
+
+A journey stays `test.fixme` where the edition cannot run it yet, with the cause beside it:
+
+- PRO-S13: the journey stack has no machine principal path.
+- FP-S19, COL-S2: the stand-in agent runner reports nothing, and no runner starts the
+  reminder, escalation and digest jobs on demand.
+- TEN-S13, FP-S20, J-13: the stand-in registers hold no second company group.
+- ADM-S5: the edition's health check covers only the database and pgvector, so the
+  scenario needs the edition's wording.
+- REG-S9, COL-S4: attestation, waivers and following a record are built in neither
+  edition.
+
+Some journeys use up seeded state and pass only once on a stack: VOC-S2, VOC-S3, VOC-S5,
+VOC-S7, VOC-S11, VOC-S15, REG-S7, REG-S22, CAS-S10, TEN-S5 and the hand-back of ADM-S21.
+CI starts a fresh stack for each run, so this holds there.
