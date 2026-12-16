@@ -888,6 +888,13 @@ public sealed class AgentsTests(TestApp app)
         Assert.Equal("drafted", summary.GetProperty("status").GetString());
         Assert.True(summary.GetProperty("aiGenerated").GetBoolean());
         Assert.Equal(WhatAppliesLogic.Notice, summary.GetProperty("notice").GetString());
+        // The summary cites the ranked list by stable key, the obligations shown first among them,
+        // and only what the list holds. It is drafted over the head of the whole ranked list, so it
+        // may cite an obligation ranked below the page shown.
+        var cited = summary.GetProperty("citations").EnumerateArray().Select(c => c.GetString()).ToList();
+        Assert.Subset(cited.ToHashSet(), answer.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("stableKey").GetString()).ToHashSet());
+        var head = await Json(await reader.PostAsJsonAsync("/api/v1/agent-access/what-applies?limit=100", new { description = $"A new {word} service for professional clients" }, Ct));
+        Assert.Superset(cited.ToHashSet(), head.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("stableKey").GetString()).ToHashSet());
         Assert.Equal("not_granted", answer.GetProperty("registerRead").GetString());
         var log = await app.Db(db => db.AiGenerations.Where(g => g.Purpose == "what_applies").OrderByDescending(g => g.CreatedAt).FirstAsync(Ct));
         Assert.Equal(("mock-llm", WhatAppliesLogic.PromptTemplate), (log.Model, log.PromptTemplate));

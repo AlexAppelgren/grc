@@ -23,5 +23,6 @@
   "dev.pills.agents": "Our agents and their runs",
   "dev.pills.agentAccess": "Agent access",
   "dev.pills.ownRecords": "Our own records",
-  "dev.pills.feedback": "Feedback"
+  "dev.pills.feedback": "Feedback",
+  "dev.pills.systemHealth": "System health"
 }

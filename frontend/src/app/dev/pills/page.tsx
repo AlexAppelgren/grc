@@ -8,6 +8,7 @@ import { presentDefinition, presentResearchRequest, presentRunState, presentTena
 import { presentCaseStatus, presentOverdue, presentScanState } from '@/features/cases/case-presentation';
 import { presentNotification } from '@/features/collab/collab-presentation';
 import { presentFeedbackStatus } from '@/features/feedback/feedback-presentation';
+import { presentJob, presentQueue } from '@/features/governance/system-health-presentation';
 import { presentResearch } from '@/features/footprint/footprint-presentation';
 import { presentRoadmapItem, roadmapWhat } from '@/features/home/roadmap-presentation';
 import { presentInstrument } from '@/features/library/instrument-presentation';
@@ -51,6 +52,8 @@ import {
   severities,
   tenantAgents,
   urgencies,
+  workerJobs,
+  workerQueues,
   workItems,
 } from './samples';
 
@@ -302,6 +305,13 @@ function ThemeColumn({ theme, locale }: { theme: 'light' | 'dark'; locale: Local
 
       <Section title={t('dev.pills.feedback')}>
         <PillRow pills={feedbackItems.flatMap((item) => presentFeedbackStatus(item, feedbackStatuses))} />
+      </Section>
+
+      <Section title={t('dev.pills.systemHealth')}>
+        <PillRow pills={workerQueues.flatMap((queue) => presentQueue(queue, t))} />
+        <div className="mt-1.5">
+          <PillRow pills={workerJobs.map((job) => presentJob(job, t))} />
+        </div>
       </Section>
     </div>
   );
