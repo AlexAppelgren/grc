@@ -855,6 +855,24 @@ public sealed class SourceGatewayTests(TestApp app) : IAsyncDisposable
     }
 
     [Fact]
+    public async Task AGT_S25_an_answer_of_400_or_above_is_never_served_from_the_cache()
+    {
+        var first = await Principal("library-confirmer", Permissions.Scopes.LibraryRead);
+        var second = await Principal("library-confirmer", Permissions.Scopes.LibraryRead);
+        var url = Page();
+        Serve(url, "text/plain", "busy", HttpStatusCode.TooManyRequests);
+        var refused = await Fetch(first, await OpenRun(first), url);
+        Assert.Equal(("done", 429), (refused.GetProperty("status").GetString(), refused.GetProperty("httpStatus").GetInt32()));
+
+        // A site that was busy a minute ago is asked again, not answered with its refusal for the cache's quarter of an hour.
+        Serve(url, "text/html", "<p>The rule.</p>");
+        var again = await Fetch(second, await OpenRun(second), url);
+        Assert.Equal((JsonValueKind.Null, 200), (again.GetProperty("servedFromId").ValueKind, again.GetProperty("httpStatus").GetInt32()));
+        Assert.Equal("The rule.", again.GetProperty("text").GetString());
+        Assert.Equal(2, Web.Requests(url));
+    }
+
+    [Fact]
     public async Task Two_requests_at_once_cannot_both_take_the_runs_last_fetch_and_a_refused_address_counts_too()
     {
         var agent = await Principal("library-confirmer", Permissions.Scopes.LibraryRead);

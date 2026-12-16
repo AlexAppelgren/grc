@@ -440,7 +440,7 @@ Table disposition:
     and the organisation's agent asks the gateway for it under that run and its fetch
     budget.
   - A page fetched less than `FETCH_CACHE_MINUTES` (15) ago answers without going
-    out. Each request and each outcome has an audit row that names the address and
+    out, unless the site answered it with a status of 400 or above. Each request and each outcome has an audit row that names the address and
     never the page's text.
   - Agents stay inside the sector scope (AGT-08): the allowlist holds regulators'
     and legislators' hosts only, and a blocked page is a refused fetch that nothing
