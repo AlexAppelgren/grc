@@ -340,6 +340,17 @@ public sealed class ProposalsTests(TestApp app)
     }
 
     [Fact]
+    public async Task ID_S38_a_person_in_both_zones_never_approves_the_library_proposal_they_filed()
+    {
+        var both = await app.Person("admin", "compliance_officer", "library_editor");
+        var obligation = await Obligation((await Instrument()).Instrument);
+        var id = await File(both, VersionBody(obligation, "Filed with my organisation's roles."));
+        await both.StepUp();
+        Assert.Equal("four_eyes_violation", await Code(await Post(both, $"/api/v1/proposals/{id}/approve", new { }), HttpStatusCode.Conflict));
+        Assert.Equal("open", await app.Db(db => db.Proposals.Where(p => p.Id == id).Select(p => p.Status).SingleAsync(Ct)));
+    }
+
+    [Fact]
     public async Task PRO_S6_a_retried_submission_with_the_same_idempotency_key_creates_one_proposal()
     {
         var officer = await app.Person("compliance_officer");
@@ -443,7 +454,7 @@ public sealed class ProposalsTests(TestApp app)
     }
 
     [Fact]
-    public async Task PRO_S13_an_independent_agent_confirms_a_proposal_with_machine_confirmed_provenance()
+    public async Task PRO_S13_AUD_S9_an_independent_agent_confirms_a_proposal_with_machine_confirmed_provenance_and_is_named_in_the_audit()
     {
         var obligation = await Obligation((await Instrument()).Instrument);
         var (sweeper, confirmer) = (await Agent(), await Agent());
@@ -481,6 +492,19 @@ public sealed class ProposalsTests(TestApp app)
         Assert.Equal(run, after.GetProperty("agentRunId").GetGuid());
         var call = await app.Db(db => db.AiGenerations.SingleAsync(g => g.SubjectId == id && g.Purpose == "agent_review", Ct));
         Assert.Equal(run, call.AgentRunId);
+        Assert.Equal("draft", call.Status);
+        Assert.Equal("https://example.test/act", Assert.Single(JsonElement.Parse(call.Citations).EnumerateArray()).GetProperty("url").GetString());
+
+        // A rejection by the same agent is recorded the same way, with its reason, and the decision's audit row cannot be edited afterwards.
+        var second = await AgentFiles(proposing, await Run(proposing), VersionBody(obligation, "Another agent's wording."));
+        await InRequest(async sp => await sp.GetRequiredService<ProposalLogic>().Reject(second, reader, "wrong_fact", "The act says otherwise.", Decision, run, false, Ct));
+        var rejected = await app.Db(db => db.AuditEvents.SingleAsync(a => a.Action == "proposal.rejected" && a.SubjectId == second, Ct));
+        Assert.Equal(("agent", (Guid?)confirmer, audit.ActorLabel, (Guid?)null), (rejected.ActorType, rejected.ActorId, rejected.ActorLabel, rejected.StepUpEventId));
+        var why = JsonElement.Parse(rejected.After);
+        Assert.Equal(("wrong_fact", reviewing.MachineId!.Value), (why.GetProperty("rejectionCode").GetString(), why.GetProperty("reviewingMachinePrincipalId").GetGuid()));
+        Assert.True(await app.Db(db => db.AiGenerations.AnyAsync(g => g.SubjectId == second && g.Purpose == "agent_review" && g.AgentRunId == run, Ct)));
+        var edit = await Assert.ThrowsAsync<PostgresException>(() => app.Db(db => db.Database.ExecuteSqlAsync($"UPDATE audit_event SET summary = 'edited' WHERE id = {audit.Id}", Ct)));
+        Assert.NotNull(edit.SqlState);
 
         var editor = await app.Person("library_editor");
         var row = await Json(await editor.Client.GetAsync($"/api/v1/proposals/{id}", Ct), HttpStatusCode.OK);

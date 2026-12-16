@@ -111,7 +111,7 @@ The use case ends.
 | UC-13.2 Rename, reorder, retire and merge | Basic, A9 | VOC-S3, VOC-S4, VOC-S5 | Verified |
 | UC-13.3 No duplicates, and create where you use it | Basic, A1, A2 | VOC-S6, VOC-S7 | Verified |
 | UC-13.4 Statuses and scales in fixed categories | Basic, A3, A4 | VOC-S8, VOC-S9 | Verified |
-| UC-13.5 Reasons from a list | Basic, A5 | VOC-S10 | Implemented |
+| UC-13.5 Reasons from a list | Basic, A5 | VOC-S10 | Verified |
 | UC-13.6 Values that the system owns | Basic, A6 | VOC-S14 | Verified |
 | UC-13.7 Library lists change only by proposal | Basic, A7 | VOC-S11, VOC-S15, ADM-S18 | Verified |
 | UC-13.8 Tag many records at once | Basic, A8 | VOC-S12 | Verified |

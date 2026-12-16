@@ -80,7 +80,7 @@ The use case ends.
 | UC-19.3 Read the security log | Basic | ID-S22 | Verified |
 | UC-19.4 Keep the background work going | Basic | ADM-S20, ADM-S21 | Verified |
 | UC-19.5 The audit trail cannot change | Basic, A1 | AUD-S1, AUD-S2 | Implemented |
-| UC-19.6 An agent's decision on the trail | Basic, A2 | AUD-S9 | Implemented |
+| UC-19.6 An agent's decision on the trail | Basic, A2 | AUD-S9 | Verified |
 | UC-19.7 A problem report stays inside SEB | Basic, A3 | AUD-S5 | Verified |
 | UC-19.8 The retention purge | Basic, A4 | AUD-S6, AUD-S8 | Defined |
 | UC-19.9 System health names what is wrong | Basic, A5 | ADM-S5 | Defined |

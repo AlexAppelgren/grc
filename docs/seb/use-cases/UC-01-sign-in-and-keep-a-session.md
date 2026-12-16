@@ -131,11 +131,11 @@ The flow rejoins at step 8.
 | UC-01.4 Deactivated during a session | Basic, A4 | ID-S45 | Verified |
 | UC-01.5 Permissions decide what the member reaches | Basic, A5 | ID-S26 | Verified |
 | UC-01.6 Step up with a fresh Entra ID sign-in | Basic, A6, A7 | ID-S14, ID-S46 | Verified |
-| UC-01.7 The audit row names the step-up | Basic | ID-S15 | Implemented |
+| UC-01.7 The audit row names the step-up | Basic | ID-S15 | Verified |
 | UC-01.8 See and end sessions, and sign out | Basic | ID-S11, ID-S48, ID-S49 | Verified |
 | UC-01.9 Sessions end at their limits and keep the member's text | Basic, A8 | ID-S47, ID-S53 | Verified |
 | UC-01.10 One session for both kinds of role | Basic, A9 | ID-S52 | Verified |
-| UC-01.11 Four eyes across both kinds of role | Basic, A9 | ID-S38 | Implemented |
+| UC-01.11 Four eyes across both kinds of role | Basic, A9 | ID-S38 | Verified |
 | UC-01.12 The member's own token reads only | Basic, A10 | ID-S51 | Verified |
 | UC-01.13 Read the app in one's own language | Basic, A11 | I18N-S3 | Verified |
 | UC-01.14 Dates in the reader's language and the organisation's timezone | Basic, A11 | I18N-S4 | Verified |

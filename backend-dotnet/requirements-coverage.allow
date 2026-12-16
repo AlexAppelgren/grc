@@ -22,23 +22,22 @@ AUD-S1 # no .NET guard that every write route leaves an audit row
 AUD-S2 # The_audit_ledger_refuses_update_and_delete_from_the_app_role proves the trigger; the migrator's hatch has no test
 AUD-S6 # the purge is not built in the .NET backend yet
 AUD-S8 # the purge is not built in the .NET backend yet
-AUD-S9 # no .NET test carries it yet
 CAS-S17 # no .NET test carries it yet
 COL-S2 # no .NET test carries it yet
 COL-S3 # no .NET test carries it yet
 COL-S4 # not built in the .NET backend yet
 COL-S9 # no .NET test carries it yet
 COL-S10 # no .NET test carries it yet
-FP-S4 # no .NET test carries it yet
+FP-S4 # The_footprint_verdict_of_open_cases_follows_the_regulatory_scope and INV_S11 prove parts; the feed, the inventory, the roadmap and the briefing under one scope have no test
 FP-S6 # no .NET test carries it yet
 FP-S8 # no .NET test carries it yet
 FP-S9 # no .NET test carries it yet
 FP-S11 # no .NET test carries it yet
-FP-S12 # no .NET test carries it yet
+FP-S12 # VOC_S11 proves a jurisdiction term is refused as mirrored and every jurisdiction term reads as mirrored; the thirteen terms, their parents, the refusals on scopes and changes and the second seed have no test
 FP-S13 # no .NET test carries it yet
 FP-S14 # no .NET test carries it yet
 FP-S15 # no .NET test carries it yet
-FP-S16 # no .NET test carries it yet
+FP-S16 # INV_S11 proves a standard is outside the scope and shown with footprint=all; adding and removing it through an approved request has no test
 FP-S17 # no .NET test carries it yet
 HOM-S8 # no .NET test carries it yet
 HOM-S9 # no .NET test carries it yet
@@ -49,13 +48,11 @@ I18N-S1 # no .NET test carries it yet
 I18N-S2 # no .NET test carries it yet
 ID-S7 # no .NET test or guard says no password column exists
 ID-S14 # CAS_S9_and_S10 asserts 403 step_up_required on a sign-off; no test carries this ID
-ID-S15 # CAS_S9_and_S10 asserts the step-up event on the audit row; no test carries this ID
 ID-S19 # the rule is in MembersLogic.AssertNotLastAdmin; no test
 ID-S20 # A_principal_is_registered_with_a_step_up... proves the principal that replaces the key; it does not carry the ID
 ID-S21 # no .NET test carries it yet
 ID-S26 # CAS_S2 asserts the 403 with requiredPermission; no test carries this ID
-ID-S31 # no .NET test carries it yet
-ID-S38 # no .NET test carries it yet
+ID-S31 # PRO_S13_AUD_S9 approves and rejects as a review agent through the logic; the queue read, the 403 naming the scope over HTTP and the agent access refusal of the scope have no one test
 INT-S1 # not built in the .NET backend yet
 INT-S2 # not built in the .NET backend yet
 INT-S3 # not built in the .NET backend yet
@@ -63,7 +60,7 @@ INT-S4 # not built in the .NET backend yet
 INT-S5 # not built in the .NET backend yet
 INV-S7 # no .NET test carries it yet
 INV-S12 # no .NET test carries it yet
-INV-S13 # no .NET test carries it yet
+INV-S13 # SRC_S11 proves a private record is never indexed; find-similar and the private change without an AI-drafted "So what?" have no test
 NFR-S2 # The_app_refuses_to_boot_on_the_migrator_role proves the table owner; superuser and BYPASSRLS have no test
 NFR-S6 # Server-Timing is sent; no test asserts it or the budget
 NFR-S10 # no .NET test carries it yet
@@ -78,9 +75,8 @@ PRO-S7 # no .NET test carries it yet
 PRO-S10 # no .NET test carries it yet
 PRO-S11 # no .NET test carries it yet
 PRO-S15 # no .NET test carries it yet
-PRO-S16 # BaselineTests Instruments_file_first... proves it; it does not carry the ID
-PRO-S20 # BaselineTests Instruments_file_first... proves it; it does not carry the ID
-PRO-S21 # BaselineTests Instruments_file_first... proves it; it does not carry the ID
+PRO-S20 # PRO_S16 files and approves a provision after its regulation and duty; a Swedish original with its English machine translation, the agent's 409, the provision tree read and the English original refused have no test
+PRO-S21 # PRO_S16 files and approves a correction of a duty's summary and sections; a new title and citation, the review read, the audit's before and after and a section of another act refused have no test
 REG-S9 # not built in the .NET backend yet
 REG-S11 # REG_S1_REG_S2_REG_S4 asserts stale_write on an old version; no test carries this ID
 REG-S17 # no .NET test carries it yet
@@ -93,7 +89,6 @@ SRC-S13 # no .NET test carries it yet
 SRC-S14 # no .NET test carries it yet
 TEN-S3 # no .NET test carries it yet
 TEN-S5 # no .NET test carries it yet
-VOC-S10 # no .NET test carries it yet
 VOC-S13 # not built in the .NET backend yet
 WAT-S8 # not built in the .NET backend yet
 WAT-S10 # no .NET test carries it yet

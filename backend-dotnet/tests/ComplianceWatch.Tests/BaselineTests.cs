@@ -40,7 +40,7 @@ public sealed class BaselineTests(TestApp app)
     // ------------------------------------------------------------------ the scenarios
 
     [Fact]
-    public async Task Instruments_file_first_then_their_duties_and_summaries_then_the_law_they_cite_then_the_corrections()
+    public async Task PRO_S16_instruments_file_first_then_their_duties_and_summaries_then_the_law_they_cite_then_the_corrections()
     {
         var tag = Tag();
         var (instrument, duty, provision) = ($"{tag}-reg", $"obl-{tag}", $"{tag}-reg/001");
@@ -54,7 +54,10 @@ public sealed class BaselineTests(TestApp app)
         var agent = await AgentId(LibraryBaseline.AgentKey);
         Assert.Equal(("new_instrument", "open", "agent"), (proposal.Kind, proposal.Status, proposal.Origin));
         Assert.Equal((agent, (Guid?)null, (Guid?)null), (proposal.ProposedByAgentId!.Value, proposal.ProposedByUserId, proposal.ProposedByApiKeyId));
-        Assert.NotNull(proposal.AgentRunId);
+        // The duty waits for its instrument, and the run that filed closed as succeeded with its one proposal, in the app and handed to no runner.
+        Assert.Equal(1, first.Waiting.GetValueOrDefault((tag, "new_obligation")));
+        var run = await app.Db(db => db.AgentRuns.SingleAsync(r => r.Id == proposal.AgentRunId, Ct));
+        Assert.Equal((agent, "succeeded", AgentsCore.InApp, 1), (run.AgentId, run.Status, run.ExternalSessionId, AgentsCore.Stats(run.Stats).ProposalsSubmitted));
         var sources = JsonSerializer.Deserialize<Dictionary<string, string>>(proposal.FieldSources)!;
         Assert.Equal(["authority", "inForceFrom", "jurisdiction", "level", "officialRef", "regime", "shortName", "titles.en", "titles.sv"], sources.Keys.Order(StringComparer.Ordinal));
         Assert.All(sources.Values, v => Assert.Equal(Source, v));
