@@ -1021,6 +1021,21 @@ public sealed class ProposalsTests(TestApp app)
     }
 
     [Fact]
+    public async Task PRO_S19_a_model_that_does_not_answer_in_time_fails_the_run_and_holds_up_no_later_job()
+    {
+        var llm = new Translating { Hangs = true };
+        await using var host = Translators(llm, settings: ("LIBRARY_TRANSLATION_TIMEOUT_MS", "200"));
+        var (act, _) = await Regulation();
+
+        // Without its own time limit the call would wait for ever, and every scheduled job with it.
+        Assert.Equal(LibraryTranslator.Failed, await Translate(host, "instrument", act).WaitAsync(TimeSpan.FromSeconds(10), Ct));
+        var call = await app.Db(db => db.AiGenerations.SingleAsync(g => g.Purpose == "translation" && g.SubjectId == act, Ct));
+        Assert.Equal(("failed", ""), (call.StopReason, call.Output));
+        var run = await app.Db(db => db.AgentRuns.SingleAsync(r => r.Id == call.AgentRunId, Ct));
+        Assert.Equal(("failed", LibraryTranslator.NotAnswered), (run.Status, run.Error));
+    }
+
+    [Fact]
     public async Task PRO_S19_the_models_answer_is_read_strictly()
     {
         await using var host = Translators(new Translating(), settings: ("LIBRARY_TRANSLATION_TEXT_MAX_CHARS", "12"));
@@ -1056,17 +1071,20 @@ public sealed class ProposalsTests(TestApp app)
 }
 
 /// <summary>A model double for the translator: it answers each text asked as "[language] original" in the JSON
-/// asked for, or with <see cref="Reply"/>, or not at all while <see cref="Silent"/>.</summary>
+/// asked for, or with <see cref="Reply"/>, or not at all while <see cref="Silent"/> or <see cref="Hangs"/>.</summary>
 public sealed class Translating : ILlm
 {
     public const string Model = "test-model";
     public List<LlmRequest> Asked { get; } = [];
     public string? Reply { get; set; }
     public bool Silent { get; set; }
+    /// <summary>Answers nothing until the call is cancelled, as a model that hangs.</summary>
+    public bool Hangs { get; set; }
 
     public Task<LlmResult> Generate(LlmRequest request, CancellationToken ct)
     {
         Asked.Add(request);
+        if (Hangs) return Hang(ct);
         if (Silent) throw new HttpRequestException("model unavailable");
         if (Reply is not null) return Task.FromResult(new LlmResult(Reply, Model, 10, 20));
         var asked = JsonNode.Parse(request.Prompt)!.AsObject();
@@ -1074,6 +1092,12 @@ public sealed class Translating : ILlm
             ? new JsonObject(part["translateInto"]!.AsArray().Select(l => KeyValuePair.Create(l!.GetValue<string>(), (JsonNode?)$"[{l}] {part["text"]}")))
             : [];
         return Task.FromResult(new LlmResult(new JsonObject { ["titles"] = Part("title"), ["summaries"] = Part("summary") }.ToJsonString(), Model, 10, 20));
+    }
+
+    private static async Task<LlmResult> Hang(CancellationToken ct)
+    {
+        await Task.Delay(Timeout.Infinite, ct);
+        throw new InvalidOperationException("An endless wait ends only by being cancelled.");
     }
 
     public IAsyncEnumerable<string> Stream(LlmRequest request, CancellationToken ct) => throw new NotSupportedException();

@@ -222,7 +222,10 @@ internal sealed class LibraryTranslator(
         LlmResult? result = null;
         try
         {
-            result = await llm.Generate(new LlmRequest(Purpose, asking.System, prompt, model.Length > 0 ? model : null), ct);
+            // A time limit of its own: the scheduler runs its jobs one after another, so a call that hangs would hold every later one.
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            deadline.CancelAfter(settings.TranslationTimeoutMs);
+            result = await llm.Generate(new LlmRequest(Purpose, asking.System, prompt, model.Length > 0 ? model : null), deadline.Token).WaitAsync(deadline.Token);
         }
         catch (Exception e) when (!ct.IsCancellationRequested)
         {

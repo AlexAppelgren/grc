@@ -19,6 +19,8 @@ internal sealed class ProposalsSettings
     public int TranslationMinutes { get; init; } = 10;
     public int TranslationRunMax { get; init; } = 100;
     public int TranslationMaxFailures { get; init; } = 3;
+    /// <summary>How long one model call of the translator may take before it counts as not answered.</summary>
+    public int TranslationTimeoutMs { get; init; } = 120_000;
     public int ApproveAllKeepSeconds { get; init; } = 86_400;
     public int ApproveAllStaleSeconds { get; init; } = 300;
     public int AiOutputMaxChars { get; init; } = 20_000;
@@ -55,6 +57,7 @@ internal sealed class ProposalsSettings
             TranslationMinutes = Int("LIBRARY_TRANSLATION_MINUTES", platform.E2EMode ? 0 : 10, 0, 10_080),
             TranslationRunMax = Int("LIBRARY_TRANSLATION_RUN_MAX", 100, 1, 10_000),
             TranslationMaxFailures = Int("LIBRARY_TRANSLATION_MAX_FAILURES", 3, 1, 100),
+            TranslationTimeoutMs = Int("LIBRARY_TRANSLATION_TIMEOUT_MS", 120_000, 1, 600_000),
             ApproveAllKeepSeconds = Int("PROPOSALS_APPROVE_ALL_KEEP_S", 86_400, 60, 30 * 86_400),
             ApproveAllStaleSeconds = Int("PROPOSALS_APPROVE_ALL_STALE_S", 300, 30, 86_400),
             AiOutputMaxChars = Int("AI_GENERATION_OUTPUT_MAX_CHARS", 20_000, 1, 1_000_000),
