@@ -6,6 +6,7 @@
 | 1.1 | 2026-12-15 | The source gateway: agents never reach the internet. They ask the app for a page, and the worker's fetcher, deterministic code with no model in it, is the only code that fetches one for them (sections 2, 3, 6, 7, 8 and 10; D-157, ADR 0077) | Alex, in chat, 2026-12-15 |
 | 1.3 | 2026-12-15 | The source check. A developer command runs the worker's own fetcher for one address, a fetch that meets a browser challenge ends as `failed` with `bot_challenge`, and the first check of the registered sources is on record (sections 8, 13 and 15; `docs/runbooks/SEB_SOURCE_CHECK.md`). New: question O-23 | The measurement of 2026-12-15. The decision on EU law is Alex's (O-23) |
 | 1.4 | 2026-12-15 | The app checks an agent's writes against its own record, and a second security pass. The log of a model call is idempotent and holds failed calls; the app adds the gateway's risk flags to what an agent files; an agent the organisation runs itself never holds the library team's scopes; a form from a caller nobody knows is refused before it is read; the source gateway has scenarios of its own, AGT-S20 to AGT-S28 (sections 4.2, 6, 7, 8 and 15) | The second review passes of 2026-12-15 (`docs/reviews/SEB_EDITION_REVIEW_2026-12-15.md`) |
+| 1.5 | 2026-12-16 | The edition's use cases in Use-Case 3.0 form, each step naming the requirements it serves (`docs/seb/use-cases/`, ADR 0078, D-158); the browser journeys ported to the .NET stack; section 15 counted again from a run of every gate | Alex, in chat, 2026-12-16 (use cases); the journey port and the gates |
 | 1.2 | 2026-12-15 | Corrections after the review of the edition (`docs/reviews/SEB_EDITION_REVIEW_2026-12-15.md`), so that the spec states what the code does. Changed: how sign-in names a person and what happens when Entra ID holds no role for them, the organisation's own session limits, and one session for both kinds of role (4.1); what a person's bearer token may do, the audiences, who registers a principal, the body limit and the forwarded headers (4.2); the migrations and the columns that kept their names (6); the new operations (7); which agents run where, how a run starts, logs its model calls and is limited, and how an agent is released (8); the feedback rows as the PRD now has them (9); alerts, audit logs, probes, mail, the calendar feed and the deploy by digest (10); the registers' own proxy list and the parts not built (11, 12, 13); the counts of section 15, each taken from a tool, and the full list of what is not done. New: the reading rule below and questions O-19 to O-22 | The review of 2026-12-15. The decisions it leaves to Alex and SEB are in `docs/TODO_FOR_alex.md` |
 
 This spec amends `PRD.md` (0.12) for the SEB edition. Where the two disagree on the
@@ -688,7 +689,7 @@ truncates to a smaller `output_dimensionality`. The facts the review's fixes rel
 are in the same log under "SEB edition review fixes" and, for the infrastructure, in
 `infra/gcp/VERIFICATION.md`.
 
-## 15. State of the build (2026-12-15)
+## 15. State of the build (2026-12-16)
 
 The .NET API in `backend-dotnet/` publishes 264 operations on 220 paths, counted from
 `backend-dotnet/openapi.json`; 259 carry an operation id and the five `/auth` routes carry
@@ -699,32 +700,38 @@ with a reason. The frontend's types are generated from the .NET contract
 (`generate-types-seb.sh`). Not every part of the Django app is ported: the list at the end
 of this section names what is missing.
 
-Each count below comes from a tool, run at commit `06444da9` on 2026-12-15 unless the line
-says otherwise:
+Each count below comes from `bash scripts/prepush-seb.sh --all`, run at commit `56ba67af` on
+2026-12-16, unless the line says otherwise. Every gate of that run passed. In this sandbox the
+two images were built with the network proxy's certificate added to the build stages only;
+the committed Dockerfiles are unchanged:
 
 - `dotnet build` with warnings as errors gave 0 warnings and 0 errors. `dotnet test` ran
-  410 tests against PostgreSQL with pgvector: 410 passed, 0 failed, 0 skipped. 98 of them
+  442 tests against PostgreSQL with pgvector: 442 passed, 0 failed, 0 skipped. 100 of them
   are the source gateway's (`SourceGatewayTests`), with a stub in place of the outside
   world.
 - `backend-dotnet/scripts/requirements_coverage_seb.py` reported 133 requirements, 5 of
-  them removed, and 335 scenarios, 48 of them not in the edition. Of the 260 applying
-  `@integration` scenarios, 170 have a .NET test that carries the ID and 90 are named in
-  `backend-dotnet/requirements-coverage.allow`, which can only shrink. Of the 154 applying
-  `@e2e` scenarios, 10 have a `@seb` journey.
-- The frontend's unit tests: 2,350 tests in 218 files passed (`vitest run`, at commit
-  `12ad41ff`; the later commits changed two descriptions in the generated types). The
-  workflow "SEB edition" also runs lint, typecheck, the coverage floors, the message
-  check and a production build; this count does not come from a run of those.
-- The `@seb` journeys are 10 tests in three files, each titled by the scenario it proves
-  (ID-S42, ID-S43 twice, ID-S45, ID-S46 twice, ID-S49, ID-S52, ACC-S1, and FBK-S1 to
-  FBK-S3 in one journey). They run against the real .NET API, a stand-in Entra ID server
-  and a production Next build: `npm run test:e2e -- --grep @seb`. They were not run for
-  this version of the spec.
-- The agents' offline tests: 121 passed (`pytest` in `agents-adk/`, at commit `8e8c79fb`;
-  no later commit changed `agents-adk/`).
-- Terraform: `infra/gcp/tests/plan.tftest.hcl` holds 16 plan tests on mocked providers.
-  The fix work reported `fmt`, `validate` and all 16 green; they were not run again for
-  this version of the spec. They hold, among other rules, that the agents' subnet reaches
+  them removed, and 359 scenarios, 48 of them not in the edition. Of the 276 applying
+  `@integration` scenarios, 192 have a .NET test that carries the ID and 84 are named in
+  `backend-dotnet/requirements-coverage.allow`, which can only shrink. All 162 applying
+  `@e2e` scenarios have a `@seb` journey that runs or a `test.fixme` with its cause.
+- `backend-dotnet/scripts/use_cases_seb.py` reported 20 use cases with 647 steps and 204
+  slices, 152 of them Verified. 123 of the 128 applying requirements are served by a step
+  and 292 of the 311 applying scenarios are in a slice; the rest are in the use cases'
+  supporting information (`docs/seb/use-cases/README.md`).
+- The frontend's unit tests: 2,412 tests in 224 files passed, with coverage of 99.73 %
+  of statements, 98.42 % of branches, 99.71 % of functions and 99.89 % of lines. Lint,
+  typecheck, the message check and the production build passed too.
+- The `@seb` journeys: 205 tests in 23 files ran against the real .NET API, a stand-in
+  Entra ID server and a production Next build on a freshly seeded database. 190 passed
+  and 15 are `test.fixme`, each with its cause (`docs/reviews/SEB_EDITION_REVIEW_2026-12-15.md`
+  section 7.7).
+- The agents' offline tests: 155 passed (`pytest` in `agents-adk/`).
+- The API image started and answered `/live/` and `/health/`. Trivy found no package
+  finding in the two images or in the ClamAV image beyond those `.trivyignore.yaml`
+  accepts, and CodeQL (`security-extended`) found nothing beyond the accepted
+  fingerprints in the C# or in the agents' Python. gitleaks and osv-scanner found nothing.
+- Terraform: `infra/gcp/tests/plan.tftest.hcl` holds 25 plan tests on mocked providers;
+  `fmt`, `validate` and all 25 passed. They hold, among other rules, that the agents' subnet reaches
   only the load balancer and that only the worker's subnet reaches a regulator's site or
   a register.
 
@@ -777,9 +784,13 @@ Not yet done or not yet proven:
   person writes keeps the screen and asks them to sign in again in a window; the write
   is sent again by the person, never by the page. A sign-in that Entra ID refuses
   there reports to that window.
-- **Tests and journeys.** 90 applying `@integration` scenarios have no .NET test that
-  carries their ID, and 144 of the 154 applying `@e2e` scenarios have no journey on the
-  SEB stack: the Django-stack journeys are being ported. Three tests that depended on
+- **Tests and journeys.** 84 applying `@integration` scenarios have no .NET test that
+  carries their ID; the allow file says for each why, and which test covers which part.
+  15 journeys are `test.fixme`. Writing the use cases found more gaps between the
+  scenarios and the code, listed in section 7.8 of the review record: among them, a
+  compliance officer has no route to propose a private record (PRO-S12), the
+  organisation's own agent cannot file controls (OWN-05), every sign-in creates a
+  membership (ID-S32), and the health check has no worker ping (ADM-S5). Three tests that depended on
   what other test classes left in the shared test database were made independent in
   commit `7c2f1731`: the briefing test HOM-S3, the cases test that disturbed the
   library's INV-S16 and INV-S19 test, and the what-applies test ACC-S5. The roadmap test
