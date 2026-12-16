@@ -265,6 +265,20 @@
       "platformRoles": [],
       "locale": "en",
       "seeded": false
+    },
+    "agentsAdmin": {
+      "id": "5eb0e2e0-0000-4000-8000-0000000001a4",
+      "oid": "5eb0e2e0-0000-4000-8000-0000000002a4",
+      "email": "agents@seb.test",
+      "name": "Tove Lindahl",
+      "title": "Administrator, library agents",
+      "roles": [
+        "admin"
+      ],
+      "platformRoles": [
+        "platform_admin"
+      ],
+      "locale": "en"
     }
   }
 }

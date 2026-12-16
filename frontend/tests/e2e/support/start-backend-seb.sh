@@ -84,6 +84,24 @@ export APP_BASE_URL="${APP_BASE_URL:-http://localhost:3000}"
 export LOCAL_STORAGE_PATH="$OUT/files"
 mkdir -p "$LOCAL_STORAGE_PATH"
 
+# The agent definitions the API publishes from and reads (AGENT_DEFINITIONS_DIR): the build output
+# carries none, because only the image copies backend/agents. The journeys' copy marks every
+# version of the watch sweeper active, so publishing one keeps it running (AGT-S4, AGT-S13), and
+# adds five fixture versions after the shipped ones, one for each time AGT-S4 publishes on a
+# stack that is reused.
+export AGENT_DEFINITIONS_DIR="$OUT/agents"
+rm -rf "$AGENT_DEFINITIONS_DIR"
+cp -R "$ROOT/backend/agents" "$AGENT_DEFINITIONS_DIR"
+SWEEPER="$AGENT_DEFINITIONS_DIR/watch-sweeper"
+SWEEPER_LAST="$(ls -d "$SWEEPER"/v* | sed 's|.*/v||' | sort -n | tail -1)"
+for n in $(seq $((SWEEPER_LAST + 1)) $((SWEEPER_LAST + 5))); do
+  cp -R "$SWEEPER/v$SWEEPER_LAST" "$SWEEPER/v$n"
+  sed -E "s/^version:[[:space:]]+$SWEEPER_LAST([[:space:]]|\$)/version: $n\\1/" "$SWEEPER/v$SWEEPER_LAST/definition.yaml" >"$SWEEPER/v$n/definition.yaml"
+done
+for file in "$SWEEPER"/v*/definition.yaml; do
+  sed -E 's/^status:[[:space:]]+draft/status: active/' "$file" >"$file.tmp" && mv "$file.tmp" "$file"
+done
+
 echo "start-backend-seb: migrating from zero (as cw_migrator)"
 "$DOTNET" "$API_DLL" migrate
 
@@ -98,6 +116,14 @@ echo "start-backend-seb: seeding seed-e2e (as cw_migrator)"
 export ENTRA_TENANT_ID="${E2E_ENTRA_TENANT_ID:?set by playwright.config.ts from support/entra-tenant.ts}"
 export STEP_UP_AUTH_CONTEXT="${E2E_STEP_UP_AUTH_CONTEXT:?set by playwright.config.ts from support/entra-tenant.ts}"
 
+# A machine calls as Entra ID lets an application call (SPEC 4.2): the client credentials grant
+# gives a token for the API's audience whose `azp` is the calling application's id, which is
+# what an agent identity is registered under (support/machine.ts). The provider adds `azp` only
+# to a person's sign-in, so one request mapping adds it to an application's token (its README,
+# "Request mappings via JSON_CONFIG", fetched 2026-12-15). A person's sign-in matches no mapping.
+export ENTRA_API_AUDIENCE="api://compliance-watch-e2e"
+IDP_CONFIG='{"interactiveLogin":true,"tokenCallbacks":[{"issuerId":"'"$ENTRA_TENANT_ID"'","requestMappings":[{"requestParam":"grant_type","match":"client_credentials","claims":{"azp":"${clientId}","aud":["'"$ENTRA_API_AUDIENCE"'"]}}]}]}'
+
 echo "start-backend-seb: starting the test identity provider on 127.0.0.1:$IDP_PORT"
 docker rm -f "$IDP_CONTAINER" >/dev/null 2>&1 || true
 # The issuer is taken from the Host of each request, so the container listens on the same
@@ -106,7 +132,7 @@ docker run -d --rm --name "$IDP_CONTAINER" \
   -p "127.0.0.1:$IDP_PORT:$IDP_PORT" \
   -e "SERVER_PORT=$IDP_PORT" \
   -e "LOG_LEVEL=WARN" \
-  -e "JSON_CONFIG={\"interactiveLogin\":true}" \
+  -e "JSON_CONFIG=$IDP_CONFIG" \
   "$IDP_IMAGE" >/dev/null
 
 WORKER_PID=""
