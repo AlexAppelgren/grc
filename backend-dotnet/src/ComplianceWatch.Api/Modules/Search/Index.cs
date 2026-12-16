@@ -279,15 +279,18 @@ public sealed class IndexHandler(AppDb db, SearchIndex index) : IOutboxHandler
     }
 }
 
-/// <summary>The embedding sweep, every SEARCH_EMBED_SWEEP_INTERVAL_S: fills whatever the index still owes, a batch at a time.</summary>
-public sealed class EmbedSweep(SearchIndex index, SearchSettings settings) : IScheduledJob
+/// <summary>The embedding sweep, every SEARCH_EMBED_SWEEP_INTERVAL_S: fills what the index still owes, a batch at a time,
+/// and starts no batch once SEARCH_EMBED_SWEEP_MAX_S have passed, so a large backlog never holds the worker's other jobs.
+/// The next run goes on where this one stopped.</summary>
+public sealed class EmbedSweep(SearchIndex index, SearchSettings settings, TimeProvider clock) : IScheduledJob
 {
     public string Name => "search.embed_backlog";
     public TimeSpan Every => TimeSpan.FromSeconds(settings.EmbedSweepSeconds);
 
     public async Task Run(CancellationToken ct)
     {
-        while (await index.EmbedBatch(ct) > 0) { }
+        var until = clock.GetUtcNow().AddSeconds(settings.EmbedSweepMaxSeconds);
+        while (clock.GetUtcNow() < until && await index.EmbedBatch(ct) > 0) { }
     }
 }
 

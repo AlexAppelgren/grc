@@ -17,7 +17,7 @@ public sealed record SearchSettings(
     int QueryMaxChars, int SimilarMaxChars, int QuestionMaxChars, int FeedbackNoteMaxChars, int EmbedBatchSize, int EmbedSweepSeconds,
     int RrfK, int RetrievalDepth, double ConceptScoreFloor, int SnippetChars, int SearchRatePerMinute, int AskRatePerMinute,
     int AskStreamsPerUser, int AskRetrievalDepth, int AskMaxTokens, int RerankerTopK, int OutputMaxChars, string? EvalDir,
-    int EmbedDeadlineMs, int VectorScanWidth)
+    int EmbedDeadlineMs, int VectorScanWidth, int EmbedSweepMaxSeconds)
 {
     public static SearchSettings Load(IConfiguration c) => new(
         CollabEnv.Int(c, "SEARCH_QUERY_MAX_CHARS", 500, 1, 10_000),
@@ -41,7 +41,9 @@ public sealed record SearchSettings(
         // The query's embedding has this long, its share of the 800 ms a search may take; after it the search reads by keyword.
         CollabEnv.Int(c, "SEARCH_EMBED_DEADLINE_MS", 400, 1, 60_000),
         // How many nearest chunks the vector index hands over before the filters are applied (pgvector's hnsw.ef_search).
-        CollabEnv.Int(c, "SEARCH_VECTOR_SCAN_WIDTH", 400, 10, 1000));
+        CollabEnv.Int(c, "SEARCH_VECTOR_SCAN_WIDTH", 400, 10, 1000),
+        // How long one run of the embedding sweep may go on asking: the worker's other jobs wait while it runs.
+        CollabEnv.Int(c, "SEARCH_EMBED_SWEEP_MAX_S", 120, 1, 86_400));
 }
 
 /// <summary>

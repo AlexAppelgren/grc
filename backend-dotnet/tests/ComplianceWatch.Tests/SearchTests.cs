@@ -111,6 +111,8 @@ internal sealed class TestEmbedder(IEmbedder inner) : IEmbedder
 {
     public bool Down { get; set; }
     public TimeSpan Delay { get; set; }
+    /// <summary>Runs on every call, before it answers.</summary>
+    public Func<Task>? OnEmbed { get; set; }
     public List<string> Asked { get; } = [];
     public string Model => inner.Model;
 
@@ -118,6 +120,7 @@ internal sealed class TestEmbedder(IEmbedder inner) : IEmbedder
     {
         if (Down) throw new HttpRequestException("The embedding model is down.");
         await Task.Delay(Delay, ct);
+        if (OnEmbed is not null) await OnEmbed();
         lock (Asked) Asked.AddRange(texts);
         return await inner.Embed(texts, taskType, ct);
     }
@@ -147,7 +150,7 @@ public sealed class SearchTests(TestApp app)
     }
 
     /// <summary>A host whose embedder the test controls, in the shared database or in one of its own.</summary>
-    private (WebApplicationFactory<Program> Host, TestEmbedder Embedder) WithEmbedder(string? database = null, params (string Key, string Value)[] settings)
+    private (WebApplicationFactory<Program> Host, TestEmbedder Embedder) WithEmbedder(string? database = null, TimeProvider? clock = null, params (string Key, string Value)[] settings)
     {
         var embedder = new TestEmbedder(new MockEmbedder(app.Services.GetRequiredService<Settings>()));
         return (app.WithWebHostBuilder(b =>
@@ -156,6 +159,7 @@ public sealed class SearchTests(TestApp app)
             b.ConfigureTestServices(services =>
             {
                 services.AddSingleton<IEmbedder>(embedder);
+                if (clock is not null) services.AddSingleton(clock);
                 if (database is null) return;
                 var own = Database.DataSource($"postgres://cw_app:cw-app-dev-only@localhost:5432/{database}", iamAuth: false);
                 services.AddSingleton(own);
@@ -402,7 +406,7 @@ public sealed class SearchTests(TestApp app)
         var obligation = await app.Obligation($"Banks report large exposures {code}");
         await app.Index(obligation);
         var reader = await app.Person("reader");
-        var (host, embedder) = WithEmbedder(null, ("SEARCH_EMBED_DEADLINE_MS", "50"));
+        var (host, embedder) = WithEmbedder(settings: ("SEARCH_EMBED_DEADLINE_MS", "50"));
         using var _ = host;
         var client = On(host, reader);
 
@@ -481,6 +485,42 @@ public sealed class SearchTests(TestApp app)
             Assert.Equal(0, await Owed());
             Assert.Equal(2, embedder.Asked.Count);
             Assert.Single(embedder.Asked, t => t.Contains(text, StringComparison.Ordinal));
+        }
+        finally
+        {
+            await TestApp.DropDatabase(database);
+        }
+    }
+
+    [Fact]
+    public async Task The_embedding_sweep_stops_once_its_time_is_up_and_leaves_the_rest_to_its_next_run()
+    {
+        var database = $"cw_test_{Guid.NewGuid():N}";
+        var url = $"postgres://cw_app:cw-app-dev-only@localhost:5432/{database}";
+        await TestApp.CreateDatabase(database);
+        try
+        {
+            for (var i = 0; i < 3; i++)
+                await Seeded.ObligationIn(url, "Know your customer", false, (new DateOnly(2020, 1, 1), [("en", $"Banks verify customers {Word()}")]));
+            var clock = new MovingClock();
+            var (host, embedder) = WithEmbedder(database, clock, ("SEARCH_EMBED_BATCH_SIZE", "1"), ("SEARCH_EMBED_SWEEP_MAX_S", "60"));
+            await using var _ = host;
+            // Each call takes half a minute on the test's clock: two fit in the sweep's minute, the third waits.
+            embedder.OnEmbed = () => { clock.Now += TimeSpan.FromSeconds(30); return Task.CompletedTask; };
+            async Task<T> In<T>(Func<IServiceProvider, Task<T>> work)
+            {
+                await using var scope = host.Services.CreateAsyncScope();
+                return await work(scope.ServiceProvider);
+            }
+            Task<int> Owed() => In(sp => sp.GetRequiredService<AppDb>().Database.SqlQuery<int>($"SELECT count(*)::int AS \"Value\" FROM search_chunk WHERE embedding IS NULL").SingleAsync(Ct));
+            Task Sweep() => In(async sp => { await sp.GetServices<IScheduledJob>().OfType<EmbedSweep>().Single().Run(Ct); return 0; });
+            await ReindexLibraryCommand.Run(host.Services, new StringWriter(), Ct);
+            Assert.Equal(3, await Owed());
+
+            await Sweep();
+            Assert.Equal(1, await Owed());
+            await Sweep();
+            Assert.Equal(0, await Owed());
         }
         finally
         {

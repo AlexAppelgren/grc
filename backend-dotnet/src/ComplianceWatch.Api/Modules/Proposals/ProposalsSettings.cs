@@ -18,6 +18,8 @@ internal sealed class ProposalsSettings
     /// <summary>How often the translator looks for records that lack a content language. 0 switches it off, the default in E2E mode.</summary>
     public int TranslationMinutes { get; init; } = 10;
     public int TranslationRunMax { get; init; } = 100;
+    /// <summary>How long one scheduled run asks: no further record is asked once it has passed, so the worker's other jobs wait no longer.</summary>
+    public int TranslationRunMaxSeconds { get; init; } = 300;
     public int TranslationMaxFailures { get; init; } = 3;
     /// <summary>How long one model call of the translator may take before it counts as not answered.</summary>
     public int TranslationTimeoutMs { get; init; } = 120_000;
@@ -56,6 +58,7 @@ internal sealed class ProposalsSettings
             TranslationTextMaxChars = Int("LIBRARY_TRANSLATION_TEXT_MAX_CHARS", 8000, 1, text),
             TranslationMinutes = Int("LIBRARY_TRANSLATION_MINUTES", platform.E2EMode ? 0 : 10, 0, 10_080),
             TranslationRunMax = Int("LIBRARY_TRANSLATION_RUN_MAX", 100, 1, 10_000),
+            TranslationRunMaxSeconds = Int("LIBRARY_TRANSLATION_RUN_MAX_S", 300, 1, 86_400),
             TranslationMaxFailures = Int("LIBRARY_TRANSLATION_MAX_FAILURES", 3, 1, 100),
             TranslationTimeoutMs = Int("LIBRARY_TRANSLATION_TIMEOUT_MS", 120_000, 1, 600_000),
             ApproveAllKeepSeconds = Int("PROPOSALS_APPROVE_ALL_KEEP_S", 86_400, 60, 30 * 86_400),

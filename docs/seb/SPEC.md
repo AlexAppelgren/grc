@@ -352,8 +352,9 @@ Table disposition:
   and `scope-researcher`. `library-translator` and `library-baseline` (D-149) are
   jobs of the .NET worker and are not deployed as agents: the translator calls the
   model through the app's own adapter every `LIBRARY_TRANSLATION_MINUTES` (10), for at
-  most `LIBRARY_TRANSLATION_RUN_MAX` (100) records a run, and the baseline filing
-  files what is due every `LIBRARY_BASELINE_FILING_MINUTES` (60).
+  most `LIBRARY_TRANSLATION_RUN_MAX` (100) records and `LIBRARY_TRANSLATION_RUN_MAX_S`
+  (300) seconds a run, each call within `LIBRARY_TRANSLATION_TIMEOUT_MS` (120,000), and
+  the baseline filing files what is due every `LIBRARY_BASELINE_FILING_MINUTES` (60).
   `tenant-source-watch` stays retired.
 - **Model calls.** An agent logs every model call through
   `POST /agent-runs/{runId}/model-calls` (scope `agent-runs:write`): the model, the

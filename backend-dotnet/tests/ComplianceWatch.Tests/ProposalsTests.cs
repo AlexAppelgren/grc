@@ -809,7 +809,8 @@ public sealed class ProposalsTests(TestApp app)
 
     /// <summary>A host on the given model double that reads the agent definitions the repository ships.
     /// With <paramref name="database"/> it works in a database of its own, so what is due there is exact.</summary>
-    private WebApplicationFactory<Program> Translators(Translating llm, string? database = null, bool realModel = false, params (string Key, string Value)[] settings) =>
+    private WebApplicationFactory<Program> Translators(Translating llm, string? database = null, bool realModel = false, TimeProvider? clock = null,
+        params (string Key, string Value)[] settings) =>
         app.WithWebHostBuilder(b =>
         {
             b.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(
@@ -817,6 +818,7 @@ public sealed class ProposalsTests(TestApp app)
             b.ConfigureTestServices(services =>
             {
                 services.AddSingleton<ILlm>(llm);
+                if (clock is not null) services.AddSingleton(clock);
                 if (realModel) services.AddSingleton((Settings)services.Last(d => d.ServiceType == typeof(Settings)).ImplementationInstance! with { MockAdapters = false });
                 if (database is null) return;
                 var own = Database.DataSource($"postgres://cw_app:cw-app-dev-only@localhost:5432/{database}", iamAuth: false);
@@ -1036,6 +1038,36 @@ public sealed class ProposalsTests(TestApp app)
     }
 
     [Fact]
+    public async Task PRO_S19_a_scheduled_run_asks_no_further_record_once_its_time_is_up()
+    {
+        var database = $"cw_test_{Guid.NewGuid():N}";
+        await TestApp.CreateDatabase(database);
+        var clock = new MovingClock();
+        // Each answer takes a minute on the test's clock, longer than the run may take.
+        var llm = new Translating { OnAsk = () => clock.Now += TimeSpan.FromSeconds(61) };
+        var host = Translators(llm, database, clock: clock, settings: ("LIBRARY_TRANSLATION_RUN_MAX_S", "60"));
+        try
+        {
+            var sp = host.Services;
+            var (act, _) = await Regulation(sp);
+            var duty = await Obligation(act, on: sp);
+            Task Beat() => In(sp, async s => { await s.GetServices<IScheduledJob>().OfType<LibraryTranslations>().Single().Run(Ct); return true; });
+
+            await Beat();
+            Assert.Single(llm.Asked);
+            Assert.Equal([("obligation", duty)], await Due(host));
+            await Beat();
+            Assert.Equal(2, llm.Asked.Count);
+            Assert.Empty(await Due(host));
+        }
+        finally
+        {
+            await host.DisposeAsync();
+            await TestApp.DropDatabase(database);
+        }
+    }
+
+    [Fact]
     public async Task PRO_S19_the_models_answer_is_read_strictly()
     {
         await using var host = Translators(new Translating(), settings: ("LIBRARY_TRANSLATION_TEXT_MAX_CHARS", "12"));
@@ -1080,10 +1112,13 @@ public sealed class Translating : ILlm
     public bool Silent { get; set; }
     /// <summary>Answers nothing until the call is cancelled, as a model that hangs.</summary>
     public bool Hangs { get; set; }
+    /// <summary>Runs on every call, before it answers.</summary>
+    public Action? OnAsk { get; set; }
 
     public Task<LlmResult> Generate(LlmRequest request, CancellationToken ct)
     {
         Asked.Add(request);
+        OnAsk?.Invoke();
         if (Hangs) return Hang(ct);
         if (Silent) throw new HttpRequestException("model unavailable");
         if (Reply is not null) return Task.FromResult(new LlmResult(Reply, Model, 10, 20));
@@ -1101,4 +1136,11 @@ public sealed class Translating : ILlm
     }
 
     public IAsyncEnumerable<string> Stream(LlmRequest request, CancellationToken ct) => throw new NotSupportedException();
+}
+
+/// <summary>A clock the test moves, so a time limit of minutes is reached at once.</summary>
+public sealed class MovingClock : TimeProvider
+{
+    public DateTimeOffset Now { get; set; } = DateTimeOffset.UtcNow;
+    public override DateTimeOffset GetUtcNow() => Now;
 }
