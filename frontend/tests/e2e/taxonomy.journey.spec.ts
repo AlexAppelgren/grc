@@ -2,7 +2,7 @@ import type { Browser, Locator, Page, TestInfo } from '@playwright/test';
 
 import { expect, test, type ApiGuard } from './support/api-guard';
 import { allowRegisterEntryPending } from './support/obligation-page';
-import { adminSection, allowFreshContext, BACKEND_URL, LOGINS, notInThisEdition, type Person, signInAs } from './support/sign-in';
+import { adminSection, allowStepUp, LOGINS, type Person, signInAs, stepUpIfAsked } from './support/sign-in';
 import { lockTenantAScope, unlockTenantAScope } from './support/tenant-scope';
 import { approveQueueProposal } from './support/watch';
 
@@ -25,19 +25,17 @@ const TAGS = 'tenant_tag';
 const FLAGS = 'flag';
 const SERVICES = 'service_type';
 
-// The seeded obligation whose only service is Advice (backend/apps/shared/e2e_seed.py,
-// EXPECTED_LIBRARY.advice_only_obligation): switching Advice off is what hides it.
+// The seeded obligation whose only service is Advice: switching Advice off is what hides it.
 const ADVICE_ONLY_OBLIGATION = 'obl-suitability-statement';
-// FP-S15 (e2e_seed.py, tax-watched-feed): a Danish authority's custody change, and
-// the Swedish lead change of chunk 6 (EXPECTED_HOME.lead_change) inside tenant A's scope.
+// FP-S15: a Danish authority's custody change (E2ESeed.Taxonomy.cs), and the seeded
+// payments change inside the organisation's scope.
 const WATCHED_MARKET_CHANGE = 'chg-e2e-dk-custody';
 const IN_SCOPE_CHANGE = 'chg-e2e-research-payments';
 // The seed's anchor date. Every inventory read here pins it, so nothing depends
 // on today and no version that takes effect later changes what is listed.
 const INVENTORY_AS_OF = '2026-09-16';
 
-// FP-S13: the Danish custody duty and its act, which tenant A's watch on Denmark adds
-// (backend/apps/shared/e2e_seed.py, WATCHED_MARKET_OBLIGATION).
+// FP-S13: the Danish custody duty and its act, which a watch on Denmark adds.
 const WATCHED_MARKET_OBLIGATION = 'obl-dk-csd-registration';
 const WATCHED_MARKET_INSTRUMENT = 'dk-lov-2017-650';
 
@@ -82,8 +80,8 @@ async function addTenantValue(page: Page, label: string, usageNote = ''): Promis
 // VOC-S6: the obligation whose "Our tags" the journey writes; no other journey tags it.
 const TAGGED_OBLIGATION = 'obl-dora-ict-register';
 
-// VOC-S12: the six obligations and the tag the seed gives it (backend/apps/shared/e2e_seed.py,
-// EXPECTED_BULK_TAGGING); two of the six already carry the tag. The label is a row, not copy.
+// VOC-S12: the six obligations and the tag the seed gives it (E2ESeed.Taxonomy.cs); two of
+// the six already carry the tag. The label is a row, not copy.
 const BULK_TAG_KEY = 'asset_safeguarding';
 const BULK_TAG_LABEL = 'Asset safeguarding';
 const BULK_TAGGED = [
@@ -95,7 +93,7 @@ const BULK_TAGGED = [
   'obl-esma-warnings',
 ] as const;
 
-/** The bank's tag on a row: an outlined pill with the tag's label. */
+/** The organisation's tag on a row: an outlined pill with the tag's label. */
 function bulkTagPill(row: Locator) {
   return row.locator('[data-pill][data-outlined]').filter({ hasText: new RegExp(`^${BULK_TAG_LABEL}$`) });
 }
@@ -116,14 +114,13 @@ async function secondPerson(browser: Browser, apiGuard: ApiGuard, testInfo: Test
   return page;
 }
 
-test.describe('taxonomy journeys', () => {
-  test("VOC-S2: An admin adds a change type, a tag and a sub-status without a deploy", async ({ page, apiGuard }) => {
+test.describe('taxonomy journeys @seb', () => {
+  test("VOC-S2: An admin adds a change type, a tag and a sub-status without a deploy", async ({ page }) => {
     // pending: VOC-S2 (VOC-01, AC-VOC1) -> built in chunk 2, the tenant tag half.
     // The change type is a library list, so it arrives as a proposal the
     // console approves (VOC-S11 covers the tenant side of that door). The
     // sub-status screen is R2 (chunk 8). The picker, the filter and the
     // record pills that show the tag land with the screens that host them.
-    allowFreshContext(apiGuard);
     await signInAs(page, LOGINS.admin);
     await page.goto('/admin/vocabularies');
     await expect(page.getByRole('heading', { level: 1, name: 'Vocabularies' })).toBeVisible();
@@ -144,11 +141,10 @@ test.describe('taxonomy journeys', () => {
     await expect(page.locator(`[data-vocabulary-list="${TAGS}"]`)).toContainText(/\d+ active/);
   });
 
-  test("VOC-S3: The vocabulary screen renders the real pill with usage count, rename and reorder", async ({ page, apiGuard }) => {
+  test("VOC-S3: The vocabulary screen renders the real pill with usage count, rename and reorder", async ({ page }) => {
     // pending: VOC-S3 (VOC-02) -> built in chunk 2. "Every record shows the new
     // label" needs a record screen (chunk 3); the order pickers follow is
     // proved here by the stored order surviving a reload.
-    allowFreshContext(apiGuard);
     await signInAs(page, LOGINS.admin);
     await openList(page, TAGS);
     await addTenantValue(page, 'Pension transfers');
@@ -180,7 +176,13 @@ test.describe('taxonomy journeys', () => {
     expect(steps).toBeGreaterThan(0);
     const grip = page.locator(`[data-grip="${onboarding}"]`);
     await grip.focus();
-    for (let i = 0; i < steps; i += 1) await grip.press('ArrowUp');
+    // Each step is saved before the next and before the reload: a reload while a save is on its way
+    // withdraws the request, and the API then writes nothing.
+    for (let i = 0; i < steps; i += 1) {
+      const saved = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().endsWith(`/vocab/${TAGS}/reorder`));
+      await grip.press('ArrowUp');
+      await saved;
+    }
     await expect.poll(async () => (await keys()).indexOf(onboarding) < (await keys()).indexOf(key)).toBe(true);
 
     await page.reload();
@@ -188,11 +190,10 @@ test.describe('taxonomy journeys', () => {
     await expect.poll(async () => (await keys()).indexOf(onboarding) < (await keys()).indexOf(key)).toBe(true);
   });
 
-  test("VOC-S4: Retiring a used value keeps history readable and leaves pickers", async ({ page, apiGuard }) => {
+  test("VOC-S4: Retiring a used value keeps history readable and leaves pickers", async ({ page }) => {
     // pending: VOC-S4 (VOC-02, AC-VOC2) -> built in chunk 2. Obligations that
     // carry the tag arrive with chunk 3; here the count shown first is the
     // row's own, and the row survives with active false under Retired.
-    allowFreshContext(apiGuard);
     await signInAs(page, LOGINS.admin);
     await openList(page, TAGS);
     await addTenantValue(page, 'Legacy archive');
@@ -224,11 +225,10 @@ test.describe('taxonomy journeys', () => {
     }
   });
 
-  test("VOC-S5: Merging re-points duplicates in one audited transaction", async ({ page, apiGuard }) => {
+  test("VOC-S5: Merging re-points duplicates in one audited transaction", async ({ page }) => {
     // pending: VOC-S5 (VOC-02) -> built in chunk 2. The dry run previews the
     // count, the commit retires the merged value. Records that carry it and
     // the audit entry's keys are proved by the backend's VOC-S5 test.
-    allowFreshContext(apiGuard);
     await signInAs(page, LOGINS.admin);
     await openList(page, TAGS);
     await addTenantValue(page, 'Settlement');
@@ -259,7 +259,6 @@ test.describe('taxonomy journeys', () => {
     // same picker offers Suggest; the suggestion waits on the admin's Suggested tab.
     const created = 'Market sounding';
     const suggested = 'Conflicts register';
-    allowFreshContext(apiGuard);
     await signInAs(page, LOGINS.admin);
     await openTaggedObligation(page);
     const panel = page.locator('[data-obligation-tags]');
@@ -307,7 +306,6 @@ test.describe('taxonomy journeys', () => {
   test("VOC-S7: A near-duplicate is refused with the near match offered", async ({ page, apiGuard }) => {
     // pending: VOC-S7 (VOC-03, AC-VOC3) -> the near-duplicate check is live
     // from chunk 2 (picker card); proved here on the add form.
-    allowFreshContext(apiGuard);
     allowDuplicateRefusals(apiGuard, TAGS);
     await signInAs(page, LOGINS.admin);
     await openList(page, TAGS);
@@ -331,13 +329,12 @@ test.describe('taxonomy journeys', () => {
     await expect(page.locator('[data-value-key]').filter({ hasText: /derivat/i })).toHaveCount(1);
   });
 
-  test("VOC-S11: A library vocabulary change goes through the proposal queue", async ({ page, apiGuard }) => {
+  test("VOC-S11: A library vocabulary change goes through the proposal queue", async ({ page }) => {
     // VOC-S11 (VOC-07, PRO-01): a write to a library list answers with a
-    // proposal, shows as waiting in this bank's own pending list and does not
+    // proposal, shows as waiting in the organisation's own pending list and does not
     // change the list. The second reviewer's approval is the platform
     // console's. Proposing needs proposals.create, which the seeded
     // compliance officer holds and the admin does not.
-    allowFreshContext(apiGuard);
     await signInAs(page, LOGINS.complianceOfficer);
     await page.goto('/admin/vocabularies');
     await page.getByRole('tab', { name: 'Shared library lists' }).click();
@@ -351,7 +348,7 @@ test.describe('taxonomy journeys', () => {
     await expect(dialog.getByText(/is waiting for review\.$/)).toBeVisible();
     await dialog.getByRole('button', { name: 'Done' }).click();
 
-    // Waiting in this bank's own pending list, matched by its own label since
+    // Waiting in the organisation's own pending list, matched by its own label since
     // other runs may leave proposals there, and not a row of the list until
     // it is approved.
     const pending = page.locator(`[data-pending-proposals="${FLAGS}"]`);
@@ -362,14 +359,13 @@ test.describe('taxonomy journeys', () => {
   });
 
   test("VOC-S12: Bulk tagging from a list previews and writes one audit entry", async ({ page, apiGuard }) => {
-    // VOC-S12 (VOC-08), on the inventory: six rows selected, one of the bank's tags
+    // VOC-S12 (VOC-08), on the inventory: six rows selected, one of the organisation's tags
     // chosen, the preview naming which would gain it and which already carry it, one
     // commit, then the tag on each row and usable as the "Our tags" filter. The seed's
-    // tag (e2e_seed.py, EXPECTED_BULK_TAGGING) stands in for "Custody", which VOC-S2
+    // tag (E2ESeed.Taxonomy.cs) stands in for "Custody", which VOC-S2
     // creates. Which rows already carry it is read off the rows, by identity; the
     // journey takes the tag back off the rows it added it to, on failure too. The
     // obligation page it opens reads the register entry, whose read is still pending.
-    allowFreshContext(apiGuard);
     allowRegisterEntryPending(apiGuard);
     await signInAs(page, LOGINS.complianceOfficer);
     await page.goto(`/inventory?asOf=${INVENTORY_AS_OF}&scope=all`);
@@ -450,7 +446,6 @@ test.describe('taxonomy journeys', () => {
     // watch steps add a second person and roughly a dozen more page loads to the same
     // journey rather than a second smoke test, so the default 30 s budget is tripled.
     test.slow();
-    allowFreshContext(apiGuard);
     await signInAs(page, LOGINS.complianceOfficer);
     await openList(page, FLAGS);
 
@@ -480,11 +475,11 @@ test.describe('taxonomy journeys', () => {
 
     // The watch steps (c5-e2e-vocab-footprint-feed): "Client money" approved,
     // put on a change through the console, and it renders as a brand pill on
-    // that bank's feed and change page. A second, independent person decides
+    // the organisation's feed and change page. A second, independent person decides
     // (four eyes, PRO-02): the editor never proposed either of these. The first
-    // approve attempt on each always answers 403 step_up_required, which is what opens
-    // the passkey prompt (playbook 4.2); `approveQueueProposal()` confirms it.
-    apiGuard.allow(/\/proposals\/.+\/approve$/, 403, 'approving asks for a fresh passkey assertion first, which opens the step-up prompt');
+    // approval answers 403 step_up_required, which opens the prompt for a fresh sign-in;
+    // `approveQueueProposal()` answers it.
+    allowStepUp(apiGuard, /\/api\/v1\/proposals\/[^/]+\/approve$/);
     const editor = await secondPerson(browser, apiGuard, testInfo, LOGINS.editor);
     await approveQueueProposal(editor, LOGINS.editor, /Add Client money to flag/);
 
@@ -494,7 +489,7 @@ test.describe('taxonomy journeys', () => {
     // reviewer's own proposal at all (ProposalDetailScreen.tsx's "You proposed this.").
     const editor2 = await secondPerson(browser, apiGuard, testInfo, LOGINS.editor2);
 
-    // The third seeded reform (`chg-e2e-c5-payments`, backend/apps/shared/e2e_seed.py):
+    // The third seeded reform (`chg-e2e-c5-payments`):
     // untouched by any other journey's exact pill or timeline count, so a
     // correction here can never make WAT-S2 or WAT-S9 read a change that has
     // moved under them. Every agent-registered change is unconfirmed on at
@@ -509,10 +504,10 @@ test.describe('taxonomy journeys', () => {
     await editor.locator('[data-correct-flags]').getByRole('button', { name: 'Save the flags' }).click();
     await expect(flagsFact.getByText('Client money')).toBeVisible();
 
-    // The same fact, read on the bank's own feed row and change page: a
+    // The same fact, read on the organisation's own feed row and change page: a
     // brand pill, still marked as the agent's own suggestion (a library
     // editor's correction is not a confirmation). The change's case is new in
-    // every bank, as the registration's fan-out left it, and no other journey
+    // the organisation, as the registration left it, and no other journey
     // moves it, so it sits on the triage tab; the tab is named and checked
     // rather than reached as the fallback of a tab the feed does not have.
     await page.goto('/watch?tab=triage');
@@ -571,7 +566,7 @@ test.describe('taxonomy journeys', () => {
   });
 
   test.describe('footprint', () => {
-    // FP-S2 files and rejects a request against tenant A's one scope, FP-S4
+    // FP-S2 files and rejects a request against the organisation's one scope, FP-S4
     // reads that scope and FP-S5 changes it, so they run in order in one
     // worker. FP-S2 and FP-S5 settle on whether a request is already waiting
     // (the seed leaves one for J-6) before they branch.
@@ -617,13 +612,13 @@ test.describe('taxonomy journeys', () => {
       await expect(reveals.getByText('Reveals')).toBeVisible();
       await expect(draft.getByText('Loading…')).toHaveCount(0);
       // J-6: the preview counts what the change would take away, and the count
-      // is not zero — one seeded obligation reaches this bank through Advice
+      // is not zero — one seeded obligation reaches the organisation through Advice
       // alone. Counts only: the preview never names the records.
       await expect(hides.getByText(/^[1-9]\d* obligations?$/)).toBeVisible();
       await expect(hides.getByText('Nothing.')).toHaveCount(0);
-      // FP-S2: any that would appear are counted too, and so are this bank's open cases, on
-      // either side. Other journeys triage this bank's cases in parallel, so the shape is
-      // asserted here and test_fp_s2 proves the numbers.
+      // FP-S2: any that would appear are counted too, and so are the organisation's open cases, on
+      // either side. Other journeys triage the organisation's cases in parallel, so the shape is
+      // asserted here and the API's FP-S2 test proves the numbers.
       await expect(reveals.getByText(/^(\d+ obligations?|Nothing\.)$/)).toBeVisible();
       await expect(hides.getByText(/^\d+ open cases?$/)).toBeVisible();
       await expect(reveals.getByText(/^(\d+ open cases?|Nothing\.)$/)).toBeVisible();
@@ -645,18 +640,15 @@ test.describe('taxonomy journeys', () => {
       await expect(adviceItem(page).getByText('Removed when approved')).toBeVisible();
     }
 
-    async function approveWithPasskey(approver: Page): Promise<void> {
+    /** `approver` is signed in as LOGINS.approver: approves the waiting request behind a fresh sign-in. */
+    async function approveWithStepUp(approver: Page): Promise<void> {
       await approver.goto('/admin/footprint');
       const banner = approver.locator('[data-pending-request]');
       await banner.getByRole('button', { name: 'Approve' }).click();
       const dialog = approver.getByRole('dialog', { name: /^Approve ".+"\?$/ });
       await dialog.getByRole('button', { name: 'Approve and confirm' }).click();
-      // Step-up: settle on the prompt or the outcome, since a sign-in moments ago may still count.
-      const prompt = approver.getByRole('dialog', { name: 'Confirm with your passkey' });
-      const done = approver.getByText('Approved. The regulatory scope has changed.');
-      await expect(prompt.or(done).first()).toBeVisible();
-      if (await prompt.isVisible()) await prompt.getByRole('button', { name: 'Use passkey' }).click();
-      await expect(done).toBeVisible();
+      // Settles on the prompt or the outcome, since a step-up moments ago may still count.
+      await stepUpIfAsked(approver, LOGINS.approver, approver.getByText('Approved. The regulatory scope has changed.'));
       await expect(approver.locator('[data-pending-request]')).toHaveCount(0);
     }
 
@@ -664,7 +656,6 @@ test.describe('taxonomy journeys', () => {
       // pending: FP-S2 (FP-02, AC-FP1) -> built in chunk 2. What the change
       // hides "everywhere" and the per-term audit events are proved by the
       // backend's FP-S2 test; the surfaces arrive with chunk 3.
-      allowFreshContext(apiGuard);
       await signInAs(page, LOGINS.complianceOfficer);
       await officerStartsClean(page);
       await expect(page.getByRole('heading', { level: 1, name: 'Regulatory scope' })).toBeVisible();
@@ -701,8 +692,7 @@ test.describe('taxonomy journeys', () => {
       await expect(page.getByRole('button', { name: 'Propose a change' })).toBeVisible();
     });
 
-    // FP-S4's records outside tenant A's scope as seeded (backend/apps/shared/e2e_seed.py,
-    // EXPECTED_OUTSIDE_SCOPE): the seed leaves pension accounts out of the scope, and this
+    // FP-S4's records outside the organisation's scope as seeded: the seed leaves pension accounts out of the scope, and this
     // obligation and this change fall outside it through that term alone.
     const OUTSIDE_SCOPE_OBLIGATION = 'obl-pension-transfer-right';
     const OUTSIDE_SCOPE_CHANGE = 'chg-e2e-outside-scope';
@@ -710,14 +700,13 @@ test.describe('taxonomy journeys', () => {
     // stays in the week's briefing while its case is open, whoever triages it.
     const IN_SCOPE_CHANGE = 'chg-e2e-research-payments';
 
-    test("FP-S4: Every surface respects the regulatory scope and offers a way to look outside it", async ({ page, apiGuard }) => {
-      // FP-03 on the four surfaces R1 has, walked on tenant A's scope as seeded and never
+    test("FP-S4: Every surface respects the regulatory scope and offers a way to look outside it", async ({ page }) => {
+      // FP-03 on the four surfaces R1 has, walked on the organisation's scope as seeded and never
       // changed here: FP-S5 changes it later in this worker, and the home and watch
       // journeys read it in parallel. Changing the scope and seeing records hide is FP-S5's
       // (J-6) and the integration half of FP-S4's. The fifth surface, the reports, stays
       // with chunk 12: every report reads the obligation register, which R1 does not have
       // (backend/apps/taxonomy/app.md, the notes under FP-S4).
-      allowFreshContext(apiGuard);
       await signInAs(page, LOGINS.reader);
 
       // The feed opens on the cases that need triage, in our scope by default. It has no
@@ -785,11 +774,11 @@ test.describe('taxonomy journeys', () => {
       await page.locator('[data-draft-preview]').getByRole('button', { name: 'Request approval' }).click();
       await expect(page.getByText('Sent for approval.', { exact: true })).toBeFocused();
       const id = await filed;
-      await approveWithPasskey(approver);
+      await approveWithStepUp(approver);
       return id;
     }
 
-    /** TAX-14: the audit log holds exactly one event of this action for Advice, naming the request that caused it, confirmed with a passkey. */
+    /** TAX-14: the audit log holds exactly one event of this action for Advice, naming the request that caused it, confirmed by signing in again. */
     async function expectAdviceEvent(page: Page, action: 'footprint.term_removed' | 'footprint.term_added', requestId: string): Promise<void> {
       await page.goto('/admin/audit-log');
       await expect(page.getByRole('heading', { level: 1, name: 'Audit log' })).toBeVisible();
@@ -807,12 +796,11 @@ test.describe('taxonomy journeys', () => {
 
     test("FP-S5 J-6 @smoke: footprint change with preview and second-person approval", async ({ page, browser, apiGuard }, testInfo) => {
       // FP-S5 (FP-01, FP-02, FP-03, AC-FP1, J-6): the officer's request with its
-      // preview, the approver's passkey step-up, the footprint changed on screen,
+      // preview, the approver's step-up, the footprint changed on screen,
       // the advice-only obligation gone from the inventory, and the audit log's
       // one event per term, each naming its request (TAX-14), for the removal
       // and for the restore that puts the scope back as seeded.
-      allowFreshContext(apiGuard);
-      apiGuard.allow(/\/api\/v1\/tenant\/footprint\/requests\/[^/]+\/approve$/, 403, 'the first attempt answers step_up_required and opens the prompt');
+      allowStepUp(apiGuard, /\/api\/v1\/tenant\/footprint\/requests\/[^/]+\/approve$/);
       await signInAs(page, LOGINS.complianceOfficer);
       await officerStartsClean(page);
       const removal = nextRequestId(page);
@@ -821,7 +809,7 @@ test.describe('taxonomy journeys', () => {
 
       const approver = await secondPerson(browser, apiGuard, testInfo, LOGINS.approver);
       try {
-        await approveWithPasskey(approver);
+        await approveWithStepUp(approver);
         await expect(approver.locator('[data-history-entry="approved"]').first()).toBeVisible();
         await page.reload();
         await expect(adviceItem(page)).toHaveText(/^Advice Not in our scope$/);
@@ -849,9 +837,8 @@ test.describe('taxonomy journeys', () => {
       }
     });
 
-    // FP-S16's standard (backend/apps/shared/e2e_seed.py, E2E_STANDARD_OBLIGATION and
-    // E2E_STANDARD_TERM): the one conformance duty carries the standard's term, which no
-    // seeded bank follows, under an instrument whose regime tenant A holds.
+    // FP-S16's standard (E2ESeed.Library.cs): the one conformance duty carries the standard's
+    // term, which the organisation does not follow as seeded, under an instrument whose regime it holds.
     const STANDARD_DIMENSION = 'standard';
     const STANDARD_TERM = 'iso_iec_27001';
     const STANDARD_OBLIGATION = 'iso-iec-27001-2022-conformance';
@@ -864,7 +851,7 @@ test.describe('taxonomy journeys', () => {
       return standardGroup(page).getByRole('checkbox', { name: /^ISO\/IEC 27001$/ });
     }
 
-    /** The duty in tenant A's inventory, narrowed to its regime so a growing library never pages it out. */
+    /** The duty in the organisation's inventory, narrowed to its regime so a growing library never pages it out. */
     async function openStandardDuty(page: Page) {
       await page.goto(`/inventory?regime=ai_ict&asOf=${INVENTORY_AS_OF}`);
       await expect(page.locator('[data-obligation-rows]').or(page.locator('[data-empty-state]')).first()).toBeVisible();
@@ -890,10 +877,9 @@ test.describe('taxonomy journeys', () => {
 
     test("FP-S16: A standard shows only to tenants whose regulatory scope names it", async ({ page, browser, apiGuard }, testInfo) => {
       // FP-S16 (FP-01, FP-02, INV-08, AC-FP3). The one audit event per added term is proved
-      // by the backend's FP-S16 test; here, the screens: absent, proposed, approved with a
-      // passkey, visible, and taken out again through the same door.
-      allowFreshContext(apiGuard);
-      apiGuard.allow(/\/api\/v1\/tenant\/footprint\/requests\/[^/]+\/approve$/, 403, 'the first attempt answers step_up_required and opens the prompt');
+      // by the backend's FP-S16 test; here, the screens: absent, proposed, approved behind a
+      // fresh sign-in, visible, and taken out again through the same door.
+      allowStepUp(apiGuard, /\/api\/v1\/tenant\/footprint\/requests\/[^/]+\/approve$/);
       await signInAs(page, LOGINS.complianceOfficer);
       await officerStartsClean(page);
 
@@ -921,7 +907,7 @@ test.describe('taxonomy journeys', () => {
         await sendDraft(page);
         await expect(standardGroup(page).locator(`[data-term="${STANDARD_TERM}"]`).getByText('Added when approved')).toBeVisible();
 
-        await approveWithPasskey(approver);
+        await approveWithStepUp(approver);
         await page.goto('/admin/footprint');
         await expect(standardGroup(page).locator(`[data-term="${STANDARD_TERM}"]`)).toHaveText(/^ISO\/IEC 27001 In our scope$/);
 
@@ -935,7 +921,7 @@ test.describe('taxonomy journeys', () => {
         await expect(unfollow.locator('[data-preview-side="hides"]').getByText(/^[1-9]\d* obligations?$/)).toBeVisible();
         await expect(unfollow.getByText('What this hides leaves the feed, the inventory, the roadmap and the briefing for every member.')).toBeVisible();
         await sendDraft(page);
-        await approveWithPasskey(approver);
+        await approveWithStepUp(approver);
         await page.goto('/admin/footprint');
         await expect(standardGroup(page).getByText('None followed.', { exact: true })).toBeVisible();
       } finally {
@@ -946,14 +932,14 @@ test.describe('taxonomy journeys', () => {
         if ((await page.locator('[data-pending-request]').count()) === 0 && (await standardGroup(page).locator(`[data-term="${STANDARD_TERM}"]`).count()) > 0) {
           await draftStandard(page, false);
           await sendDraft(page);
-          await approveWithPasskey(approver);
+          await approveWithStepUp(approver);
         }
         await approver.context().close();
       }
     });
 
-    // The bank's own regulations (PRD 0.7, D-89, D-91, ADR 0059): a scope item rides on tenant
-    // A's one waiting request, so FP-S18 and J-12 run here, in order with the journeys above.
+    // The organisation's own regulations (PRD 0.7, D-89, D-91, ADR 0059): a scope item rides on
+    // its one waiting request, so FP-S18 and J-12 run here, in order with the journeys above.
     // Each adds a regulation named for the attempt, so a retry never meets its own earlier
     // item, and takes it out again through the same door, on failure too.
     const REGULATION_SOURCE = 'https://www.riksdagen.se/sv/dokument-och-lagar/';
@@ -984,7 +970,7 @@ test.describe('taxonomy journeys', () => {
       return key;
     }
 
-    /** The approver approves the waiting addition of `name` with a passkey. */
+    /** The approver approves the waiting addition of `name` behind a fresh sign-in. */
     async function approveRegulation(approver: Page, name: string): Promise<void> {
       await approver.goto('/admin/footprint');
       const banner = approver.locator('[data-pending-request]');
@@ -993,15 +979,11 @@ test.describe('taxonomy journeys', () => {
       const dialog = approver.getByRole('dialog', { name: `Approve "Add the regulation ${name}"?` });
       await expect(dialog.getByText('Hides nothing and reveals nothing.', { exact: false })).toBeVisible();
       await dialog.getByRole('button', { name: 'Approve and confirm' }).click();
-      const prompt = approver.getByRole('dialog', { name: 'Confirm with your passkey' });
-      const done = approver.getByText(`Approved. Our agent will research ${name}.`);
-      await expect(prompt.or(done).first()).toBeVisible();
-      if (await prompt.isVisible()) await prompt.getByRole('button', { name: 'Use passkey' }).click();
-      await expect(done).toBeVisible();
+      await stepUpIfAsked(approver, LOGINS.approver, approver.getByText(`Approved. Our agent will research ${name}.`));
       await expect(approver.locator('[data-pending-request]')).toHaveCount(0);
     }
 
-    /** Tenant A's scope items as seeded: the officer's waiting request withdrawn, and the regulation `name` taken out again if it is in scope. */
+    /** The organisation's scope items as seeded: the officer's waiting request withdrawn, and the regulation `name` taken out again if it is in scope. */
     async function removeRegulation(page: Page, approver: Page, key: string | null, name: string): Promise<void> {
       await officerStartsClean(page);
       if (key === null || (await page.locator('[data-pending-request]').count()) > 0 || (await scopeItemRow(page, key).count()) === 0) return;
@@ -1009,19 +991,18 @@ test.describe('taxonomy journeys', () => {
       await scopeItemRow(page, key).getByRole('button', { name: `Remove ${name}` }).click();
       await expect(page.locator('[data-draft-preview]').getByRole('heading', { name: `Your change: Remove the regulation ${name}` })).toBeVisible();
       await sendDraft(page);
-      await approveWithPasskey(approver);
+      await approveWithStepUp(approver);
       await page.goto('/admin/footprint');
       await expect(scopeItemRow(page, key)).toHaveCount(0);
     }
 
-    test("FP-S18: A scope item the library does not cover is requested by one person and approved by another with a passkey", async ({ page, browser, apiGuard }, testInfo) => {
+    test("FP-S18: A scope item the library does not cover is requested by one person and approved by another behind a fresh sign-in", async ({ page, browser, apiGuard }, testInfo) => {
       // FP-S18 (OWN-01, FP-02, AC-OWN2) on screen: the officer asks, the request waits and
       // moves no term, the officer is offered Withdraw and never Approve, and a second person
-      // approves with a passkey. The 409 for the officer's own approval, the refused keys and
-      // tenant B's 404 on the item are the integration test's (test_fp_s18).
+      // approves behind a fresh sign-in. The 409 for the officer's own approval and the refused
+      // keys are the integration test's (FP_S18).
       test.setTimeout(120_000);
-      allowFreshContext(apiGuard);
-      apiGuard.allow(/\/api\/v1\/tenant\/footprint\/requests\/[^/]+\/approve$/, 403, 'the first attempt answers step_up_required and opens the prompt');
+      allowStepUp(apiGuard, /\/api\/v1\/tenant\/footprint\/requests\/[^/]+\/approve$/);
       const name = `Lagen om växlingsverksamhet ${Date.now()}`;
       await signInAs(page, LOGINS.complianceOfficer);
       await officerStartsClean(page);
@@ -1067,15 +1048,14 @@ test.describe('taxonomy journeys', () => {
 // PRD 0.3: the regulatory scope's restricted page (FP-02) and markets (FP-04).
 // Each stays test.fixme until the task in docs/plans/briefs/FEATURES_0_3_TASKS.md
 // that builds it lands. The opt-in standards dimension (INV-08), FP-S16, changes
-// tenant A's scope, so it runs with the footprint journeys above.
-test.describe('regulatory scope, markets and standards', () => {
+// the organisation's scope, so it runs with the footprint journeys above.
+test.describe('regulatory scope, markets and standards @seb', () => {
   test.beforeEach(lockTenantAScope);
   test.afterEach(unlockTenantAScope);
   test("FP-S7: Members without scope permissions cannot open the regulatory scope page", async ({ page, browser, apiGuard }, testInfo) => {
     // FP-02, ADM-01. Only reads: the footprint journeys above file and decide
-    // requests against tenant A's one scope in another worker, so each login
+    // requests against the organisation's one scope in another worker, so each login
     // settles on the page's loaded state before it branches on a waiting request.
-    allowFreshContext(apiGuard);
 
     // A reader holds neither footprint.request nor footprint.approve: no entry
     // in Admin, and the page opened directly is the restricted page naming the permission.
@@ -1102,7 +1082,7 @@ test.describe('regulatory scope, markets and standards', () => {
 
     // The compliance officer holds footprint.request: offered "Propose a change"
     // while nothing waits, or their own waiting request to withdraw (only the
-    // officer files requests on tenant A, and one waits at a time).
+    // officer files requests, and one waits at a time).
     const officer = await secondPerson(browser, apiGuard, testInfo, LOGINS.complianceOfficer);
     await officer.goto('/admin/footprint');
     await expect(officer.locator('[data-footprint-dimensions]')).toBeVisible();
@@ -1115,36 +1095,32 @@ test.describe('regulatory scope, markets and standards', () => {
     await officer.context().close();
   });
 
-  // --- tax-market-journeys (FP-S8, FP-S10) ---------------------------------------------
-  // FP-S8 narrows tenant B's scope to Denmark while it waits, hiding every Swedish
-  // obligation of that bank, so it runs alone and restores the scope on failure too. No
-  // other journey reads tenant B's inventory; J-8 (TEN-S7) reads B's scope screen and
-  // asserts only what holds either way. The obligations are the seed's
-  // (backend/apps/shared/e2e_seed.py, EXPECTED_MARKET_JOURNEY), each inside B's scope.
-  // J-13 (TEN-S13, FP-S20) files a request on tenant B too, and one request waits per bank,
-  // so it runs after FP-S8 in this serial block and restores B's scope the same way.
+  // --- FP-S8 and J-13 ---------------------------------------------------------------------
+  // The organisation operates in Sweden as seeded, and it is the only organisation: a scope
+  // that names no jurisdiction, or Denmark alone, would hide the Swedish rules from every
+  // journey running beside this one. So FP-S8 turns Denmark on beside Sweden: the preview
+  // counts what that reveals and hides nothing, the request holds Denmark only, a second
+  // person approves it behind a fresh sign-in, and the inventory then lists the EU rule, the
+  // Swedish one and the Danish one that was outside the scope before. What a market turned on
+  // alone hides is not walked here. Denmark is taken out again through the same door, on
+  // failure too.
   test.describe('operating markets', () => {
-    test.describe.configure({ mode: 'serial' });
-
     const UNION_OBLIGATION = 'obl-esma-warnings';
     const HOME_OBLIGATION = 'obl-appropriateness';
     const COUNTRY_OBLIGATION = 'obl-dk-csd-registration';
     const JURISDICTIONS = '[data-dimension="jurisdiction"]';
 
+    /** `approver` is signed in as LOGINS.approver: approves the waiting request behind a fresh sign-in. */
     async function approveScopeChange(approver: Page): Promise<void> {
       await approver.goto('/admin/footprint');
       await approver.locator('[data-pending-request]').getByRole('button', { name: 'Approve' }).click();
       await approver.getByRole('dialog', { name: /^Approve ".+"\?$/ }).getByRole('button', { name: 'Approve and confirm' }).click();
-      // Step-up: settle on the prompt or the outcome, since a sign-in moments ago may still count.
-      const prompt = approver.getByRole('dialog', { name: 'Confirm with your passkey' });
-      const done = approver.getByText('Approved. The regulatory scope has changed.');
-      await expect(prompt.or(done).first()).toBeVisible();
-      if (await prompt.isVisible()) await prompt.getByRole('button', { name: 'Use passkey' }).click();
-      await expect(done).toBeVisible();
+      // Settles on the prompt or the outcome, since a step-up moments ago may still count.
+      await stepUpIfAsked(approver, LOGINS.approver, approver.getByText('Approved. The regulatory scope has changed.'));
     }
 
-    /** Tenant B's scope as seeded: no request of the admin's waiting, no jurisdiction held and no company's own scope narrowed. */
-    async function restoreSecondBank(page: Page, approver: Page): Promise<void> {
+    /** The organisation's markets as seeded: no request of the officer's waiting, and Denmark not in the scope. */
+    async function restoreMarkets(page: Page, approver: Page): Promise<void> {
       await page.goto('/admin/footprint');
       const mine = page.locator('[data-pending-request]').filter({ hasText: /You requested this on/ });
       await expect(mine.or(page.locator('[data-footprint-dimensions]')).first()).toBeVisible();
@@ -1152,68 +1128,43 @@ test.describe('regulatory scope, markets and standards', () => {
         await mine.getByRole('button', { name: 'Withdraw' }).click();
         await expect(page.getByText('Withdrawn.', { exact: true })).toBeFocused();
       }
+      const denmark = page.locator(`${JURISDICTIONS} [data-term="dk"]`);
+      await expect(denmark).toBeVisible();
       // Case-sensitive on purpose: "Not in our scope" must not count as held.
-      if ((await page.locator(`${JURISDICTIONS} [data-term]`).filter({ hasText: /In our scope/ }).count()) > 0) {
+      if ((await denmark.filter({ hasText: /In our scope/ }).count()) > 0) {
         await page.getByRole('button', { name: 'Propose a change' }).click();
-        const held = page.locator(JURISDICTIONS).getByRole('checkbox', { checked: true });
-        while ((await held.count()) > 0) await held.first().uncheck();
+        await page.locator(JURISDICTIONS).getByRole('checkbox', { name: /^Denmark$/ }).uncheck();
         await page.locator('[data-draft-preview]').getByRole('button', { name: 'Request approval' }).click();
         await expect(page.getByText('Sent for approval.', { exact: true })).toBeFocused();
         await approveScopeChange(approver);
         await page.reload();
       }
-      await expect(page.locator(JURISDICTIONS).getByText('Not restricted')).toBeVisible();
-      await restoreCompanyScopes(page, approver);
-    }
-
-    /**
-     * Every company of tenant B back in its own scope (J-13 excludes terms from Example Fonder AB).
-     * No screen puts back a term the registers still leave out, so the inclusions are filed through
-     * the API in the admin's own session, and the second person approves them on the page with a passkey.
-     */
-    async function restoreCompanyScopes(page: Page, approver: Page): Promise<void> {
-      const refreshed = await page.request.post(`${BACKEND_URL}/api/v1/auth/refresh`);
-      expect(refreshed.status(), 'the session the UI opened refreshes').toBe(200);
-      const headers = { Authorization: `Bearer ${((await refreshed.json()) as { accessToken: string }).accessToken}` };
-      const read = async <T>(path: string): Promise<T> => (await (await page.request.get(`${BACKEND_URL}/api/v1${path}`, { headers })).json()) as T;
-      const units = (await read<{ items: { id: string; scopeExclusions?: { key: string }[] }[] }>('/tenant/org-units?limit=100')).items;
-      const excluded = units.flatMap((unit) => (unit.scopeExclusions ?? []).map((term) => ({ orgUnitId: unit.id, key: term.key })));
-      if (excluded.length === 0) return;
-      // An exclusion names its term by key; a request names its dimension too, one of the three licence-bound ones.
-      const dimensionOf = new Map<string, string>();
-      for (const dimension of ['regime', 'service_type', 'licensed_activity']) {
-        for (const term of (await read<{ items: { key: string }[] }>(`/taxonomy/terms?dimension=${dimension}&limit=100`)).items) dimensionOf.set(term.key, dimension);
-      }
-      const filed = await page.request.post(`${BACKEND_URL}/api/v1/tenant/footprint/requests`, {
-        headers,
-        data: { entityInclusions: excluded.map((line) => ({ ...line, dimension: dimensionOf.get(line.key) })) },
-      });
-      expect(filed.status(), 'the inclusions are filed').toBe(201);
-      await approveScopeChange(approver);
+      await expect(denmark).toHaveText(/^Denmark Not in our scope$/);
+      await expect(page.locator(`${JURISDICTIONS} [data-term="se"]`)).toHaveText(/^Sweden In our scope$/);
     }
 
     test("FP-S8: Turning on a country brings the EU rules that reach it", async ({ page, browser, apiGuard }, testInfo) => {
-      allowFreshContext(apiGuard);
-      apiGuard.allow(/\/api\/v1\/tenant\/footprint\/requests\/[^/]+\/approve$/, 403, 'the first attempt answers step_up_required and opens the prompt');
-      await signInAs(page, notInThisEdition('secondBankAdmin'));
-      const approver = await secondPerson(browser, apiGuard, testInfo, notInThisEdition('secondBankApprover'));
+      allowStepUp(apiGuard, /\/api\/v1\/tenant\/footprint\/requests\/[^/]+\/approve$/);
+      await signInAs(page, LOGINS.complianceOfficer);
+      const approver = await secondPerson(browser, apiGuard, testInfo, LOGINS.approver);
       try {
-        await restoreSecondBank(page, approver);
+        await restoreMarkets(page, approver);
 
-        // No jurisdiction held, so every market's rules show: the Swedish, the Danish and the EU one.
+        // Sweden alone: the EU rule and the Swedish one are listed, the Danish one is outside the scope.
         await openInventory(page);
-        for (const key of [UNION_OBLIGATION, HOME_OBLIGATION, COUNTRY_OBLIGATION]) {
-          await expect(page.locator(`[data-obligation="${key}"]`)).toBeVisible();
-        }
+        await expect(page.locator(`[data-obligation="${UNION_OBLIGATION}"]`)).toBeVisible();
+        await expect(page.locator(`[data-obligation="${HOME_OBLIGATION}"]`)).toBeVisible();
+        await expect(page.locator(`[data-obligation="${COUNTRY_OBLIGATION}"]`)).toHaveCount(0);
 
-        // Turn on Denmark and preview: the change hides obligations (the Swedish ones).
+        // Turn on Denmark and preview: the change reveals obligations (the Danish ones) and hides none.
         await page.goto('/admin/footprint');
         await page.getByRole('button', { name: 'Propose a change' }).click();
         await page.locator(JURISDICTIONS).getByRole('checkbox', { name: /^Denmark$/ }).check();
         const draft = page.locator('[data-draft-preview]');
         await expect(draft.getByRole('heading', { name: 'Your change: Add Denmark' })).toBeVisible();
         await expect(draft.getByText('Loading…')).toHaveCount(0);
-        await expect(draft.locator('[data-preview-side="hides"]').getByText(/^[1-9]\d* obligations?$/)).toBeVisible();
+        await expect(draft.locator('[data-preview-side="reveals"]').getByText(/^[1-9]\d* obligations?$/)).toBeVisible();
+        await expect(draft.locator('[data-preview-side="hides"]').getByText('Nothing.')).toBeVisible();
         await draft.getByRole('button', { name: 'Request approval' }).click();
         await expect(page.getByText('Sent for approval.', { exact: true })).toBeFocused();
         const banner = page.locator('[data-pending-request]');
@@ -1222,178 +1173,65 @@ test.describe('regulatory scope, markets and standards', () => {
         await expect(banner.getByRole('button', { name: 'Approve' })).toHaveCount(0);
         await expect(page.locator(`${JURISDICTIONS} [data-term="dk"]`).getByText('Added when approved')).toBeVisible();
 
-        // The second person approves with a passkey; the request held Denmark only.
+        // The second person approves behind a fresh sign-in; the request held Denmark only.
         await approveScopeChange(approver);
         await expect(approver.locator('[data-history-entry="approved"]').first()).toContainText('approved "Add Denmark"');
         await page.reload();
         await expect(page.locator(`${JURISDICTIONS} [data-term="dk"]`)).toHaveText(/^Denmark In our scope$/);
-        await expect(page.locator(`${JURISDICTIONS} [data-term="se"]`)).toHaveText(/^Sweden Not in our scope$/);
+        await expect(page.locator(`${JURISDICTIONS} [data-term="se"]`)).toHaveText(/^Sweden In our scope$/);
         await expect(page.locator('[data-markets] [data-market="dk"]')).toContainText('Operating');
 
-        // The inventory lists the EU and the Danish obligation, and no Swedish one.
+        // The inventory lists the Danish obligation beside the EU and the Swedish one, as its own and not as an outside record.
         await openInventory(page);
         await expect(page.locator(`[data-obligation="${UNION_OBLIGATION}"]`)).toBeVisible();
+        await expect(page.locator(`[data-obligation="${HOME_OBLIGATION}"]`)).toBeVisible();
         await expect(page.locator(`[data-obligation="${COUNTRY_OBLIGATION}"]`)).toBeVisible();
-        await expect(page.locator(`[data-obligation="${HOME_OBLIGATION}"]`)).toHaveCount(0);
-        await page.getByRole('button', { name: 'Show all items' }).click();
-        await expect(page.locator(`[data-obligation="${HOME_OBLIGATION}"]`)).toHaveAttribute('data-outside-footprint', '');
+        await expect(page.locator(`[data-obligation="${COUNTRY_OBLIGATION}"]`)).not.toHaveAttribute('data-outside-footprint');
       } finally {
-        await restoreSecondBank(page, approver);
+        await restoreMarkets(page, approver);
         await approver.context().close();
       }
     });
 
-    // J-13 on tenant B, whose only legal entity is Second Bank A/S. The mock registers
-    // (backend/apps/shared/adapters/registers.py, MOCK_COMPANIES) answer 556000-0001 with Example
-    // Bank AB's group: Example Fonder AB and Example Liv Försäkring AB licensed, Example Holding
-    // AB and Example Pank AS not. Liv is left out, because J-8 proves that tenant A's Example Liv
-    // Försäkring AB is not on B's organisation page. A legal entity is never deleted, so the
-    // companies stay once added: a retry finds them and links them. The scope half keeps the
-    // markets and the company line and unticks the rest, which J-8 reads as not in B's scope;
-    // restoreSecondBank takes the markets and Example Fonder AB's exclusions out again.
-    test("TEN-S13 FP-S20 J-13: an admin fills in the organisation from the public registers and files the scope they suggest, which a second person approves", async ({ page, browser, apiGuard }, testInfo) => {
-      test.slow();
-      allowFreshContext(apiGuard);
-      apiGuard.allow(/\/api\/v1\/tenant\/footprint\/requests\/[^/]+\/approve$/, 403, 'the first attempt answers step_up_required and opens the prompt');
-      await signInAs(page, notInThisEdition('secondBankAdmin'));
-      const approver = await secondPerson(browser, apiGuard, testInfo, notInThisEdition('secondBankApprover'));
-      try {
-        await restoreSecondBank(page, approver);
-
-        // TEN-S13: a number no company carries fails the lookup, said in the screen's own words.
-        await page.goto('/admin/organisation');
-        const entities = page.locator('[data-org-section="entities"]');
-        await expect(entities.locator('[data-org-unit="Second Bank A/S"]')).toBeVisible();
-        const fresh = (await entities.locator('[data-org-unit="Example Fonder AB"]').count()) === 0;
-        await entities.getByRole('button', { name: 'Fill in from public registers' }).click();
-        const lookup = page.getByRole('dialog', { name: 'Fill in from public registers' });
-        await lookup.getByLabel('Organisation number or LEI').fill('556000-0000');
-        await lookup.getByRole('button', { name: 'Look up' }).click();
-        await expect(lookup.getByText('No company has that number. Check it, or type the LEI.')).toBeVisible();
-
-        // The group: the licensed companies ticked with their business and licences, the rest
-        // unticked with the reason, and the date the registers were read.
-        await lookup.getByLabel('Organisation number or LEI').fill('556000-0001');
-        await lookup.getByRole('button', { name: 'Look up' }).click();
-        const found = page.getByRole('dialog', { name: "Companies in Example Bank AB's group" });
-        const company = (name: string) => found.locator(`[data-lookup-company="${name}"]`);
-        await expect(company('Example Bank AB')).toContainText('Bankaktiebolag');
-        await expect(company('Example Bank AB')).toContainText('5 licences');
-        await expect(company('Example Fonder AB').getByRole('checkbox')).toBeChecked();
-        await expect(company('Example Liv Försäkring AB').getByRole('checkbox')).toBeChecked();
-        await expect(company('Example Holding AB').getByRole('checkbox')).not.toBeChecked();
-        await expect(company('Example Holding AB').getByText("Not in Finansinspektionen's register", { exact: true })).toBeVisible();
-        await expect(company('Example Pank AS').getByRole('checkbox')).not.toBeChecked();
-        await expect(company('Example Pank AS').getByText('No register we read for this country', { exact: true })).toBeVisible();
-        await expect(found.getByText(/^Read from GLEIF and Finansinspektionen's register on /)).toBeVisible();
-        await company('Example Liv Försäkring AB').getByRole('checkbox').uncheck();
-        const apply = fresh ? found.getByRole('button', { name: 'Add 2 companies' }) : found.getByRole('button', { name: 'Link 2 companies' });
-        await apply.click();
-        await expect(found).toBeHidden();
-
-        // Each company carries what the register says, and no licence row was written.
-        const fonder = entities.locator('[data-org-unit="Example Fonder AB"]');
-        await expect(fonder.locator('[data-register-facts]')).toContainText('Fondbolag · Auktoriserad AIF-förvaltare');
-        await expect(fonder.getByText(/^Read from Finansinspektionen's register on /)).toBeVisible();
-        const bank = entities.locator('[data-org-unit="Example Bank AB"]');
-        await expect(bank.locator('[data-register-facts]')).toContainText('Example Bank AB, filial i Danmark (Danmark)');
-        await bank.getByRole('button', { name: 'Show 5 licences' }).click();
-        await expect(bank.locator('[data-register-facts]')).toContainText('Tillstånd att driva bankrörelse');
-        await expect(entities.locator('[data-org-unit="Example Liv Försäkring AB"]')).toHaveCount(0);
-
-        // Looked up again, both are already in the organisation: linked, never added twice.
-        await entities.getByRole('button', { name: 'Fill in from public registers' }).click();
-        await lookup.getByLabel('Organisation number or LEI').fill('556000-0001');
-        await lookup.getByRole('button', { name: 'Look up' }).click();
-        for (const name of ['Example Bank AB', 'Example Fonder AB']) {
-          await expect(company(name).getByText('Already in your organisation', { exact: true })).toBeVisible();
-          await expect(company(name).getByRole('checkbox')).toBeDisabled();
-        }
-        await found.getByRole('button', { name: 'Cancel' }).click();
-        await expect(found).toBeHidden();
-
-        // FP-S20: the scope the register facts suggest, each line with the company and the register line behind it.
-        await page.getByRole('link', { name: 'See what they suggest for the regulatory scope' }).click();
-        await expect(page).toHaveURL(/\/admin\/footprint$/);
-        const suggestions = page.locator('[data-scope-suggestions]');
-        await expect(suggestions.locator('[data-suggestion="add:legal_entity:fund_company"]')).toContainText('Example Fonder AB: Fondbolag');
-        await expect(suggestions.locator('[data-suggestion="add:jurisdiction:dk"]')).toContainText('Example Bank AB: Example Bank AB, filial i Danmark');
-        // Every licence-bound activity is held, so that dimension stays open.
-        await expect(suggestions.locator('[data-suggestion^="add:licensed_activity:"]')).toHaveCount(0);
-        // The fund company is suggested out of every licence-bound term its licences do not give it,
-        // in the taxonomy's order; Second Bank A/S has no register facts and gets no line.
-        const fonderOutside = 'Example Fonder AB: outside its scope: Insurance, Banking, Payments, Advice, Custody, Insurance distribution, Card issuing, Card acquiring';
-        const companyLines = suggestions.locator('[data-suggestion^="exclude:"]');
-        await expect(companyLines).toHaveCount(1);
-        await expect(companyLines).toContainText(fonderOutside);
-        await expect(companyLines).toContainText('Fondbolag');
-        await expect(suggestions).not.toContainText('Second Bank A/S');
-
-        // Keep the markets and the company line; every other line would change what B's members see.
-        for (const line of await suggestions.locator('[data-suggestion]:not([data-suggestion^="add:jurisdiction:"]):not([data-suggestion^="exclude:"])').all()) {
-          await line.getByRole('checkbox').uncheck();
-        }
-        await suggestions.getByRole('button', { name: 'Request approval' }).click();
-        await expect(page.getByText('Sent for approval.', { exact: true })).toBeFocused();
-        const banner = page.locator('[data-pending-request]');
-        // The banner says what the company keeps of the group's scope; what it leaves out sits with the preview.
-        await expect(banner.locator('[data-company-lines]')).toHaveText('Example Fonder AB: in its scope: Securities, AML, Execution only, Investment services');
-        await expect(page.locator('[data-pending-preview] [data-company-exclusions]')).toHaveText(fonderOutside, { useInnerText: false });
-        await expect(page.locator(`${JURISDICTIONS} [data-term="dk"]`).getByText('Added when approved')).toBeVisible();
-        await expect(suggestions).toHaveCount(0);
-        // Four eyes: the requester may withdraw, never approve.
-        await expect(banner.getByRole('button', { name: 'Approve' })).toHaveCount(0);
-
-        // The second person approves with a passkey; the history names the company whose own scope changed.
-        await approveScopeChange(approver);
-        await expect(approver.locator('[data-history-entry="approved"]').first()).toContainText("with Example Fonder AB's own scope.");
-        await page.reload();
-        await expect(page.locator('[data-markets] [data-market="dk"]')).toContainText('Operating');
-        await expect(suggestions.locator('[data-suggestion^="exclude:"]')).toHaveCount(0);
-        await page.goto('/admin/organisation');
-        await expect(fonder.locator('[data-register-facts]')).toContainText("Outside this company's scope");
-
-        // TEN-S16's register half, last: the line that offers the scope suggestions above lives only
-        // until the page is left. On Licences each register line names the scope terms it brings, a
-        // line the mapping does not use says so, nothing was recorded by the bank, and the company
-        // card names what the approved scope leaves outside it.
-        await page.locator('[data-org-section="licences"]').getByRole('link', { name: 'Licences and certificates, company by company' }).click();
-        await expect(page).toHaveURL(/\/admin\/licences$/);
-        const fonderCard = page.locator('[data-company="Example Fonder AB"]');
-        const fundLine = fonderCard.locator('[data-register-lines] [data-register-line]').filter({ hasText: 'Tillstånd att driva fondverksamhet' });
-        await expect(fundLine).toContainText('granted 1 May 2001');
-        await expect(fundLine.locator('[data-brings]')).toContainText('Brings into scope');
-        await expect(fundLine.locator('[data-brings] [data-pill="brand"]').filter({ hasText: 'Securities' })).toHaveCount(1);
-        await expect(fonderCard.locator('[data-licences-of="Example Fonder AB"]').getByText('None', { exact: true })).toBeVisible();
-        const capitalLine = page.locator('[data-company="Example Bank AB"] [data-register-line]').filter({ hasText: 'IM_MR_SA' });
-        await expect(capitalLine.locator('[data-unmapped]')).toHaveText('Not used for scope yet');
-        await expect(capitalLine.locator('[data-pill]')).toHaveCount(0);
-        // Exact: "Insurance distribution" is outside its scope too, and is another pill.
-        await expect(fonderCard.locator('[data-outside-scope] [data-pill="brand"]').filter({ hasText: /^Insurance$/ })).toHaveCount(1);
-      } finally {
-        await restoreSecondBank(page, approver);
-        await approver.context().close();
-      }
-    });
+    // J-13 was written for a second bank that held one company and a scope naming no market, legal
+    // entity type, regime or service: its lookup added two companies and the suggestions filled an
+    // empty scope. The one organisation already holds Example Bank AB, Example Fonder AB and Example
+    // Liv Försäkring AB and a full scope, so the lookup can only link them, and linking writes
+    // register facts on the companies that no screen and no route takes off again, while the
+    // organisation and licences pages are read as seeded, with no register facts, by other journeys
+    // (tenants.journey.spec.ts). The journey needs a company group of its own in the stand-in
+    // registers, or a seed in which the organisation's companies carry their register facts from the
+    // start. The API's own tests hold both scenarios (TEN_S13 and FP_S20 in backend-dotnet/tests).
+    test.fixme("TEN-S13 FP-S20 J-13: an admin fills in the organisation from the public registers and files the scope they suggest, which a second person approves", async () => {});
   });
 
   test.describe('watched markets', () => {
-    // FP-S10 watches and unwatches Norway on tenant A, while FP-S13 and FP-S15 read
-    // what watching adds and would list Norway's duty or change if they ran beside it,
-    // so the three run in order in one worker.
+    // The organisation watches no market as seeded. FP-S10 watches and unwatches Norway, while
+    // FP-S13 and FP-S15 read what watching Denmark adds: an admin switches that on for the
+    // length of the journey and off again, on failure too. The lock this block's parent takes
+    // keeps the three from running beside each other, or beside any other journey that reads
+    // the watched view.
     test.describe.configure({ mode: 'default' });
 
-    // FP-S10 on tenant A, which watches Denmark as seeded. Norway is watched and unwatched
-    // here alone. The read-only view is the approver's: a reader holds no scope permission,
-    // so the screen is closed to them (FP-S7); the approver reads it without footprint.request.
+    /** `admin` holds footprint.request: sets a market's "Watching" toggle, which saves at once with no second person. */
+    async function setWatching(admin: Page, market: string, name: string, on: boolean): Promise<void> {
+      await admin.goto('/admin/footprint');
+      const toggle = admin.locator(`[data-markets] [data-market="${market}"]`).getByRole('button', { name: `Watching ${name}` });
+      await expect(toggle).toBeVisible();
+      if ((await toggle.getAttribute('aria-pressed')) !== String(on)) await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-pressed', String(on));
+    }
+
+    // FP-S10: Norway is watched and unwatched here alone. The read-only view is the approver's: a
+    // reader holds no scope permission, so the screen is closed to them (FP-S7); the approver reads
+    // it without footprint.request.
     test("FP-S10: Watching a market is one audited write that hides nothing", async ({ page, browser, apiGuard }, testInfo) => {
-      allowFreshContext(apiGuard);
       await signInAs(page, LOGINS.admin);
       await page.goto('/admin/footprint');
       const norway = page.locator('[data-markets] [data-market="no"]');
       const watching = norway.getByRole('button', { name: 'Watching Norway' });
       await expect(watching).toHaveAttribute('aria-pressed', 'false');
-      // Only the jurisdictions are compared: FP-S5 changes tenant A's services in parallel.
+      // Only the jurisdictions are compared: they are what watching must leave alone.
       const jurisdictions = page.locator('[data-footprint-dimensions] [data-dimension="jurisdiction"]');
       const jurisdictionsBefore = (await jurisdictions.textContent()) ?? '';
 
@@ -1420,8 +1258,9 @@ test.describe('regulatory scope, markets and standards', () => {
         const readOnly = await secondPerson(browser, apiGuard, testInfo, LOGINS.approver);
         await readOnly.goto('/admin/footprint');
         const markets = readOnly.locator('[data-markets]');
+        await expect(markets.locator('[data-market="se"]')).toHaveText(/^Sweden\s*Operating$/);
         await expect(markets.locator('[data-market="no"]')).toHaveText(/^Norway\s*Watching$/);
-        await expect(markets.locator('[data-market="dk"]')).toHaveText(/^Denmark\s*Watching$/);
+        await expect(markets.locator('[data-market="dk"]')).toHaveText(/^Denmark\s*Not watched$/);
         await expect(markets.getByRole('button')).toHaveCount(0);
         await expect(markets.getByText(/^You can see the regulatory scope\. Changing it needs /)).toBeVisible();
         await readOnly.context().close();
@@ -1441,16 +1280,22 @@ test.describe('regulatory scope, markets and standards', () => {
       const watchRow = await removed.first().getAttribute('data-subject-id');
       await expect(page.locator(`[data-audit-row][data-action="markets.watch_added"][data-subject-id="${watchRow}"]`)).toHaveCount(1);
     });
-    // --- end tax-market-journeys ----------------------------------------------------------
 
+    test("FP-S13: The watched-market view of the inventory shows only what watching adds", async ({ page, browser, apiGuard }, testInfo) => {
+      // The organisation operates in Sweden and provides Custody as seeded; once it watches
+      // Denmark, the Danish custody duty is what watching adds.
+      const admin = await secondPerson(browser, apiGuard, testInfo, LOGINS.admin);
+      try {
+        await setWatching(admin, 'dk', 'Denmark', true);
+        await signInAs(page, LOGINS.reader);
+        await readsWatchedInventory(page);
+      } finally {
+        await setWatching(admin, 'dk', 'Denmark', false);
+        await admin.context().close();
+      }
+    });
 
-    test("FP-S13: The watched-market view of the inventory shows only what watching adds", async ({ page, apiGuard }) => {
-      // Tenant A as seeded (backend/apps/shared/e2e_seed.py): operating in Sweden, providing
-      // Custody and watching Denmark (EXPECTED_FOOTPRINTS, EXPECTED_WATCHED_MARKETS), so the
-      // Danish custody duty is what watching adds. Read only: FP-S10, before it in this
-      // worker, restores Norway as seeded.
-      allowFreshContext(apiGuard);
-      await signInAs(page, LOGINS.reader);
+    async function readsWatchedInventory(page: Page): Promise<void> {
       const danish = page.locator(`[data-obligation="${WATCHED_MARKET_OBLIGATION}"]`);
 
       // In our scope, the default, the Danish duty is hidden while the rest reads.
@@ -1479,18 +1324,28 @@ test.describe('regulatory scope, markets and standards', () => {
       await expect(page).toHaveURL(/tab=instruments.*scope=watched/);
       await expect(page.locator(`[data-instrument-rows] [data-instrument="${WATCHED_MARKET_INSTRUMENT}"]`)).toBeVisible();
       await expect(page.locator('[data-instrument="fffs-2017-2"]')).toHaveCount(0);
+    }
+
+    test("FP-S15: A change's jurisdiction comes from its authority, and the feed has the watched-market view", async ({ page, browser, apiGuard }, testInfo) => {
+      // The organisation operates in Sweden: the Danish authority's custody change
+      // (E2ESeed.Taxonomy.cs) is outside its scope by jurisdiction alone, while the seeded
+      // payments change is inside it. Once the organisation watches Denmark, the Danish change is
+      // what the watched view adds.
+      const admin = await secondPerson(browser, apiGuard, testInfo, LOGINS.admin);
+      try {
+        await setWatching(admin, 'dk', 'Denmark', true);
+        await signInAs(page, LOGINS.reader);
+        await readsWatchedFeed(page);
+      } finally {
+        await setWatching(admin, 'dk', 'Denmark', false);
+        await admin.context().close();
+      }
     });
 
-    test("FP-S15: A change's jurisdiction comes from its authority, and the feed has the watched-market view", async ({ page, apiGuard }) => {
-      // Tenant A operates in Sweden and watches Denmark, as seeded (backend/apps/shared/e2e_seed.py,
-      // tax-watched-feed): the Danish authority's custody change is outside its scope by
-      // jurisdiction alone, while the Swedish lead change is inside it. The journey reads
-      // the scope and never changes it.
+    async function readsWatchedFeed(page: Page): Promise<void> {
       const danish = page.locator(`[data-change="${WATCHED_MARKET_CHANGE}"]`);
       const swedish = page.locator(`[data-change="${IN_SCOPE_CHANGE}"]`);
       const scope = page.getByRole('group', { name: 'Scope' });
-      allowFreshContext(apiGuard);
-      await signInAs(page, LOGINS.reader);
       await page.goto('/watch');
       await expect(swedish).toBeVisible();
       await expect(danish).toHaveCount(0);
@@ -1508,7 +1363,7 @@ test.describe('regulatory scope, markets and standards', () => {
       await scope.getByRole('button', { name: 'Show outside our scope' }).click();
       await expect(swedish).toBeVisible();
       await expect(danish).toContainText('Market we watch: Denmark');
-    });
+    }
   });
 
 });
