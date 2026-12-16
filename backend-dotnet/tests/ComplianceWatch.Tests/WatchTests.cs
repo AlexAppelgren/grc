@@ -9,6 +9,7 @@ using ComplianceWatch.Data.Entities;
 using ComplianceWatch.Modules.Watch;
 using ComplianceWatch.Platform.Adapters;
 using ComplianceWatch.Platform.Auth;
+using ComplianceWatch.Platform.Db;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -565,6 +566,61 @@ public sealed class WatchTests(TestApp app)
         Assert.Empty(await Attached(stale));
         Assert.Empty(await Attached(foreign));
         Assert.Empty(await Attached(elsewhere));
+    }
+
+    [Fact]
+    public async Task WAT_S13_a_page_added_to_a_change_waits_for_a_confirmation_under_way_so_the_confirmer_never_misses_its_flag()
+    {
+        var sweeper = await AgentKey("watch-sweeper", Permissions.Scopes.ChangesWrite);
+        var run = await OpenRun(sweeper);
+        var key = Key("raced");
+        var filed = await sweeper.Client.PostAsJsonAsync("/api/v1/changes", Change(key, run, title: key), Ct);
+        Assert.Equal(HttpStatusCode.Created, filed.StatusCode);
+        var id = (await Json(filed)).GetProperty("id").GetGuid();
+
+        // Another transaction holds the change as a confirmation does while it checks the change's pages for flags. A filing
+        // that adds a page must wait for it before it writes the page: a page written first and committed after the check
+        // would be one the confirmer never saw. (The page's key to the change is checked only at commit, so a filing that
+        // does not wait first still waits there, after its write.)
+        async Task<(bool Waited, bool WroteFirst)> AgainstAConfirmation(Func<Task<HttpResponseMessage>> send, HttpStatusCode expected)
+        {
+            await using var holder = new NpgsqlConnection(Database.ToConnectionString(app.AppUrl));
+            await holder.OpenAsync(Ct);
+            await using var holding = await holder.BeginTransactionAsync(Ct);
+            await using (var hold = new NpgsqlCommand("SELECT id FROM regulatory_change WHERE id = $1 FOR UPDATE", holder, holding) { Parameters = { new() { Value = id } } })
+                await hold.ExecuteNonQueryAsync(Ct);
+            await using var xid = new NpgsqlCommand("SELECT txid_current()", holder, holding);
+            var holderXid = (long)(await xid.ExecuteScalarAsync(Ct))!;
+            var sending = send();
+            await using var watcher = new NpgsqlConnection(Database.ToConnectionString(app.AppUrl));
+            await watcher.OpenAsync(Ct);
+            int? waiter = null;
+            var started = System.Diagnostics.Stopwatch.StartNew();
+            while (waiter is null && !sending.IsCompleted && started.Elapsed < TimeSpan.FromSeconds(10))
+            {
+                await using var waiting = new NpgsqlCommand(
+                    "SELECT pid FROM pg_locks WHERE locktype = 'transactionid' AND transactionid::text::bigint = $1 AND NOT granted", watcher) { Parameters = { new() { Value = holderXid } } };
+                waiter = (int?)await waiting.ExecuteScalarAsync(Ct);
+                if (waiter is null) await Task.Delay(50, Ct);
+            }
+            var wroteFirst = false;
+            if (waiter is { } pid)
+            {
+                await using var wrote = new NpgsqlCommand(
+                    "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE pid = $1 AND relation = 'change_document'::regclass AND mode = 'RowExclusiveLock')", watcher) { Parameters = { new() { Value = pid } } };
+                wroteFirst = (bool)(await wrote.ExecuteScalarAsync(Ct))!;
+            }
+            await holding.CommitAsync(Ct);
+            Assert.Equal(expected, (await sending).StatusCode);
+            return (waiter is not null, wroteFirst);
+        }
+
+        var attached = await AgainstAConfirmation(() => sweeper.Client.PostAsJsonAsync($"/api/v1/changes/{id}/documents", new { url = $"https://www.fi.se/en/news/{Guid.NewGuid():N}" }, Ct),
+            HttpStatusCode.Created);
+        Assert.Equal((true, false), attached);
+        var sighted = await AgainstAConfirmation(() => sweeper.Client.PostAsJsonAsync("/api/v1/changes",
+            Change(key, run, title: key, documents: [new { url = $"https://www.fi.se/en/news/{Guid.NewGuid():N}" }]), Ct), HttpStatusCode.OK);
+        Assert.Equal((true, false), sighted);
     }
 
     // ------------------------------------------------------------------ HOM-S3 briefing
