@@ -12,7 +12,7 @@ namespace ComplianceWatch.Modules.Register;
 /// </summary>
 public sealed class Panels(
     AppDb db, Caller caller, RegisterReading reading, EntryLogic entries, GapsLogic gaps, LinksLogic links, UnitsLogic units,
-    RegisterSettings settings, TimeProvider clock)
+    Watch.ReadingLogic watch, RegisterSettings settings, TimeProvider clock)
 {
     private const int FirstPage = 20;
     private const int WholeList = 100;
@@ -28,7 +28,7 @@ public sealed class Panels(
             await Units(obligationId, e, ct),
             await Participants(obligationId, ct),
             caller.Has(Permissions.ProblemsReport) ? await ProblemReports(obligationId, ct) : null,
-            null,
+            caller.Has(Permissions.WatchRead) ? await watch.ObligationChanges(obligationId, (FirstPage, 0), ct) : null,
             caller.Has(Permissions.LibraryRead) ? await Comments(obligationId, ct) : null);
         return new RegisterEntryWithPanels(e.ObligationId, e.Applicability, e.ApplicabilityReason, e.ApplicabilityDecidedAt, e.ApplicabilityDecidedBy,
             e.ComplianceStatus, e.StatusNote, e.RiskRating, e.FirstLineOwner, e.ComplianceContact, e.OwnerTeam, e.Process, e.System,

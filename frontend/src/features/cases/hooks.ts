@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient, type UseMutationResult, type UseQueryResult } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
+import { useEffect, useRef } from 'react';
 
 import { homeKeys } from '@/features/home/hooks';
 import { CASES_WORK, watchKeys } from '@/features/watch/hooks';
@@ -43,8 +44,31 @@ export function useCaseActions(changeId: string, enabled = true): UseQueryResult
   return useQuery({ queryKey: caseKeys.actions(changeId), queryFn: () => cases.listActions(changeId), enabled });
 }
 
+/** How often the evidence list is read again while a file is being checked. */
+export const EVIDENCE_POLL_MS = 3000;
+
+const scanning = (page: CaseEvidencePage | undefined): boolean => (page?.items ?? []).some((item) => item.scanState === 'pending');
+
+/**
+ * The case's evidence. While a file is being checked the list is read again every few
+ * seconds, and once the last check has answered the case is reloaded: only a checked file
+ * counts towards sign-off, so the case's own `canRequestSignoff` changes with it.
+ */
 export function useCaseEvidence(changeId: string, enabled = true): UseQueryResult<CaseEvidencePage> {
-  return useQuery({ queryKey: caseKeys.evidence(changeId), queryFn: () => cases.listEvidence(changeId), enabled });
+  const reload = useReloadCase(changeId);
+  const evidence = useQuery({
+    queryKey: caseKeys.evidence(changeId),
+    queryFn: () => cases.listEvidence(changeId),
+    enabled,
+    refetchInterval: (query) => (scanning(query.state.data) ? EVIDENCE_POLL_MS : false),
+  });
+  const checking = scanning(evidence.data);
+  const wasChecking = useRef(false);
+  useEffect(() => {
+    if (wasChecking.current && !checking) void reload();
+    wasChecking.current = checking;
+  }, [checking, reload]);
+  return evidence;
 }
 
 export function useCaseFile(changeId: string, enabled = true): UseQueryResult<string> {

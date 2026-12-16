@@ -24,23 +24,39 @@ export function ownerOf(value: string): Owner | undefined {
   return undefined;
 }
 
-/** A new owner, a team or another member of the bank; `except` is the person who is leaving. */
-export function OwnerSelect({ id, label, value, except, invalid, onChange }: { id: string; label: string; value: Owner | undefined; except: string; invalid?: boolean; onChange: (owner: Owner | undefined) => void }) {
+/**
+ * A new owner, a team or another member of the bank; `except` is the person who is leaving.
+ * `personOnly` leaves the teams out (a case or an action passes to a person), and
+ * `permission` offers only the people who hold it (a case's new owner works cases), so the
+ * dialog never offers an owner the server would refuse after the step-up.
+ */
+export function OwnerSelect({ id, label, value, except, invalid, personOnly = false, permission = null, onChange }: {
+  id: string;
+  label: string;
+  value: Owner | undefined;
+  except: string;
+  invalid?: boolean;
+  personOnly?: boolean;
+  permission?: string | null;
+  onChange: (owner: Owner | undefined) => void;
+}) {
   const t = useT();
   const teams = useTeams();
-  const people = usePeople();
+  const people = usePeople(permission);
   return (
     <Select id={id} aria-label={label} value={ownerValue(value)} onChange={(e) => onChange(ownerOf(e.target.value))} aria-invalid={invalid === true} aria-busy={teams.isPending || people.isPending}>
       <option value="">{t('admin.teams.picker.choose')}</option>
-      <optgroup label={t('admin.teams.picker.teams')}>
-        {(teams.data ?? [])
-          .filter((team) => team.active)
-          .map((team) => (
-            <option key={team.key} value={ownerValue({ teamKey: team.key })}>
-              {team.label}
-            </option>
-          ))}
-      </optgroup>
+      {personOnly ? null : (
+        <optgroup label={t('admin.teams.picker.teams')}>
+          {(teams.data ?? [])
+            .filter((team) => team.active)
+            .map((team) => (
+              <option key={team.key} value={ownerValue({ teamKey: team.key })}>
+                {team.label}
+              </option>
+            ))}
+        </optgroup>
+      )}
       <optgroup label={t('admin.teams.picker.people')}>
         {(people.data ?? [])
           .filter((person) => person.id !== except)

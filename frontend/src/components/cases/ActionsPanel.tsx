@@ -4,14 +4,14 @@ import { useState, type FormEvent } from 'react';
 
 import { Pill } from '@/components/ui/Pill';
 import { Button, ButtonBar } from '@/components/ui/Button';
-import { Field, TextInput } from '@/components/ui/Field';
+import { Field, Select, TextInput } from '@/components/ui/Field';
 import { Meta, Panel } from '@/components/ui/Panel';
 import { Notice } from '@/components/ui/Notice';
 import { ErrorState, LoadingState, ProblemAlert } from '@/components/ui/States';
 import { ConfirmDialog } from '@/components/ui/Dialogs';
 import { daysLeftText, presentOverdue } from '@/features/cases/case-presentation';
-import { staleWriteOf, useAddAction, useCaseActions, useDeleteAction, useReloadCase, useUpdateAction } from '@/features/cases/hooks';
-import type { CaseAction, CaseCategory, CasePanelProps } from '@/features/cases/types';
+import { staleWriteOf, useAddAction, useCaseActions, useCaseWorkers, useDeleteAction, useReloadCase, useUpdateAction } from '@/features/cases/hooks';
+import type { CaseAction, CaseCategory, CasePanelProps, PersonRef } from '@/features/cases/types';
 import { useFormatContext } from '@/features/identity/hooks';
 import { CASES_WORK } from '@/features/watch/hooks';
 import { useT } from '@/shared/i18n/LocaleProvider';
@@ -20,7 +20,8 @@ import { formatDate, tenantToday } from '@/shared/utils/format';
 import { hasProblemCode, problemFrom } from '@/shared/utils/problem';
 
 // The case's actions (design/screens/tenant-change.html, "Actions"; CAS-04).
-// Owner, due date, days left and the overdue pill; the add row and Remove for
+// Owner, due date, days left and the overdue pill; the add row, with an owner
+// picked from the people who work cases and the case's owner first chosen, and Remove for
 // `cases.work`, the completion box for `cases.contribute`, so a contributor
 // completes and reopens but never adds or removes. While the case waits for
 // sign-off every control is off and the panel says why; a stale tab's 409
@@ -55,22 +56,28 @@ function fieldErrorOf(error: unknown, field: string): boolean {
   return problem.errors.some((entry) => typeof entry === 'object' && entry !== null && String((entry as { field?: unknown }).field).endsWith(field));
 }
 
-function AddActionRow({ changeId, caseVersion, ownerName }: { changeId: string; caseVersion: number; ownerName: string | null }) {
+function AddActionRow({ changeId, caseVersion, caseOwner }: { changeId: string; caseVersion: number; caseOwner: PersonRef | null }) {
   const t = useT();
   const add = useAddAction(changeId, caseVersion);
+  const people = useCaseWorkers();
   const [title, setTitle] = useState('');
+  const [ownerId, setOwnerId] = useState(caseOwner?.id ?? '');
   const [dueDate, setDueDate] = useState('');
   const titleError = fieldErrorOf(add.error, 'title');
   const dueError = fieldErrorOf(add.error, 'dueDate');
+  // The case's owner is always offered, even before the list arrives or after they stopped working cases.
+  const listed = people.data ?? [];
+  const choices = caseOwner === null || listed.some((person) => person.id === caseOwner.id) ? listed : [caseOwner, ...listed];
 
   function submit(event: FormEvent) {
     event.preventDefault();
     add.mutate(
-      { title, dueDate },
+      { title, dueDate, ...(ownerId === '' ? {} : { ownerId }) },
       {
         onSuccess: () => {
           setTitle('');
           setDueDate('');
+          setOwnerId(caseOwner?.id ?? '');
         },
       },
     );
@@ -78,24 +85,31 @@ function AddActionRow({ changeId, caseVersion, ownerName }: { changeId: string; 
 
   return (
     <form onSubmit={submit} className="mt-3 border-t border-line pt-3" data-add-action="">
-      <div className="grid gap-x-3 sm:grid-cols-[1fr_180px]">
+      <div className="grid gap-x-3 sm:grid-cols-[1fr_200px_180px]">
         <Field required id="action-title" label={t('caseActions.newTitle')} error={titleError ? t('caseActions.titleRequired') : undefined}>
           <TextInput
             id="action-title"
             value={title}
             placeholder={t('caseActions.newTitlePlaceholder')}
             aria-invalid={titleError || undefined}
-            aria-describedby="action-title-hint"
             onChange={(event) => setTitle(event.target.value)}
           />
+        </Field>
+        <Field id="action-owner" label={t('caseActions.owner')} hint={t('common.peopleAfterFirstSignIn')}>
+          <Select id="action-owner" value={ownerId} aria-busy={people.isPending} onChange={(event) => setOwnerId(event.target.value)}>
+            {ownerId === '' ? <option value="">{t('caseActions.ownerChoose')}</option> : null}
+            {choices.map((person) => (
+              <option key={person.id} value={person.id}>
+                {person.name}
+              </option>
+            ))}
+          </Select>
         </Field>
         <Field required id="action-due" label={t('caseActions.newDue')} error={dueError ? t('caseActions.dueRequired') : undefined}>
           <TextInput id="action-due" type="date" value={dueDate} aria-invalid={dueError || undefined} onChange={(event) => setDueDate(event.target.value)} />
         </Field>
       </div>
-      <p id="action-title-hint" className="text-meta text-muted">
-        {ownerName === null ? t('caseActions.ownerHintNone') : t('caseActions.ownerHint', { name: ownerName })}
-      </p>
+      {caseOwner !== null && ownerId === caseOwner.id ? <p className="text-meta text-muted">{t('caseActions.ownerHint', { name: caseOwner.name })}</p> : null}
       {titleError || dueError ? null : <WriteRefusal error={add.error} changeId={changeId} />}
       <ButtonBar className="mt-2">
         <Button type="submit" disabled={add.isPending}>
@@ -208,7 +222,7 @@ export function ActionsPanel({ change, workflow }: CasePanelProps) {
         {items.length > 0 ? (
           <p className="mt-1.5 text-meta text-muted tabular-nums">{t('caseActions.openCount', { open: workflow.openActionCount, total: actions.data.total })}</p>
         ) : null}
-        {canWork ? <AddActionRow changeId={change.id} caseVersion={workflow.version} ownerName={workflow.owner?.name ?? null} /> : null}
+        {canWork ? <AddActionRow changeId={change.id} caseVersion={workflow.version} caseOwner={workflow.owner ?? null} /> : null}
       </>
     );
   }

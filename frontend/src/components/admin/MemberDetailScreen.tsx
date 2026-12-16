@@ -12,6 +12,7 @@ import { Meta, Panel, Row, Rows } from '@/components/ui/Panel';
 import { PillRow } from '@/components/ui/PillRow';
 import { ErrorState, LoadingState, NotFoundScreen, ProblemAlert, StatusLine } from '@/components/ui/States';
 import { useFormatContext } from '@/features/identity/hooks';
+import { CASES_WORK } from '@/features/watch/hooks';
 import { describeDevice } from '@/features/identity/identity-presentation';
 import { useMember, useMemberSessions, useRevokeMemberSessions, useRoles, useUpdateMember } from '@/features/tenant-admin/hooks';
 import { presentMember } from '@/features/tenant-admin/members-presentation';
@@ -209,23 +210,28 @@ function RemovalDialog({ member, onClose, onRemoved }: { member: Member; onClose
       <form onSubmit={submit} noValidate aria-busy={remove.isPending} data-removal="">
         <p className="mb-3">{moved.length > 0 ? t('admin.members.removal.owns', { name: member.name }) : t('admin.members.removal.ownsNothing', { name: member.name })}</p>
         {moved.length > 0 ? (
-          <div className="mb-3 grid">
-            {moved.map(({ kind, count }) => {
-              const label = t('admin.members.removal.newOwnerOf', { kind: kindCount(kind, count, t) });
-              return (
-                <div key={kind} className="grid items-center gap-x-3.5 gap-y-1.5 border-b border-line py-2.5 last:border-b-0 md:grid-cols-[minmax(0,1fr)_minmax(0,220px)]" data-removal-kind={kind}>
-                  <span className="font-semibold">{kindCount(kind, count, t)}</span>
-                  <OwnerSelect
-                    id={`removal-owner-${kind}`}
-                    label={label}
-                    value={owners[kind]}
-                    except={member.userId}
-                    invalid={stillOwned.some((row) => row.kind === kind)}
-                    onChange={(owner) => setOwners((current) => ({ ...current, [kind]: owner }))}
-                  />
-                </div>
-              );
-            })}
+          <div className="mb-3">
+            <div className="grid">
+              {moved.map(({ kind, count }) => {
+                const label = t('admin.members.removal.newOwnerOf', { kind: kindCount(kind, count, t) });
+                return (
+                  <div key={kind} className="grid items-center gap-x-3.5 gap-y-1.5 border-b border-line py-2.5 last:border-b-0 md:grid-cols-[minmax(0,1fr)_minmax(0,220px)]" data-removal-kind={kind}>
+                    <span className="font-semibold">{kindCount(kind, count, t)}</span>
+                    <OwnerSelect
+                      id={`removal-owner-${kind}`}
+                      label={label}
+                      value={owners[kind]}
+                      except={member.userId}
+                      personOnly={kind === 'case' || kind === 'action'}
+                      permission={kind === 'case' ? CASES_WORK : null}
+                      invalid={stillOwned.some((row) => row.kind === kind)}
+                      onChange={(owner) => setOwners((current) => ({ ...current, [kind]: owner }))}
+                    />
+                  </div>
+                );
+              })}
+            </div>
+            <p className="mt-1.5 text-meta text-muted">{t('common.peopleAfterFirstSignIn')}</p>
           </div>
         ) : null}
         {taking > 0 ? <p className="mb-1.5">{t('admin.members.removal.takesPart', { count: taking })}</p> : null}

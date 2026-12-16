@@ -18,7 +18,7 @@ public sealed record AgentRunStats(
     [property: Description("Registered sources the run visited, one per source per run, counted by the server from its sweep source checks.")] int SourcesChecked = 0,
     [property: Description("Documents the run fetched from the outside world, as the agent reported.")] int Fetches = 0,
     [property: Description("Regulatory changes the run put on the watch feed, counted by the server.")] int ChangesRegistered = 0,
-    [property: Description("Proposals the run put in the library queue, counted by the server.")] int ProposalsSubmitted = 0,
+    [property: Description("Proposals the run filed, counted by the server: into the library queue for one of the library team's agents, into the organisation's own records for its own agent.")] int ProposalsSubmitted = 0,
     [property: Description("Times the run called a language model, as the agent reported.")] int ModelCalls = 0,
     [property: Description("Documents the run set aside as outside the sector scope, a whole number of at least 0.")] int OutOfScope = 0,
     [property: Description("Library records the run re-checked against their sources, counted by the server from its recheck source checks.")] int RecordsRechecked = 0,

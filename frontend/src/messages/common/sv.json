@@ -22,6 +22,7 @@
   "common.pager.next": "Nästa",
   "common.back": "Tillbaka",
   "common.never": "Aldrig",
+  "common.peopleAfterFirstSignIn": "En person visas här efter sin första inloggning.",
   "common.optional": "Valfritt.",
   "common.required": "Obligatoriskt",
   "common.errorTitle": "Något gick fel",

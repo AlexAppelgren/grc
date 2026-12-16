@@ -1336,7 +1336,7 @@
           },
           "proposalsSubmitted": {
             "default": 0,
-            "description": "Proposals the run put in the library queue, counted by the server.",
+            "description": "Proposals the run filed, counted by the server: into the library queue for one of the library team's agents, into the organisation's own records for its own agent.",
             "format": "int32",
             "type": "integer"
           },
@@ -14236,7 +14236,7 @@
               },
               {
                 "$ref": "#/components/schemas/WatchObligationChangePage",
-                "description": "The related-changes panel; read it from `GET /obligations/{obligationId}/changes`. Null in this edition until the watch module serves it here."
+                "description": "The first 20 changes touching the obligation, as `GET /obligations/{obligationId}/changes` lists them; null without `watch.read`."
               }
             ]
           },
