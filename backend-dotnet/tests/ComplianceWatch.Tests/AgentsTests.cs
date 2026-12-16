@@ -739,6 +739,19 @@ public sealed class AgentsTests(TestApp app)
     }
 
     [Fact]
+    public async Task No_identity_is_bound_to_the_retired_source_watch_even_while_its_definition_file_reads_draft()
+    {
+        // D-149: scope-researcher took over tenant-source-watch's job. Its shipped folders never change and still read
+        // "draft", which lets a draft agent get an identity before it is published; that must not open the retired one.
+        var admin = await Person("admin");
+        await admin.StepUp();
+        var refused = await admin.Client.PostAsJsonAsync("/api/v1/agent-principals",
+            new { agentId = await AgentId(OwnAgentsLogic.RetiredForBanks), name = "Source watch", issuer = "google", subject = Subject(), scopes = new[] { "agent-runs:write" } }, Ct);
+        Assert.Equal("agent_inactive", await Code(refused, (HttpStatusCode)422));
+        Assert.False(await app.Db(db => db.MachinePrincipals.AnyAsync(m => m.Agent!.Key == OwnAgentsLogic.RetiredForBanks, Ct)));
+    }
+
+    [Fact]
     public async Task A_principal_is_registered_with_a_step_up_and_an_audit_row_works_at_once_and_stops_when_revoked()
     {
         var admin = await Person("admin", "platform_admin");

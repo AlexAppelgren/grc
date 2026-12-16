@@ -139,6 +139,7 @@ Notification kinds
   information: Mention
   information: Assigned to you
   information: Added to
+  information: Feedback answered
   warning: Sign-off requested
   warning: Approval requested
   warning: Due soon

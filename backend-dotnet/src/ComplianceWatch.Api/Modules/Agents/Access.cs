@@ -58,7 +58,8 @@ public sealed class PrincipalsLogic(AppDb db, Caller caller, Auditor auditor, Ag
         var scopes = Scopes(body.Scopes, AllScopes, "unknown_key");
         var agent = await db.Agents.FirstOrDefaultAsync(a => a.Id == body.AgentId, ct) ?? throw Problems.Of("unknown_key", "No agent definition has that id.");
         RequireDefinitionsFor(agent.Scope);
-        if (!agent.Active && definitions.CurrentFile(agent)?.Status != "draft")
+        // A draft may get its identity before it is published, but the retired source watch (D-149) still ships as a draft.
+        if (agent.Key == OwnAgentsLogic.RetiredForBanks || (!agent.Active && definitions.CurrentFile(agent)?.Status != "draft"))
             throw Problems.Of("agent_inactive", $"{agent.Key} is retired or switched off, so no principal can be bound to it.");
         var barred = scopes.Where(s => agent.Kind == "review" ? FilingScopes.Contains(s) : s == Permissions.Scopes.ProposalsReview).ToList();
         if (barred.Count > 0)
