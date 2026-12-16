@@ -217,15 +217,21 @@ public sealed class CasesTests(TestApp app)
     }
 
     [Fact]
-    public async Task CAS_S3_dismissal_needs_a_reason_and_can_be_restored()
+    public async Task CAS_S3_VOC_S10_dismissal_needs_a_reason_from_its_list_and_can_be_restored()
     {
         var cast = await People();
         var change = await Change();
         await Problem(await Call(cast.Officer, HttpMethod.Post, $"/changes/{change}/dismiss", new { }, await Version(change)),
             HttpStatusCode.UnprocessableEntity, "validation_error");
+        var unknown = await Problem(await Call(cast.Officer, HttpMethod.Post, $"/changes/{change}/dismiss", new { reasonKey = "not_a_reason" }, await Version(change)),
+            HttpStatusCode.UnprocessableEntity, "unknown_key");
+        Assert.Equal("dismissal_reason", unknown.GetProperty("vocabulary").GetString());
+        Assert.Contains("out_of_scope", unknown.GetProperty("validKeys").EnumerateArray().Select(k => k.GetString()));
         var dismissed = await Ok(cast.Officer, HttpMethod.Post, $"/changes/{change}/dismiss", new { reasonKey = "out_of_scope" }, await Version(change));
         Assert.Equal("dismissed", dismissed.GetProperty("status").GetString());
         Assert.Equal("out_of_scope", dismissed.GetProperty("dismissedReason").GetProperty("key").GetString());
+        Assert.Equal("Out of scope", dismissed.GetProperty("dismissedReason").GetProperty("label").GetString());
+        Assert.Equal("out_of_scope", await app.Db(db => db.ChangeCases.Where(c => c.ChangeId == change).Select(c => c.DismissedReason!.Key).SingleAsync(Ct)));
         Assert.Equal(new[] { "new" }, dismissed.GetProperty("allowedTransitions").EnumerateArray().Select(x => x.GetString()!).ToArray());
 
         var restored = await Ok(cast.Officer, HttpMethod.Post, $"/changes/{change}/restore", version: await Version(change));
@@ -529,7 +535,7 @@ public sealed class CasesTests(TestApp app)
     }
 
     [Fact]
-    public async Task CAS_S9_and_S10_a_second_person_signs_off_with_a_fresh_step_up_and_never_the_requester()
+    public async Task CAS_S9_and_S10_ID_S15_a_second_person_signs_off_with_a_fresh_step_up_and_never_the_requester()
     {
         var officer = await app.Person("compliance_officer");
         var both = await app.Person("owner", "approver");

@@ -510,7 +510,7 @@ public sealed class TaxonomyTests(TestApp app)
     }
 
     [Fact]
-    public async Task FP_S3_the_requester_withdraws_and_an_approver_rejects()
+    public async Task FP_S3_the_requester_neither_approves_nor_rejects_their_own_request_and_may_withdraw_it()
     {
         await app.SettlePending();
         var officer = await app.Person("compliance_officer");
@@ -522,6 +522,15 @@ public sealed class TaxonomyTests(TestApp app)
         Assert.True(await app.Db(db => db.AuditEvents.AnyAsync(e => e.Action == "footprint.change_withdrawn" && e.SubjectId == first, Ct)));
 
         var second = (await (await officer.Post("/api/v1/tenant/footprint/requests", body)).Json()).GetProperty("id").GetGuid();
+        await officer.StepUp();
+        var own = await officer.Post($"/api/v1/tenant/footprint/requests/{second}/approve");
+        Assert.Equal(HttpStatusCode.Conflict, own.StatusCode);
+        Assert.Equal("four_eyes_violation", await own.Code());
+        // The check constraint refuses the row on its own, whatever the code above it does.
+        var constraint = await Assert.ThrowsAsync<PostgresException>(() => app.Sql(
+            "UPDATE footprint_change_request SET status = 'approved', decided_by_id = requested_by_id, decided_at = now() WHERE id = $1", null, second));
+        Assert.Equal("footprint_change_request_four_eyes", constraint.ConstraintName);
+        Assert.Equal("pending", await app.Db(db => db.FootprintChangeRequests.Where(r => r.Id == second).Select(r => r.Status).SingleAsync(Ct)));
         Assert.Equal("four_eyes_violation", await (await officer.Post($"/api/v1/tenant/footprint/requests/{second}/reject")).Code());
         var approver = await app.Person("approver");
         var rejected = await approver.Post($"/api/v1/tenant/footprint/requests/{second}/reject", new { note = "Not yet." });
