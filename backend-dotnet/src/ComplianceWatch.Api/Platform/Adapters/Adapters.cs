@@ -379,8 +379,12 @@ public sealed partial class ClamdScanner(Settings settings) : IVirusScanner
 
 public sealed partial class MockLlm : ILlm
 {
+    /// <summary>
+    /// The `[mock purpose]` digest, except for a what-applies summary, which cites the
+    /// obligations it was given as an answer does, so a journey sees a cited summary (ACC-S13).
+    /// </summary>
     public Task<LlmResult> Generate(LlmRequest request, CancellationToken ct) =>
-        Task.FromResult(new LlmResult($"[mock {request.Purpose}] {Digest(request.Prompt)}", "mock-llm", request.Prompt.Length / 4, 16));
+        Task.FromResult(new LlmResult(request.Purpose == "what_applies" ? Grounded(request.Prompt) : $"[mock {request.Purpose}] {Digest(request.Prompt)}", "mock-llm", request.Prompt.Length / 4, 16));
 
     public async IAsyncEnumerable<string> Stream(LlmRequest request, [EnumeratorCancellation] CancellationToken ct)
     {

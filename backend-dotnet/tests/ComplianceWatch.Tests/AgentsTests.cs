@@ -888,6 +888,10 @@ public sealed class AgentsTests(TestApp app)
         Assert.Equal("drafted", summary.GetProperty("status").GetString());
         Assert.True(summary.GetProperty("aiGenerated").GetBoolean());
         Assert.Equal(WhatAppliesLogic.Notice, summary.GetProperty("notice").GetString());
+        // The summary cites the list by stable key, and only what the list holds.
+        var cited = summary.GetProperty("citations").EnumerateArray().Select(c => c.GetString()).ToList();
+        Assert.NotEmpty(cited);
+        Assert.All(cited, key => Assert.Contains(key, answer.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("stableKey").GetString())));
         Assert.Equal("not_granted", answer.GetProperty("registerRead").GetString());
         var log = await app.Db(db => db.AiGenerations.Where(g => g.Purpose == "what_applies").OrderByDescending(g => g.CreatedAt).FirstAsync(Ct));
         Assert.Equal(("mock-llm", WhatAppliesLogic.PromptTemplate), (log.Model, log.PromptTemplate));
