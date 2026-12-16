@@ -116,7 +116,7 @@ The flow rejoins at step 7.
 | Slice | Flows | Test cases | State |
 |---|---|---|---|
 | UC-04.1 A sweep registers a change and files a proposal | Basic | AGT-S1, AGT-S8, AGT-S20, WAT-S1, WAT-S2, WAT-S4, WAT-S6, WAT-S7, PRO-S1, PRO-S6 | Verified |
-| UC-04.2 From a regulator's page to a version a member reads | Basic | AGT-S10 | Implemented |
+| UC-04.2 From a regulator's page to a version a member reads | Basic | AGT-S10 | Verified |
 | UC-04.3 The re-check proposes the correction | Basic | WAT-S12 | Implemented |
 | UC-04.4 The gateway refuses or cannot read a page | Basic, A1, A2, A3, A4 | AGT-S21, AGT-S22, AGT-S23, AGT-S25, AGT-S27, AGT-S28, WAT-S1 | Verified |
 | UC-04.5 A page that addresses a model | Basic, A5 | AGT-S9, AGT-S24, WAT-S13, PRO-S22, PRO-S23 | Verified |

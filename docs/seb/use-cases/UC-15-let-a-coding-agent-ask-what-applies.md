@@ -126,5 +126,5 @@ The use case ends.
 | UC-15.10 A person's own token reads as the person | Basic, A10 | ACC-S3 | Verified |
 | UC-15.11 A person's own token never steps up | Basic, A10 | ACC-S9 | Implemented |
 | UC-15.12 Upcoming changes as library facts | Basic, A11 | HOM-S5 | Verified |
-| UC-15.13 A coding agent reads what applies to it, end to end | Basic, A5, A6, A9 | ACC-S13 | Implemented |
+| UC-15.13 A coding agent reads what applies to it, end to end | Basic, A5, A6, A9 | ACC-S13 | Verified |
 | UC-15.14 Which application touches an entry | Basic, A12 | ACC-S10 | Prepared |
