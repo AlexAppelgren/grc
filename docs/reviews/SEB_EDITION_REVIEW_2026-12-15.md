@@ -487,6 +487,10 @@ Each fix has a test that failed before it.
 | 8 | A broken compressed body escapes the fetcher as an error and leaves the fetch stuck | LOW | Fixed (`1631e161`): it ends as `failed` with `decode_failed` |
 | 9 | One expired export file that cannot be deleted keeps every later one in storage | LOW | Fixed (`fcd89b10`) |
 
+The fix of finding 4 made one embedder run at a time, and the sweep then stopped when a
+delivery held the lock, so a backlog waited a minute per batch. The journey stack found it
+by not starting; the sweep now waits and asks again within its time (`3848052d`).
+
 Not verified: whether the Gemini SDK stops a cancelled call (the worker moves on either
 way), real Cloud Storage for finding 9, and the speed of the baseline's audit read on a
 large audit table.
