@@ -58,7 +58,7 @@ const run = (id: string, extra: Record<string, unknown> = {}) => ({
   status: 'succeeded',
   model: 'large-eu',
   pipelineVersion: '1',
-  stats: { modelCalls: 2, fetches: 9, sourcesChecked: 4, changesRegistered: 3, proposalsSubmitted: 0, outOfScope: 0, recordsRechecked: 0, correctionsProposed: 0 },
+  stats: { modelCalls: 2, fetches: 9, sourcesChecked: 4, changesRegistered: 0, proposalsSubmitted: 3, outOfScope: 0, recordsRechecked: 0, correctionsProposed: 0 },
   outputRef: null,
   error: null,
   tenantAgentId: 'ta1',
