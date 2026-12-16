@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -5,7 +6,7 @@ import SignInPage from '@/app/(auth)/sign-in/page';
 import StepUpDonePage from '@/app/(auth)/step-up-done/page';
 import { STEP_UP_MESSAGE } from '@/components/auth/StepUpDone';
 import { StepUpProvider, stepUpPopupUrl } from '@/components/auth/StepUpProvider';
-import { useSession } from '@/features/identity/hooks';
+import { identityKeys, useSession } from '@/features/identity/hooks';
 import { installAdapter, queryWrapper, resetApiForTests } from '@/shared/testing/api-adapter';
 import { isSigningInAgain } from '@/shared/navigation/sign-in';
 import { api } from '@/shared/utils/api-client';
@@ -200,6 +201,31 @@ describe('the step-up prompt', () => {
     popup.closed = false;
     fireEvent.click(button);
     popup.closed = true;
+    expect((await call).data).toEqual({ done: true });
+  });
+
+  it('reads the session afresh when the popup closes, even when the page read it a moment ago', async () => {
+    // The app's client keeps an answer 30 seconds (providers.tsx), and the page has just read
+    // GET /me, from before the step-up. The popup can close before its message arrives.
+    let fresh = false;
+    server(() => fresh);
+    const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: false } } });
+    queryClient.setQueryData(identityKeys.me, { user: { locale: 'en' }, organisation: { timezone: 'Europe/Stockholm' }, roles: [], platformRoles: [], permissions: [], stepUpValidUntil: null });
+    const popup = { closed: false, close: vi.fn() };
+    vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
+    render(
+      <QueryClientProvider client={queryClient}>
+        <StepUpProvider>
+          <p>{'screen'}</p>
+        </StepUpProvider>
+      </QueryClientProvider>,
+    );
+    const call = api.put(GUARDED, { enabled: true });
+    const prompt = await screen.findByRole('dialog', { name: 'Confirm it is you' });
+    fireEvent.click(within(prompt).getByRole('button', { name: 'Sign in with Entra ID' }));
+    fresh = true;
+    popup.closed = true;
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), { timeout: 2_000 });
     expect((await call).data).toEqual({ done: true });
   });
 

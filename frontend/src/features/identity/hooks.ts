@@ -95,7 +95,8 @@ export function useCheckStepUp(): () => Promise<boolean> {
   const queryClient = useQueryClient();
   return async () => {
     // Fetched even with no screen holding the session, and every screen holding it sees the new answer.
-    const me = await queryClient.fetchQuery({ queryKey: identityKeys.me, queryFn: fetchSession });
+    // Never the cached answer: the page read it before the step-up, often within the client's stale time.
+    const me = await queryClient.fetchQuery({ queryKey: identityKeys.me, queryFn: fetchSession, staleTime: 0 });
     return stepUpFresh(me, Date.now());
   };
 }
