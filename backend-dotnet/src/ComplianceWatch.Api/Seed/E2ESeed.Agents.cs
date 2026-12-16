@@ -12,8 +12,12 @@ public static partial class E2ESeed
 
     private sealed record Decision(string Obligation, string Reason, string Status, string Risk, string Process, string System, string Evidence, int ReviewInDays, string StatusNote, string Reading);
 
-    /// <summary>AGT-S10 (J-4): the duty the watch agent files a new version of. No other journey reads or versions it.</summary>
-    internal const string SweptObligation = "obl-order-recording-policy";
+    /// <summary>
+    /// AGT-S10 (J-4): the duty the watch agent files a new version of. No other journey reads or versions it.
+    /// The inventory lists by stable key, 20 to a page, and VOC-S12 finds its six rows on the first page,
+    /// so this key sorts after them.
+    /// </summary>
+    internal const string SweptObligation = "obl-trading-order-recording-policy";
 
     /// <summary>ACC-S1, ACC-S6, ACC-S13 (J-11): the department an agent access entry is narrowed to, and its team.</summary>
     internal const string TradingDepartment = "Trading";

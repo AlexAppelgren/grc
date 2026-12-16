@@ -44,7 +44,7 @@ import { approveQueueProposal } from './support/watch';
 // other spec or seed names; everything it files carries the attempt's own stable key, title
 // and date, so a retry never merges into or asserts an earlier attempt's rows.
 
-const J4_OBLIGATION = 'obl-order-recording-policy';
+const J4_OBLIGATION = 'obl-trading-order-recording-policy';
 const J4_OBLIGATION_TITLE = 'Keep a written policy for recording telephone conversations and electronic communications';
 // Version 1 as the seed holds it; the new version keeps it and adds one sentence.
 const J4_SUMMARY = {
