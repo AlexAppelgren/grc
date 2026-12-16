@@ -636,7 +636,10 @@ Everything not listed here is kept as the PRD states it, read with "the bank" as
    does. People approve them, and a later filing files what those approvals made due.
    The worker files what is due every `LIBRARY_BASELINE_FILING_MINUTES` (60; 0 switches
    it off), so no person reruns the job. Unlike Django, an approval does not queue the
-   next filing or the translations at once: both wait for their schedule.
+   next filing or the translations at once: both wait for their schedule. An entry the
+   proposal door refused is audited once (`library_baseline.entry_refused`) and the
+   schedule files it again only when its words change; the command asks again, and a
+   source the registry refuses stops no other.
    If SEB has used the multi-bank product, a one-off export of its tenant zone and the
    library is loaded by a migration script (O-09).
 6. When the .NET backend passes the whole suite, the Django backend is removed from

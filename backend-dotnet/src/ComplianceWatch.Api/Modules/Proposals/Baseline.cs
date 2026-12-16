@@ -30,7 +30,9 @@ namespace ComplianceWatch.Modules.Proposals;
 // named provision is held (D-144). Never an entry open in the queue, and never one filed before
 // unchanged: the retry key carries the entry's content hash, computed as Python computes it, so a
 // database the Django edition filed is recognised. Each entry is filed in its own transaction, so
-// a refused entry stops nothing else. Runs hold at most WATCH_RUN_MAX_PROPOSALS.
+// a refused entry stops nothing else; its refusal is audited under the agent with its retry key, and
+// the schedule files it again only in other words, while an operator's command asks again. Runs hold
+// at most WATCH_RUN_MAX_PROPOSALS.
 
 /// <summary>One proposal the baseline asks for, as its file holds it. `Instrument` is the stable key of
 /// the instrument it is or sits under; `RetryKey` is the key this agent files it under.</summary>
@@ -52,13 +54,15 @@ internal sealed class BaselineReport
     public Dictionary<(string Tranche, string Kind), int> Decided { get; } = [];
     public Dictionary<(string Tranche, string Kind), int> Waiting { get; } = [];
     public List<(string Key, string Code, string Detail)> Refused { get; } = [];
+    /// <summary>Due entries left alone because the door refused them before in the same words.</summary>
+    public int RefusedBefore { get; set; }
     public int Runs { get; set; }
 
     public static void Count(Dictionary<(string, string), int> tally, BaselineEntry entry) =>
         tally[(entry.Tranche, entry.Kind)] = tally.GetValueOrDefault((entry.Tranche, entry.Kind)) + 1;
 }
 
-internal sealed class LibraryBaseline(AppDb db, ProposalLogic logic, AgentsCore core, RunReports reports, SourcesLogic sources, ProposalsSettings settings)
+internal sealed class LibraryBaseline(AppDb db, ProposalLogic logic, AgentsCore core, RunReports reports, SourcesLogic sources, Auditor auditor, ProposalsSettings settings)
 {
     public const string AgentKey = "library-baseline";
     /// <summary>Who opens the runs and registers the sources.</summary>
@@ -66,6 +70,8 @@ internal sealed class LibraryBaseline(AppDb db, ProposalLogic logic, AgentsCore 
     /// <summary>The pages the watch should check for the baseline's records, beside its tranches.</summary>
     public const string SourcesFile = "sources.json";
     public const string SummaryLanguage = "en";
+    /// <summary>The audit action of an entry the door refused, under the agent, with its retry key and code.</summary>
+    public const string EntryRefused = "library_baseline.entry_refused";
     /// <summary>The fields of a provision's file entry the door takes as they stand; the rest of the entry says
     /// where and when its text was read.</summary>
     private static readonly string[] ProvisionFields =
@@ -205,7 +211,8 @@ internal sealed class LibraryBaseline(AppDb db, ProposalLogic logic, AgentsCore 
     /// shared zone only: the organisation's own records are not the baseline's (Django read them hidden).</summary>
     private sealed record Held(
         HashSet<string> Instruments, HashSet<string> Obligations, HashSet<string> Summarised, HashSet<string> Provisions,
-        HashSet<(string Kind, string Key)> Open, HashSet<string> Filed, Dictionary<string, Guid> Targets, HashSet<string> CorrectionsOpen);
+        HashSet<(string Kind, string Key)> Open, HashSet<string> Filed, Dictionary<string, Guid> Targets, HashSet<string> CorrectionsOpen,
+        HashSet<string> Refused);
 
     private sealed class OpenRow
     {
@@ -247,6 +254,11 @@ internal sealed class LibraryBaseline(AppDb db, ProposalLogic logic, AgentsCore 
             """).ToListAsync(ct);
         var filed = await db.Proposals.Where(p => p.ProposedByAgent!.Key == AgentKey && p.IdempotencyKey != null && p.IdempotencyKey.StartsWith("baseline:"))
             .Select(p => p.IdempotencyKey!).ToListAsync(ct);
+        // Read through the audit trail's subject index, as the agent's skipped runs are.
+        var refused = await db.Database.SqlQuery<string>($"""
+            SELECT after ->> 'retryKey' AS "Value" FROM audit_event
+            WHERE subject_type = 'agent' AND subject_id IN (SELECT id FROM agent WHERE key = {AgentKey} AND scope = 'platform') AND action = {EntryRefused}
+            """).ToListAsync(ct);
         var targets = new Dictionary<string, Guid>();
         var correctionsOpen = new HashSet<string>();
         if (corrected.Count > 0)
@@ -261,7 +273,7 @@ internal sealed class LibraryBaseline(AppDb db, ProposalLogic logic, AgentsCore 
         }
         return new Held([.. instruments], [.. obligations], [.. summarised], [.. provisions],
             // A summary is open under the instrument it is for; every other kind under its own key.
-            [.. open.Select(r => (r.Kind, (r.Kind == Summary ? r.For : r.Key) ?? ""))], [.. filed], targets, correctionsOpen);
+            [.. open.Select(r => (r.Kind, (r.Kind == Summary ? r.For : r.Key) ?? ""))], [.. filed], targets, correctionsOpen, [.. refused]);
     }
 
     /// <summary>Where `entry` stands: `held`, `open`, `decided`, `waiting` for its instrument or, a provision, for a duty
@@ -296,8 +308,10 @@ internal sealed class LibraryBaseline(AppDb db, ProposalLogic logic, AgentsCore 
     // --- Filing ---
 
     /// <summary>File every due entry of the named tranches, or of all. A dry run files nothing and reports what a real
-    /// one would. `folder` names another folder of tranches than the setting's, as the tests' fixtures are.</summary>
-    public async Task<BaselineReport> File(IReadOnlyCollection<string> only, bool dryRun, string folder, CancellationToken ct)
+    /// one would. An entry the door refused before in the same words is filed again only when `askAgain` (an operator's
+    /// command); the schedule leaves it. `folder` names another folder of tranches than the setting's, as the tests'
+    /// fixtures are.</summary>
+    public async Task<BaselineReport> File(IReadOnlyCollection<string> only, bool dryRun, bool askAgain, string folder, CancellationToken ct)
     {
         var entries = Load(only, folder);
         var report = new BaselineReport();
@@ -307,6 +321,7 @@ internal sealed class LibraryBaseline(AppDb db, ProposalLogic logic, AgentsCore 
         {
             switch (State(entry, library))
             {
+                case "due" when !askAgain && library.Refused.Contains(entry.RetryKey): report.RefusedBefore++; break;
                 case "due": due.Add(entry); break;
                 case "held": BaselineReport.Count(report.Held, entry); break;
                 case "open": BaselineReport.Count(report.Open, entry); break;
@@ -346,7 +361,12 @@ internal sealed class LibraryBaseline(AppDb db, ProposalLogic logic, AgentsCore 
             }
             catch (ProblemException refused)
             {
+                db.ChangeTracker.Clear();
                 report.Refused.Add((entry.Key, refused.Code, refused.Detail));
+                // Kept so the schedule does not file the same words every beat. The code only: the detail may quote the entry.
+                await db.InTransaction(() => auditor.Record(new AuditEntry(EntryRefused, "agent", agent.Id, AgentKey,
+                    $"The proposal door refused the baseline entry {entry.Key}.", After: new { retryKey = entry.RetryKey, code = refused.Code, runId = run.Id },
+                    Actor: proposer.Actor), ct), ct);
                 continue;
             }
             finally
@@ -364,27 +384,38 @@ internal sealed class LibraryBaseline(AppDb db, ProposalLogic logic, AgentsCore 
 
     /// <summary>Register every source the baseline names that the registry does not hold by name, through the watch's
     /// own writer, so the watch agents check the pages the baseline's records came from (WAT-01). Returns how many it
-    /// registered. A name already registered is left exactly as an editor may have changed it.</summary>
-    public async Task<int> RegisterSources(string folder, CancellationToken ct)
+    /// registered and each source the writer refused, which stops no other. A name already registered is left exactly as
+    /// an editor may have changed it.</summary>
+    public async Task<(int Registered, List<(string Name, string Code, string Detail)> Refused)> RegisterSources(string folder, CancellationToken ct)
     {
         var path = Path.Combine(folder, SourcesFile);
-        if (!System.IO.File.Exists(path)) return 0;
+        var refused = new List<(string Name, string Code, string Detail)>();
+        if (!System.IO.File.Exists(path)) return (0, refused);
         var registered = 0;
         foreach (var spec in Read(path)!["sources"]!.AsArray())
         {
             var name = Str(spec, "name");
             if (await db.Sources.AnyAsync(s => s.Name == name, ct)) continue;
             var authority = spec!["authority"]?.GetValue<string>() ?? "";
-            await db.InTransaction(async () =>
+            try
             {
-                Guid? authorityId = authority.Length == 0 ? null
-                    : await db.Authorities.Where(a => a.Key == authority).Select(a => (Guid?)a.Id).FirstOrDefaultAsync(ct)
-                      ?? throw Problems.Of("unknown_key", $"Not an authority of the library: {authority}. GET /authorities lists the ones a change may name.");
-                await sources.Create(new WatchSourceInput(name, Str(spec, "kind"), spec["url"]?.GetValue<string>(), authorityId, "weekly"), RunActor, ct);
-            }, ct);
+                await db.InTransaction(async () =>
+                {
+                    Guid? authorityId = authority.Length == 0 ? null
+                        : await db.Authorities.Where(a => a.Key == authority).Select(a => (Guid?)a.Id).FirstOrDefaultAsync(ct)
+                          ?? throw Problems.Of("unknown_key", $"Not an authority of the library: {authority}. GET /authorities lists the ones a change may name.");
+                    await sources.Create(new WatchSourceInput(name, Str(spec, "kind"), spec["url"]?.GetValue<string>(), authorityId, "weekly"), RunActor, ct);
+                }, ct);
+            }
+            catch (ProblemException no)
+            {
+                db.ChangeTracker.Clear();
+                refused.Add((name, no.Code, no.Detail));
+                continue;
+            }
             registered++;
         }
-        return registered;
+        return (registered, refused);
     }
 }
 
@@ -393,7 +424,8 @@ internal sealed class LibraryBaseline(AppDb db, ProposalLogic logic, AgentsCore 
 /// sources the baseline names, then files every entry now due, so the duties of an approved instrument
 /// and the law an approved duty cites reach the queue without an operator (D-118). It works in a scope
 /// of its own: each entry commits by itself, and nothing here waits inside the scheduler's transaction.
-/// An entry the door refuses stops nothing and is filed again only when its words change.
+/// An entry the door refuses stops nothing and is filed again only when its words change, and a source
+/// the registry refuses stops no other.
 /// </summary>
 internal sealed class LibraryBaselineFiling(IServiceScopeFactory scopes, ProposalsSettings settings, ILogger<LibraryBaselineFiling> log) : IScheduledJob
 {
@@ -405,9 +437,12 @@ internal sealed class LibraryBaselineFiling(IServiceScopeFactory scopes, Proposa
         if (settings.BaselineFilingMinutes == 0) return;
         await using var scope = scopes.CreateAsyncScope();
         var baseline = scope.ServiceProvider.GetRequiredService<LibraryBaseline>();
-        await baseline.RegisterSources(settings.BaselineDir, ct);
-        var report = await baseline.File([], false, settings.BaselineDir, ct);
+        var (_, sources) = await baseline.RegisterSources(settings.BaselineDir, ct);
         // Counts and codes only: an entry's text never reaches the log.
+        if (sources.Count > 0)
+            log.LogWarning("Library baseline: the registry refused {Refused} sources ({Codes})", sources.Count,
+                string.Join(", ", sources.Select(r => r.Code).Distinct().Order(StringComparer.Ordinal)));
+        var report = await baseline.File([], false, false, settings.BaselineDir, ct);
         if (report.Runs > 0)
             log.LogInformation("Library baseline filed {Filed} entries in {Runs} runs; refused {Refused} ({Codes})", report.Filed.Values.Sum(), report.Runs,
                 report.Refused.Count, string.Join(", ", report.Refused.Select(r => r.Code).Distinct().Order(StringComparer.Ordinal)));
@@ -449,8 +484,14 @@ internal static class LibraryBaselineCommand
         BaselineReport report;
         try
         {
-            if (!dryRun) output.WriteLine($"sources registered: {await baseline.RegisterSources(folder, ct)}");
-            report = await baseline.File(only, dryRun, folder, ct);
+            if (!dryRun)
+            {
+                var (registered, sources) = await baseline.RegisterSources(folder, ct);
+                output.WriteLine($"sources registered: {registered}");
+                foreach (var (name, code, detail) in sources) errors.WriteLine($"refused source {name}: {code}: {detail}");
+            }
+            // An operator asks again for what the door refused before: the schedule never does.
+            report = await baseline.File(only, dryRun, true, folder, ct);
         }
         catch (ProblemException refused)
         {

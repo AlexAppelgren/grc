@@ -169,6 +169,65 @@ public sealed class BaselineTests(TestApp app)
     }
 
     [Fact]
+    public async Task The_schedule_files_a_refused_entry_once_until_its_words_change_and_an_operator_may_ask_again()
+    {
+        var tag = Tag();
+        var good = Instrument($"{tag}-a");
+        WebApplicationFactory<Program> Hourly(string folder) => Host.WithWebHostBuilder(b => b.ConfigureAppConfiguration((_, c) =>
+            c.AddInMemoryCollection(new Dictionary<string, string?> { ["LIBRARY_BASELINE_DIR"] = folder, ["LIBRARY_BASELINE_FILING_MINUTES"] = "60" })));
+        static async Task Beat(WebApplicationFactory<Program> on)
+        {
+            using var scope = on.Services.CreateScope();
+            await scope.ServiceProvider.GetServices<IScheduledJob>().OfType<LibraryBaselineFiling>().Single().Run(Ct);
+        }
+        Task<int> RunsSince(DateTime mark) => app.Db(db => db.AgentRuns.CountAsync(r => r.Agent.Key == LibraryBaseline.AgentKey && r.StartedAt > mark, Ct));
+        Task<int> Refusals() => app.Db(db => db.Database.SqlQuery<int>(
+            $"SELECT count(*)::int AS \"Value\" FROM audit_event WHERE action = {LibraryBaseline.EntryRefused} AND after ->> 'retryKey' LIKE {$"baseline:{tag}-b:%"}").SingleAsync(Ct));
+
+        await using var hourly = Hourly(Folder(tag, [good, Instrument($"{tag}-b", jurisdiction: "no-such-market")]));
+        await Beat(hourly);
+        Assert.Single(await Proposals(tag));
+
+        // The next beat finds nothing new to file: it opens no run, and the refusal stays recorded once.
+        var mark = DateTime.UtcNow;
+        await Beat(hourly);
+        Assert.Equal((0, 1), (await RunsSince(mark), await Refusals()));
+
+        // An operator asks again, say once the vocabulary holds the market, and sees the refusal.
+        var asked = await Command(hourly);
+        Assert.Contains($"refused {tag}-b: unknown_key: ", asked.Errors, StringComparison.Ordinal);
+        Assert.Contains("runs: 1, refused: 1", asked.Output, StringComparison.Ordinal);
+        Assert.Equal(2, await Refusals());
+
+        // In other words it is a new entry, and the schedule files it once more.
+        await using var reworded = Hourly(Folder(tag, [good, Instrument($"{tag}-b", jurisdiction: "no-such-place")]));
+        mark = DateTime.UtcNow;
+        await Beat(reworded);
+        Assert.Equal((1, 3), (await RunsSince(mark), await Refusals()));
+    }
+
+    [Fact]
+    public async Task A_source_the_registry_refuses_stops_no_other_source_and_no_filing()
+    {
+        var tag = Tag();
+        var folder = Folder(tag, [Instrument($"{tag}-reg")], sources:
+        [
+            new { name = $"Unknown body {tag}", url = "https://eur-lex.europa.eu/oj/direct-access.html", kind = "legal_database", authority = "no-such-authority" },
+            new { name = $"Invented feed {tag}", url = "https://eur-lex.europa.eu/oj/direct-access.html", kind = "legal_database", authority = "esma" },
+        ]);
+        await using var command = Host.WithWebHostBuilder(b => b.ConfigureAppConfiguration((_, c) =>
+            c.AddInMemoryCollection(new Dictionary<string, string?> { ["LIBRARY_BASELINE_DIR"] = folder })));
+
+        var run = await Command(command);
+        Assert.Equal(0, run.Code);
+        Assert.StartsWith("sources registered: 1\n", run.Output.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+        Assert.Contains($"refused source Unknown body {tag}: unknown_key: ", run.Errors, StringComparison.Ordinal);
+        Assert.True(await app.Db(db => db.Sources.AnyAsync(s => s.Name == $"Invented feed {tag}", Ct)));
+        Assert.False(await app.Db(db => db.Sources.AnyAsync(s => s.Name == $"Unknown body {tag}", Ct)));
+        Assert.Single(await Proposals(tag));
+    }
+
+    [Fact]
     public async Task The_command_reports_each_tranche_refuses_an_unknown_one_and_registers_the_sources_once()
     {
         var tag = Tag();
@@ -324,7 +383,7 @@ public sealed class BaselineTests(TestApp app)
     private async Task<BaselineReport> File(string folder, bool dryRun = false)
     {
         using var scope = Host.Services.CreateScope();
-        return await scope.ServiceProvider.GetRequiredService<LibraryBaseline>().File([], dryRun, folder, Ct);
+        return await scope.ServiceProvider.GetRequiredService<LibraryBaseline>().File([], dryRun, true, folder, Ct);
     }
 
     private static async Task<(int Code, string Output, string Errors)> Command(WebApplicationFactory<Program> on, params string[] args)
