@@ -123,6 +123,22 @@ class TestAppMd(unittest.TestCase):
 
 
 class TestJourneys(unittest.TestCase):
+    def test_a_group_inside_a_seb_group_keeps_its_tag_and_a_fixme_proves_nothing_that_runs(self) -> None:
+        text = """
+test.describe('watch journeys @seb', () => {
+  test.describe('what a person confirms', () => {
+    test('WAT-S4 types stay suggestions', async () => {});
+  });
+  test.fixme('WAT-S8 a source is requested', async () => {});
+  test('WAT-S9 the pills keep their order', async () => {});
+});
+test.describe('not in the edition', () => {
+  test('WAT-S1 a second bank', async () => {});
+});
+"""
+        self.assertEqual(gate.seb_journey_ids(text), {"WAT-S4", "WAT-S8", "WAT-S9"})
+        self.assertEqual(gate.seb_journey_ids(text, runs_only=True), {"WAT-S4", "WAT-S9"})
+
     def test_the_tag_is_on_the_describe_or_on_the_test(self) -> None:
         text = """
 test.describe.configure({ mode: 'serial' });

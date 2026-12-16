@@ -111,8 +111,8 @@ The use case ends.
 | Slice | Flows | Test cases | State |
 |---|---|---|---|
 | UC-03.1 A scope change approved by a second person | Basic | FP-S1, FP-S2 | Verified |
-| UC-03.2 Every surface follows the new scope | Basic | FP-S4, FP-S5 | Implemented |
-| UC-03.3 The requester cannot approve | Basic, A1 | FP-S3 | Verified |
+| UC-03.2 Every surface follows the new scope | Basic | FP-S4, FP-S5 | Verified |
+| UC-03.3 The requester cannot approve | Basic, A1 | FP-S2, FP-S3 | Verified |
 | UC-03.4 An approval needs a fresh step-up | Basic, A3 | FP-S2, FP-S18 | Verified |
 | UC-03.5 One request and one decision at a time | Basic, A4, A5 | FP-S6 | Implemented |
 | UC-03.6 A change rejected or withdrawn | Basic, A6 | FP-S2, FP-S3 | Verified |

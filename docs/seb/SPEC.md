@@ -804,8 +804,7 @@ Not yet done or not yet proven:
     not refuse an unknown kind, and filing refuses such a kind first. The agent access
     and feedback limits count before they insert, and the calendar feed counts for each
     token prefix. A stream from Agent Runtime that breaks has no test.
-    Feedback has no export and sends no mail to the people who build the app. No screen
-    shows the system health routes.
+    Feedback has no export and sends no mail to the people who build the app.
   - Screens: some refusals (`validation_error`, `unknown_key`, `invalid_transition`)
     show the API's English text in the Swedish screens. The screens exist in English and
     Swedish only, the sign-in screen is always in the default language, and a time is

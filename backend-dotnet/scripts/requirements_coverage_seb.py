@@ -19,8 +19,10 @@ Sources and grammar:
 - backend-dotnet/tests/**/*.cs: the method after `[Fact]` or `[Theory]`. Its name starts with
   the scenario IDs it proves, hyphens written as underscores: `ID_S3_...`, `CAS_S9_and_S10_...`,
   `REG_S5_REG_S6_...`, `REG_S12_to_REG_S15_...` (a range, both ends included).
-- frontend/tests/e2e/*.spec.ts: a `test(` or `test.fixme(` whose title, or whose
-  `test.describe(` title, carries `@seb`. Its title names the scenario IDs it proves.
+- frontend/tests/e2e/*.spec.ts: a `test(` or `test.fixme(` whose title, or the title of a
+  `test.describe(` around it, carries `@seb`. Its title names the scenario IDs it proves. A
+  describe at the start of a line is an outer group; an indented one sits inside the outer group
+  and keeps its `@seb`.
 - backend-dotnet/requirements-coverage.allow: one ID per line, then " # " and why. It names
   the applying `@integration` scenarios no .NET test carries yet, and the applying
   requirements no applying scenario covers yet. It can only shrink: a line whose scenario
@@ -126,15 +128,25 @@ def test_names(text: str) -> list[str]:
     return names
 
 
-def seb_journey_ids(text: str) -> set[str]:
-    """The scenario IDs in the titles of the `@seb` journeys of one spec file."""
+def seb_journey_ids(text: str, runs_only: bool = False) -> set[str]:
+    """The scenario IDs in the titles of the `@seb` journeys of one spec file.
+
+    A `test.describe(` at the start of a line opens a new outer group; an indented one is a group
+    inside it, which keeps the outer group's `@seb`. With `runs_only`, a `test.fixme(` is left out:
+    it names a scenario that no journey runs yet.
+    """
     ids: set[str] = set()
-    describe = ""
-    for kind, _, title in JOURNEY.findall(text):
+    outer = inner = ""
+    for m in JOURNEY.finditer(text):
+        kind, title = m.group(1), m.group(3)
         if kind == ".describe":
-            describe = title
-        elif "@seb" in title or "@seb" in describe:
-            ids.update(SCENARIO_ID.findall(title))
+            if m.start() == 0 or text[m.start() - 1] == "\n":
+                outer, inner = title, ""
+            else:
+                inner = title
+        elif "@seb" in title or "@seb" in outer or "@seb" in inner:
+            if not (runs_only and kind == ".fixme"):
+                ids.update(SCENARIO_ID.findall(title))
     return ids
 
 

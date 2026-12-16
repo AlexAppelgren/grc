@@ -35,7 +35,7 @@ least one requirement in square brackets; a requirement no app.md defines or one
 removed; an alternative flow that branches from or rejoins at a step the basic flow does not
 have, or that neither rejoins nor ends; a slice that names a flow the use case does not have, no
 test case, a scenario no app.md defines or one not in the edition; a slice marked Verified with a
-test case no .NET test and no `@seb` journey proves; a use case at Basic Flow Enabled or later
+test case no .NET test and no running `@seb` journey proves (a `test.fixme` proves nothing); a use case at Basic Flow Enabled or later
 with no Implemented or Verified slice through its basic flow, or at All Flows Fulfilled with a
 flow no Verified slice runs through; an applying requirement no step names and the supporting
 information does not list; an applying scenario no slice names and the supporting information
@@ -306,7 +306,7 @@ def main() -> int:
         for name in coverage.test_names(cs.read_text(encoding="utf-8")):
             proven.update(coverage.ids_in_test_name(name))
     for spec in sorted((coverage.ROOT / "frontend" / "tests" / "e2e").glob("*.spec.ts")):
-        proven |= coverage.seb_journey_ids(spec.read_text(encoding="utf-8"))
+        proven |= coverage.seb_journey_ids(spec.read_text(encoding="utf-8"), runs_only=True)
     readme = USE_CASES / "README.md"
     if not readme.exists() or not editions:
         print("use_cases_seb: found no use-case model or no requirements; nothing was checked")

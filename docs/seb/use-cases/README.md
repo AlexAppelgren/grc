@@ -48,7 +48,9 @@ The states are the guide's. A use case is at Goal Established, Flow Structure Un
 Basic Flow Enabled, Sufficient Flows Fulfilled or All Flows Fulfilled. A slice is
 Identified, Defined, Analyzed, Prepared, Implemented or Verified. In this edition a slice is
 Verified only when a .NET test or a `@seb` journey proves each of its test cases, and
-Implemented when the code is built but a test case has no such proof yet. The narrative level
+Implemented when the code is built but a test case has no such proof yet. A test that passes
+but does not prove the whole scenario does not make a slice Verified: a sentence under the
+slice table then says why the slice is held. The narrative level
 is the guide's too: Briefly Described, Bulleted Outline, Essential Outline or Fully Described.
 This edition writes Essential Outline, which says for each step whether the actor or the
 system acts.
@@ -123,3 +125,27 @@ covers.
 
 | ID | Why it is here |
 |---|---|
+| NFR-01 | Every route has a permission, a scope or a named reason to be open, and the guard on the database role holds at boot. This is true of every route of every use case |
+| NFR-S2 | The boot guard on the database role holds for the whole service before a use case starts |
+| NFR-S13 | The check that every route has a gate covers the routes of all use cases |
+| NFR-S16 | One problem shape and an empty 200 hold for every refusal and every list in every use case |
+| NFR-02 | The performance budgets hold for every screen and route of every use case |
+| NFR-S6 | Server-Timing and the API budget hold on every response |
+| NFR-S7 | The screen budget holds for every destination of every use case |
+| NFR-03 | The design, the six pill tones, both themes and WCAG AA hold on every screen |
+| NFR-S8 | The pill gallery is a design check and not a path to a goal |
+| NFR-S9 | Contrast holds on every screen and pill of every use case |
+| NFR-S10 | No person chooses a tone and no API field holds a phrase, on every list and write |
+| NFR-S20 | The plain-text and HTML form holds for every mail the service sends, whichever use case sends it |
+| NFR-04 | Hosting in SEB's project, the boot guards, the logs and the content security policy hold for the whole service |
+| NFR-S11 | The guard on the environment's name acts at boot, before a use case starts |
+| NFR-S12 | The configuration guards act at boot, before a use case starts |
+| NFR-S14 | `/health/` is the platform's probe, and no actor of a use case reads it |
+| NFR-S15 | No content and no personal data beyond a name and an id reach a log, in every use case |
+| NFR-S21 | A script nonce for each page holds on every page |
+| I18N-S1 | Languages and jurisdictions are rows: a rule of the data model for every record |
+| I18N-S2 | Translation rows with their fallback hold for every read of content in every use case |
+| SRC-05 | A release gate on the quality of search and classification, in the console and in CI. No actor's flow goes through it |
+| SRC-S8 | It proves that release gate, which no flow goes through |
+| SRC-S9 | The time budgets and the rate limit of search and Ask hold for every search and every question |
+| HOM-S12 | The time budget and the fixed number of queries of My work hold for every read of it |

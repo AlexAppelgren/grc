@@ -414,7 +414,8 @@ internal static class LabelOrder
 // the description's words, with the scope it was answered in, what the description touches
 // outside that scope, and a labelled AI summary or the reason there is none. The description is
 // compared and dropped: never stored, logged or audited. Nothing writes but the summary's AI log
-// row. The organisation's register decisions are not part of this answer (`registerRead`).
+// row. The organisation's register decisions on the shown obligations are part of the answer
+// only when the principal holds the register-read scope; `registerRead` says which is the case.
 public sealed partial class WhatAppliesLogic(AppDb db, Caller caller, AgentsCore core, AgentsSettings settings, ILlm llm, AgentRead register)
 {
     public const string Notice = "AI-drafted guidance only: your organisation's own confirmed applicability is the decision.";

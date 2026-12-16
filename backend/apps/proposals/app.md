@@ -553,7 +553,7 @@ And the queue reads the run as finished, with two approved and none refused
 ```
 
 ### PRO-S19 — A regulation's title and summary reach every content language as labelled machine translations `@integration` (PRO-01, PRO-02, INV-05, I18N-01)
-SEB edition reads: A library editor approves with a fresh Entra ID step-up. The .NET backend runs no translator yet, so no such proposal is filed there.
+SEB edition reads: A library editor approves with a fresh Entra ID step-up. The translator runs on the worker's schedule and asks Gemini on Vertex AI in the EU.
 ```gherkin
 Given a shared regulation whose title and summary the library holds in English only
 When the platform's translator runs
