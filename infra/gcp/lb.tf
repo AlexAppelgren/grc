@@ -31,7 +31,9 @@ resource "google_compute_region_backend_service" "run" {
   backend {
     group = each.value.id
   }
-  # Request logs carry paths and status, never bodies.
+  # Request logs carry the request's URL with its query string, and the status, never a
+  # body. One route of the app takes a secret in the query string, the calendar feed, so its
+  # entries are kept out of storage by an exclusion (logging.tf).
   log_config {
     enable      = true
     sample_rate = 1.0

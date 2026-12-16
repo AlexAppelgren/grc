@@ -46,7 +46,6 @@ const SCAN_HINT = {
   error: 'caseEvidence.hint.error',
 } as const satisfies Partial<Record<CaseEvidence['scanState'], MessageKey>>;
 
-const ATTACH_REFUSALS = { scanner_unavailable: 'caseEvidence.scannerUnavailable' } as const satisfies Record<string, MessageKey>;
 const DOWNLOAD_REFUSALS = { scan_pending: 'caseEvidence.scanPending', scan_failed: 'caseEvidence.scanFailed' } as const satisfies Record<string, MessageKey>;
 
 /** A file's size in the reader's language: "412 kB", "2.1 MB". */
@@ -192,7 +191,7 @@ function AttachDialog({ changeId, open, onClose, onAttached }: { changeId: strin
             <progress className="mt-1 w-full" max={1} value={sent} />
           </div>
         ) : null}
-        <ProblemAlert error={attach.error} codes={{ scanner_unavailable: t(ATTACH_REFUSALS.scanner_unavailable) }} />
+        <ProblemAlert error={attach.error} />
         <ButtonBar>
           <Button variant="outline" disabled={attach.isPending} onClick={close}>
             {t('common.cancel')}

@@ -1,9 +1,10 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 
 import { definitionName } from '@/features/agents/agents-presentation';
-import { getAgentBudget, listTenantAgents, MAX_PAGE } from '@/features/agents/api';
-import type { AgentBudget, TenantAgent, TenantAgentPage } from '@/features/agents/types';
+import { getAgentBudget, listPlatformWatch, listTenantAgents } from '@/features/agents/api';
+import type { AgentBudget, PlatformWatchPage, TenantAgent, TenantAgentPage } from '@/features/agents/types';
 import type { Market } from '@/features/footprint/types';
+import { everyPage } from '@/features/shared/pages';
 import { localeTags, type Locale, type MessageKey, type Translate } from '@/shared/i18n';
 
 // What the panels of /admin/agents share (design/screens/admin-agents.html):
@@ -19,9 +20,14 @@ export const bankAgentKeys = {
   requests: ['tenant', 'agents', 'requests'] as const,
 };
 
-/** The bank's own agents: a plan allows a handful, so one page at the route's maximum holds them. */
+/** The organisation's own agents, every one: the panel lists them all and offers what none of them takes yet. */
 export function useBankAgents(enabled: boolean): UseQueryResult<TenantAgentPage> {
-  return useQuery({ queryKey: bankAgentKeys.list, queryFn: () => listTenantAgents({ limit: MAX_PAGE, offset: 0 }), enabled });
+  return useQuery({ queryKey: bankAgentKeys.list, queryFn: () => everyPage(listTenantAgents), enabled });
+}
+
+/** Everything the library's agents watch, every page: the watch panel lists it and our agents' panel reads its keys. */
+export function usePlatformWatch(): UseQueryResult<PlatformWatchPage> {
+  return useQuery({ queryKey: bankAgentKeys.platform, queryFn: () => everyPage(listPlatformWatch) });
 }
 
 export function useBankBudget(enabled: boolean): UseQueryResult<AgentBudget> {

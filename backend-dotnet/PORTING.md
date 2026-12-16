@@ -21,8 +21,11 @@ Keep the behaviour of the Django app, rule by rule, with these amendments:
   is reduced to what remains (for example a member is created by the first Entra ID
   sign-in, not by an invitation).
 - Agents and tools call with Google or Entra ID workload tokens that map to a
-  `machine_principal` row with scopes. `api_key_id` columns are now
-  `machine_principal_id`. `Caller.Kind == Machine` replaces "API key caller".
+  `machine_principal` row with scopes. `api_key_id` is now `machine_principal_id` on
+  `agent_run`, `agent_access_call` and `login_event`. The columns that end in `_by_api_key_id` on
+  `proposal`, `change_obligation`, `change_term` and `regulatory_change` kept their
+  names and hold a machine principal's id (docs/seb/SPEC.md section 6).
+  `Caller.Kind == Machine` replaces "API key caller".
 - A person's step-up is a fresh Entra ID sign-in (`step_up_event`), not a passkey
   assertion. `step_up_assertion_id` columns are now `step_up_event_id`. Gate it
   with `.RequireStepUp()` exactly where Django had `@requires_step_up`.
@@ -123,7 +126,7 @@ module-local `DbContext`-free way (raw SQL) or ask for a re-scaffold in your rep
 
 - One xUnit test per `@integration` scenario in the app's `app.md` that still
   applies to the SEB edition, named `<ID>_<what it proves>` (for example
-  `LIB_S3_an_obligation_lists_its_versions_in_order`), in
+  `INV_S3_an_obligation_states_the_duty_and_its_facets`), in
   `tests/ComplianceWatch.Tests/<Name>Tests.cs`, plus tests for the rule branches
   that guard an invariant (four eyes, step-up, library door, stale write,
   permission refusals). A scenario the edition drops carries the line

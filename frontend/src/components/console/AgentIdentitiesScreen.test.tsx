@@ -208,6 +208,24 @@ describe('console agent identities', () => {
     expect(alert).toHaveTextContent('That identity is already registered. Revoke it where it is, or use another.');
   });
 
+  it('explains in words why an identity of a library team agent is not theirs to register or revoke, naming no permission', async () => {
+    const theirs = { status: 403, data: { code: 'permission_denied', detail: 'Only the library team manages the identities of its agents.', requiredPermission: 'agent_definitions.manage' } };
+    server({ status: 200, data: { items: [sweeper], total: 1 } }, (s) => (s.method === 'post' ? theirs : undefined));
+    renderIn(<AgentIdentitiesScreen />);
+    const form = await fillAndSubmit();
+    const alert = await within(form).findByRole('alert');
+    expect(alert).toHaveTextContent('This agent is run by the library team, and only the people who look after the library team’s agents register or revoke its identities. Ask one of them to do this.');
+    expect(alert).not.toHaveTextContent(/agent.definitions/i);
+    fireEvent.click(within(form).getByRole('button', { name: 'Cancel' }));
+
+    fireEvent.click(within(rowOf('p1')).getByRole('button', { name: 'Revoke' }));
+    const dialog = await screen.findByRole('dialog', { name: `Revoke ${sweeper.name}?` });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Revoke identity' }));
+    const refused = await within(dialog).findByRole('alert');
+    expect(refused).toHaveTextContent('This agent is run by the library team, and only the people who look after the library team’s agents register or revoke its identities. Ask one of them to do this.');
+    expect(refused).not.toHaveTextContent(/agent.definitions/i);
+  });
+
   it('says nothing changed when the fresh sign-in is not completed', async () => {
     server({ status: 200, data: { items: [], total: 0 } }, (s) =>
       s.path === PRINCIPALS_PATH && s.method === 'post' ? { status: 403, data: { code: 'step_up_required', detail: 'Sign in again.' } } : undefined,

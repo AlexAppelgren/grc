@@ -1,36 +1,150 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
-import { t } from '@/shared/i18n';
+import { createT, t } from '@/shared/i18n';
+import { catalogs } from '@/shared/i18n/messages';
 
-import { actionLabel, AUDIT_SUBJECT_TYPES, dayRange, diffRows, presentAuditEvent, snapshotValue, subjectTypeLabel } from './audit-presentation';
+import { actionLabel, AUDIT_SUBJECT_TYPES, dayRange, diffRows, presentAuditEvent, snapshotValue, subjectTypeLabel, subjectTypeOptions } from './audit-presentation';
 
-// The log is a ledger: the kind and the action are the row's own keys opened
-// up, the diff is the snapshot's values as data, and the day range means the
-// tenant's days, not UTC's.
+// The log is a ledger: the kind is one of the kinds the API writes, named in
+// the reader's language, the action is the row's own key opened up, the diff
+// is the snapshot's values as data, and the day range means the
+// organisation's days, not UTC's.
 
 const translate = (key: Parameters<typeof t>[0], vars?: Parameters<typeof t>[1]) => t(key, vars);
 
+// --- The kinds the API writes, read from its code -------------------------
+//
+// Every audit row is written through `new AuditEntry(action, subjectType, …)`
+// (backend-dotnet Platform/Audit/Auditor.cs). The second argument is a string
+// in place, a constant of a class, or a value a helper was handed.
+
+const API = join(import.meta.dirname, '..', '..', '..', '..', 'backend-dotnet', 'src', 'ComplianceWatch.Api');
+
+function sources(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    // The journeys' seed writes rows named after tables; no deployed log holds them.
+    if (entry.isDirectory()) return entry.name === 'Seed' ? [] : sources(path);
+    return entry.name.endsWith('.cs') ? [path] : [];
+  });
+}
+
+/** The arguments of the call whose opening bracket ends at `from`, split at the top level, over as many lines as it takes. */
+function argumentsAt(text: string, from: number): string[] {
+  const args: string[] = [];
+  let current = '';
+  let depth = 1;
+  let inString = false;
+  for (let i = from; depth > 0 && i < text.length; i += 1) {
+    const c = text[i]!;
+    if (inString) {
+      current += c;
+      if (c === '\\') current += text[(i += 1)] ?? '';
+      else if (c === '"') inString = false;
+    } else if (c === '"') {
+      inString = true;
+      current += c;
+    } else if ('([{'.includes(c)) {
+      depth += 1;
+      current += c;
+    } else if (')]}'.includes(c)) {
+      depth -= 1;
+      if (depth > 0) current += c;
+    } else if (c === ',' && depth === 1) {
+      args.push(current.trim());
+      current = '';
+    } else current += c;
+  }
+  return [...args, current.trim()];
+}
+
+const LITERAL = /^"([a-z_]+)"$/;
+
+const CONSTANT = /const string (\w+) = "([a-z_]+)";/g;
+
+/** The subject types written in place or through a constant, and the expressions that only a caller can resolve. */
+function writtenKinds(): { kinds: Set<string>; handedIn: Set<string> } {
+  const files = sources(API).map((path) => readFileSync(path, 'utf8'));
+  // A constant read from another class is written `Class.Name`: the class is the one declared last before it.
+  const ofClass = new Map<string, string>();
+  for (const text of files) {
+    for (const m of text.matchAll(CONSTANT)) {
+      const owner = [...text.slice(0, m.index).matchAll(/\b(?:class|record)\s+(\w+)/g)].at(-1)?.[1];
+      ofClass.set(`${owner}.${m[1]}`, m[2]!);
+    }
+  }
+  const kinds = new Set<string>();
+  const handedIn = new Set<string>();
+  for (const text of files) {
+    const ofFile = new Map([...text.matchAll(CONSTANT)].map((m) => [m[1]!, m[2]!]));
+    for (const m of text.matchAll(/(?<!record )\bAuditEntry\(/g)) {
+      const subject = argumentsAt(text, m.index + m[0].length)[1] ?? '';
+      const kind = LITERAL.exec(subject)?.[1] ?? ofFile.get(subject) ?? ofClass.get(subject);
+      if (kind === undefined) handedIn.add(subject);
+      else kinds.add(kind);
+    }
+  }
+  return { kinds, handedIn };
+}
+
+// What the helpers are handed that no call names in place, each read from its callers:
+// `Audit(…)` in Proposals/Apply.cs (instrument, provision, recurring_duty). Every other value a
+// helper is handed is also written in place somewhere; the tagging routes file a tag under the
+// record's own kind (Taxonomy/TaggingLogic.cs).
+const HANDED_IN_ONLY = ['instrument', 'provision', 'recurring_duty'];
+
 describe('audit presentation', () => {
-  it('names a record kind and an action from the key, so a kind added later still reads', () => {
-    expect(subjectTypeLabel('api_key')).toBe('api key');
-    expect(subjectTypeLabel('footprint_change_request')).toBe('footprint change request');
-    expect(actionLabel('api_key.created')).toBe('api key created');
-    expect(AUDIT_SUBJECT_TYPES).toContain('api_key');
-    expect(AUDIT_SUBJECT_TYPES).toContain('obligation');
-    // FP-S10: watching a market is audited, so the log filters to it.
-    expect(AUDIT_SUBJECT_TYPES).toContain('watched_market');
-    // A case's moves are written under the kind the backend names, `change_case`.
-    expect(AUDIT_SUBJECT_TYPES).toContain('change_case');
-    expect(AUDIT_SUBJECT_TYPES).not.toContain('case');
+  it('offers exactly the record kinds the API writes an audit row under', () => {
+    const { kinds, handedIn } = writtenKinds();
+    // A new expression here is a new helper: read its callers, then add what they hand in above.
+    expect([...handedIn].sort()).toEqual(['Tables[body.SubjectType]', 'body.SubjectType', 'comment.SubjectType', 'subjectType', 'target.AuditType']);
+    expect([...AUDIT_SUBJECT_TYPES].sort()).toEqual([...kinds, ...HANDED_IN_ONLY].sort());
     expect(new Set(AUDIT_SUBJECT_TYPES).size).toBe(AUDIT_SUBJECT_TYPES.length);
+    // What the other edition wrote and this API never does.
+    for (const gone of ['api_key', 'auth_challenge', 'invitation', 'step_up_assertion', 'support_access', 'webauthn_credential']) {
+      expect(AUDIT_SUBJECT_TYPES).not.toContain(gone);
+    }
   });
 
-  it('pills the record kind as a neutral fact and marks a completed passkey step-up', () => {
+  it('names every kind in every language, and no two alike', () => {
+    for (const locale of ['en', 'sv'] as const) {
+      const labels = AUDIT_SUBJECT_TYPES.map((kind) => {
+        expect(Object.hasOwn(catalogs[locale], `admin.auditLog.subjectType.${kind}`), `${locale}: ${kind}`).toBe(true);
+        return subjectTypeLabel(kind, createT(locale));
+      });
+      expect(new Set(labels).size).toBe(labels.length);
+    }
+    expect(subjectTypeLabel('machine_principal', createT('en'))).toBe('Agent identity');
+    expect(subjectTypeLabel('machine_principal', createT('sv'))).toBe('Agentidentitet');
+    expect(subjectTypeLabel('change_case', translate)).toBe('Case');
+  });
+
+  it('reads a kind the catalogs do not name yet from its key, and an action from its key', () => {
+    expect(subjectTypeLabel('retention_run', translate)).toBe('retention run');
+    expect(subjectTypeLabel('toString', translate)).toBe('toString');
+    expect(actionLabel('machine_principal.registered')).toBe('machine principal registered');
+  });
+
+  it('lists the filter choices by name in the reader\'s language', () => {
+    const en = subjectTypeOptions(createT('en'), 'en');
+    expect(en).toHaveLength(AUDIT_SUBJECT_TYPES.length);
+    expect(en.map((o) => o.label)).toEqual([...en.map((o) => o.label)].sort((a, b) => a.localeCompare(b, 'en')));
+    expect(en).toContainEqual({ value: 'source_fetch', label: 'Page fetched for an agent' });
+    const sv = subjectTypeOptions(createT('sv'), 'sv');
+    expect(sv).toContainEqual({ value: 'change_case', label: 'Ärende' });
+    // Swedish sorts Å, Ä and Ö after Z.
+    expect(sv.findIndex((o) => o.value === 'change_case')).toBeGreaterThan(sv.findIndex((o) => o.value === 'watched_market'));
+  });
+
+  it('pills the record kind as a neutral fact and marks a completed step-up', () => {
     expect(presentAuditEvent({ subjectType: 'membership', steppedUp: false }, translate)).toEqual([
-      { key: 'subject:membership', label: 'membership', tone: 'information', order: 0 },
+      { key: 'subject:membership', label: 'Member', tone: 'information', order: 0 },
     ]);
-    expect(presentAuditEvent({ subjectType: 'api_key', steppedUp: true }, translate)).toEqual([
-      { key: 'subject:api_key', label: 'api key', tone: 'information', order: 0 },
+    expect(presentAuditEvent({ subjectType: 'machine_principal', steppedUp: true }, translate)).toEqual([
+      { key: 'subject:machine_principal', label: 'Agent identity', tone: 'information', order: 0 },
       { key: 'stepped-up', label: 'Confirmed by signing in again', tone: 'positive', order: 1 },
     ]);
   });

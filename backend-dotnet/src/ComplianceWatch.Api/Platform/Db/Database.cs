@@ -1,6 +1,7 @@
 using ComplianceWatch.Data;
 using Google.Apis.Auth.OAuth2;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using System.Security.Cryptography.X509Certificates;
 using Npgsql;
 
@@ -71,6 +72,10 @@ public static class Database
         services.AddSingleton(dataSource);
         services.AddDbContext<AppDb>(options => options
             .UseNpgsql(dataSource, npgsql => npgsql.UseVector())
+            // These three events put the database's own error text into the log line, and that text
+            // can echo what a person typed (a value that does not parse, for one). The error still
+            // reaches the API's and the worker's own line, which names its type and frames only.
+            .ConfigureWarnings(w => w.Ignore(CoreEventId.SaveChangesFailed, CoreEventId.QueryIterationFailed, CoreEventId.OptimisticConcurrencyException))
             .UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
         return services;
     }

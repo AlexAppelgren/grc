@@ -20,7 +20,7 @@ public sealed class DutiesLogic(AppDb db, Caller caller, Auditor auditor, Regist
 
     public async Task<DateOnly> Today(DateTime at, CancellationToken ct)
     {
-        var zone = TimeZoneInfo.FindSystemTimeZoneById(await db.Organisations.Select(o => o.Timezone).FirstAsync(ct));
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(await db.Organisations.Select(o => o.Timezone).SingleAsync(ct));
         return DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(at, zone));
     }
 

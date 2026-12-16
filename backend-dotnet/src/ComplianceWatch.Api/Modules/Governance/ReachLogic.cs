@@ -38,7 +38,7 @@ public sealed class ReachLogic(AppDb db, Caller caller, Auditor auditor, TimePro
 
     public async Task<TenantReachView> View(CancellationToken ct)
     {
-        var state = await db.TenantReaches.Include(r => r.ChangedBy).FirstOrDefaultAsync(ct);
+        var state = await db.TenantReaches.Include(r => r.ChangedBy).OrderBy(r => r.Id).FirstOrDefaultAsync(ct);
         var pending = await Requests().FirstOrDefaultAsync(r => r.Status == "pending", ct);
         return new TenantReachView(state?.Enabled ?? false, state?.ChangedBy is { } by ? new NamedRef(by.Id, by.Name) : null,
             state?.ChangedAt, pending is null ? null : Row(pending));
@@ -87,7 +87,7 @@ public sealed class ReachLogic(AppDb db, Caller caller, Auditor auditor, TimePro
         var state = await State(ct);
         // Locked, then checked under the lock, so two decisions queue and the second reads the first.
         var request = await db.TenantReachRequests.FromSql($"SELECT * FROM tenant_reach_request WHERE id = {id} FOR UPDATE").AsTracking()
-            .FirstOrDefaultAsync(ct) ?? throw Problems.NotFound();
+            .SingleOrDefaultAsync(ct) ?? throw Problems.NotFound();
         if (request.Status != "pending") throw Problems.Of("invalid_transition", "This request for tenant reach has already been decided.");
         if (expectedVersion is { } expected) IfMatch.Check(expected, request.Version);
         var uid = caller.RequireUserId();
@@ -115,7 +115,7 @@ public sealed class ReachLogic(AppDb db, Caller caller, Auditor auditor, TimePro
     private async Task<TenantReach> State(CancellationToken ct)
     {
         await db.Database.ExecuteSqlAsync($"SELECT 1 FROM organisation FOR UPDATE", ct);
-        var state = await db.TenantReaches.FromSql($"SELECT * FROM tenant_reach FOR UPDATE").AsTracking().FirstOrDefaultAsync(ct);
+        var state = await db.TenantReaches.FromSql($"SELECT * FROM tenant_reach FOR UPDATE").AsTracking().OrderBy(r => r.Id).FirstOrDefaultAsync(ct);
         if (state is not null) return state;
         state = new TenantReach { Id = Guid.CreateVersion7(), Enabled = false };
         db.TenantReaches.Add(state);

@@ -352,7 +352,7 @@ internal sealed class RegisterLookupLogic(AppDb db, Caller caller, Auditor audit
     {
         if (body.Leis is null || body.Leis.Count is 0 or > 100 || body.Leis.Any(l => l is null || l.Length > 20))
             throw Problems.Invalid("leis", "validation_error", "Choose 1 to 100 companies by LEI.");
-        var lookup = await db.RegisterLookups.FromSql($"SELECT * FROM register_lookup WHERE id = {id} FOR UPDATE").AsTracking().FirstOrDefaultAsync(ct)
+        var lookup = await db.RegisterLookups.FromSql($"SELECT * FROM register_lookup WHERE id = {id} FOR UPDATE").AsTracking().SingleOrDefaultAsync(ct)
             ?? throw Problems.NotFound();
         if (lookup.Status != "succeeded")
             throw Problems.Of("lookup_not_done", "This lookup has not finished. Wait until it has, then add the companies.");
@@ -402,7 +402,7 @@ internal sealed class RegisterLookupLogic(AppDb db, Caller caller, Auditor audit
     private async Task Store(Guid unitId, Guid authorityId, RegisterFacts facts, string sourceUrl, DateTime readAt, Actor actor, CancellationToken ct)
     {
         var entry = await db.RegisterEntries.FromSql($"SELECT * FROM register_entry WHERE org_unit_id = {unitId} AND authority_id = {authorityId} FOR UPDATE")
-            .AsTracking().FirstOrDefaultAsync(ct);
+            .AsTracking().SingleOrDefaultAsync(ct);
         if (entry is null)
         {
             entry = new RegisterEntry
@@ -438,7 +438,7 @@ internal sealed class RegisterLookupRunner(AppDb db, Auditor auditor, IRegisters
     public async Task Handle(OutboxEvent evt, CancellationToken ct)
     {
         var id = JsonElement.Parse(evt.Payload).GetProperty("lookupId").GetGuid();
-        var lookup = await db.RegisterLookups.FromSql($"SELECT * FROM register_lookup WHERE id = {id} FOR UPDATE").AsTracking().FirstOrDefaultAsync(ct);
+        var lookup = await db.RegisterLookups.FromSql($"SELECT * FROM register_lookup WHERE id = {id} FOR UPDATE").AsTracking().SingleOrDefaultAsync(ct);
         if (lookup is null || lookup.Status != "queued") return;
         List<RegisterLookupCompany> companies;
         try
@@ -563,7 +563,7 @@ internal sealed class RegisterRecheck(AppDb db, Auditor auditor, IRegisters regi
     private async Task Store(Guid entryId, DateTime since, LicenceFacts? read, DateTime at, CancellationToken ct)
     {
         var entry = await db.RegisterEntries.FromSql($"SELECT * FROM register_entry WHERE id = {entryId} AND read_at < {since} FOR UPDATE")
-            .AsTracking().Include(e => e.Authority).FirstOrDefaultAsync(ct);
+            .AsTracking().Include(e => e.Authority).SingleOrDefaultAsync(ct);
         if (entry is null) return;
         var stored = RegisterReading.Read(entry.Facts);
         var fresh = read is null

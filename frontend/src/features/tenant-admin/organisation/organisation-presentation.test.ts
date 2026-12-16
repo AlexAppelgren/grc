@@ -121,36 +121,39 @@ describe('the scope block', () => {
 
 describe('a refused write', () => {
   const fields = ['name', 'ownerUserId', 'terms'] as const;
+  const t = createT('sv');
 
-  it('puts each 422 error on the field it names and keeps the rest for the form', () => {
-    const refused = problem(422, { code: 'validation_error', detail: 'Some fields need attention.', errors: [{ field: 'body.body.name', message: 'Too long.' }] });
-    expect(fieldErrorsOf(refused, fields)).toEqual({ fields: { name: 'Too long.' }, formLevel: false });
-    const elsewhere = problem(422, { code: 'validation_error', detail: 'Some fields need attention.', errors: [{ field: 'body.body.colour', message: 'Extra.' }] });
-    expect(fieldErrorsOf(elsewhere, fields)).toEqual({ fields: {}, formLevel: true });
+  it('puts each 422 error on the field it names, in the reader\'s language with the server\'s line, and keeps the rest for the form', () => {
+    const refused = problem(422, { code: 'validation_error', detail: 'A name is at most 200 characters.', errors: [{ field: 'body.body.name', code: 'too_long', detail: 'A name is at most 200 characters.' }] });
+    expect(fieldErrorsOf(refused, fields, t)).toEqual({ fields: { name: 'En text är kortare eller längre än tillåtet. Serverns svar: ”A name is at most 200 characters.”' }, formLevel: false });
+    const elsewhere = problem(422, { code: 'validation_error', detail: 'Some fields need attention.', errors: [{ field: 'body.body.colour', code: 'invalid', detail: 'Extra.' }] });
+    expect(fieldErrorsOf(elsewhere, fields, t)).toEqual({ fields: {}, formLevel: true });
   });
 
   it('puts unknown_member and unknown_key on the field that holds a person or a term', () => {
     const member = problem(422, { code: 'unknown_member', detail: 'That person is not an active member of your organisation.' });
-    expect(fieldErrorsOf(member, fields, { unknown_member: 'ownerUserId', unknown_key: 'terms' })).toEqual({ fields: { ownerUserId: 'That person is not an active member of your organisation.' }, formLevel: false });
+    expect(fieldErrorsOf(member, fields, t, { unknown_member: 'ownerUserId', unknown_key: 'terms' })).toEqual({ fields: { ownerUserId: 'That person is not an active member of your organisation.' }, formLevel: false });
     const term = problem(422, { code: 'unknown_key', detail: 'Not a term obligations are scoped with: nope.' });
-    expect(fieldErrorsOf(term, fields, { unknown_member: 'ownerUserId', unknown_key: 'terms' }).fields).toEqual({ terms: 'Not a term obligations are scoped with: nope.' });
+    expect(fieldErrorsOf(term, fields, t, { unknown_member: 'ownerUserId', unknown_key: 'terms' }).fields).toEqual({
+      terms: 'Ett värde du valde finns inte i listan det ska komma från. Det kan ha tagits bort eller bytt namn. Serverns svar: ”Not a term obligations are scoped with: nope.”',
+    });
   });
 
   it('leaves a stale write, and anything without fields, to the form', () => {
-    expect(fieldErrorsOf(problem(409, { code: 'stale_write', detail: 'Changed.' }), fields)).toEqual({ fields: {}, formLevel: true });
-    expect(fieldErrorsOf(null, fields)).toEqual({ fields: {}, formLevel: false });
-    expect(fieldErrorsOf(undefined, fields)).toEqual({ fields: {}, formLevel: false });
+    expect(fieldErrorsOf(problem(409, { code: 'stale_write', detail: 'Changed.' }), fields, t)).toEqual({ fields: {}, formLevel: true });
+    expect(fieldErrorsOf(null, fields, t)).toEqual({ fields: {}, formLevel: false });
+    expect(fieldErrorsOf(undefined, fields, t)).toEqual({ fields: {}, formLevel: false });
   });
 
   it('leaves an error that is not a problem answer, such as a thrown one, to the form', () => {
-    expect(fieldErrorsOf(new Error('boom'), fields)).toEqual({ fields: {}, formLevel: true });
+    expect(fieldErrorsOf(new Error('boom'), fields, t)).toEqual({ fields: {}, formLevel: true });
   });
 
   it('keeps for the form a 422 entry that is not an object or names no field, and still places the ones that do', () => {
-    const refused = problem(422, { code: 'validation_error', detail: 'Some fields need attention.', errors: ['Too long.', { field: 3, message: 'No name.' }, { field: 'body.body.name', message: 'Too long.' }] });
-    expect(fieldErrorsOf(refused, fields)).toEqual({ fields: { name: 'Too long.' }, formLevel: true });
+    const refused = problem(422, { code: 'validation_error', detail: 'Some fields need attention.', errors: ['Too long.', { field: 3, detail: 'No name.' }, { field: 'body.body.name', code: 'required' }] });
+    expect(fieldErrorsOf(refused, fields, t)).toEqual({ fields: { name: 'Ett värde som behövs saknas.' }, formLevel: true });
     const unnamed = problem(422, { code: 'validation_error', detail: 'Some fields need attention.', errors: [null] });
-    expect(fieldErrorsOf(unnamed, fields)).toEqual({ fields: {}, formLevel: true });
+    expect(fieldErrorsOf(unnamed, fields, t)).toEqual({ fields: {}, formLevel: true });
   });
 });
 

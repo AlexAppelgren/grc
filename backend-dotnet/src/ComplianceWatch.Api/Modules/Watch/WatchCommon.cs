@@ -78,7 +78,7 @@ internal static partial class WatchRead
             && await db.AppUsers.Where(u => u.Id == uid && u.Locale != null).Select(u => u.Locale!.Key).FirstOrDefaultAsync(ct) is { } locale)
             order.Add(locale);
         var orgLanguage = await db.Organisations.Where(o => o.DefaultLanguageId != null)
-            .Join(db.Languages, o => o.DefaultLanguageId, l => l.Id, (_, l) => l.Key).FirstOrDefaultAsync(ct);
+            .Join(db.Languages, o => o.DefaultLanguageId, l => l.Id, (_, l) => l.Key).SingleOrDefaultAsync(ct);
         if (orgLanguage is not null) order.Add(orgLanguage);
         order.Add("en");
         return order;

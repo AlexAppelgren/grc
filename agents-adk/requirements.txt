@@ -1,6 +1,8 @@
-# What every agent needs on Agent Runtime, exact pins. deploy.py passes these lines as the
-# deployed agent's requirements; the same file sets up a local environment for the tests
-# (with requirements-dev.txt).
+# What every agent needs on Agent Runtime, exact pins. This file names the packages; the
+# lock compiled from it, requirements-lock.txt, pins every package they bring in, each with
+# its hashes. deploy.py deploys these lines and every other pin of the lock, and refuses
+# when the two disagree. After any change here, compile both locks again (README.md,
+# "Requirements and locks"); a test fails until that is done.
 google-cloud-aiplatform[agent_engines,adk]==2.12.0
 google-adk==2.16.1
 google-genai==2.34.0

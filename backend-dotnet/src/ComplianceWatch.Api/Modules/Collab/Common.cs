@@ -67,7 +67,7 @@ public static class Org
             var locale = await db.AppUsers.Where(u => u.Id == userId).Select(u => u.Locale == null ? null : u.Locale.Key).FirstOrDefaultAsync(ct);
             if (locale is not null) order.Add(locale);
         }
-        var orgLanguage = await db.Organisations.Select(o => o.DefaultLanguage == null ? null : o.DefaultLanguage.Key).FirstOrDefaultAsync(ct);
+        var orgLanguage = await db.Organisations.Select(o => o.DefaultLanguage == null ? null : o.DefaultLanguage.Key).SingleOrDefaultAsync(ct);
         if (orgLanguage is not null) order.Add(orgLanguage);
         order.Add("en");
         return order.ToArray();

@@ -1,19 +1,37 @@
 // The headers the web server puts on what it answers (next.config.ts reads these rules).
 // They live here, as plain data, so a unit test can pin them.
 
+/** The request header in which the web server hands a page's nonce to its render (src/proxy.ts, app/layout.tsx). */
+export const NONCE_HEADER = 'x-nonce';
+
 /**
  * The content policy (review 2026-11-11 S-12): the app loads nothing from another
- * origin and calls nothing on another origin, so everything is 'self'. Inline scripts
- * and styles stay allowed because Next and next-themes write them. `next dev` alone
- * needs eval (React's dev call stacks and fast refresh). object-src, base-uri and
- * form-action close the ways a stray script or markup could load a plugin, rebase
- * links or post a form elsewhere. Nothing frames the app and the app frames nothing:
- * one click on a framed page could approve or sign off.
+ * origin and calls nothing on another origin, so everything is 'self'.
+ *
+ * Scripts: no inline script runs unless it carries the nonce of the page it is in.
+ * The web server makes a nonce for every page it answers (src/proxy.ts) and Next puts
+ * it on its own scripts and on the scripts they load, which 'strict-dynamic' then
+ * trusts; next-themes gets it for the one script it writes (app/providers.tsx). A
+ * nonce exists only for a page rendered for that request, so every page is rendered
+ * per request and none is prerendered when the build runs (Next.js docs, Content
+ * Security Policy, https://nextjs.org/docs/app/guides/content-security-policy,
+ * fetched 2026-12-15; measured the same day on the production build: a page's first
+ * byte moved from 1.6 ms to 4.8 ms at the median, 2.0 ms to 9.2 ms at the 95th
+ * percentile). Without a nonce, which is every answer that is not a page, scripts are
+ * 'self' alone.
+ *
+ * Styles stay 'unsafe-inline': Next, next-themes and the component library write
+ * style attributes, which no nonce covers. `next dev` alone needs eval (React's dev
+ * call stacks and fast refresh). object-src, base-uri and form-action close the ways
+ * a stray script or markup could load a plugin, rebase links or post a form
+ * elsewhere. Nothing frames the app and the app frames nothing: one click on a
+ * framed page could approve or sign off.
  */
-export function contentSecurityPolicy(development: boolean): string {
+export function contentSecurityPolicy(development: boolean, nonce?: string): string {
+  const scripts = nonce === undefined ? "'self'" : `'self' 'nonce-${nonce}' 'strict-dynamic'`;
   return [
     "default-src 'self'",
-    `script-src 'self' 'unsafe-inline'${development ? " 'unsafe-eval'" : ''}`,
+    `script-src ${scripts}${development ? " 'unsafe-eval'" : ''}`,
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data:",
     "font-src 'self'",
@@ -34,6 +52,9 @@ export interface HeaderRule {
 /**
  * Every rule, in the order Next applies them: a later rule overrides an earlier one
  * for the same header on the same path (Next.js docs, headers, fetched 2026-12-15).
+ * The content policy here has no nonce: it is what an answer that is not a page
+ * carries. On a page the web server's own header, with the page's nonce, takes its
+ * place (src/proxy.ts; measured on the production build, 2026-12-15).
  *
  * X-Frame-Options is frame-ancestors for browsers that predate it.
  * Cross-Origin-Opener-Policy keeps a site that opens us out of this browsing context

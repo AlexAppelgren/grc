@@ -338,7 +338,7 @@ public sealed class OutOfOfficeLogic(AppDb db, Caller caller, Auditor auditor, T
         var query = forUpdate
             ? db.Memberships.FromSql($"SELECT * FROM membership WHERE user_id = {uid} FOR UPDATE").AsTracking()
             : db.Memberships.Where(m => m.UserId == uid);
-        return await query.Include(m => m.Delegate).Include(m => m.User).FirstOrDefaultAsync(ct) ?? throw Problems.NotFound();
+        return await query.Include(m => m.Delegate).Include(m => m.User).SingleOrDefaultAsync(ct) ?? throw Problems.NotFound();
     }
 
     private async Task<DateOnly> Today(CancellationToken ct) => OrganisationClock.Today(await db.Organisations.Select(o => o.Timezone).SingleAsync(ct), clock);

@@ -109,7 +109,7 @@ public sealed class ReadingLogic(AppDb db, Caller caller, WatchSettings settings
     }
 
     internal static async Task<TimeZoneInfo> Zone(AppDb db, CancellationToken ct) =>
-        TimeZoneInfo.FindSystemTimeZoneById(await db.Organisations.Select(o => o.Timezone).FirstAsync(ct));
+        TimeZoneInfo.FindSystemTimeZoneById(await db.Organisations.Select(o => o.Timezone).SingleAsync(ct));
 
     private static string Like(string q) =>
         "%" + q.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal) + "%";

@@ -1,3 +1,4 @@
+import { everyPage } from '@/features/shared/pages';
 import { api, segment } from '@/shared/utils/api-client';
 
 import type { ParticipantInput, Participant, ParticipantPage, ParticipantSubject } from './types';
@@ -12,11 +13,13 @@ const V1 = '/api/v1';
 
 const PARTICIPANTS = `${V1}/participants`;
 
-/** A register entry or a case holds at most 50 participants unless configured otherwise, so one page of the maximum shows them all. */
-export const PARTICIPANTS_PAGE = 100;
-
+/**
+ * Everyone taking part. A register entry or a case holds at most 50 participants unless
+ * configured otherwise, so this is one request; a higher setting is read page after page
+ * and nobody is left out.
+ */
 export async function listParticipants(subject: ParticipantSubject): Promise<ParticipantPage> {
-  return (await api.get<ParticipantPage>(PARTICIPANTS, { params: { ...subject, limit: PARTICIPANTS_PAGE } })).data;
+  return everyPage(async (page) => (await api.get<ParticipantPage>(PARTICIPANTS, { params: { ...subject, ...page } })).data);
 }
 
 export async function addParticipant(subject: ParticipantSubject, body: ParticipantInput): Promise<Participant> {

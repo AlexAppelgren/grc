@@ -591,13 +591,12 @@ p.hint{color:var(--muted);font-size:.82rem;margin:4px 0 0}
       <div class="bar"><button class="btn ghost" type="button" disabled>Cancel</button><button class="btn" type="submit" disabled>Attach evidence</button></div></div></div>
     <p class="ok" role="status">Attached. It can be opened once it has been checked for malware.</p>
 
-    <h2 class="k">Attach evidence: a refused file (422, the allowed types and the size limit from the server's answer), and no scanner (503)</h2>
+    <h2 class="k">Attach evidence: a refused file (422, the allowed types and the size limit from the server's answer)</h2>
     <div class="modal"><form class="box" role="dialog" aria-labelledby="af-h"><h2 id="af-h">Attach evidence</h2>
       <div class="field"><label for="af-file">File</label><input type="file" id="af-file" aria-invalid="true" aria-describedby="af-err"><span class="hint">research-notes.zip, 31.4 MB</span>
         <p class="err" id="af-err" role="alert">This file can't be attached. Attach a PDF, DOCX, XLSX, PPTX, PNG, JPEG, TXT or CSV file of at most 25 MB.</p></div>
       <div class="bar"><button class="btn ghost" type="button">Cancel</button><button class="btn" type="submit">Attach evidence</button></div>
     </form></div>
-    <p class="err" role="alert">Files can't be checked for malware right now, so nothing was attached. Try again later.</p>
 
     <h2 class="k">Evidence: remove, with its confirm; and a download refused from a stale list</h2>
     <div class="modal"><div class="box" role="dialog" aria-labelledby="er-h"><h2 id="er-h">Remove "provider-assessment-2026.xlsx"?</h2><p>It leaves the list and no longer counts toward sign-off. The case file keeps its name, its fingerprint and the date it was removed.</p><div class="bar"><button class="btn ghost" type="button">Cancel</button><button class="btn danger" type="button">Remove</button></div></div></div>

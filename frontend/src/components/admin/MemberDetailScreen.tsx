@@ -82,7 +82,7 @@ function RolesForm({ member, update }: { member: Member; update: ReturnType<type
         {update.isError ? (
           <ProblemAlert
             error={update.error}
-            codes={{ last_admin: t('admin.members.lastAdmin'), system_role: t('admin.members.systemRole'), step_up_required: t('problem.stepUpCancelled') }}
+            codes={{ last_admin: t('admin.members.lastAdmin'), own_roles: t('admin.members.ownRoles'), system_role: t('admin.members.systemRole'), step_up_required: t('problem.stepUpCancelled') }}
           />
         ) : null}
         {update.isSuccess ? <StatusLine tone="positive">{t('common.saved')}</StatusLine> : null}

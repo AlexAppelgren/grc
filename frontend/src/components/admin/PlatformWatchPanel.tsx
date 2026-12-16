@@ -1,14 +1,11 @@
 'use client';
 
-import { useQuery } from '@tanstack/react-query';
-
-import { bankAgentKeys } from '@/components/admin/admin-agents';
+import { usePlatformWatch } from '@/components/admin/admin-agents';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Panel, Row, Rows } from '@/components/ui/Panel';
 import { PillRow } from '@/components/ui/PillRow';
 import { QueryState } from '@/components/ui/States';
 import { CADENCE_KEY, definitionName, presentJurisdictions, presentRunState } from '@/features/agents/agents-presentation';
-import { listPlatformWatch, MAX_PAGE } from '@/features/agents/api';
 import type { PlatformWatchItem } from '@/features/agents/types';
 import { useJurisdictions } from '@/features/footprint/hooks';
 import { useFormatContext } from '@/features/identity/hooks';
@@ -87,7 +84,7 @@ function WatchRow({ item }: { item: PlatformWatchItem }) {
 
 export function PlatformWatchPanel() {
   const t = useT();
-  const watch = useQuery({ queryKey: bankAgentKeys.platform, queryFn: () => listPlatformWatch({ limit: MAX_PAGE, offset: 0 }) });
+  const watch = usePlatformWatch();
 
   return (
     <Panel title={t('adminAgents.watch.title')} data-platform-watch="">

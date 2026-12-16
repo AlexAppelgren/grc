@@ -100,7 +100,7 @@ public sealed partial class SearchLogic(AppDb db, IEmbedder embedder, RateLimite
     {
         if (lang is not null && !Configs.ContainsKey(lang))
             throw Problems.Of("unknown_key", $"'{lang}' is not a language of the library. GET /languages lists them.");
-        lang ??= await db.Organisations.Select(o => o.DefaultLanguage == null ? null : o.DefaultLanguage.Key).FirstOrDefaultAsync(ct);
+        lang ??= await db.Organisations.Select(o => o.DefaultLanguage == null ? null : o.DefaultLanguage.Key).SingleOrDefaultAsync(ct);
         return Configs.GetValueOrDefault(lang ?? "", "english");
     }
 

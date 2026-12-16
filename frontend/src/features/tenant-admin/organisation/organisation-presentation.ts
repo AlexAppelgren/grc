@@ -2,6 +2,7 @@ import type { TaxonomyDimension, TaxonomyTerm } from '@/features/footprint/types
 import type { Licence, OrgUnit, Product, RegisterEntry, RegisterLookup, RegisterLookupEntity } from '@/features/tenant-admin/organisation/types';
 import type { PresentedPill } from '@/features/shared/presentation-types';
 import type { MessageKey, Translate } from '@/shared/i18n';
+import { fieldErrorText, problemText } from '@/shared/i18n/problem-text';
 import { formatDate, type FormatContext } from '@/shared/utils/format';
 import { problemFrom } from '@/shared/utils/problem';
 
@@ -94,17 +95,18 @@ export function scopeTermGroups(dimensions: readonly TaxonomyDimension[], terms:
 export type FieldErrors<F extends string> = Partial<Record<F, string>>;
 
 /**
- * Places a refused write's problem on the fields it names: a 422 lists them in
- * `errors`, and `unknown_member` and `unknown_key` name the one field that can
- * hold a person or a term. What no field takes is left for the form's own alert.
+ * Places a refused write's problem on the fields it names, in the reader's
+ * language: a 422 lists them in `errors`, and `unknown_member` and
+ * `unknown_key` name the one field that can hold a person or a term. What no
+ * field takes is left for the form's own alert.
  */
-export function fieldErrorsOf<F extends string>(error: unknown, fields: readonly F[], byCode: Partial<Record<string, F>> = {}): { fields: FieldErrors<F>; formLevel: boolean } {
+export function fieldErrorsOf<F extends string>(error: unknown, fields: readonly F[], t: Translate, byCode: Partial<Record<string, F>> = {}): { fields: FieldErrors<F>; formLevel: boolean } {
   const problem = problemFrom(error);
   const placed: FieldErrors<F> = {};
   if (problem === null) return { fields: placed, formLevel: error !== null && error !== undefined };
   const byCodeField = byCode[problem.code];
   if (byCodeField !== undefined) {
-    placed[byCodeField] = problem.detail;
+    placed[byCodeField] = problemText(problem, t) ?? problem.detail;
     return { fields: placed, formLevel: false };
   }
   let unplaced = problem.errors === undefined || problem.errors.length === 0;
@@ -112,7 +114,7 @@ export function fieldErrorsOf<F extends string>(error: unknown, fields: readonly
     const record = typeof entry === 'object' && entry !== null ? (entry as Record<string, unknown>) : {};
     const name = typeof record.field === 'string' ? record.field.split('.').pop() : undefined;
     const field = fields.find((f) => f === name);
-    if (field !== undefined && typeof record.message === 'string') placed[field] ??= record.message;
+    if (field !== undefined) placed[field] ??= fieldErrorText(record, t);
     else unplaced = true;
   }
   return { fields: placed, formLevel: unplaced };

@@ -82,3 +82,20 @@ resource "google_logging_project_sink" "siem" {
   filter                 = local.audit_log_filter
   unique_writer_identity = true
 }
+
+# The calendar feed's address carries the reader's token in its query string
+# (/api/v1/calendar/feed.ics?token=..., Modules/Watch/WatchModule.cs). A request log entry
+# holds the whole URL, query included (VERIFICATION.md), so every feed
+# token would be stored in Cloud Logging by the load balancer and again by Cloud Run. This
+# exclusion drops the request log entries of that one path before they are stored. It is
+# the price of the token staying out of the logs: no request log exists for the feed.
+#
+# A project exclusion acts on the _Default sink only. A sink SEB's organisation adds above
+# the project is not covered and needs the same exclusion (README.md, "Audit logs"). The
+# audit sinks above take audit logs only, which hold no request URL of the app.
+resource "google_logging_project_exclusion" "calendar_feed_requests" {
+  name        = "cw-calendar-feed-requests"
+  description = "Request log entries of the calendar feed: its address carries the reader's token in the query string."
+  filter      = "httpRequest.requestUrl:\"/api/v1/calendar/feed.ics\""
+  depends_on  = [google_project_service.this]
+}

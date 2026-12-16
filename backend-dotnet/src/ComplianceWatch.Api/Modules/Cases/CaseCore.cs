@@ -235,7 +235,7 @@ public sealed class CaseCore(AppDb db, Caller caller, Auditor auditor, TimeProvi
         var order = new List<string>();
         var reader = readerId ?? caller.UserId;
         var locale = await db.AppUsers.Where(u => u.Id == reader).Select(u => u.Locale == null ? null : u.Locale.Key).FirstOrDefaultAsync(ct);
-        var fallback = await db.Organisations.Select(o => o.DefaultLanguage == null ? null : o.DefaultLanguage.Key).FirstOrDefaultAsync(ct);
+        var fallback = await db.Organisations.Select(o => o.DefaultLanguage == null ? null : o.DefaultLanguage.Key).SingleOrDefaultAsync(ct);
         foreach (var code in new[] { locale, fallback, "en" })
             if (code is not null && !order.Contains(code)) order.Add(code);
         return order;

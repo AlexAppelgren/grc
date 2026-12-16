@@ -30,21 +30,37 @@ export function entraSignInHref(returnTo: string | null | undefined): string {
 }
 
 let leaving = false;
+let signingInAgain = false;
+
+/**
+ * While the person is asked to sign in again on the page they are on, because a
+ * write found the session ended (StepUpProvider.tsx), nothing sends them away:
+ * what they typed stays on the page.
+ */
+export function setSigningInAgain(value: boolean): void {
+  signingInAgain = value;
+}
+
+export function isSigningInAgain(): boolean {
+  return signingInAgain;
+}
 
 /**
  * Sends the person to the sign-in screen with the page they were on, once: a
  * screen that fires several reads at once gets several 401s. Only the path
  * travels, never the query, which can carry a search or a record's content.
- * The sign-in screen and the step-up popup never send themselves there.
+ * The sign-in screen and the step-up popup never send themselves there, and a
+ * page whose person is being asked to sign in again stays where it is.
  */
 export function goToSignIn(): void {
   const { pathname } = window.location;
-  if (leaving || pathname === SIGN_IN || pathname === STEP_UP_DONE) return;
+  if (leaving || signingInAgain || pathname === SIGN_IN || pathname === STEP_UP_DONE) return;
   leaving = true;
   window.location.assign(signInScreenHref(pathname));
 }
 
-/** Tests reset the once-only guard between cases. */
+/** Tests reset the module-level state between cases. */
 export function resetSignInForTests(): void {
   leaving = false;
+  signingInAgain = false;
 }

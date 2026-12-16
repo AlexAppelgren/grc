@@ -112,7 +112,7 @@ public sealed class FeedbackLogic(AppDb db, Caller caller, Auditor auditor, Sett
     public async Task<FeedbackOut> Triage(Guid id, int expectedVersion, FeedbackTriage body, CancellationToken ct)
     {
         // Locked, so of two answers sent with the same If-Match only the first passes the check.
-        var row = await db.Feedbacks.FromSql($"SELECT * FROM feedback WHERE id = {id} FOR UPDATE").AsTracking().Include(f => f.Status).FirstOrDefaultAsync(ct)
+        var row = await db.Feedbacks.FromSql($"SELECT * FROM feedback WHERE id = {id} FOR UPDATE").AsTracking().Include(f => f.Status).SingleOrDefaultAsync(ct)
                   ?? throw Problems.NotFound();
         IfMatch.Check(expectedVersion, row.Version);
         var status = await db.FeedbackStatuses.FirstOrDefaultAsync(s => s.Key == body.StatusKey && s.Active, ct)

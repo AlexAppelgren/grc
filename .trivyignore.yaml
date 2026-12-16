@@ -31,3 +31,201 @@ misconfigurations:
       probes (infra/gcp/run.tf), and a plan test holds those. Revisit if the app gains a
       command that checks itself.
     expired_at: 2027-06-15
+
+# Package findings of the images that run (Trivy on cw-api, cw-web and the ClamAV sidecar).
+# Each entry names the packages by version, so it stops matching when the image brings
+# another version, and it has an expiry, so it is read again even when nothing moves.
+# Nothing here is HIGH or CRITICAL.
+vulnerabilities:
+  # The API image's base (mcr.microsoft.com/dotnet/aspnet, chiseled Ubuntu 26.04, by digest
+  # in backend-dotnet/Dockerfile). On 2026-12-15 Ubuntu had published no fixed package for
+  # these (Trivy status "affected"), and the pinned digest is the tag's newest. The fix is
+  # to move the digest when Ubuntu publishes the package: the image has no package manager
+  # to upgrade with.
+  - id: CVE-2026-114690
+    purls:
+      - "pkg:deb/ubuntu/gcc-16-base@16-20260322-1ubuntu1.1"
+      - "pkg:deb/ubuntu/libgcc-s1@16-20260322-1ubuntu1.1"
+      - "pkg:deb/ubuntu/libstdc%2B%2B6@16-20260322-1ubuntu1.1"
+    statement: >-
+      MEDIUM: an out-of-bounds read or write in libstdc++'s parallel algorithms. No fixed
+      package from Ubuntu on 2026-12-15. The .NET runtime's native code links this library;
+      whether it reaches the affected function was not examined.
+    expired_at: 2027-01-31
+  - id: CVE-2026-114691
+    purls:
+      - "pkg:deb/ubuntu/gcc-16-base@16-20260322-1ubuntu1.1"
+      - "pkg:deb/ubuntu/libgcc-s1@16-20260322-1ubuntu1.1"
+      - "pkg:deb/ubuntu/libstdc%2B%2B6@16-20260322-1ubuntu1.1"
+    statement: >-
+      MEDIUM: an integer wrap in libstdc++. No fixed package from Ubuntu on 2026-12-15. The
+      .NET runtime's native code links this library; whether it reaches the affected function
+      was not examined.
+    expired_at: 2027-01-31
+  - id: CVE-2026-115455
+    purls:
+      - "pkg:deb/ubuntu/gcc-16-base@16-20260322-1ubuntu1.1"
+      - "pkg:deb/ubuntu/libgcc-s1@16-20260322-1ubuntu1.1"
+      - "pkg:deb/ubuntu/libstdc%2B%2B6@16-20260322-1ubuntu1.1"
+    statement: >-
+      MEDIUM: a stack overflow in std::bitset of libstdc++. No fixed package from Ubuntu on
+      2026-12-15. The .NET runtime's native code links this library; whether it reaches the
+      affected function was not examined.
+    expired_at: 2027-01-31
+  - id: CVE-2026-115456
+    purls:
+      - "pkg:deb/ubuntu/gcc-16-base@16-20260322-1ubuntu1.1"
+      - "pkg:deb/ubuntu/libgcc-s1@16-20260322-1ubuntu1.1"
+      - "pkg:deb/ubuntu/libstdc%2B%2B6@16-20260322-1ubuntu1.1"
+    statement: >-
+      MEDIUM: an out-of-bounds read in std::from_chars of libstdc++. No fixed package from
+      Ubuntu on 2026-12-15. The .NET runtime's native code links this library; whether it
+      reaches the affected function was not examined.
+    expired_at: 2027-01-31
+  - id: CVE-2026-125709
+    purls:
+      - "pkg:deb/ubuntu/gcc-16-base@16-20260322-1ubuntu1.1"
+      - "pkg:deb/ubuntu/libgcc-s1@16-20260322-1ubuntu1.1"
+      - "pkg:deb/ubuntu/libstdc%2B%2B6@16-20260322-1ubuntu1.1"
+    statement: >-
+      MEDIUM: a stream buffer of libstdc++ left inconsistent after an I/O error. No fixed
+      package from Ubuntu on 2026-12-15. The .NET runtime's native code links this library;
+      whether it reaches the affected function was not examined.
+    expired_at: 2027-01-31
+  - id: CVE-2026-121757
+    purls:
+      - "pkg:deb/ubuntu/libc6@2.43-2ubuntu2.8"
+    statement: >-
+      MEDIUM: an out-of-bounds read in glibc's CP949 character conversion. No fixed package
+      from Ubuntu on 2026-12-15. The app converts and matches text in .NET code; whether the
+      runtime calls the affected glibc function was not examined.
+    expired_at: 2027-01-31
+  - id: CVE-2026-145112
+    purls:
+      - "pkg:deb/ubuntu/libc6@2.43-2ubuntu2.8"
+    statement: >-
+      MEDIUM: a defect in glibc's regcomp and regexec. No fixed package from Ubuntu on
+      2026-12-15. The app converts and matches text in .NET code; whether the runtime calls
+      the affected glibc function was not examined.
+    expired_at: 2027-01-31
+  - id: CVE-2026-137326
+    purls:
+      - "pkg:deb/ubuntu/libicu78@78.2-2ubuntu1.1"
+    statement: >-
+      MEDIUM: a use-after-free and double free in ICU4C. No fixed package from Ubuntu on
+      2026-12-15. The app needs ICU for sorting and time zones, so the package cannot be left
+      out.
+    expired_at: 2027-01-31
+  - id: CVE-2026-120666
+    purls:
+      - "pkg:deb/ubuntu/libssl3t64@3.5.5-1ubuntu3.8"
+      - "pkg:deb/ubuntu/openssl-provider-legacy@3.5.5-1ubuntu3.8"
+      - "pkg:deb/ubuntu/openssl@3.5.5-1ubuntu3.8"
+    statement: >-
+      MEDIUM: message forgery in OpenSSL's AES-SIV. No fixed package from Ubuntu on
+      2026-12-15. The app is not a TLS server (Cloud Run's front end ends TLS) and uses no
+      QUIC or DTLS; it is a TLS client to Google's services, Entra ID and the egress proxy.
+    expired_at: 2027-01-31
+  - id: CVE-2026-121481
+    purls:
+      - "pkg:deb/ubuntu/libssl3t64@3.5.5-1ubuntu3.8"
+      - "pkg:deb/ubuntu/openssl-provider-legacy@3.5.5-1ubuntu3.8"
+      - "pkg:deb/ubuntu/openssl@3.5.5-1ubuntu3.8"
+    statement: >-
+      MEDIUM: an integer overflow in OpenSSL's EVP_EncodeBlock. No fixed package from Ubuntu
+      on 2026-12-15. The app is not a TLS server (Cloud Run's front end ends TLS) and uses no
+      QUIC or DTLS; it is a TLS client to Google's services, Entra ID and the egress proxy.
+    expired_at: 2027-01-31
+  - id: CVE-2026-35190
+    purls:
+      - "pkg:deb/ubuntu/libssl3t64@3.5.5-1ubuntu3.8"
+      - "pkg:deb/ubuntu/openssl-provider-legacy@3.5.5-1ubuntu3.8"
+      - "pkg:deb/ubuntu/openssl@3.5.5-1ubuntu3.8"
+    statement: >-
+      MEDIUM: an out-of-bounds read in OpenSSL's TLS key-share processing. No fixed package
+      from Ubuntu on 2026-12-15. The app is not a TLS server (Cloud Run's front end ends TLS)
+      and uses no QUIC or DTLS; it is a TLS client to Google's services, Entra ID and the
+      egress proxy.
+    expired_at: 2027-01-31
+  - id: CVE-2026-84785
+    purls:
+      - "pkg:deb/ubuntu/libssl3t64@3.5.5-1ubuntu3.8"
+      - "pkg:deb/ubuntu/openssl-provider-legacy@3.5.5-1ubuntu3.8"
+      - "pkg:deb/ubuntu/openssl@3.5.5-1ubuntu3.8"
+    statement: >-
+      MEDIUM: unbounded buffering in OpenSSL's QUIC streams. No fixed package from Ubuntu on
+      2026-12-15. The app is not a TLS server (Cloud Run's front end ends TLS) and uses no
+      QUIC or DTLS; it is a TLS client to Google's services, Entra ID and the egress proxy.
+    expired_at: 2027-01-31
+  - id: CVE-2026-88822
+    purls:
+      - "pkg:deb/ubuntu/libssl3t64@3.5.5-1ubuntu3.8"
+      - "pkg:deb/ubuntu/openssl-provider-legacy@3.5.5-1ubuntu3.8"
+      - "pkg:deb/ubuntu/openssl@3.5.5-1ubuntu3.8"
+    statement: >-
+      MEDIUM: uninitialised memory in OpenSSL's QUIC peer detection. No fixed package from
+      Ubuntu on 2026-12-15. The app is not a TLS server (Cloud Run's front end ends TLS) and
+      uses no QUIC or DTLS; it is a TLS client to Google's services, Entra ID and the egress
+      proxy.
+    expired_at: 2027-01-31
+  - id: CVE-2026-95690
+    purls:
+      - "pkg:deb/ubuntu/libssl3t64@3.5.5-1ubuntu3.8"
+      - "pkg:deb/ubuntu/openssl-provider-legacy@3.5.5-1ubuntu3.8"
+      - "pkg:deb/ubuntu/openssl@3.5.5-1ubuntu3.8"
+    statement: >-
+      MEDIUM: a denial of service in OpenSSL's DTLS handshake. No fixed package from Ubuntu on
+      2026-12-15. The app is not a TLS server (Cloud Run's front end ends TLS) and uses no
+      QUIC or DTLS; it is a TLS client to Google's services, Entra ID and the egress proxy.
+    expired_at: 2027-01-31
+  # The ClamAV sidecar (clamav/clamav 1.5.5, by digest in infra/gcp/variables.tf). Alpine has
+  # libcurl 8.24.0 with the fixes, and the image, built upstream on 2026-12-14, carries
+  # 8.23.0. The pinned digest is the tag's newest, and the Debian variant of the same
+  # version has 171 findings at MEDIUM and above. In the image only freshclam links libcurl
+  # (read with ldd); it downloads signatures from database.clamav.net through the egress
+  # proxy. clamd, which reads the uploaded files, does not link it. The fix is to move the
+  # digest when ClamAV rebuilds the image.
+  - id: CVE-2026-111480
+    purls:
+      - "pkg:apk/alpine/libcurl@8.23.0-r0"
+    statement: >-
+      MEDIUM: a use-after-free in curl_easy_pause. Fixed in libcurl 8.24.0, which the upstream
+      image does not carry yet. Only freshclam links libcurl.
+    expired_at: 2027-01-31
+  - id: CVE-2026-111484
+    purls:
+      - "pkg:apk/alpine/libcurl@8.23.0-r0"
+    statement: >-
+      MEDIUM: bad OCSP staples accepted by curl with OpenSSL and SecTrust. Fixed in libcurl
+      8.24.0, which the upstream image does not carry yet. Only freshclam links libcurl.
+    expired_at: 2027-01-31
+  - id: CVE-2026-111878
+    purls:
+      - "pkg:apk/alpine/libcurl@8.23.0-r0"
+    statement: >-
+      MEDIUM: a use-after-free in curl's OpenSSL provider at TLS shutdown. Fixed in libcurl
+      8.24.0, which the upstream image does not carry yet. Only freshclam links libcurl.
+    expired_at: 2027-01-31
+  - id: CVE-2026-111952
+    purls:
+      - "pkg:apk/alpine/libcurl@8.23.0-r0"
+    statement: >-
+      MEDIUM: a second use-after-free in curl's OpenSSL provider. Fixed in libcurl 8.24.0,
+      which the upstream image does not carry yet. Only freshclam links libcurl.
+    expired_at: 2027-01-31
+  - id: CVE-2026-111954
+    purls:
+      - "pkg:apk/alpine/libcurl@8.23.0-r0"
+    statement: >-
+      MEDIUM: a use-after-free in curl's upload reader after a failed redirect. Fixed in
+      libcurl 8.24.0, which the upstream image does not carry yet. Only freshclam links
+      libcurl.
+    expired_at: 2027-01-31
+  - id: CVE-2026-125700
+    purls:
+      - "pkg:apk/alpine/libcurl@8.23.0-r0"
+    statement: >-
+      MEDIUM: a use-after-free in curl's duplicated handle with a borrowed header list. Fixed
+      in libcurl 8.24.0, which the upstream image does not carry yet. Only freshclam links
+      libcurl.
+    expired_at: 2027-01-31

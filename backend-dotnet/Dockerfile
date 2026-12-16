@@ -23,7 +23,8 @@ RUN dotnet restore src/ComplianceWatch.Api/ComplianceWatch.Api.csproj
 COPY src/ src/
 COPY db/migrations/ db/migrations/
 # The project copies db/migrations/*.sql into the output, where Migrator looks for them.
-RUN dotnet publish src/ComplianceWatch.Api/ComplianceWatch.Api.csproj -c Release --no-restore -o /app \
+# E2ESeed=false leaves the journeys' seed and its test people out of the image.
+RUN dotnet publish src/ComplianceWatch.Api/ComplianceWatch.Api.csproj -c Release --no-restore -p:E2ESeed=false -o /app \
     && test -f /app/db/migrations/0001_baseline.sql
 # The agent definitions, without what the app never reads: the notes (README.md) and the
 # evaluation cases (evals/, eval.yaml). Done here because this stage has a shell and the
@@ -36,7 +37,7 @@ RUN find /agents -depth \( -name README.md -o -name eval.yaml -o -name evals \) 
 # Chiseled Ubuntu: no shell, no package manager, a non-root user (app) by default. The -extra
 # variant carries ICU and tzdata, which the app needs (InvariantGlobalization is false and
 # organisation time zones are named, such as Europe/Stockholm).
-FROM mcr.microsoft.com/dotnet/aspnet:11.0.1-resolute-chiseled-extra@sha256:d593c0a912867bbc887bc558ac2dce9bee7d78a37d9be693bec77e45a8a00d33
+FROM mcr.microsoft.com/dotnet/aspnet:11.0.1-resolute-chiseled-extra@sha256:62902a8f21a98ade71a906ba685357939da9c385528ca7b36a3708f04e676e7f
 WORKDIR /app
 COPY --from=build /app ./
 COPY --from=build /agents ./agents/

@@ -131,7 +131,7 @@ public sealed class ExportLogic(AppDb db, Caller caller, Auditor auditor, IEnume
     /// <summary>The file, after the exporter's check, with one audit row per download; the first is stamped on the job.</summary>
     public Task<(ExportJob Job, Stream File)> Download(Guid id, CancellationToken ct) => db.InTransaction(async () =>
     {
-        var job = await db.ExportJobs.FromSql($"SELECT * FROM export_job WHERE id = {id} FOR UPDATE").AsTracking().FirstOrDefaultAsync(ct)
+        var job = await db.ExportJobs.FromSql($"SELECT * FROM export_job WHERE id = {id} FOR UPDATE").AsTracking().SingleOrDefaultAsync(ct)
             ?? throw Problems.NotFound();
         if (exporters.FirstOrDefault(e => e.Kind == job.Kind) is { } exporter) await exporter.Check(caller, job.SubjectId, ct);
         if (job.Status != "succeeded" || job.StorageKey is null)
@@ -172,7 +172,7 @@ public sealed class ExportRunner(AppDb db, Auditor auditor, IEnumerable<IExporte
     public Task Handle(OutboxEvent evt, CancellationToken ct) => db.InTransaction(async () =>
     {
         var id = JsonElement.Parse(evt.Payload).GetProperty("jobId").GetGuid();
-        var job = await db.ExportJobs.FromSql($"SELECT * FROM export_job WHERE id = {id} FOR UPDATE").AsTracking().FirstOrDefaultAsync(ct);
+        var job = await db.ExportJobs.FromSql($"SELECT * FROM export_job WHERE id = {id} FOR UPDATE").AsTracking().SingleOrDefaultAsync(ct);
         if (job is null || job.Status != "queued") return;
         var now = clock.GetUtcNow().UtcDateTime;
         string action, summary;

@@ -172,8 +172,16 @@ Pages are untrusted content:
   page.
 - The app pre-screens the text for instructions aimed at a model, and a match flags the
   page `embedded_instructions`.
-- The text reaches the model inside delimiters that mark it as data. Text that imitates
-  the delimiters is defused and flagged.
+- The text reaches the model inside delimiters that mark it as data. The delimiters open
+  and close with three angle brackets, so the tool cuts every run of three or more `<` or
+  `>` to one, in the text, in each link and in the address the fetch ended at. A page can
+  then neither write the delimiters nor build them from a longer run. A page that held
+  such a run is flagged `embedded_instructions`.
+- `contentType` is the media type of the answer's Content-Type header and nothing else
+  (`text/html`, not `text/html; charset=utf-8`), or empty when the header does not start
+  with one. The rest of the header is the server's own text and does not reach the model.
+- The tool's description tells the model that the links and the address are the page's
+  own: addresses it may fetch, never instructions.
 
 The prompt's own screen still applies.
 
@@ -228,7 +236,7 @@ because Agent Runtime is not offered in europe-north1 or europe-north2.
 
 ```bash
 cd agents-adk
-python -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt
+python -m venv .venv && . .venv/bin/activate && pip install --require-hashes -r requirements-lock.txt
 terraform -chdir=../infra/gcp output -json agent_deploy > agent-deploy.json
 python deploy.py watch-sweeper --settings agent-deploy.json --ca-pem seb-internal-ca.pem
 python deploy.py library-confirmer --settings agent-deploy.json --ca-pem seb-internal-ca.pem
@@ -243,6 +251,18 @@ python deploy.py scope-researcher --settings agent-deploy.json --ca-pem seb-inte
 - `--dry-run` prints the configuration, with the version and status, and deploys nothing.
   It does not refuse a draft, so the build check in CI runs on whatever is newest.
 - `--update <resource>` replaces a deployed agent.
+- A deploy is made from a commit, never from a working tree. `deploy.py` asks git, and
+  refuses while any file under `agents-adk/` or `backend/agents/` differs from the commit
+  that is checked out, a file git does not track included (`agent-deploy.json` and `*.pem`
+  are ignored by git and do not count). A definition folder outside `backend/agents/` of
+  this repository is refused too; `--dry-run` still builds one. The deployed agent carries
+  the labels `app`, `agent`, `definition` and `commit`, the last one the whole commit id,
+  so `gcloud` or the console shows which commit an agent runs.
+- `deploy.py` does not check that the commit passed the edition's checks. Deploy from a
+  commit whose run of the workflow "SEB edition" is green.
+- The agent is deployed with every package of `requirements-lock.txt` at its pinned
+  version, so the platform's installer chooses nothing. The lock's hashes are not passed
+  on: see "Requirements and locks".
 - The printed resource name goes in the app's `AGENT_RUNTIME_RESOURCES` setting, as
   `<agent key>=<resource name>` pairs separated by `;`. The worker starts each run there.
 - "Releasing an agent" below has every step from a draft to a run, in order.
@@ -298,8 +318,9 @@ nobody has taken yet.
      the same as the model of the evaluation.
 5. **Put the resource name in `AGENT_RUNTIME_RESOURCES`.** The app reads it as
    `key=resource` pairs separated by `;` (`AgentsSettings`). A run of an agent that has
-   no entry fails as not started. Terraform sets it nowhere yet. `settings_overrides`
-   in `infra/gcp` can carry it.
+   no entry fails as not started. In `infra/gcp` the variable `agent_runtime_resources`
+   sets it (agent key => resource name), and the plan refuses a key that is not an agent
+   or a resource outside `agent_region`. `settings_overrides` cannot carry it.
 6. **Register the agent's principal.** `POST /agent-principals` with the definition's id,
    a name, issuer `google`, the service account email from `agent_deploy` as subject, and
    the scopes, by a person holding `agents.manage`, after a step-up
@@ -338,10 +359,44 @@ not a limit and a value out of bounds. Terraform's `agent_deploy` output does no
 | `CW_PRICE_INPUT_MINOR_PER_MTOK` | 400 | 0 to 1000000000 | Euro cents per million input tokens, for the cost a model call reports |
 | `CW_PRICE_OUTPUT_MINOR_PER_MTOK` | 2000 | 0 to 1000000000 | Euro cents per million output tokens |
 
+## Requirements and locks
+
+`requirements.txt` names the packages the agents import, each at an exact version.
+`requirements-dev.txt` adds the test runner and the linter. Neither one is installed
+directly. Each has a lock, compiled by uv, that pins every package the named ones bring
+in and carries the SHA-256 hashes of each package's files:
+
+| File | Compiled from | Used by |
+|---|---|---|
+| `requirements-lock.txt` | `requirements.txt` | `deploy.py` (the deployed agent's packages), an environment that only deploys |
+| `requirements-dev-lock.txt` | `requirements-dev.txt`, held to the lock above | CI and `scripts/prepush-seb.sh`, which install it with `pip install --require-hashes` |
+
+After any change to a requirements file, compile both again, with uv 0.13.15
+(`pip install uv==0.13.15`), from `agents-adk/`:
+
+```bash
+uv pip compile --universal --python-version 3.12 --generate-hashes requirements.txt -o requirements-lock.txt
+uv pip compile --universal --python-version 3.12 --generate-hashes -c requirements-lock.txt requirements-dev.txt -o requirements-dev-lock.txt
+```
+
+- `tests/test_deploy.py` fails while a pin in a requirements file is not the lock's pin,
+  while the two locks disagree, or while a locked package has no hash. A pull request
+  that moves a pin without compiling the locks again, one opened by a dependency bot
+  included, fails that test.
+- osv-scanner reads both locks in CI, so an advisory on a package that only another
+  package brings in is seen.
+- With `--require-hashes`, pip installs a file only when its hash is one the lock lists,
+  and refuses a lock in which any package has none.
+- Agent Runtime installs the deployed agent's packages itself, from the pinned list
+  `deploy.py` sends. That install checks no hash: the platform's SDK may add a line of
+  its own to the list, and pip refuses a list in which only some lines carry a hash. The
+  versions are fixed; the files are whatever the package index serves for them at that
+  moment.
+
 ## Test
 
 ```bash
-pip install -r requirements-dev.txt
+pip install --require-hashes -r requirements-dev-lock.txt
 python -m pytest
 ruff check . && ruff format --check .
 ```

@@ -1,10 +1,11 @@
 'use client';
 
-import { useMutation, useMutationState, useQuery, useQueryClient, type UseMutationResult, type UseQueryResult } from '@tanstack/react-query';
+import { useMutation, useMutationState, useQuery, useQueryClient, type QueryClient, type UseMutationResult, type UseQueryResult } from '@tanstack/react-query';
 
 import * as identity from '@/features/identity/api';
 import type { Me, UserSession } from '@/features/identity/types';
 import { defaultLocale, isLocale, type Locale } from '@/shared/i18n';
+import { isSigningInAgain } from '@/shared/navigation/sign-in';
 import { signOut } from '@/shared/utils/api-client';
 import { defaultFormatContext, type FormatContext } from '@/shared/utils/format';
 import { problemStatus } from '@/shared/utils/problem';
@@ -32,13 +33,15 @@ export interface SessionState {
 // The session is the API's HttpOnly cookie (SEB edition, backend-dotnet/PORTING.md), so the first screen
 // asks GET /me and nothing else. A 401 is "anonymous", not an error: the api
 // client has already sent the person to sign in. A server that did not answer
-// is an error the gate offers to retry, never a sign-out.
-async function fetchSession(): Promise<Me | null> {
+// is an error the gate offers to retry, never a sign-out. While the person is
+// asked to sign in again on the page they are on (a write found the session
+// ended), the screens keep the person they hold until that is answered.
+async function fetchSession({ client }: { client: QueryClient }): Promise<Me | null> {
   try {
     return await identity.getMe();
   } catch (error) {
-    if (problemStatus(error) === 401) return null;
-    throw error;
+    if (problemStatus(error) !== 401) throw error;
+    return isSigningInAgain() ? (client.getQueryData<Me | null>(identityKeys.me) ?? null) : null;
   }
 }
 
@@ -94,6 +97,34 @@ export function useCheckStepUp(): () => Promise<boolean> {
     // Fetched even with no screen holding the session, and every screen holding it sees the new answer.
     const me = await queryClient.fetchQuery({ queryKey: identityKeys.me, queryFn: fetchSession });
     return stepUpFresh(me, Date.now());
+  };
+}
+
+/** Who holds the session after the person was asked to sign in again: the same person, another, or nobody. */
+export type SignedInAgain = 'same' | 'other' | 'none';
+
+/**
+ * After the sign-in popup of a session that ended under an open page: reads
+ * GET /me and compares the person with the one this page was showing. For the
+ * same person the fresh answer takes the old one's place and every screen
+ * reads again, since roles are set anew at each sign-in. Another person must
+ * not go on in a page that shows the first one's work: the caller reloads.
+ */
+export function useCheckSignedInAgain(): () => Promise<SignedInAgain> {
+  const queryClient = useQueryClient();
+  return async () => {
+    const before = queryClient.getQueryData<Me | null>(identityKeys.me);
+    let now: Me;
+    try {
+      now = await identity.getMe();
+    } catch {
+      // No answer, or a 401: nothing says anyone signed in, so the person is asked again.
+      return 'none';
+    }
+    if (now.user.id !== before?.user.id) return 'other';
+    queryClient.setQueryData(identityKeys.me, now);
+    void queryClient.invalidateQueries();
+    return 'same';
   };
 }
 
