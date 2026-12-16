@@ -80,6 +80,7 @@ schema AgentAccessOut.principals: only in .NET # the machine principals register
 schema PlatformAgentSettings.model: enum: * # the models are the Gemini models AGENT_MODELS names, a setting, so the contract does not fix them
 schema PlatformAgentSettings.models[]: enum: * # the models are the Gemini models AGENT_MODELS names, a setting
 schema PlatformAgentSettingsInput.model: enum: * # the models are the Gemini models AGENT_MODELS names, a setting
+schema CollabNotification.kind: enum: Django ["approval_requested", "assigned", "due_soon", "escalation", "involved_item_changed", "mention", "overdue", "participant_added", "proposal_waiting", "review_due", "saved_search_hit", "signoff_requested"], .NET ["approval_requested", "assigned", "due_soon", "escalation", "feedback_triaged", "involved_item_changed", "mention", "overdue", "participant_added", "proposal_waiting", "review_due", "saved_search_hit", "signoff_requested"] # feedback_triaged tells the sender that the product team answered their feedback, which only this edition has (FBK-02, SPEC 9)
 
 # The Ask stream (SRC-06).
 operation ask response 200 text/event-stream: type: * # the stream names its four event kinds as a union of their components; Django published a bare object and the same four components
