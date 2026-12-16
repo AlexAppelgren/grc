@@ -12,8 +12,6 @@ import {
   openCase,
   PEOPLE,
   recordHistory,
-  shownDate,
-  tenantDay,
   triage,
   writeAsSignedIn,
 } from './support/cases-work';
@@ -25,25 +23,23 @@ import {
   evidencePdf,
   obligationFacts,
   openCase as openSeededCase,
-  passStepUp,
   showCaseFile,
   signOffAndClose,
-  tenantDate,
 } from './support/cases-signoff';
-import { allowFreshContext, LOGINS, notInThisEdition, signInAs, signOut } from './support/sign-in';
+import { seededDateText, seededIsoDay } from './support/dates';
+import { allowStepUp, LOGINS, signInAs, signOut, stepUp } from './support/sign-in';
 
-// cases: the @e2e scenarios from backend/apps/cases/app.md (playbook Appendix B).
-// Each stays test.fixme until its chunk builds the journey; the scenario ID in
-// the title is what scripts/requirements_coverage.py looks for. Never delete a
-// stub: un-fixme it when the journey is real.
+// cases: the @e2e scenarios from backend/apps/cases/app.md, on the SEB edition's stack. There
+// is one organisation and no passkey: the approver's step-up is a fresh Entra ID sign-in. Each
+// journey works a case of its own from the seed (backend-dotnet, Seed/E2ESeed.Cases.cs), and
+// every date is the organisation's today plus a fixed number of days (support/dates.ts).
 
-test.describe('cases journeys', () => {
-  // c9-e2e-triage-work: each journey below spends its own seeded case and first brings it
-  // back to the category the seed left it in (support/cases-work.ts), so a retry starts
-  // where the first attempt did. What a journey adds carries the attempt in its name.
+test.describe('cases journeys @seb', () => {
+  // Each journey below spends its own seeded case and first brings it back to the category
+  // the seed left it in (support/cases-work.ts), so a second run starts where the first did.
+  // What a journey adds carries the attempt in its name.
 
   test("CAS-S2: Triage needs an urgency and an owner", async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
     apiGuard.allow(/\/changes\/[^/]+\/triage$/, 422, 'a triage without an owner is refused, naming the owner field');
     await signInAs(page, LOGINS.complianceOfficer);
     await openCase(page, CASE_JOURNEYS.triage);
@@ -68,12 +64,20 @@ test.describe('cases journeys', () => {
   });
 
   test("CAS-S3: Dismissal needs a reason and can be restored", async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
     apiGuard.allow(/\/changes\/[^/]+\/dismiss$/, 422, 'a dismissal without a reason is refused');
     await signInAs(page, LOGINS.complianceOfficer);
     await openCase(page, CASE_JOURNEYS.dismiss);
     await backToTriage(page);
     const title = await page.getByRole('heading', { level: 1 }).innerText();
+    const changeUrl = page.url();
+
+    // Nothing is dismissed as seeded and this journey is the only one that dismisses a change,
+    // so the Dismissed tab is honestly empty here, and says so rather than looking broken.
+    await page.goto('/watch?tab=dismissed');
+    await expect(page.getByRole('tab', { name: /^Dismissed/ })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByText('Nothing in this tab')).toBeVisible();
+    await page.goto(changeUrl);
+    await expect(casePanels(page)).toHaveAttribute('data-case-panels', 'new');
 
     // When the officer chooses "Dismiss" without a reason, the request answers 422
     await page.locator('[data-case-panel="triage"]').getByRole('button', { name: 'Dismiss' }).click();
@@ -90,7 +94,6 @@ test.describe('cases journeys', () => {
     const dismissed = page.locator('[data-case-panel="dismissed"]');
     await expect(dismissed.getByText(LABELS.outOfScope, { exact: true })).toBeVisible();
     await expect(dismissed.getByText(new RegExp(`^${PEOPLE.officer}, `))).toBeVisible();
-    const changeUrl = page.url();
 
     // And it is absent from the open list, and listed under Dismissed
     await page.goto('/watch?scope=all');
@@ -115,7 +118,6 @@ test.describe('cases journeys', () => {
 
   test("CAS-S4: The impact assessment records what applies and what must change", async ({ page, apiGuard }, testInfo) => {
     test.slow();
-    allowFreshContext(apiGuard);
     apiGuard.allow(/\/changes\/[^/]+\/assessment$/, 422, 'an assessment saved without a why is refused');
     const why = `We distribute the affected funds to retail clients (attempt ${attemptOf(testInfo)}).`;
 
@@ -135,7 +137,7 @@ test.describe('cases journeys', () => {
     await expect(form.getByText(/^Version \d+$/)).toBeVisible();
 
     // When they save applies, why, what must change, a deadline and an effort
-    const deadline = tenantDay(45);
+    const deadline = seededIsoDay(45);
     await form.getByRole('radio', { name: 'Yes' }).check();
     await form.getByLabel('Why').fill(why);
     await form.getByLabel('What must change').fill('The product governance process and the distribution agreements.');
@@ -157,7 +159,7 @@ test.describe('cases journeys', () => {
     await signOut(page);
 
     // A contributor without cases.work is never offered "No", which closes the case: the
-    // server's 403 naming cases.work is proved in apps/cases/tests_scenarios.py (CAS-S4)
+    // server's 403 naming cases.work is proved in the .NET suite (CasesTests.cs, CAS-S4)
     await signInAs(page, LOGINS.contributor);
     await openCase(page, CASE_JOURNEYS.assess);
     const theirs = page.locator('[data-case-panel="assessment"]');
@@ -186,12 +188,12 @@ test.describe('cases journeys', () => {
   });
 
   test("CAS-S6: Actions have an owner and due date, lock during sign-off and export as tickets", async ({ page, apiGuard }, testInfo) => {
-    allowFreshContext(apiGuard);
     apiGuard.allow(/\/changes\/[^/]+\/actions$/, 422, 'an action without a title is refused');
     apiGuard.allow(/\/changes\/[^/]+\/actions$/, 409, 'a case waiting for sign-off refuses a new action: actions_locked');
     apiGuard.allow(/\/actions\/[^/]+$/, 409, 'a case waiting for sign-off refuses a change or a removal: actions_locked');
     const title = `Update the settlement cut-off runbook (attempt ${attemptOf(testInfo)})`;
-    const due = tenantDay(30);
+    const dueInDays = 30;
+    const due = seededIsoDay(dueInDays);
 
     // Given a case in assessing with its why saved (the first attempt; a retry finds it
     // implementing, where an action is added the same way)
@@ -213,7 +215,7 @@ test.describe('cases journeys', () => {
     const row = panel.locator('[data-action]').filter({ hasText: title });
     await expect(row).toBeVisible();
     await expect(row.getByText(PEOPLE.owner, { exact: true })).toBeVisible();
-    await expect(row.getByText(`Due ${shownDate(due)}`)).toBeVisible();
+    await expect(row.getByText(`Due ${seededDateText(dueInDays)}`)).toBeVisible();
     await expect(row.getByText('30 days left')).toBeVisible();
     await expect(casePanels(page)).toHaveAttribute('data-case-panels', 'implementing');
     await expect(headerPill(page, 'Being implemented')).toBeVisible();
@@ -246,7 +248,6 @@ test.describe('cases journeys', () => {
 
   test("CAS-S7: Evidence is scanned, hashed and streamed through permission checks", async ({ page, apiGuard }, testInfo) => {
     test.slow();
-    allowFreshContext(apiGuard);
     apiGuard.allow(/\/changes\/[^/]+\/evidence$/, 422, 'a file outside the type allow-list is refused');
     const attempt = attemptOf(testInfo);
     const pdfName = `AMLR onboarding test results ${attempt}.pdf`;
@@ -270,6 +271,14 @@ test.describe('cases journeys', () => {
     await expect(piece('Customer due diligence checklist.pdf').getByRole('button', { name: 'Download' })).toHaveCount(0);
     await expect(piece('Vendor questionnaire.pdf').getByText('Refused, malware found', { exact: true })).toBeVisible();
     await expect(piece('Vendor questionnaire.pdf').getByRole('button', { name: 'Download' })).toHaveCount(0);
+    // What an earlier run of this journey attached is removed first, so each name is on the case once.
+    for (const name of [pdfName, linkName, referenceName]) {
+      for (let left = await piece(name).count(); left > 0; left -= 1) {
+        await piece(name).first().getByRole('button', { name: 'Remove' }).click();
+        await page.getByRole('dialog', { name: /^Remove "/ }).getByRole('button', { name: 'Remove' }).click();
+        await expect(piece(name)).toHaveCount(left - 1);
+      }
+    }
 
     const dialog = page.getByRole('dialog', { name: 'Attach evidence' });
     // A file outside the type allow-list answers 422, in the server's words
@@ -325,21 +334,19 @@ test.describe('cases journeys', () => {
     await expect(history.and(page.locator('[data-action="case.evidence_attached"]')).first()).toContainText(`By ${PEOPLE.owner}`);
   });
 
-  // c9-e2e-signoff-j3: CAS-S8. The button asks only once the server says the case is ready,
-  // so the two refusals come from a second tab of the owner's that loaded the case while it
-  // was ready and still offers the request: the first tab takes the case back to one open
-  // action and no evidence, which is the scenario's starting point, and the stale tab asks.
-  // The bank's compliance officer works the case (cases.work): the owner's own login is
-  // ID-S11's, which counts that person's sessions while other journeys run.
+  // CAS-S8. The button asks only once the server says the case is ready, so the two refusals
+  // come from a second tab of the same person's that loaded the case while it was ready and
+  // still offers the request: the first tab takes the case back to one open action and no
+  // evidence, which is the scenario's starting point, and the stale tab asks. The compliance
+  // officer works the case (cases.work).
   test("CAS-S8: Sign-off is refused while actions are open or evidence is missing", async ({ page, apiGuard }) => {
     const ACTION = 'Update the ISK and KF tax rate in the statements';
     const MEMO = 'Rate check memo';
-    allowFreshContext(apiGuard);
     await signInAs(page, LOGINS.complianceOfficer);
     await openSeededCase(page, CASES.s8);
     const waiting = page.locator('[data-case-panels="signoff"]');
     await expect(page.locator('[data-case-panels="implementing"]').or(waiting).first()).toBeVisible();
-    // A retry after the request went through finds the case waiting, and the journey's last step holds.
+    // A second run, after the request went through, finds the case waiting, and the journey's last step holds.
     if (await waiting.isVisible()) {
       await expect(page.locator('[data-signoff-waiting]')).toHaveText(/^You asked for sign-off on /);
       return;
@@ -406,26 +413,25 @@ test.describe('cases journeys', () => {
     await expect(page.locator('[data-signoff-waiting]')).toHaveText(/^You asked for sign-off on /);
   });
 
-  // c9-e2e-signoff-j3: CAS-S9. A refusal writes nothing, so a retry meets the same case.
+  // CAS-S9. A refusal writes nothing, so a second run meets the same case.
   test("CAS-S9: The requester cannot sign off their own case", async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
     await signInAs(page, LOGINS.ownerApprover);
     await openSeededCase(page, CASES.s9);
     await expect(page.locator('[data-signoff-waiting]')).toHaveText(/^You asked for sign-off on /);
 
     apiGuard.allow(/\/api\/v1\/changes\/[^/]+\/signoff\/approve$/, 409, 'the requester cannot sign off: four_eyes_violation');
-    const refused = await signOffAndClose(page, apiGuard);
+    const refused = await signOffAndClose(page, apiGuard, LOGINS.ownerApprover);
     expect(refused).toMatchObject({ status: 409, body: { code: 'four_eyes_violation' } });
     await expect(page.locator('[data-signoff-panel="signoff"]').getByRole('alert')).toHaveText("You asked for this sign-off, so you can't give it. A second person has to sign off.");
     await expect(page.locator('[data-case-panels="signoff"]')).toBeVisible();
   });
 
-  // c9-e2e-signoff-j3: CAS-S10. The change links one obligation (e2e_seed.py
-  // SIGNOFF_SPOT_CHECK_OBLIGATION), read before and after as the spot check that the sign-off
-  // changed no library or register row. A closed case is final, so a retry after the approval
-  // settles on the closed case and still proves the audit row and the obligation.
+  // CAS-S10. The change links one obligation (the seed's SignoffSpotCheckObligation), read
+  // before and after as the spot check that the sign-off changed no library or register row.
+  // A closed case is final, so a second run on the same stack settles on the closed case. Its
+  // audit row is then found only while it is still on the audit log's first page: once the
+  // other case journeys have written twenty case rows after it, a second run fails there.
   test("CAS-S10: A second person signs off with step-up and the inventory is untouched", async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
     await signInAs(page, LOGINS.approver);
     await openSeededCase(page, CASES.s10);
     const obligation = page.locator('[data-change-obligations] [data-obligation] a').first();
@@ -440,7 +446,7 @@ test.describe('cases journeys', () => {
     await expect(waiting.or(closed).first()).toBeVisible();
     if (await waiting.isVisible()) {
       await expect(page.locator('[data-signoff-waiting]')).toHaveText(new RegExp(`^${NAMES.owner} asked for sign-off on `));
-      const approved = await signOffAndClose(page, apiGuard);
+      const approved = await signOffAndClose(page, apiGuard, LOGINS.approver);
       expect(approved.status).toBe(200);
     }
     await expect(closed).toBeVisible();
@@ -448,7 +454,7 @@ test.describe('cases journeys', () => {
     await expect(signedOff).toContainText(`Signed off by${NAMES.approver}, `);
     await expect(signedOff).toContainText(`Asked for by${NAMES.owner}, `);
 
-    // The audit log names the move and says it was confirmed with a passkey.
+    // The audit log names the move and says it was confirmed by signing in again.
     await page.goto('/admin/audit-log');
     await expect(page.getByRole('heading', { level: 1, name: 'Audit log' })).toBeVisible();
     await page.getByLabel('Record kind').selectOption('change_case');
@@ -463,11 +469,10 @@ test.describe('cases journeys', () => {
     expect(await obligationFacts(page, obligationHref!)).toBe(before);
   });
 
-  // c9-e2e-signoff-j3: CAS-S11. The auditor reads the seeded closed case's file and exports it;
-  // a reader, who may read the case but not export, is offered no export. Nothing here
-  // changes the case, so a retry meets it as it was.
+  // CAS-S11. The auditor reads the seeded closed case's file and exports it; a reader, who may
+  // read the case but not export, is offered no export. Nothing here changes the case, so a
+  // second run meets it as it was.
   test("CAS-S11: The case file stands alone as text and as an export", async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
     await signInAs(page, LOGINS.auditor);
     await openSeededCase(page, CASES.s11);
     await expect(page.locator('[data-case-panels="closed"]')).toBeVisible();
@@ -495,10 +500,10 @@ test.describe('cases journeys', () => {
       expect(move).toMatch(/^(- .*\d.*: .+|\s*Note: .+)$/);
     }
 
-    // The export produces the same content as a file, through the passkey and the exports job.
-    apiGuard.allow(/\/api\/v1\/exports$/, 403, 'exporting answers step_up_required first and opens the passkey prompt');
+    // The export produces the same content as a file, through a fresh Entra ID sign-in and the exports job.
+    allowStepUp(apiGuard, /\/api\/v1\/exports$/);
     await dialog.getByRole('button', { name: 'Export', exact: true }).click();
-    await passStepUp(page);
+    await stepUp(page, LOGINS.auditor);
     await expect(dialog.getByText('The file is ready.')).toBeVisible({ timeout: 15_000 });
     const downloading = page.waitForEvent('download');
     await dialog.getByRole('button', { name: 'Download the case file' }).click();
@@ -514,19 +519,31 @@ test.describe('cases journeys', () => {
     await expect(readerView.getByRole('button', { name: 'Export', exact: true })).toHaveCount(0);
   });
 
-  test("CAS-S14 J-2 @smoke: from Today to a triaged case", async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
-    // Tenant B's own compliance officer, on tenant B's week lead, whose So what is still the
-    // library's draft (a retry finds this bank's wording already confirmed: it never goes back).
-    await signInAs(page, notInThisEdition('secondBankComplianceOfficer'));
-    await openCase(page, CASE_JOURNEYS.secondBankLead);
+  // CAS-S14, J-2. The organisation has one lead for the week, and the home and scope journeys
+  // read it untriaged while this one runs (HOM-S1, FP-S15), so this journey opens the lead from
+  // Today and reads it, and triages the change the briefing lists after it: its own seeded
+  // change, first seen this week with the library's draft still unconfirmed. The wording, once
+  // confirmed, never goes back to a draft, so a second run finds it confirmed and skips that
+  // one click; the case itself is brought back to triage first.
+  test("CAS-S14 J-2 @smoke: from Today to a triaged case", async ({ page }) => {
+    await signInAs(page, LOGINS.complianceOfficer);
+    await openCase(page, CASE_JOURNEYS.briefed);
     await backToTriage(page);
     const title = await page.getByRole('heading', { level: 1 }).innerText();
 
-    // When they open Today and the lead change
+    // When they open Today and the lead change: it needs triage
     await page.goto('/');
     const lead = page.locator('[data-lead-card]');
-    await lead.getByRole('link', { name: title }).click();
+    const leadTitle = await lead.getByRole('heading').first().innerText();
+    await lead.getByRole('link', { name: leadTitle }).click();
+    await expect(page.getByRole('heading', { level: 1, name: leadTitle })).toBeVisible();
+    await expect(casePanels(page)).toHaveAttribute('data-case-panels', 'new');
+
+    // And, from the week's briefing, the change listed after it
+    await page.goto('/');
+    await lead.getByRole('link', { name: 'Read the briefing' }).click();
+    await expect(page).toHaveURL(/\/briefing$/);
+    await page.locator(`[data-brief-item="${CASE_JOURNEYS.briefed}"]`).getByRole('link', { name: title }).click();
     await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
     await expect(casePanels(page)).toHaveAttribute('data-case-panels', 'new');
 
@@ -538,21 +555,21 @@ test.describe('cases journeys', () => {
     await expect(soWhat).toHaveAttribute('data-so-what-confirmed', '');
 
     // And triage with "Act now" and an owner
-    await triage(page, PEOPLE.secondBankOfficer, 'Act now');
+    await triage(page, PEOPLE.owner, 'Act now');
     // Then the case is assigned, "Act now" is a negative pill and the owner is named
     await expect(headerPill(page, 'Assigned')).toBeVisible();
     await expect(page.locator('[data-change-classification] [data-pill]').filter({ hasText: /^Act now$/ })).toHaveAttribute('data-pill', 'negative');
-    await expect(page.locator('[data-case-panel="next-step"]').getByText(`Assigned to ${PEOPLE.secondBankOfficer} by ${PEOPLE.secondBankOfficer} on `)).toBeVisible();
+    await expect(page.locator('[data-case-panel="next-step"]').getByText(`Assigned to ${PEOPLE.owner} by ${PEOPLE.officer} on `)).toBeVisible();
   });
 
-  // c9-e2e-signoff-j3: CAS-S15, J-3. The owner who also holds cases.signoff works the seeded
-  // assigned case to sign-off, is refused their own sign-off, and a second person gives it.
-  // Every step reads the case first and does only what is still undone, so a retry picks the
-  // case up where the first attempt left it; a signed-off case is final.
+  // CAS-S15, J-3. The owner who also holds cases.signoff works the seeded assigned case to
+  // sign-off, is refused their own sign-off, and a second person gives it after a fresh Entra ID
+  // sign-in. Every step reads the case first and does only what is still undone, so a second
+  // run picks the case up where the first left it; a signed-off case is final. The actions are
+  // due after the week's lead, so Today's short "Coming up" list keeps the lead while they are open.
   test("CAS-S15 J-3 @smoke: assessment to sign-off and the case file", async ({ page, apiGuard }) => {
     const ACTIONS = ['Add the sustainability questions to the suitability test', 'Brief the advisers on the new questions'];
     const EVIDENCE = 'Sustainability preferences review.pdf';
-    allowFreshContext(apiGuard);
     await signInAs(page, LOGINS.ownerApprover);
     await openSeededCase(page, CASES.j3);
     const panels = casePanels(page);
@@ -567,7 +584,7 @@ test.describe('cases journeys', () => {
       await form.getByRole('radio', { name: 'Yes' }).check();
       await form.getByLabel('Why').fill('We give investment advice to retail clients, so the suitability test must ask about sustainability preferences.');
       await form.getByLabel('What must change').fill('The suitability questionnaire, the advisers’ script and the client report.');
-      await form.getByLabel('Internal deadline').fill(tenantDate(30));
+      await form.getByLabel('Internal deadline').fill(seededIsoDay(30));
       await form.getByLabel('Effort').selectOption('m');
       await form.getByRole('button', { name: 'Save assessment' }).click();
       await expect(form.getByText(/^Assessment saved\. It is now version \d+\.$/)).toBeVisible();
@@ -579,7 +596,7 @@ test.describe('cases journeys', () => {
       for (const title of ACTIONS) {
         if ((await actions.getByRole('checkbox', { name: title }).count()) > 0) continue;
         await actions.getByLabel('New action').fill(title);
-        await actions.getByLabel('Due', { exact: true }).fill(tenantDate(14));
+        await actions.getByLabel('Due', { exact: true }).fill(seededIsoDay(30));
         await actions.getByRole('button', { name: 'Add action' }).click();
         await expect(actions.getByRole('checkbox', { name: title })).toBeVisible();
         // The form empties itself once the list is read again; the next title waits for that.
@@ -616,15 +633,15 @@ test.describe('cases journeys', () => {
     if ((await category()) === 'signoff') {
       // The owner tries to sign off what they asked for.
       apiGuard.allow(/\/api\/v1\/changes\/[^/]+\/signoff\/approve$/, 409, 'the requester cannot sign off their own case: four_eyes_violation');
-      const refused = await signOffAndClose(page, apiGuard);
+      const refused = await signOffAndClose(page, apiGuard, LOGINS.ownerApprover);
       expect(refused).toMatchObject({ status: 409, body: { code: 'four_eyes_violation' } });
       await expect(page.locator('[data-signoff-panel="signoff"]').getByRole('alert')).toHaveText("You asked for this sign-off, so you can't give it. A second person has to sign off.");
 
-      // The approver signs off with a passkey step-up.
+      // The approver signs off after a fresh Entra ID sign-in.
       await signOut(page);
       await signInAs(page, LOGINS.approver);
       await openSeededCase(page, CASES.j3);
-      const approved = await signOffAndClose(page, apiGuard);
+      const approved = await signOffAndClose(page, apiGuard, LOGINS.approver);
       expect(approved.status).toBe(200);
     }
 
@@ -646,9 +663,8 @@ test.describe('cases journeys', () => {
     await expect(file).toContainText('Confirmed by signing in again, reference ');
   });
 
-  test("CAS-S19: One person closes a case that needs no work, audited, and can restore it", async ({ page, apiGuard }, testInfo) => {
+  test("CAS-S19: One person closes a case that needs no work, audited, and can restore it", async ({ page }, testInfo) => {
     test.slow();
-    allowFreshContext(apiGuard);
     const note = `Our large exposures reporting already follows the amended rules (attempt ${attemptOf(testInfo)}).`;
 
     // Given an assigned case and its owner, who holds cases.work
@@ -658,7 +674,7 @@ test.describe('cases journeys', () => {
     const title = await page.getByRole('heading', { level: 1 }).innerText();
     // A case waiting for sign-off is never offered a close without action: that edge is the
     // sign-off's (its 409 invalid_transition, and a signed_off reason's four_eyes_violation,
-    // are proved in apps/cases/tests_scenarios.py, CAS-S19)
+    // are proved in the .NET suite, CasesTests.cs, CAS-S19)
     await openCase(page, CASE_JOURNEYS.actionsLocked);
     await expect(casePanels(page)).toHaveAttribute('data-case-panels', 'signoff');
     await expect(page.getByRole('button', { name: 'No action' })).toHaveCount(0);

@@ -508,5 +508,8 @@ Then asking for a draft answers 422 draft_refused and no model is asked
 `@integration` proves the call and the confirmation (`draftApplicabilityReason`,
 `apps/register/reason_draft.py`); `tests_reason_draft.py` holds the rule branches: the prompt the
 mock model received, the refusals, the caps, a failed model, a colleague's draft and Decide all.
-The dialog's button, label and errors are the screen's, proved by vitest; the `@e2e` journey is
-`test.fixme()` until the mock model's draft is part of a seeded journey.
+The dialog's button, label and errors are the screen's, proved by vitest. The `@e2e` journey
+(`frontend/tests/e2e/register.journey.spec.ts`, on the SEB edition's stack) asks for the draft on a
+duty the bank and the insurer both hold, sets the answer with the stand-in model's draft as it
+stood, and reads the AI log row confirmed in the officer's name; the refusals no screen control
+sends stay with the integration tests.
