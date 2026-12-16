@@ -60,7 +60,8 @@ occurrences, open cases and live actions (`c9-owner-team-and-reassign`), end the
 participations, case ones included, and team memberships, and deactivate them in one step-up
 transaction with one audit event per item (TEN-S5, TEN-S9, TEN-S3). A case or an action passes
 to a person, never a team, and a case only to a member who works cases; the team a triage names
-beside a case's owner stays with the case. The removal dialog and TEN-S5's journey are
+beside a case's owner stays with the case. The new owner of each moved case and action is told
+with an `assigned` notification, as a triage tells a case's owner. The removal dialog and TEN-S5's journey are
 `c8-ui-departments-teams-removal`'s.
 
 **ADM-01 is built in part, which is why it stays `in_progress`.** The R1 slice on `main`:

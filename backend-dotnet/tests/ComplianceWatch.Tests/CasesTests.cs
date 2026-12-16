@@ -330,6 +330,29 @@ public sealed class CasesTests(TestApp app)
     }
 
     [Fact]
+    public async Task A_removal_tells_the_new_owner_of_each_case_and_action_it_moved_as_a_triage_tells_an_owner()
+    {
+        var cast = await People();
+        var (change, action) = await Implementing(cast);
+        var heir = await app.Person("owner");
+        var admin = await app.Person("admin");
+        await admin.StepUp();
+        var caseId = await app.Db(db => db.ChangeCases.Where(c => c.ChangeId == change).Select(c => c.Id).SingleAsync(Ct));
+
+        var removed = await admin.Client.PostAsJsonAsync($"/api/v1/tenant/members/{cast.Owner.Id}/remove",
+            new { owners = new object[] { new { kind = "case", userId = heir.Id }, new { kind = "action", userId = heir.Id } } }, Ct);
+        Assert.Equal(HttpStatusCode.NoContent, removed.StatusCode);
+        foreach (var (verb, subject) in new[] { ("case.reassigned", caseId), ("action.reassigned", action) })
+            await Handle<ComplianceWatch.Modules.Collab.CaseNotices>(await app.Db(db => db.AuditEvents.Where(a => a.Action == verb && a.SubjectId == subject).Select(a => a.Id).SingleAsync(Ct)));
+
+        var told = await app.Db(db => db.Notifications.Where(n => n.UserId == heir.Id).OrderBy(n => n.SubjectType).Select(n => new { n.Kind, n.SubjectType, n.SubjectId, n.Title }).ToListAsync(Ct));
+        Assert.Equal([("assigned", "action", action), ("assigned", "change_case", caseId)], told.Select(n => (n.Kind, n.SubjectType, n.SubjectId)));
+        // Titled by the case's change, never by the action's typed title.
+        Assert.All(told, n => Assert.Equal("FI amends the reporting rules", n.Title));
+        Assert.False(await app.Db(db => db.Notifications.AnyAsync(n => n.UserId == admin.Id, Ct)));
+    }
+
+    [Fact]
     public async Task CAS_S7_evidence_is_checked_hashed_scanned_and_streamed_with_an_audit_row_per_download()
     {
         var cast = await People();
