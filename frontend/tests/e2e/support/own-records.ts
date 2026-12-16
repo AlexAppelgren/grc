@@ -1,6 +1,3 @@
-import { execFileSync } from 'node:child_process';
-import path from 'node:path';
-
 import type { Page, TestInfo } from '@playwright/test';
 
 import { expect } from './api-guard';
@@ -23,20 +20,14 @@ export interface FiledProposal {
 }
 
 /**
- * The mock runner reports what tenant A's own agent found for the scope item `item`
- * (`manage.py e2e_scope_findings`): part `part`'s instrument while the bank does not hold
- * it, its duties once a person approved it. The research opens on the outbox after the
- * approval, so the report is retried until the run is there. Reporting twice files nothing
- * twice.
+ * The mock runner reported what tenant A's own agent found for the scope item `item` through
+ * the other edition's `manage.py e2e_scope_findings`, run by a start script this edition does
+ * not have. The SEB edition has no way to make an agent report on demand, so a journey that
+ * needs a report stays test.fixme with that cause, and this refuses rather than reach for a
+ * script that is gone.
  */
-async function reportFindings(testInfo: TestInfo, item: string, part = 1): Promise<FiledProposal[]> {
-  const script = path.join(testInfo.project.testDir, 'support', 'start-backend.sh').split(path.sep).join('/');
-  let filed: FiledProposal[] = [];
-  await expect(() => {
-    const printed = execFileSync('bash', [script, 'manage', 'e2e_scope_findings', item, '--part', String(part)], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-    filed = JSON.parse(printed) as FiledProposal[];
-  }).toPass({ timeout: 90_000, intervals: [2_000, 5_000] });
-  return filed;
+async function reportFindings(_testInfo: TestInfo, item: string, part = 1): Promise<FiledProposal[]> {
+  throw new Error(`the SEB edition cannot make an agent report on demand (scope item ${item}, part ${part})`);
 }
 
 function filedAt(filed: readonly FiledProposal[], index: number): FiledProposal {
