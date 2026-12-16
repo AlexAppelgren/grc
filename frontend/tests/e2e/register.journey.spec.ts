@@ -33,6 +33,9 @@ const SFL = 'sfs-2011-1244';
 const SFL_NAME = 'SFL';
 // What the seed wrote, which each journey's teardown puts back.
 const SPANNING_REASON = 'We both manufacture and distribute instruments.';
+// REG-S23: a duty the bank and the insurer both hold, which the seed answers for neither
+// company, so its page asks each company its own question and a draft rests on one company.
+const ISK_STATEMENTS = 'obl-isk-control-statements';
 const FONDER_NOTE = 'Negative target markets are not yet set for the two newest funds.';
 
 async function openObligation(page: Page, stableKey: string, outside = false): Promise<void> {
@@ -597,11 +600,57 @@ test.describe('register journeys @seb', () => {
     // REG-06 is "pending" in backend/apps/register/app.md, with no route and no screen.
   });
 
-  test.fixme("REG-S23: AI drafts the reason from the licence facts alone, and the person stands behind it", async () => {
-    // pending: REG-S23 (REG-01, D-143). The feature is built; this journey was never written.
-    // The call, the prompt and the confirmation are proved by RegisterTests.cs (REG_S23) and the
-    // dialog's button, label and errors by DecideDialog.test.tsx. What is left is a journey
-    // that asserts the stand-in model's draft in REG-S22's dialog and the AI log row behind it.
+  test("REG-S23: AI drafts the reason from the licence facts alone, and the person stands behind it", async ({ page }, testInfo) => {
+    // REG-01, D-143: the officer asks for a draft of the bank's reason on a duty the bank and
+    // the insurer both hold (a draft rests on one company's licence facts, so a duty only one
+    // company holds is offered none), sets the answer with the draft as it stood, and the AI
+    // log row behind it reads confirmed in their name. The stand-in model answers with its
+    // purpose and a digest of the prompt it was given. What the prompt holds and leaves out,
+    // and the feature_off and draft_refused refusals, are RegisterTests.cs's (REG_S23): no
+    // screen control sends them. The teardown answers the row "Not assessed", as REG-S1 does.
+    await signInAs(page, LOGINS.complianceOfficer);
+    const open = async (): Promise<void> => {
+      await page.goto(`/inventory?instrument=${SFL}`);
+      await page.locator(`[data-obligation="${ISK_STATEMENTS}"]`).click();
+      await expect(page.locator(`[data-obligation="${ISK_STATEMENTS}"] [data-header-pills]`)).toBeVisible();
+      await expect(page.locator('[data-applicability-panel]')).toBeVisible();
+    };
+    await open();
+    const bank = applicabilityRow(page, BANK);
+    try {
+      await bank.getByRole('button', { name: /^(Decide|Change)$/ }).click();
+      const form = page.getByRole('dialog', { name: `Does it apply to ${BANK}?` });
+      await form.getByRole('button', { name: 'Applies', exact: true }).click();
+      const drafted = page.waitForResponse((r) => r.request().method() === 'POST' && new URL(r.url()).pathname.endsWith('/applicability/reason-draft'));
+      await form.getByRole('button', { name: 'Draft with AI' }).click();
+      const response = await drafted;
+      expect(response.status()).toBe(200);
+      const draft = (await response.json()) as { text: string; generationId: string };
+      expect(draft.text).toMatch(/^\[mock reason_draft\] [0-9A-F]{12}$/);
+      await expect(form.getByLabel('Reason')).toHaveValue(draft.text);
+      await expect(form.getByText('AI draft — check it before you set it')).toBeVisible();
+
+      await form.getByRole('button', { name: 'Set to Applies' }).click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expect(page.getByText('Saved: Applies.')).toBeVisible();
+      await expect(bank.getByText(draft.text)).toBeVisible();
+
+      // The AI log holds the call as a drafted reason, confirmed in the officer's name.
+      await page.goto('/admin/ai-log');
+      await expect(page.getByRole('heading', { level: 1, name: 'AI log' })).toBeVisible();
+      await page.getByLabel('Purpose').selectOption('reason_draft');
+      const row = page.locator(`[data-ai-row][data-generation-id="${draft.generationId}"]`);
+      await expect(row).toHaveAttribute('data-status', 'confirmed');
+      await expect(row.getByText('Drafted reason', { exact: true })).toBeVisible();
+      await row.getByRole('button', { name: 'Show what it wrote' }).click();
+      await expect(row.locator('[data-ai-output]')).toContainText(draft.text);
+      await expect(row.locator('[data-ai-reviewed]')).toContainText(`Confirmed by ${OFFICER}, `);
+    } finally {
+      await open();
+      if ((await applicabilityRow(page, BANK).locator('[data-pill]').textContent()) === 'Applies') {
+        await answer(page, BANK, 'Not assessed', `Reset after REG-S23 (${runMark(testInfo)}).`);
+      }
+    }
   });
 
   test("REG-S22: A compliance officer decides what a company's licences bring in, in one go", async ({ page }, testInfo) => {
