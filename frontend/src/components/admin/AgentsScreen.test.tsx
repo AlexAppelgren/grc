@@ -343,7 +343,7 @@ describe('research requests', () => {
     });
     open(ADMIN);
     const panel = await found('[data-research-panel]');
-    fireEvent.click(within(panel).getByLabelText('Research a topic'));
+    fireEvent.click(within(panel).getByLabelText('Look for a topic (counts only)'));
     fireEvent.change(within(panel).getByLabelText('Topic'), { target: { value: 'DORA subcontracting' } });
     fireEvent.click(within(panel).getByRole('button', { name: 'Ask' }));
     expect(await within(panel).findByText('Asked. The request is at the top of Our requests.')).toBeInTheDocument();
