@@ -240,6 +240,7 @@ export const notificationKinds: readonly NotificationKind[] = [
   'mention',
   'assigned',
   'participant_added',
+  'feedback_triaged',
   'signoff_requested',
   'approval_requested',
   'due_soon',

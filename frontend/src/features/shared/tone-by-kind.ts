@@ -138,6 +138,7 @@ export const notificationKindTone: Record<NotificationKind, PillTone> = {
   mention: 'information',
   assigned: 'information',
   participant_added: 'information',
+  feedback_triaged: 'information',
   signoff_requested: 'warning',
   approval_requested: 'warning',
   due_soon: 'warning',

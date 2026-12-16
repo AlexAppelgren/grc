@@ -3338,7 +3338,8 @@
               "saved_search_hit",
               "participant_added",
               "involved_item_changed",
-              "review_due"
+              "review_due",
+              "feedback_triaged"
             ],
             "type": "string"
           },

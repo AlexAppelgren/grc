@@ -32,7 +32,7 @@ const stockholm: FormatContext = { locale: 'en', timeZone: 'Europe/Stockholm' };
 // export rather than restated here: a kind the backend adds fails this test
 // until it has a tone and a label.
 function contractKinds(): string[] {
-  const spec = JSON.parse(readFileSync(join(import.meta.dirname, '..', '..', '..', '..', 'openapi.json'), 'utf8')) as {
+  const spec = JSON.parse(readFileSync(join(import.meta.dirname, '..', '..', '..', '..', 'backend-dotnet', 'openapi.json'), 'utf8')) as {
     components: { schemas: { CollabNotification: { properties: { kind: { enum: string[] } } } } };
   };
   return spec.components.schemas.CollabNotification.properties.kind.enum;
@@ -57,6 +57,7 @@ describe('a notification kind', () => {
       mention: 'information',
       assigned: 'information',
       participant_added: 'information',
+      feedback_triaged: 'information',
       signoff_requested: 'warning',
       approval_requested: 'warning',
       due_soon: 'warning',

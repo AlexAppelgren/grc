@@ -20,6 +20,7 @@ export const NOTIFICATION_KIND_LABEL: Record<NotificationKind, MessageKey> = {
   approval_requested: 'collab.notification.kind.approvalRequested',
   due_soon: 'collab.notification.kind.dueSoon',
   review_due: 'collab.notification.kind.reviewDue',
+  feedback_triaged: 'collab.notification.kind.feedbackTriaged',
   overdue: 'collab.notification.kind.overdue',
   escalation: 'collab.notification.kind.escalation',
   involved_item_changed: 'collab.notification.kind.involvedItemChanged',

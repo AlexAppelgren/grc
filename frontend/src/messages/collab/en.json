@@ -6,6 +6,7 @@
   "collab.notification.kind.approvalRequested": "Approval requested",
   "collab.notification.kind.dueSoon": "Due soon",
   "collab.notification.kind.reviewDue": "Review due",
+  "collab.notification.kind.feedbackTriaged": "Feedback answered",
   "collab.notification.kind.overdue": "Overdue",
   "collab.notification.kind.escalation": "Escalated",
   "collab.notification.kind.involvedItemChanged": "Change on your item",

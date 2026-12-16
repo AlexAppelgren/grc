@@ -57,7 +57,7 @@ public sealed record CollabMyCommentPage(
 [Description("One thing a person was told about.")]
 public sealed record CollabNotification(
     [property: Description("The notification's id.")] Guid Id,
-    [property: Description("What happened: assigned, mention, signoff_requested, approval_requested, due_soon, overdue, escalation, proposal_waiting, saved_search_hit, participant_added, involved_item_changed, review_due or feedback_triaged."), AllowedValues("assigned", "mention", "signoff_requested", "approval_requested", "due_soon", "overdue", "escalation", "proposal_waiting", "saved_search_hit", "participant_added", "involved_item_changed", "review_due")] string Kind,
+    [property: Description("What happened: assigned, mention, signoff_requested, approval_requested, due_soon, overdue, escalation, proposal_waiting, saved_search_hit, participant_added, involved_item_changed, review_due or feedback_triaged."), AllowedValues("assigned", "mention", "signoff_requested", "approval_requested", "due_soon", "overdue", "escalation", "proposal_waiting", "saved_search_hit", "participant_added", "involved_item_changed", "review_due", "feedback_triaged")] string Kind,
     [property: Description("The kind of record, at most 64 characters.")] string SubjectType,
     [property: Description("The record's id.")] Guid SubjectId,
     [property: Description("The record's own title in the person's language when they were told.")] string Title,

@@ -6148,7 +6148,7 @@ export interface components {
              * @description What happened: assigned, mention, signoff_requested, approval_requested, due_soon, overdue, escalation, proposal_waiting, saved_search_hit, participant_added, involved_item_changed, review_due or feedback_triaged.
              * @enum {string}
              */
-            kind: "assigned" | "mention" | "signoff_requested" | "approval_requested" | "due_soon" | "overdue" | "escalation" | "proposal_waiting" | "saved_search_hit" | "participant_added" | "involved_item_changed" | "review_due";
+            kind: "assigned" | "mention" | "signoff_requested" | "approval_requested" | "due_soon" | "overdue" | "escalation" | "proposal_waiting" | "saved_search_hit" | "participant_added" | "involved_item_changed" | "review_due" | "feedback_triaged";
             /**
              * Format: date-time
              * @description When the person marked it read, or null.

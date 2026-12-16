@@ -6,6 +6,7 @@
   "collab.notification.kind.approvalRequested": "Godkännande begärt",
   "collab.notification.kind.dueSoon": "Förfaller snart",
   "collab.notification.kind.reviewDue": "Dags för granskning",
+  "collab.notification.kind.feedbackTriaged": "Svar på feedback",
   "collab.notification.kind.overdue": "Försenad",
   "collab.notification.kind.escalation": "Eskalerad",
   "collab.notification.kind.involvedItemChanged": "Ändring på din post",
