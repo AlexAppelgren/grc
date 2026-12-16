@@ -214,9 +214,10 @@ public sealed class ExportRunner(AppDb db, Auditor auditor, IEnumerable<IExporte
 /// built), so nothing a person exported stays in storage once it can no longer be downloaded.
 /// The job row and its checksum stay. The `export.file_deleted` audit row is the once key, as
 /// the reminders use theirs: an export with that row is never visited again. Each file goes in
-/// its own transaction, and a file that is already gone counts as deleted.
+/// its own transaction, and a file that is already gone counts as deleted. A file that cannot be
+/// deleted is logged as an error and tried again at the next run; the files after it go on.
 /// </summary>
-public sealed class ExpiredExports(AppDb db, Auditor auditor, IObjectStorage storage, TimeProvider clock) : IScheduledJob
+public sealed class ExpiredExports(AppDb db, Auditor auditor, IObjectStorage storage, TimeProvider clock, ILogger<ExpiredExports> log) : IScheduledJob
 {
     public const string Deleted = "export.file_deleted";
     private static readonly Actor Sweep = Actor.System("export expiry");
@@ -232,25 +233,37 @@ public sealed class ExpiredExports(AppDb db, Auditor auditor, IObjectStorage sto
             .OrderBy(j => j.ExpiresAt).ThenBy(j => j.Id).ToListAsync(ct);
         foreach (var job in due)
         {
-            await db.InTransaction(async () =>
+            try
             {
-                // The lock makes two workers take turns; the second finds the audit row and stops.
-                await db.Database.ExecuteSqlAsync($"SELECT 1 FROM export_job WHERE id = {job.Id} FOR UPDATE", ct);
-                if (await gone.ContainsAsync(job.Id, ct)) return;
-                try
-                {
-                    await storage.Delete(job.StorageKey!, ct);
-                }
-                catch (Google.GoogleApiException e) when (e.HttpStatusCode == System.Net.HttpStatusCode.NotFound)
-                {
-                    // Already gone: an earlier run deleted the file and stopped before its audit row was kept.
-                }
-                await auditor.Record(new AuditEntry(Deleted, "export_job", job.Id, ExportLogic.Title(job),
-                    $"The file of an expired {ExportLogic.Title(job)} was deleted.",
-                    After: new { expiresAt = job.ExpiresAt, contentHash = job.ContentHash }, Actor: Sweep), ct);
-            }, ct);
+                await Delete(job, gone, ct);
+            }
+            catch (Exception e) when (!ct.IsCancellationRequested)
+            {
+                // Its transaction is rolled back, so no audit row says it is gone. Only the kind of failure: its message may name the file.
+                db.ChangeTracker.Clear();
+                log.LogError("The file of expired export {ExportId} could not be deleted: {Error}. It is tried again at the next run", job.Id, e.GetType().Name);
+            }
         }
     }
+
+    private Task Delete(ExportJob job, IQueryable<Guid> gone, CancellationToken ct) =>
+        db.InTransaction(async () =>
+        {
+            // The lock makes two workers take turns; the second finds the audit row and stops.
+            await db.Database.ExecuteSqlAsync($"SELECT 1 FROM export_job WHERE id = {job.Id} FOR UPDATE", ct);
+            if (await gone.ContainsAsync(job.Id, ct)) return;
+            try
+            {
+                await storage.Delete(job.StorageKey!, ct);
+            }
+            catch (Google.GoogleApiException e) when (e.HttpStatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                // Already gone: an earlier run deleted the file and stopped before its audit row was kept.
+            }
+            await auditor.Record(new AuditEntry(Deleted, "export_job", job.Id, ExportLogic.Title(job),
+                $"The file of an expired {ExportLogic.Title(job)} was deleted.",
+                After: new { expiresAt = job.ExpiresAt, contentHash = job.ContentHash }, Actor: Sweep), ct);
+        }, ct);
 }
 
 public sealed class ReportsModule : IModule
