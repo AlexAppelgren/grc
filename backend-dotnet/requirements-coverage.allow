@@ -15,7 +15,6 @@ ACC-S9 # A_fresh_step_up_passes_and_a_person_token_never_steps_up proves the ste
 ACC-S10 # not built in the .NET backend yet
 ADM-S4 # no .NET test carries it yet
 ADM-S5 # no .NET test carries it yet
-ADM-S18 # no .NET test carries it yet
 AGT-S3 # no .NET test carries it yet
 AGT-S11 # no .NET test carries it yet
 AGT-S12 # no search evaluation runs against the .NET backend yet
