@@ -27,4 +27,31 @@ test.describe('app shell @seb', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Main' })).toHaveCount(0);
   });
+
+  test('a page runs only the scripts the server marked for it, and moving between screens breaks no rule', async ({ page }) => {
+    const violations: string[] = [];
+    page.on('console', (message) => {
+      if (/Content Security Policy/i.test(message.text())) violations.push(message.text());
+    });
+    await signInAs(page, LOGINS.reader);
+
+    // Every page answer carries its own nonce, and inline script runs only with it.
+    const scriptSources: string[] = [];
+    for (const path of ['/', '/watch']) {
+      const response = await page.goto(path);
+      const policy = response?.headers()['content-security-policy'] ?? '';
+      const scriptSrc = policy.split(';').map((d) => d.trim()).find((d) => d.startsWith('script-src ')) ?? '';
+      expect(scriptSrc).toMatch(/'nonce-[A-Za-z0-9+/=_-]+'/);
+      expect(scriptSrc).not.toContain("'unsafe-inline'");
+      scriptSources.push(scriptSrc);
+    }
+    expect(scriptSources[0]).not.toEqual(scriptSources[1]);
+
+    // A signed-in move from one screen to another, through the navigation.
+    await expect(page).toHaveTitle('Watch · Compliance Watch');
+    await page.getByRole('navigation', { name: 'Main' }).first().getByRole('link', { name: 'Today' }).click();
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'What is coming, and where we stand' })).toBeVisible();
+    expect(violations).toEqual([]);
+  });
 });
