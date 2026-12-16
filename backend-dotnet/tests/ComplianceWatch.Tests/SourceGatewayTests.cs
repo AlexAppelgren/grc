@@ -795,6 +795,26 @@ public sealed class SourceGatewayTests(TestApp app) : IAsyncDisposable
         Assert.DoesNotContain(Logs.Lines, line => line.Contains("ZEBRA", StringComparison.Ordinal));
     }
 
+    [Fact]
+    public async Task A_body_that_does_not_decompress_is_a_failed_fetch_and_never_an_error_of_the_fetcher()
+    {
+        // The proxy's handler undoes gzip, deflate and brotli as the body is read; a body that is not what its encoding says fails there.
+        var garbage = Enumerable.Repeat((byte)0xFF, 32).ToArray();
+        foreach (var decoding in new Func<Stream>[]
+                 {
+                     () => new System.IO.Compression.GZipStream(new MemoryStream(garbage), System.IO.Compression.CompressionMode.Decompress),
+                     () => new System.IO.Compression.DeflateStream(new MemoryStream(garbage), System.IO.Compression.CompressionMode.Decompress),
+                     () => new System.IO.Compression.BrotliStream(new MemoryStream(garbage), System.IO.Compression.CompressionMode.Decompress),
+                 })
+        {
+            var url = Page();
+            Web.Pages[url] = _ => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(decoding()) });
+            var outcome = await Fetcher.Fetch(url, Ct);
+            Assert.Equal(("failed", "decode_failed", url), (outcome.Status, outcome.ReasonCode, outcome.FinalUrl));
+            Assert.Null(outcome.Page);
+        }
+    }
+
     /// <summary>A body that sends nothing until its read is cancelled.</summary>
     private sealed class NeverEnds : Stream
     {
