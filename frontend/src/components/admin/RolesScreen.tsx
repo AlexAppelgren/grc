@@ -111,7 +111,7 @@ function RoleForm({ editing, onClose }: { editing: NonNullable<Editing>; onClose
             ))}
           </CheckGroup>
         )}
-        {error !== null && error !== undefined ? <ProblemAlert error={error} codes={{ step_up_required: t('problem.stepUpCancelled') }} /> : null}
+        {error !== null && error !== undefined ? <ProblemAlert error={error} codes={{ own_roles: t('admin.roles.ownRole'), step_up_required: t('problem.stepUpCancelled') }} /> : null}
         <ButtonBar>
           <Button variant="outline" onClick={onClose} disabled={pending}>
             {t('common.cancel')}

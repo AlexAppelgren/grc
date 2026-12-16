@@ -265,7 +265,8 @@ back the visible text, already screened, as untrusted data.
 
 The app opens every run. The agent opens none, refuses a start message that names
 another version than the one it was built from, and logs each model call with the app
-before it uses the answer.
+before it uses the answer. Each log carries an `Idempotency-Key`, so a retried log is one
+row and one cost, and a call that failed is logged as failed.
 
 The confirmer and the person reach only the queue; neither writes a library row
 directly. The apply path is the only one the database's library-door trigger lets

@@ -347,6 +347,9 @@ public sealed class TaxonomyTests(TestApp app)
 
         var removed = await admin.Post("/api/v1/taggings/remove", new { tagKey = tag, subjectType = "change", subjectId = one });
         Assert.Equal(HttpStatusCode.OK, removed.StatusCode);
+        // A tag on a change is filed under the change's own record kind, so it reads in that change's history.
+        Assert.Equal(["taggings.added", "taggings.removed"], await app.Db(db => db.AuditEvents
+            .Where(e => e.SubjectType == "regulatory_change" && e.SubjectId == one && e.Action.StartsWith("taggings.")).OrderBy(e => e.Id).Select(e => e.Action).ToListAsync(Ct)));
         Assert.Equal("unsupported_subject", await (await admin.Post("/api/v1/taggings", new { tagKey = tag, subjectType = "gap", subjectId = one })).Code());
         var many = new { tagKey = tag, subjectType = "change", subjectIds = Enumerable.Range(0, 201).Select(_ => Guid.NewGuid()).ToArray() };
         Assert.Equal("too_many_records", await (await admin.Post("/api/v1/taggings/batch", many)).Code());

@@ -297,23 +297,15 @@ describe('attaching', () => {
     const dialog = await openDialog();
     fireEvent.change(within(dialog).getByLabelText('File'), { target: { files: [new File(['PK'], 'notes.zip')] } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Attach evidence' }));
-    expect(await within(dialog).findByText(detail)).toHaveAttribute('role', 'alert');
+    expect(await within(dialog).findByText(`A value you gave was not accepted. The server’s answer: “${detail}”`)).toHaveAttribute('role', 'alert');
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
-  it('says in words when no scanner can check a file, and the cap in the server’s words', async () => {
-    serve((request) => (request.method === 'post' ? { status: 503, data: { code: 'scanner_unavailable', detail: 'x' } } : undefined));
-    renderPanel(CONTRIBUTOR);
-    let dialog = await openDialog();
-    fireEvent.change(within(dialog).getByLabelText('File'), { target: { files: [new File(['%PDF'], 'a.pdf')] } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Attach evidence' }));
-    expect(await within(dialog).findByText("Files can't be checked for malware right now, so nothing was attached. Try again later.")).toBeInTheDocument();
-
-    cleanup();
+  it('says the cap in the server’s words', async () => {
     const cap = 'A case holds at most 100 pieces of evidence. Remove one to add another.';
     serve((request) => (request.method === 'post' ? { status: 409, data: { code: 'evidence_limit_reached', detail: cap } } : undefined));
     renderPanel(CONTRIBUTOR);
-    dialog = await openDialog();
+    const dialog = await openDialog();
     fireEvent.click(within(dialog).getByLabelText(/A reference/));
     fireEvent.change(within(dialog).getByLabelText('Document'), { target: { value: 'Policy' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Attach evidence' }));

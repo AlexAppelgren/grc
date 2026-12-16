@@ -37,3 +37,10 @@ export interface AiLogFilters {
 }
 
 export type AiLogQuery = AiLogFilters & PageQuery;
+
+/** The state of the background work: the events waiting for the worker and each scheduled job's last runs. */
+export type SystemHealth = Schemas['SystemHealthOut'];
+export type SystemHealthJob = Schemas['SystemHealthJob'];
+
+/** One event the worker gave up. Its payload is never sent. */
+export type DeadEvent = Schemas['DeadEventRow'];

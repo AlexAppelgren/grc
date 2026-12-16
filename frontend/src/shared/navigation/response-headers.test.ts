@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { contentSecurityPolicy, responseHeaderRules } from './response-headers';
+import { contentSecurityPolicy, NONCE_HEADER, responseHeaderRules } from './response-headers';
 
 const header = (source: string, key: string) =>
   responseHeaderRules(false)
@@ -15,6 +15,17 @@ describe('the headers the web server sends', () => {
     expect(policy).not.toContain("frame-ancestors 'self'");
     expect(header('/:path*', 'X-Frame-Options')).toBe('DENY');
     expect(header('/:path*', 'Content-Security-Policy')).toBe(policy);
+  });
+
+  it('runs no inline script: a page allows the scripts that carry its nonce and what they load, every other answer its own files alone', () => {
+    const page = contentSecurityPolicy(false, 'bm9uY2U=');
+    expect(page).toContain("script-src 'self' 'nonce-bm9uY2U=' 'strict-dynamic';");
+    expect(contentSecurityPolicy(false)).toContain("script-src 'self';");
+    expect(contentSecurityPolicy(true, 'bm9uY2U=')).toContain("script-src 'self' 'nonce-bm9uY2U=' 'strict-dynamic' 'unsafe-eval';");
+    for (const policy of [page, contentSecurityPolicy(false), contentSecurityPolicy(true)]) {
+      expect(policy.split('; ').find((directive) => directive.startsWith('script-src'))).not.toContain('unsafe-inline');
+    }
+    expect(NONCE_HEADER).toBe('x-nonce');
   });
 
   it('allows eval only under next dev', () => {

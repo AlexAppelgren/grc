@@ -81,7 +81,7 @@ public sealed class BriefingJob(AppDb db, Auditor auditor, ReadingLogic reading,
     private async Task Deliver(Guid messageId, CancellationToken ct)
     {
         var row = await db.EmailMessages.FromSql($"SELECT * FROM email_message WHERE id = {messageId} AND template = {Template} FOR UPDATE")
-            .AsTracking().FirstOrDefaultAsync(ct);
+            .AsTracking().SingleOrDefaultAsync(ct);
         if (row is null || row.Status is not ("queued" or "failed") || row.UserId is not { } userId || row.SubjectId is not { } briefingId) return;
         if (!(await Eligible(ct)).Contains(userId)) return;
         var user = await db.AppUsers.SingleAsync(u => u.Id == userId, ct);
@@ -144,7 +144,7 @@ public sealed class BriefingJob(AppDb db, Auditor auditor, ReadingLogic reading,
     {
         var locale = user.LocaleId is { } l ? await db.Languages.Where(x => x.Id == l).Select(x => x.Key).SingleAsync(ct) : null;
         var texts = Texts[locale is not null && Texts.ContainsKey(locale) ? locale : "en"];
-        var org = await db.Organisations.Select(o => o.Name).FirstAsync(ct);
+        var org = await db.Organisations.Select(o => o.Name).SingleAsync(ct);
         var cases = await db.BriefingItems.Where(i => i.BriefingId == briefing.Id).OrderBy(i => i.Rank)
             .Select(i => new { i.Case.Change.Title, i.Case.SoWhatText, i.Case.SoWhatConfirmed }).ToListAsync(ct);
         string Format(string key) => string.Format(CultureInfo.InvariantCulture, texts[key],

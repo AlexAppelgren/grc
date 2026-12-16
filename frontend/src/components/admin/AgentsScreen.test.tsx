@@ -361,4 +361,25 @@ describe('research requests', () => {
     expect(sent.some((s) => s.path === `${REQUESTS}/rq1`)).toBe(false);
   });
 
+  it('pages our requests twenty at a time, so an older one is a page away and never out of reach', async () => {
+    const all = Array.from({ length: 45 }, (_, i) => ({ id: `rq${i}`, kind: 'research_topic', tenantAgentId: 'ta1', topic: `Topic ${i}`, sourceId: null, url: null, status: 'done', requestedBy: { id: 'u1', name: 'Erik Holm' }, createdAt: '2026-09-25T07:00:00Z', completedAt: '2026-09-25T07:10:00Z' }));
+    const sent = server({ agents: [ownAgent()] }, (s) => {
+      if (s.method !== 'get' || s.path !== REQUESTS) return undefined;
+      const { limit, offset } = s.params as { limit: number; offset: number };
+      return { status: 200, data: { items: all.slice(offset, offset + limit), total: all.length } };
+    });
+    open(ADMIN);
+    const list = await found('[data-research-list]');
+    expect(await within(list).findByText('Topic 19')).toBeInTheDocument();
+    expect(within(list).queryByText('Topic 20')).toBeNull();
+    expect(within(list).getByText('1 to 20 of 45')).toBeInTheDocument();
+    fireEvent.click(within(list).getByRole('button', { name: 'Older' }));
+    expect(await within(list).findByText('Topic 20')).toBeInTheDocument();
+    expect(within(list).getByText('21 to 40 of 45')).toBeInTheDocument();
+    expect(sent.filter((s) => s.path === REQUESTS).map((s) => s.params)).toEqual([
+      { limit: 20, offset: 0 },
+      { limit: 20, offset: 20 },
+    ]);
+  });
+
 });

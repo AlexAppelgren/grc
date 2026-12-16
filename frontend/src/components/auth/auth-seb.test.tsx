@@ -5,7 +5,9 @@ import SignInPage from '@/app/(auth)/sign-in/page';
 import StepUpDonePage from '@/app/(auth)/step-up-done/page';
 import { STEP_UP_MESSAGE } from '@/components/auth/StepUpDone';
 import { StepUpProvider, stepUpPopupUrl } from '@/components/auth/StepUpProvider';
+import { useSession } from '@/features/identity/hooks';
 import { installAdapter, queryWrapper, resetApiForTests } from '@/shared/testing/api-adapter';
+import { isSigningInAgain } from '@/shared/navigation/sign-in';
 import { api } from '@/shared/utils/api-client';
 
 // Sign-in and step-up through Entra ID (SEB edition). The sign-in screen has
@@ -212,5 +214,146 @@ describe('the step-up prompt', () => {
     fireEvent.keyDown(prompt, { key: 'Escape' });
     expect(popup.close).toHaveBeenCalledOnce();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+});
+
+// A session that ended while someone was writing (SPEC 4.1): the write's 401 asks them to
+// sign in again on the page, the page stays, and the write is theirs to send again.
+describe('signing in again after the session ended under a write', () => {
+  const WRITE = '/api/v1/cases/c1/assessment';
+  const anna = { user: { id: 'u1', locale: 'en' }, organisation: { timezone: 'Europe/Stockholm' }, roles: [], platformRoles: [], permissions: ['cases.work'], stepUpValidUntil: null };
+
+  beforeEach(() => {
+    resetApiForTests();
+  });
+
+  /** Every call answers 401 until someone signs in; GET /me then names `who`. */
+  function server(who: () => typeof anna | null) {
+    return installAdapter((sent) => {
+      const person = who();
+      if (person === null) return { status: 401, data: { code: 'unauthenticated', detail: 'Sign in to continue.' } };
+      return sent.path === ME ? { status: 200, data: person } : { status: 200, data: { saved: true } };
+    });
+  }
+
+  /** A screen behind the session gate: it holds the session read, as every signed-in screen does. */
+  function Screen() {
+    return <p>{useSession().me === null ? 'nobody' : 'screen'}</p>;
+  }
+
+  function mount() {
+    const { wrapper: Query, queryClient } = queryWrapper();
+    queryClient.setQueryData(['me'], anna);
+    const assign = vi.fn();
+    const reload = vi.fn();
+    vi.stubGlobal('location', { origin: window.location.origin, pathname: '/watch/c1', assign, reload });
+    render(
+      <Query>
+        <StepUpProvider>
+          <Screen />
+        </StepUpProvider>
+      </Query>,
+    );
+    return { queryClient, assign, reload };
+  }
+
+  const popupSays = (ok: boolean) =>
+    act(() => {
+      window.dispatchEvent(new MessageEvent('message', { data: { type: STEP_UP_MESSAGE, ok }, origin: window.location.origin, source: window }));
+    });
+
+  it('keeps the page, opens the sign-in in a popup on the person’s click, and leaves the write to them', async () => {
+    let signedIn: typeof anna | null = null;
+    const sent = server(() => signedIn);
+    const open = vi.spyOn(window, 'open').mockReturnValue(window);
+    const { assign, reload } = mount();
+
+    await expect(api.put(WRITE, { why: 'typed for half an hour' })).rejects.toMatchObject({ response: { status: 401 } });
+    // A second write and a read that fail meanwhile share the one prompt and do not take the page away.
+    await expect(api.post(WRITE, {})).rejects.toMatchObject({ response: { status: 401 } });
+    await expect(api.get('/api/v1/changes')).rejects.toMatchObject({ response: { status: 401 } });
+    const prompt = await screen.findByRole('dialog', { name: 'Your session has ended' });
+    expect(prompt).toHaveTextContent('What you just sent was not saved.');
+    expect(prompt).toHaveTextContent('this page keeps what you typed, and you can send it again');
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(assign).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
+
+    fireEvent.click(within(prompt).getByRole('button', { name: 'Sign in with Entra ID' }));
+    expect(open).toHaveBeenCalledExactlyOnceWith('/api/v1/auth/sign-in?returnTo=%2Fstep-up-done', 'cw-step-up', 'popup,width=520,height=680');
+    signedIn = { ...anna, permissions: ['cases.work', 'cases.triage'] };
+    popupSays(true);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    // The page goes on for the same person; nothing was sent again on their behalf.
+    expect(isSigningInAgain()).toBe(false);
+    expect(reload).not.toHaveBeenCalled();
+    expect(assign).not.toHaveBeenCalled();
+    expect(sent.filter((s) => s.method !== 'get').map((s) => s.method)).toEqual(['put', 'post']);
+    expect((await api.put(WRITE, { why: 'typed for half an hour' })).data).toEqual({ saved: true });
+  });
+
+  it('loads the page afresh when another person signed in, so nobody works in someone else’s screens', async () => {
+    let signedIn: typeof anna | null = null;
+    server(() => signedIn);
+    vi.spyOn(window, 'open').mockReturnValue(window);
+    const { queryClient, reload } = mount();
+    await expect(api.put(WRITE, {})).rejects.toMatchObject({ response: { status: 401 } });
+    const prompt = await screen.findByRole('dialog', { name: 'Your session has ended' });
+    fireEvent.click(within(prompt).getByRole('button', { name: 'Sign in with Entra ID' }));
+    signedIn = { ...anna, user: { id: 'u2', locale: 'en' } };
+    popupSays(true);
+    await waitFor(() => expect(reload).toHaveBeenCalledOnce());
+    expect(queryClient.getQueryData<typeof anna>(['me'])?.user.id).toBe('u1');
+    // Until the page is gone it stays as it is: nothing sends it elsewhere first.
+    expect(isSigningInAgain()).toBe(true);
+  });
+
+  it('asks again when the popup closes with nobody signed in, says so when the sign-in was refused, and stays on the page on Cancel', async () => {
+    server(() => null);
+    const popup = { closed: false, close: vi.fn() };
+    vi.spyOn(window, 'open').mockReturnValue(popup as unknown as Window);
+    const { assign } = mount();
+    await expect(api.put(WRITE, {})).rejects.toMatchObject({ response: { status: 401 } });
+    const prompt = await screen.findByRole('dialog', { name: 'Your session has ended' });
+    const button = within(prompt).getByRole('button', { name: 'Sign in with Entra ID' });
+
+    fireEvent.click(button);
+    expect(button).toBeDisabled();
+    popup.closed = true;
+    await waitFor(() => expect(button).toBeEnabled(), { timeout: 2_000 });
+    expect(isSigningInAgain()).toBe(true);
+
+    popup.closed = false;
+    vi.spyOn(window, 'open').mockReturnValue(window);
+    fireEvent.click(button);
+    popupSays(false);
+    expect(within(prompt).getByRole('alert')).toHaveTextContent('The sign-in did not go through. Try again or cancel.');
+
+    fireEvent.click(within(prompt).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(isSigningInAgain()).toBe(false);
+    expect(assign).not.toHaveBeenCalled();
+    expect(screen.getByText('screen')).toBeInTheDocument();
+  });
+
+  it('lets a step-up that was waiting give way, and confirms no step-up while the session is gone', async () => {
+    let ended = false;
+    installAdapter((sent) => {
+      if (ended) return { status: sent.path === '/api/v1/guarded' ? 403 : 401, data: sent.path === '/api/v1/guarded' ? { code: 'step_up_required' } : { code: 'unauthenticated' } };
+      return { status: 403, data: { code: 'step_up_required', stepUpUrl: '/api/v1/auth/step-up' } };
+    });
+    mount();
+    const guarded = api.put(GUARDED, {}).catch((error: unknown) => error);
+    await screen.findByRole('dialog', { name: 'Confirm it is you' });
+
+    ended = true;
+    await expect(api.put(WRITE, {})).rejects.toMatchObject({ response: { status: 401 } });
+    expect(await guarded).toMatchObject({ response: { status: 403 } });
+    expect(await screen.findByRole('dialog', { name: 'Your session has ended' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Confirm it is you' })).toBeNull();
+
+    await expect(api.put('/api/v1/guarded', {})).rejects.toMatchObject({ response: { status: 403 } });
+    expect(screen.getByRole('dialog', { name: 'Your session has ended' })).toBeInTheDocument();
   });
 });

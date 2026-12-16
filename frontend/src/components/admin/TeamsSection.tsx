@@ -90,7 +90,7 @@ function TeamForm({ team, onClose }: { team: Team | null; onClose: () => void })
   const [blank, setBlank] = useState(false);
   const name = nameEn ?? row?.labels.en ?? team?.label ?? '';
   const sv = nameSv ?? row?.labels.sv ?? '';
-  const errors = fieldErrorsOf(write.error, []);
+  const errors = fieldErrorsOf(write.error, [], t);
 
   const submit = () => {
     if (name.trim() === '') {

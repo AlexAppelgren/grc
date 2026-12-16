@@ -5,8 +5,8 @@ using Microsoft.AspNetCore.WebUtilities;
 
 namespace ComplianceWatch.Platform.Http;
 
-/// <summary>One field a request got wrong, for the `errors` list of a 422.</summary>
-public sealed record FieldError(string Field, string Code, string Detail);
+/// <summary>One field a request got wrong, for the `errors` list of a 422. `Count` is set where the refusal counts something per field, so the client reads a number and never the sentence.</summary>
+public sealed record FieldError(string Field, string Code, string Detail, [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? Count = null);
 
 /// <summary>
 /// RFC 9457 problem details with a `code` (playbook 4.4). Logic throws it with user-facing

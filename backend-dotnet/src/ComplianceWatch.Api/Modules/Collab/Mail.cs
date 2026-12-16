@@ -115,7 +115,7 @@ public sealed class MailDesk(AppDb db, IMailer mailer, Auditor auditor, TimeProv
     {
         var row = await db.EmailMessages.FromSql(
                 $"SELECT * FROM email_message WHERE user_id = {userId} AND template = {template} AND subject_type IS NOT DISTINCT FROM {subjectType} AND subject_id IS NOT DISTINCT FROM {subjectId} AND sent_on = {sentOn} FOR UPDATE")
-            .AsTracking().FirstOrDefaultAsync(ct);
+            .AsTracking().OrderBy(m => m.Id).FirstOrDefaultAsync(ct);
         if (row is null)
         {
             row = new EmailMessage

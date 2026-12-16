@@ -1,9 +1,11 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 
 import { bankAgentKeys, bankAgentName } from '@/components/admin/admin-agents';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { Pager } from '@/components/ui/Pager';
 import { Panel, Row, Rows } from '@/components/ui/Panel';
 import { PillRow } from '@/components/ui/PillRow';
 import { QueryState } from '@/components/ui/States';
@@ -15,15 +17,16 @@ import type { MessageKey } from '@/shared/i18n';
 import { useT } from '@/shared/i18n/LocaleProvider';
 import { formatDateTime } from '@/shared/utils/format';
 
-// Our research requests (AGT-05), newest first. While any of them is still
-// queued or running the list is re-read as a whole, one request however many
+// Our research requests (AGT-05), newest first, twenty a page. While any on the
+// page is still queued or running the page is re-read, one request however many
 // are open, until every one has settled; the client never works a status out
 // for itself.
 
 /** How often the list is re-read while a request is open, in milliseconds (`NEXT_PUBLIC_RESEARCH_POLL_MS`). */
 export const RESEARCH_POLL_MS = Number(process.env.NEXT_PUBLIC_RESEARCH_POLL_MS ?? 5000);
 
-const SHOWN = 20;
+/** The list's page (playbook 10's default). */
+export const REQUESTS_PAGE = 20;
 
 export function isOpen(status: ResearchRequestState): boolean {
   return status === 'queued' || status === 'running';
@@ -62,9 +65,12 @@ function RequestRow({ request, agents }: { request: ResearchRequest; agents: rea
 
 export function ResearchRequestList({ agents }: { agents: readonly TenantAgent[] }) {
   const t = useT();
+  const [offset, setOffset] = useState(0);
   const requests = useQuery({
-    queryKey: bankAgentKeys.requests,
-    queryFn: () => listResearchRequests({ limit: SHOWN, offset: 0 }),
+    // Under the list's own key, so a new request re-reads whichever page is open.
+    queryKey: [...bankAgentKeys.requests, offset],
+    queryFn: () => listResearchRequests({ limit: REQUESTS_PAGE, offset }),
+    placeholderData: (previous) => previous,
     refetchInterval: (query) => ((query.state.data?.items ?? []).some((request) => isOpen(request.status)) ? RESEARCH_POLL_MS : false),
   });
 
@@ -75,11 +81,14 @@ export function ResearchRequestList({ agents }: { agents: readonly TenantAgent[]
           data.items.length === 0 ? (
             <EmptyState title={t('adminAgents.research.emptyTitle')} body={t('adminAgents.research.emptyBody')} />
           ) : (
-            <Rows>
-              {data.items.map((request) => (
-                <RequestRow key={request.id} request={request} agents={agents} />
-              ))}
-            </Rows>
+            <>
+              <Rows>
+                {data.items.map((request) => (
+                  <RequestRow key={request.id} request={request} agents={agents} />
+                ))}
+              </Rows>
+              {data.total > REQUESTS_PAGE ? <Pager inTime offset={offset} limit={REQUESTS_PAGE} shown={data.items.length} total={data.total} onOffset={setOffset} /> : null}
+            </>
           )
         }
       </QueryState>

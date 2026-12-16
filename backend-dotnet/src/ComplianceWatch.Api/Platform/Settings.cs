@@ -93,7 +93,7 @@ public sealed record Settings
     public string GcpProject { get; init; } = "";
     /// <summary>Where Gemini models are called. The EU multi-region keeps processing in the EU (ADR 0073).</summary>
     public string GeminiLocation { get; init; } = "eu";
-    public string GeminiModel { get; init; } = "gemini-3.1-pro";
+    public string GeminiModel { get; init; } = "gemini-2.5-pro";
     public string EmbeddingModel { get; init; } = "gemini-embedding-001";
     public int EmbeddingDimensions { get; init; } = 1024;
     /// <summary>How long one call to the embedding model may take before it is given up.</summary>
@@ -161,7 +161,7 @@ public sealed record Settings
             E2EMode = Bool("E2E_MODE"),
             GcpProject = Str("GCP_PROJECT"),
             GeminiLocation = Str("GEMINI_LOCATION", "eu"),
-            GeminiModel = Str("GEMINI_MODEL", "gemini-3.1-pro"),
+            GeminiModel = Str("GEMINI_MODEL", "gemini-2.5-pro"),
             EmbeddingModel = Str("EMBEDDING_MODEL", "gemini-embedding-001"),
             EmbeddingDimensions = Int("EMBEDDING_DIMENSIONS", 1024, 1024, 1024),
             EmbeddingTimeoutMs = Int("EMBEDDING_TIMEOUT_MS", 10_000, 100, 120_000),

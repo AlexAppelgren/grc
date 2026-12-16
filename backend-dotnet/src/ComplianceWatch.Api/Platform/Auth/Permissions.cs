@@ -2,7 +2,7 @@ namespace ComplianceWatch.Platform.Auth;
 
 /// <summary>
 /// Permissions are code, roles are rows (ID-09). The constants are the PRD section 6 matrix
-/// as the SEB edition amends it (docs/seb/SPEC.md section 6): the multi-bank permissions
+/// as the SEB edition amends it (docs/seb/SPEC.md section 5): the multi-bank permissions
 /// (tenants.manage, support_access.grant, tokens.create) are gone, and feedback.create and
 /// feedback.manage are new. A screen or a route asks for a permission, never a role.
 /// </summary>

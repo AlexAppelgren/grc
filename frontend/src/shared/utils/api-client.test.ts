@@ -2,7 +2,7 @@ import type { AxiosAdapter, AxiosResponse, InternalAxiosRequestConfig } from 'ax
 import { AxiosError } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { resetSignInForTests } from '@/shared/navigation/sign-in';
+import { resetSignInForTests, setSigningInAgain } from '@/shared/navigation/sign-in';
 
 import {
   api,
@@ -12,6 +12,7 @@ import {
   pathOf,
   resetApiClientForTests,
   segment,
+  setSessionEndedHandler,
   setStepUpHandler,
   SIGN_OUT_PATH,
   signOut,
@@ -110,6 +111,31 @@ describe('api-client', () => {
     await expect(api.get('/api/v1/a')).rejects.toMatchObject({ response: { status: 401 } });
     await expect(api.get('/api/v1/b')).rejects.toMatchObject({ response: { status: 401 } });
     expect(assign).toHaveBeenCalledExactlyOnceWith('/sign-in?returnTo=%2Fwatch');
+  });
+
+  it('asks the person to sign in again where they are when a write finds the session ended, and never sends the write again', async () => {
+    const sent = install(() => ({ status: 401, data: { code: 'unauthenticated' } }));
+    const asked = vi.fn(() => setSigningInAgain(true));
+    setSessionEndedHandler(asked);
+    await expect(api.post('/api/v1/cases/c1/assessment', { why: 'typed' })).rejects.toMatchObject({ response: { status: 401 } });
+    expect(asked).toHaveBeenCalledOnce();
+    // A read that fails while the person is being asked does not take the page away either.
+    await expect(api.get('/api/v1/me')).rejects.toMatchObject({ response: { status: 401 } });
+    expect(asked).toHaveBeenCalledOnce();
+    expect(assign).not.toHaveBeenCalled();
+    expect(sent.map((s) => s.method)).toEqual(['post', 'get']);
+  });
+
+  it('still leaves for the sign-in screen on a write when nothing takes the ended session over, and never asks on a read or on signing out', async () => {
+    install(() => ({ status: 401, data: { code: 'unauthenticated' } }));
+    await expect(api.post('/api/v1/a', {})).rejects.toMatchObject({ response: { status: 401 } });
+    expect(assign).toHaveBeenCalledExactlyOnceWith('/sign-in?returnTo=%2Fwatch');
+
+    const asked = vi.fn();
+    setSessionEndedHandler(asked);
+    await expect(api.get('/api/v1/b')).rejects.toMatchObject({ response: { status: 401 } });
+    await expect(signOut()).rejects.toMatchObject({ response: { status: 401 } });
+    expect(asked).not.toHaveBeenCalled();
   });
 
   it('passes other errors through untouched', async () => {

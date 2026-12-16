@@ -23,6 +23,8 @@ internal sealed class TaggingLogic(AppDb db, Caller caller, Auditor auditor, Tax
         ["tenant_obligation"] = (Permissions.RegisterRead, "SELECT o.stable_key FROM tenant_obligation t JOIN obligation o ON o.id = t.obligation_id WHERE t.id = $1"),
     };
 
+    // subject type -> its table, which is also the kind its audit rows are filed under, so a
+    // tag on a regulatory change reads in that change's own history.
     private static readonly Dictionary<string, string> Tables = new()
     {
         ["obligation"] = "obligation", ["change"] = "regulatory_change", ["change_case"] = "change_case", ["tenant_obligation"] = "tenant_obligation",
@@ -53,7 +55,7 @@ internal sealed class TaggingLogic(AppDb db, Caller caller, Auditor auditor, Tax
         var title = await TitleOf(body.SubjectType, body.SubjectId, ct);
         var created = await db.Execute("INSERT INTO tagging (id, subject_type, subject_id, created_at, tag_id) VALUES ($1, $2, $3, now(), $4) " +
                                        "ON CONFLICT (tag_id, subject_type, subject_id) DO NOTHING", [Guid.CreateVersion7(), body.SubjectType, body.SubjectId, tag.Id], ct) > 0;
-        await auditor.Record(new AuditEntry("taggings.added", body.SubjectType, body.SubjectId, title,
+        await auditor.Record(new AuditEntry("taggings.added", Tables[body.SubjectType], body.SubjectId, title,
             created ? $"Tagged with {tag.Key}." : $"Already tagged with {tag.Key}; nothing changed.", After: new { tag = tag.Key, changed = created }), ct);
         return await TagsOf(body.SubjectType, body.SubjectId, ct);
     }
@@ -64,7 +66,7 @@ internal sealed class TaggingLogic(AppDb db, Caller caller, Auditor auditor, Tax
         var tag = await Tag(body.TagKey, applying: false, ct);
         var title = await TitleOf(body.SubjectType, body.SubjectId, ct);
         var deleted = await db.Execute("DELETE FROM tagging WHERE tag_id = $1 AND subject_type = $2 AND subject_id = $3", [tag.Id, body.SubjectType, body.SubjectId], ct) > 0;
-        await auditor.Record(new AuditEntry("taggings.removed", body.SubjectType, body.SubjectId, title,
+        await auditor.Record(new AuditEntry("taggings.removed", Tables[body.SubjectType], body.SubjectId, title,
             deleted ? $"Removed the tag {tag.Key}." : $"Was not tagged with {tag.Key}; nothing changed.",
             Before: deleted ? new { tag = tag.Key } : null, After: new { tag = tag.Key, changed = deleted }), ct);
         return await TagsOf(body.SubjectType, body.SubjectId, ct);

@@ -131,6 +131,9 @@ export const destinations: readonly Destination[] = [
   { id: 'console-agents', href: '/console/agents', labelKey: 'nav.console.agents', surface: 'console', anyOfPermissions: ['agent_definitions.manage'], group: 'primary' },
   // The search evaluation set (SRC-05): the library editor's, beside Sources.
   { id: 'console-evaluation', href: '/console/evaluation', labelKey: 'nav.console.evaluation', surface: 'console', anyOfPermissions: ['eval.manage'], group: 'primary' },
+  // System health (ADM-02): whether the worker keeps up, and the events it gave up. The
+  // platform admin's, last in the rail: it is read when something looks wrong.
+  { id: 'console-system-health', href: '/console/system-health', labelKey: 'nav.console.systemHealth', surface: 'console', anyOfPermissions: ['system.health'], group: 'primary' },
 ];
 
 // Admin's tab bar (D-137): a row of groups, then the pages of the current group. Every admin

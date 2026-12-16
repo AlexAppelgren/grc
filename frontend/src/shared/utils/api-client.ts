@@ -12,7 +12,10 @@ import { goToSignIn, localPath } from '@/shared/navigation/sign-in';
 // Signing in with Entra ID sets the HttpOnly session cookie `__Host-cw-session`,
 // which the browser sends with every call; this page never holds a token. A
 // 401 from any call means the session is gone, and the person is sent to sign
-// in again with the page they were on. Step-up per playbook 4.2 as amended: a
+// in again with the page they were on. A write is the exception: the person is
+// asked to sign in again on the page itself, so what they typed stays, and
+// they send it again themselves; this client never re-sends a write for a
+// session that ended. Step-up per playbook 4.2 as amended: a
 // 403 `step_up_required` opens the Entra ID sign-in in a popup at the problem's
 // `stepUpUrl`, and the request is retried once after it.
 
@@ -74,6 +77,15 @@ export function setStepUpHandler(handler: StepUpHandler | null): void {
   stepUpHandler = handler;
 }
 
+/** Asks the person to sign in again where they are, after a write found the session ended. */
+export type SessionEndedHandler = () => void;
+
+let sessionEndedHandler: SessionEndedHandler | null = null;
+
+export function setSessionEndedHandler(handler: SessionEndedHandler | null): void {
+  sessionEndedHandler = handler;
+}
+
 function problemBody(error: AxiosError): Record<string, unknown> {
   const body: unknown = error.response?.data;
   return typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
@@ -96,6 +108,7 @@ export function stepUpUrlOf(error: AxiosError): string {
 // Tests reset the module-level state between cases.
 export function resetApiClientForTests(): void {
   stepUpHandler = null;
+  sessionEndedHandler = null;
 }
 
 api.interceptors.request.use((config: InternalAxiosRequestConfig) => {
@@ -113,6 +126,8 @@ api.interceptors.response.use(
     if (config === undefined) throw error;
 
     if (error.response?.status === 401) {
+      // Signing out of a session that has already ended is the sign-out done, not a write to keep.
+      if (isWrite(config.method) && pathOf(config) !== SIGN_OUT_PATH) sessionEndedHandler?.();
       goToSignIn();
       throw error;
     }

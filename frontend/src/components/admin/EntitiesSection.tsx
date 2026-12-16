@@ -357,7 +357,7 @@ function EntityForm({ unit, units, onClose }: { unit: OrgUnit | null; units: rea
     active: unit?.active ?? true,
   });
   const set = <K extends keyof typeof draft>(key: K, value: (typeof draft)[K]) => setDraft((current) => ({ ...current, [key]: value }));
-  const errors = fieldErrorsOf(write.error, UNIT_FIELDS, { unknown_key: 'entityTerm' });
+  const errors = fieldErrorsOf(write.error, UNIT_FIELDS, t, { unknown_key: 'entityTerm' });
   const isEntity = kind === 'legal_entity';
   // A unit may sit under any other group or entity, never under itself.
   const parents = units.filter((u) => (u.kind === 'group' || u.kind === 'legal_entity') && u.id !== unit?.id);

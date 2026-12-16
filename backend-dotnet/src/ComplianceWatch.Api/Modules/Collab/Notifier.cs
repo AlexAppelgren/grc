@@ -73,7 +73,7 @@ public static class Subjects
 
     /// <summary>The record's title in the language order, or null when there is no such record.</summary>
     public static async Task<string?> Title(AppDb db, Subject subject, Guid id, string[] order, CancellationToken ct) =>
-        await db.Query<string>(subject.TitleSql, ("id", id), ("order", order)).FirstOrDefaultAsync(ct);
+        (await db.Query<string>(subject.TitleSql, ("id", id), ("order", order)).ToListAsync(ct)).FirstOrDefault();
 }
 
 /// <summary>

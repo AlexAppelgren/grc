@@ -173,6 +173,9 @@ resource "google_iam_workload_identity_pool" "github" {
 # that branch in the named GitHub environment, can exchange its GitHub token for the deploy
 # account's. A copy of the workflow on another branch names another ref and is refused, so a
 # person who can push a branch cannot become the deployer. No service account key exists.
+#
+# The claim is workflow_ref, "the ref path to the workflow". job_workflow_ref is documented
+# for jobs that use a reusable workflow, and the deploy job is not one (VERIFICATION.md).
 resource "google_iam_workload_identity_pool_provider" "github" {
   count                              = var.github_repository == "" ? 0 : 1
   workload_identity_pool_id          = google_iam_workload_identity_pool.github[0].workload_identity_pool_id
@@ -183,14 +186,14 @@ resource "google_iam_workload_identity_pool_provider" "github" {
     "attribute.repository"    = "assertion.repository"
     "attribute.repository_id" = "assertion.repository_id"
     "attribute.environment"   = "assertion.environment"
-    "attribute.workflow_ref"  = "assertion.job_workflow_ref"
+    "attribute.workflow_ref"  = "assertion.workflow_ref"
   }
   attribute_condition = join(" && ", [
     "assertion.repository == '${var.github_repository}'",
     "assertion.repository_id == '${var.github_repository_id}'",
     "assertion.environment == '${var.github_deploy_environment}'",
     "assertion.ref == 'refs/heads/${var.github_deploy_branch}'",
-    "assertion.job_workflow_ref == '${var.github_repository}/.github/workflows/deploy-gcp.yml@refs/heads/${var.github_deploy_branch}'",
+    "assertion.workflow_ref == '${var.github_repository}/.github/workflows/deploy-gcp.yml@refs/heads/${var.github_deploy_branch}'",
   ])
   oidc {
     issuer_uri = "https://token.actions.githubusercontent.com"

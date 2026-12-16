@@ -290,6 +290,11 @@ describe('States', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Reads the library alone. Needs agents manage');
     rerender(<ProblemAlert error={axiosError(403, { code: 'tenant_reach_off' })} />);
     expect(screen.getByRole('alert')).toHaveTextContent('Your role does not include what this page needs.');
+    // A code raised for many reasons: the catalog says what kind of refusal it is, and the server's line, which alone names the limit, stays visible.
+    rerender(<ProblemAlert error={axiosError(422, { code: 'validation_error', detail: 'A name is at most 200 characters.', errors: [{ field: 'name', code: 'too_long', detail: 'A name is at most 200 characters.' }] })} />);
+    expect(screen.getByRole('alert')).toHaveTextContent('A text is shorter or longer than allowed. The server’s answer: “A name is at most 200 characters.”');
+    rerender(<ProblemAlert error={axiosError(409, { code: 'invalid_transition', detail: 'Only a closed gap can be reopened.' })} />);
+    expect(screen.getByRole('alert')).toHaveTextContent('That step cannot be taken from where this stands now. Reload to see where it stands. The server’s answer: “Only a closed gap can be reopened.”');
     rerender(<ProblemAlert error={axiosError(undefined, undefined)} />);
     expect(screen.getByRole('alert')).toHaveTextContent('The server could not be reached.');
     rerender(<ProblemAlert error={axiosError(500, {})} />);

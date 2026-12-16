@@ -7,7 +7,8 @@
 #   Cloud Run "worker" (min 1, always-on CPU, ClamAV sidecar)  Cloud Run jobs "migrate", "file-library-baseline", "reindex-library"
 #   Cloud SQL PostgreSQL 16 (private IP, IAM auth, CMEK, PITR)  GCS evidence (CMEK)
 #   Agents on Agent Runtime (agent_region) --PSC interface--> this VPC:
-#        the API through the internal ALB, the internet only through Secure Web Proxy
+#        the API through the internal ALB and nothing else: no proxy, no internet (D-157)
+#   Internet egress: Secure Web Proxy, for the worker (regulator sites, registers) and the API
 
 data "google_project" "this" {}
 

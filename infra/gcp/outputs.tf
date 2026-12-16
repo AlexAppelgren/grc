@@ -9,7 +9,7 @@ output "load_balancer_ip" {
 }
 
 output "egress_proxy" {
-  description = "The explicit egress proxy (HTTPS_PROXY) for the services and the agents."
+  description = "The explicit egress proxy (HTTPS_PROXY) of the API and the worker. The web server and the agents cannot reach it."
   value       = local.egress_proxy_url
 }
 

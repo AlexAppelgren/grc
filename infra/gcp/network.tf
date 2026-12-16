@@ -1,5 +1,7 @@
-# One VPC, private subnets only. Nothing here has an external address; the only way to the
-# internet is the egress proxy (egress.tf), and its Cloud NAT serves the proxy alone.
+# One VPC, private subnets only. Nothing here has an external address. The only way to a
+# host that is not Google's is the egress proxy (egress.tf), and its Cloud NAT serves the
+# proxy alone. Google's own APIs and services are reached direct, through Private Google
+# Access, without the proxy's allowlist (see the firewall rules below).
 
 resource "google_compute_network" "vpc" {
   name                    = "cw-vpc"
@@ -8,7 +10,8 @@ resource "google_compute_network" "vpc" {
   depends_on              = [google_project_service.this]
 }
 
-# Cloud Run's Direct VPC egress. Private Google Access reaches Google APIs without the internet.
+# Cloud Run's Direct VPC egress for the API and the jobs. Private Google Access reaches
+# Google's APIs and services without an external address.
 resource "google_compute_subnetwork" "run" {
   name                     = "cw-run"
   region                   = var.region
@@ -30,6 +33,23 @@ resource "google_compute_subnetwork" "worker" {
   region                   = var.region
   network                  = google_compute_network.vpc.id
   ip_cidr_range            = var.worker_subnet_cidr
+  private_ip_google_access = true
+  log_config {
+    aggregation_interval = "INTERVAL_5_SEC"
+    flow_sampling        = 0.5
+    metadata             = "INCLUDE_ALL_METADATA"
+  }
+}
+
+# The web server alone. It calls the API on the API's run.app address, which Private Google
+# Access serves (VERIFICATION.md), and nothing else. Its range is among the sources of the
+# deny rule below, in no allow rule and in no rule of the egress proxy, so a web server
+# that was taken over reaches neither the database nor the proxy.
+resource "google_compute_subnetwork" "web" {
+  name                     = "cw-web"
+  region                   = var.region
+  network                  = google_compute_network.vpc.id
+  ip_cidr_range            = var.web_subnet_cidr
   private_ip_google_access = true
   log_config {
     aggregation_interval = "INTERVAL_5_SEC"
@@ -146,19 +166,27 @@ resource "google_compute_firewall" "agents_deny" {
   }
 }
 
-# The Cloud Run subnets (the API, the web server, the jobs and the worker) reach three
-# things on private addresses and nothing else there: the egress proxy, the database and,
-# for the worker, SEB's mail relay. Without these rules the implied "allow egress" rule
-# let a process that was taken over reach every private address SEB routes to this VPC.
+# The API's subnet (the API and the jobs) and the worker's subnet reach three things on
+# private addresses and nothing else there: the egress proxy, the database and, for the
+# worker, SEB's mail relay. The web server's subnet reaches none of them: it is a source of
+# the deny rule only. Without these rules the implied "allow egress" rule let a process that
+# was taken over reach every private address SEB routes to this VPC.
 #
 # The deny names private ranges and not 0.0.0.0/0, because Private Google Access reaches
 # Google's APIs on Google's public addresses, and no other public address is reachable:
-# the VPC has no NAT but the proxy's own. Which Google APIs they may call is a matter for
-# VPC Service Controls (README.md, "Known gaps").
+# the VPC has no NAT but the proxy's own.
+#
+# What that leaves open, and no rule here closes: Private Google Access with the default
+# domains serves most Google APIs and services, whether the app uses them or not, and
+# Google's web applications (VERIFICATION.md). A process that was taken over can therefore
+# send data to a bucket, a run.app service or another Google service in a project that is
+# not SEB's, without the proxy and without any role in SEB's project. Only a VPC Service
+# Controls perimeter closes that (README.md, "Known gaps").
 #
 # No log_config: firewall rule logging does not work for Cloud Run's Direct VPC egress
 # (VERIFICATION.md). The subnets' flow logs record the traffic.
 locals {
+  # The subnets that reach the database and the egress proxy: the API's and the worker's.
   cloud_run_ranges = [var.run_subnet_cidr, var.worker_subnet_cidr]
   private_ranges   = concat(["10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"], var.private_ranges_extra)
 }
@@ -209,7 +237,7 @@ resource "google_compute_firewall" "run_deny_private" {
   network            = google_compute_network.vpc.id
   direction          = "EGRESS"
   priority           = 65000
-  source_ranges      = local.cloud_run_ranges
+  source_ranges      = concat(local.cloud_run_ranges, [var.web_subnet_cidr])
   destination_ranges = local.private_ranges
   deny {
     protocol = "all"

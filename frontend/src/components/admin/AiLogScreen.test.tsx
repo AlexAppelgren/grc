@@ -156,7 +156,7 @@ describe('AI log', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Only this record' }));
     await waitFor(() => expect(logCalls(sent).at(-1)).toEqual({ purpose: 'so_what', status: 'confirmed', subjectId: 'c1', offset: 0, limit: 20 }));
-    const chip = screen.getByRole('button', { name: 'Record: regulatory change ✕' });
+    const chip = screen.getByRole('button', { name: 'Record: Regulatory change ✕' });
 
     fireEvent.click(chip);
     await waitFor(() => expect(logCalls(sent).at(-1)).toEqual({ purpose: 'so_what', status: 'confirmed', offset: 0, limit: 20 }));

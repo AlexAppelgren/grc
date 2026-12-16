@@ -16239,7 +16239,7 @@
             ]
           },
           "lastRunAt": {
-            "description": "When its last run ended, whether it worked or failed.",
+            "description": "When its last run started, whether it worked or failed. The next run is due one interval after this time.",
             "format": "date-time",
             "type": "string"
           },

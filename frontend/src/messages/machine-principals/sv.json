@@ -34,6 +34,7 @@
   "principal.refusal.nameRequired": "Ge identiteten ett namn.",
   "principal.refusal.agentInactive": "Den agenten är pensionerad eller avslagen, så inget kan köras som den.",
   "principal.refusal.invalidTransition": "Posten för agentåtkomst är återkallad, så den tar inte emot någon ny identitet.",
+  "principal.refusal.libraryTeamAgent": "Den här agenten körs av biblioteksteamet, och bara de som sköter biblioteksteamets agenter registrerar eller återkallar dess identiteter. Be någon av dem göra det.",
   "console.agentIdentities.title": "Agentidentiteter",
   "console.agentIdentities.lede": "De Google-tjänstekonton och Entra ID-program som våra agenter anropar med. Ingen kan ändra biblioteket, och inget hemligt sparas här.",
   "console.agentIdentities.register": "Registrera en identitet",

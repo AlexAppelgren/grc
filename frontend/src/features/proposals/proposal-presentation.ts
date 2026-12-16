@@ -2,6 +2,7 @@ import type { PillTone } from '@/components/ui/pill-tones';
 import { byOrder, type PresentedPill } from '@/features/shared/presentation-types';
 import { proposalStatusTone, slotTone } from '@/features/shared/tone-by-kind';
 import type { MessageKey, Translate } from '@/shared/i18n';
+import { serverLineText } from '@/shared/i18n/problem-text';
 import { STEP_UP_REQUIRED_CODE } from '@/shared/utils/api-client';
 import { NETWORK_PROBLEM_CODE, problemFrom } from '@/shared/utils/problem';
 
@@ -162,7 +163,12 @@ export function refusalReason(error: unknown, t: Translate): string {
   if (problem === null) return t('problem.generic');
   if (problem.code === STEP_UP_REQUIRED_CODE) return t('console.queue.approveMany.passkeyNotGiven');
   if (problem.code === NETWORK_PROBLEM_CODE) return t('problem.network');
-  return problem.detail === '' ? t('problem.generic') : problem.detail;
+  return refusalText(problem, t);
+}
+
+/** A refusal by its code and the server's sentence, as a run of approvals keeps it. */
+export function refusalText(refusal: { code: string; detail: string }, t: Translate): string {
+  return serverLineText(refusal, t) ?? (refusal.detail === '' ? t('problem.generic') : refusal.detail);
 }
 
 export function sourceLine(row: Pick<ProposalRow, 'sourceLabel'>, t: Translate): string | null {

@@ -1,3 +1,5 @@
+# What the tests and the linter need on top of requirements.txt. Installs use the lock
+# compiled from this file, requirements-dev-lock.txt (README.md, "Requirements and locks").
 -r requirements.txt
 pytest==9.2.0
 pytest-asyncio==1.5.0

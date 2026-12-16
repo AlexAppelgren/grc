@@ -1,7 +1,9 @@
+import { renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { bankAgentName, hourLabel, nextRunOf, parseCap, refusals, scopeMarkets, spendOf, weekdayLabel, type RefusalCode } from '@/components/admin/admin-agents';
+import { bankAgentName, hourLabel, nextRunOf, parseCap, refusals, scopeMarkets, spendOf, useBankAgents, usePlatformWatch, weekdayLabel, type RefusalCode } from '@/components/admin/admin-agents';
 import { createT } from '@/shared/i18n';
+import { installAdapter, queryWrapper, resetApiForTests } from '@/shared/testing/api-adapter';
 
 // The pure parts of /admin/agents: how each refusal code reads, the spend
 // against the one monthly cap, when an agent next runs, and the order its
@@ -109,5 +111,37 @@ describe('the smaller readings', () => {
     expect(weekdayLabel(1, 'en')).toBe('Monday');
     expect(weekdayLabel(7, 'sv')).toBe('söndag');
     expect(hourLabel(6)).toBe('06:00');
+  });
+});
+
+describe('the lists of /admin/agents', () => {
+  it('reads every one of our agents and everything the library watches, past the first page', async () => {
+    resetApiForTests();
+    const rows = Array.from({ length: 120 }, (_, i) => ({ id: `a${i}`, key: `k${i}` }));
+    const sent = installAdapter((s) => {
+      const { limit, offset } = s.params as { limit: number; offset: number };
+      return { status: 200, data: { items: rows.slice(offset, offset + limit), total: rows.length } };
+    });
+    const { wrapper } = queryWrapper();
+    const view = renderHook(() => ({ own: useBankAgents(true), watch: usePlatformWatch() }), { wrapper });
+    await waitFor(() => expect(view.result.current.own.data?.items).toHaveLength(120));
+    await waitFor(() => expect(view.result.current.watch.data?.items).toHaveLength(120));
+    expect(view.result.current.own.data?.total).toBe(120);
+    expect(sent.filter((s) => s.path === '/api/v1/agents').map((s) => s.params)).toEqual([
+      { limit: 100, offset: 0 },
+      { limit: 100, offset: 100 },
+    ]);
+    expect(sent.filter((s) => s.path === '/api/v1/agents/platform').map((s) => s.params)).toEqual([
+      { limit: 100, offset: 0 },
+      { limit: 100, offset: 100 },
+    ]);
+  });
+
+  it('does not read our agents for someone who may not manage them', () => {
+    resetApiForTests();
+    const sent = installAdapter(() => ({ status: 200, data: { items: [], total: 0 } }));
+    const { wrapper } = queryWrapper();
+    renderHook(() => useBankAgents(false), { wrapper });
+    expect(sent).toEqual([]);
   });
 });

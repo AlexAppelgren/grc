@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient, type UseMutationResult, type UseQueryResult } from '@tanstack/react-query';
 
 import { listConsoleChanges, type ChangeFact, type ConsoleChangeRow, type ObligationLink } from '@/features/console-watch/change-facts';
+import { PAGE_MAX } from '@/features/shared/pages';
 import { api } from '@/shared/utils/api-client';
 import type { components } from '@/types/api.generated';
 import { termRowsQuery } from '@/features/shared/reference';
@@ -17,9 +18,10 @@ import { termRowsQuery } from '@/features/shared/reference';
 // answers the reader's own bank's case and footprint verdict beside the
 // library record, so it belongs to a bank's session and answers 404 to a
 // console one — which is right, because neither fact may appear here. The
-// queue read is the console's own change read, so the page picks its change
-// out of it; a change past that page reads as not found, and a `changeId`
-// filter on `GET /console/changes` is what would close that (reported).
+// queue read is the console's own change read, so the page looks its change
+// up in it, page after page, newest first, until the change shows or the list
+// ends. A `changeId` filter on `GET /console/changes` would make that one
+// request for an old change too (reported).
 
 type Schemas = components['schemas'];
 
@@ -28,9 +30,6 @@ export type ObligationLinkInput = Schemas['WatchObligationLinkInput'];
 export type CurationConfirmInput = Schemas['WatchCurationConfirmInput'];
 
 const CHANGES = '/api/v1/changes';
-
-/** The route's own ceiling, so one read covers the deepest queue the console can show. */
-export const CONSOLE_CHANGE_LOOKUP_PAGE = 100;
 
 export async function correctChangeFacts(changeId: string, body: ChangePatch): Promise<Schemas['WatchChange']> {
   return (await api.patch<Schemas['WatchChange']>(`${CHANGES}/${changeId}`, body)).data;
@@ -45,15 +44,24 @@ export async function confirmCuration(changeId: string, body: CurationConfirmInp
 }
 
 export const consoleChangeDetailKeys = {
-  lookup: ['console', 'changes', 'lookup'] as const,
+  lookup: (changeId: string) => ['console', 'changes', 'lookup', changeId] as const,
 };
 
-/** Every change the console can reach, whether or not anything is left to confirm. */
-function useConsoleChangeLookup(): UseQueryResult<ConsoleChangeRow[]> {
-  return useQuery({
-    queryKey: consoleChangeDetailKeys.lookup,
-    queryFn: async () => (await listConsoleChanges({ confirmed: 'all', limit: CONSOLE_CHANGE_LOOKUP_PAGE, offset: 0 })).items,
-  });
+/**
+ * One change among all the console can reach, whether or not anything is left to confirm:
+ * null when the list ends without it. A recent change is on the first page.
+ */
+export async function findConsoleChange(changeId: string): Promise<ConsoleChangeRow | null> {
+  for (let offset = 0; ; offset += PAGE_MAX) {
+    const page = await listConsoleChanges({ confirmed: 'all', limit: PAGE_MAX, offset });
+    const found = page.items.find((row) => row.id === changeId);
+    if (found !== undefined) return found;
+    if (page.items.length === 0 || offset + page.items.length >= page.total) return null;
+  }
+}
+
+function useConsoleChangeLookup(changeId: string): UseQueryResult<ConsoleChangeRow | null> {
+  return useQuery({ queryKey: consoleChangeDetailKeys.lookup(changeId), queryFn: () => findConsoleChange(changeId) });
 }
 
 export interface ConsoleChangeResult {
@@ -66,12 +74,12 @@ export interface ConsoleChangeResult {
 }
 
 export function useConsoleChange(changeId: string): ConsoleChangeResult {
-  const lookup = useConsoleChangeLookup();
+  const lookup = useConsoleChangeLookup(changeId);
   return {
     isPending: lookup.isPending,
     isError: lookup.isError,
     error: lookup.error,
-    change: lookup.data?.find((row) => row.id === changeId) ?? null,
+    change: lookup.data ?? null,
     refetch: () => void lookup.refetch(),
   };
 }

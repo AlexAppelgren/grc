@@ -153,7 +153,7 @@ function AiRow({ row, onRecord }: { row: AiGeneration; onRecord: (picked: Picked
         <Meta className="mt-1">
           <span>{t('admin.aiLog.model', { model: row.model, version: row.modelVersion })}</span>
           {row.modelMetadataReportedByAgent ? <span>{t('admin.aiLog.reportedByAgent')}</span> : null}
-          {aboutRecord ? <span>{subjectTypeLabel(row.subjectType)}</span> : null}
+          {aboutRecord ? <span>{subjectTypeLabel(row.subjectType, t)}</span> : null}
           <span>{t('admin.aiLog.sources', { count: row.citations.length })}</span>
           <Button variant="ghost" size="small" aria-expanded={open} onClick={() => setOpen(!open)} data-toggle-output="">
             {open ? t('admin.aiLog.hide') : t('admin.aiLog.show')}
@@ -164,7 +164,7 @@ function AiRow({ row, onRecord }: { row: AiGeneration; onRecord: (picked: Picked
             </Link>
           ) : null}
           {aboutRecord ? (
-            <Button variant="ghost" size="small" onClick={() => onRecord({ id: subjectId, label: subjectTypeLabel(row.subjectType) })} data-only-record="">
+            <Button variant="ghost" size="small" onClick={() => onRecord({ id: subjectId, label: subjectTypeLabel(row.subjectType, t) })} data-only-record="">
               {t('admin.aiLog.onlyRecord')}
             </Button>
           ) : null}

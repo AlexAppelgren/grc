@@ -3,6 +3,7 @@ import { principalStateTone, slotTone, type PrincipalStateKind } from '@/feature
 import type { MessageKey, Translate } from '@/shared/i18n';
 import type { components } from '@/types/api.generated';
 import { humaniseKey } from '@/shared/utils/format';
+import { problemFrom } from '@/shared/utils/problem';
 
 // Machine principals (docs/seb/SPEC.md 4.2, ID-10 as amended): the Google service account
 // or Entra ID application an agent, or an agent access entry, calls with. A principal holds
@@ -72,7 +73,16 @@ const REFUSAL_KEY = {
   step_up_required: 'problem.stepUpCancelled',
 } as const satisfies Record<string, MessageKey>;
 
-/** The sentence each refusal code renders in place, for `ProblemAlert`'s `codes`. */
-export function principalRefusals(t: Translate): Record<string, string> {
-  return Object.fromEntries(Object.entries(REFUSAL_KEY).map(([code, key]) => [code, t(key)]));
+/** The permission the API names when an identity belongs to one of the library team's agents. */
+const LIBRARY_TEAM_PERMISSION = 'agent_definitions.manage';
+
+/**
+ * The sentence each refusal code renders in place, for `ProblemAlert`'s `codes`.
+ * A 403 for an agent of the library team is said in words: the identity is theirs
+ * to give and to take, whatever else the person may manage.
+ */
+export function principalRefusals(t: Translate, error?: unknown): Record<string, string> {
+  const refusals: Record<string, string> = Object.fromEntries(Object.entries(REFUSAL_KEY).map(([code, key]) => [code, t(key)]));
+  if (problemFrom(error)?.requiredPermission === LIBRARY_TEAM_PERMISSION) refusals.permission_denied = t('principal.refusal.libraryTeamAgent');
+  return refusals;
 }

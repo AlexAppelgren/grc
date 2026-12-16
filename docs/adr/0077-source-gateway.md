@@ -66,7 +66,11 @@ fetched.
 7. **The page is screened in the app.** `ContentScreen` runs over the visible text, and
    hidden text and comments that carry an instruction still flag the page
    (`embedded_instructions`) though the model never sees them. The agent's prompt screen
-   still applies.
+   still applies. The app also carries the flag forward itself (2026-12-15): when
+   an agent files a proposal, a batch, a change, a document or a finding, the app adds
+   the flags of every cited page that the gateway flagged, whatever the agent reports,
+   and a flagged proposal is approved by a person and never by an agent (409
+   `risk_flagged`).
 8. **A fetch ends once.** A problem ends the row as `failed` with a short reason code
    (`timeout`, `proxy_refused`, `parse_error`, `bot_challenge` and so on) and is not
    retried. A row that

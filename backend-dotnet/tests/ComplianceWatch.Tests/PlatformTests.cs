@@ -105,6 +105,39 @@ public sealed class PlatformTests(TestApp app)
         Assert.DoesNotContain("Board minutes", string.Concat(lines.Written) + body, StringComparison.Ordinal);
     }
 
+    /// <summary>A text the database refuses comes back inside its error. The database library's own lines must not carry it either.</summary>
+    private sealed class Echoes(ComplianceWatch.Data.AppDb db) : ComplianceWatch.Modules.Me.IMeCounter
+    {
+        public async Task<IReadOnlyDictionary<string, int>> Count(Caller caller, CancellationToken ct)
+        {
+            var typed = "Board minutes for Q3";
+            await db.Database.SqlQuery<Guid>($"SELECT CAST({typed} AS uuid) AS \"Value\"").SingleAsync(ct);
+            return new Dictionary<string, int>();
+        }
+    }
+
+    [Fact]
+    public async Task A_database_error_that_echoes_what_a_person_typed_is_logged_without_that_text()
+    {
+        var lines = new CloudLines();
+        await using var api = app.WithWebHostBuilder(host => host.ConfigureTestServices(services =>
+        {
+            services.AddScoped<ComplianceWatch.Modules.Me.IMeCounter, Echoes>();
+            services.AddLogging(logging => logging.AddProvider(lines));
+        }));
+        var person = await app.Person("reader");
+        using var client = api.CreateClient();
+        client.DefaultRequestHeaders.Add(TestSignIn.UserHeader, person.Id.ToString());
+
+        var response = await client.GetAsync("/api/v1/me", Ct);
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        var errors = lines.Written.Select(l => JsonElement.Parse(l)).Where(l => l.GetProperty("severity").GetString() == "ERROR").ToList();
+        // The app's own line names the error by its type; the failed command is there without its values.
+        Assert.Contains(errors, l => l.TryGetProperty("error", out var type) && type.GetString() == "PostgresException" && l.TryGetProperty("stack_trace", out _));
+        Assert.DoesNotContain("Board minutes", string.Concat(lines.Written) + await response.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
+    }
+
     /// <summary>Frontend finding 5: an API answer is never kept by a browser or a proxy, whether it is a record, a refusal or nothing found.</summary>
     [Fact]
     public async Task Every_API_answer_says_no_store()
