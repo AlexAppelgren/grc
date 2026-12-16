@@ -96,6 +96,7 @@ describe('triage, needs triage', () => {
     const owner = screen.getByRole('combobox', { name: 'Owner' });
     await within(owner).findByRole('option', { name: 'Johan Berg' });
     expect(sent.find((request) => request.path === '/api/v1/reference/people')?.params).toEqual({ permission: 'cases.work' });
+    expect(owner).toHaveAccessibleDescription('People who can work cases. A person appears here after their first sign-in.');
     const urgency = screen.getByRole('combobox', { name: 'Urgency' });
     await within(urgency).findByRole('option', { name: 'Within 3 months' });
     expect(urgency).toHaveValue('act_now');

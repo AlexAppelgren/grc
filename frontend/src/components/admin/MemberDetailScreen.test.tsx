@@ -204,6 +204,7 @@ describe("a member's removal", () => {
     await within(owner).findByRole('option', { name: 'Sara Lindqvist' });
     expect(within(owner).queryByRole('option', { name: 'Gustav Sjöberg' })).not.toBeInTheDocument();
     expect(within(owner).queryByRole('option', { name: 'Old desk' })).not.toBeInTheDocument();
+    expect(within(dialog).getByText('A person appears here after their first sign-in.')).toBeInTheDocument();
     fireEvent.change(owner, { target: { value: 'team:retail_compliance' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());

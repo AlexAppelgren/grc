@@ -7,7 +7,7 @@
   "caseTriage.urgencyChoose": "Välj brådska",
   "caseTriage.owner": "Ägare",
   "caseTriage.ownerChoose": "Välj ägare",
-  "caseTriage.ownerHint": "Personer som kan arbeta med ärenden",
+  "caseTriage.ownerHint": "Personer som kan arbeta med ärenden.",
   "caseTriage.ownerRequired": "Välj vem som äger ärendet.",
   "caseTriage.team": "Ägarteam (valfritt)",
   "caseTriage.teamNone": "Inget team",
