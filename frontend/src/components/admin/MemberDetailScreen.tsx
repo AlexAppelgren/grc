@@ -12,6 +12,7 @@ import { Meta, Panel, Row, Rows } from '@/components/ui/Panel';
 import { PillRow } from '@/components/ui/PillRow';
 import { ErrorState, LoadingState, NotFoundScreen, ProblemAlert, StatusLine } from '@/components/ui/States';
 import { useFormatContext } from '@/features/identity/hooks';
+import { CASES_WORK } from '@/features/watch/hooks';
 import { describeDevice } from '@/features/identity/identity-presentation';
 import { useMember, useMemberSessions, useRevokeMemberSessions, useRoles, useUpdateMember } from '@/features/tenant-admin/hooks';
 import { presentMember } from '@/features/tenant-admin/members-presentation';
@@ -220,6 +221,8 @@ function RemovalDialog({ member, onClose, onRemoved }: { member: Member; onClose
                     label={label}
                     value={owners[kind]}
                     except={member.userId}
+                    personOnly={kind === 'case' || kind === 'action'}
+                    permission={kind === 'case' ? CASES_WORK : null}
                     invalid={stillOwned.some((row) => row.kind === kind)}
                     onChange={(owner) => setOwners((current) => ({ ...current, [kind]: owner }))}
                   />
