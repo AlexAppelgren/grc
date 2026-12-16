@@ -54,6 +54,8 @@ gate ".NET: tests" backend-dotnet dotnet test --solution ComplianceWatch.slnx -c
 gate ".NET: no package with a known vulnerability" backend-dotnet bash -c \
   'out="$(dotnet list ComplianceWatch.slnx package --vulnerable --include-transitive)" && ! grep -q "has the following vulnerable packages" <<< "$out" || { echo "$out"; exit 1; }'
 gate "Requirements coverage, SEB edition" . python3 backend-dotnet/scripts/requirements_coverage_seb.py
+gate "Use cases, SEB edition" . python3 backend-dotnet/scripts/use_cases_seb.py
+gate "Gate scripts: their own tests" . python3 -m unittest discover -s backend-dotnet/scripts -p "test_*.py"
 # The contract itself is held by the suite (OpenApiTests); here, that the frontend's types were generated from it.
 gate "Types: generated from the .NET contract" frontend bash -c \
   'npx openapi-typescript ../backend-dotnet/openapi.json -o "$0" >/dev/null && diff -q "$0" src/types/api.generated.ts' "$TOOLS/api.generated.check.ts"

@@ -145,6 +145,14 @@ jobs:
         working-directory: .
         run: python3 backend-dotnet/scripts/requirements_coverage_seb.py
 
+      - name: Use cases, SEB edition
+        working-directory: .
+        run: python3 backend-dotnet/scripts/use_cases_seb.py
+
+      - name: Gate scripts, their own tests
+        working-directory: .
+        run: python3 -m unittest discover -s backend-dotnet/scripts -p "test_*.py"
+
       - name: API image builds
         run: docker build --build-context agents=../backend/agents --build-context baseline=../backend/apps/library/baseline --build-arg APP_VERSION=ci -t cw-api:ci .
 

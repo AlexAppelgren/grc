@@ -84,6 +84,7 @@ if behaviour changes. Numbering never reuses a number.
 | [0075](0075-dotnet-11-backend.md) | The SEB edition's backend is .NET 11, on the same API contract | D-155 | accepted |
 | [0076](0076-feedback-from-every-screen.md) | Feedback from every screen, triaged in the app | D-156 | accepted |
 | [0077](0077-source-gateway.md) | Agents never reach the internet: the worker fetches pages for them | D-157 | accepted |
+| [0078](0078-use-cases.md) | Use cases in the form of Use-Case 3.0 join the requirements into paths to a goal | D-158 | accepted |
 
 Still to write, when the playbook's Appendix C says so:
 the switch from one branch to `staging` and `main` (supersedes 0015), the

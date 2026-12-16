@@ -19,6 +19,9 @@ frontend's types with `bash generate-types-seb.sh`; run every gate of the editio
 source gateway, and the worker's fetcher is the only code that goes out (D-157). Each
 `app.md` requirements table has an "SEB edition" column, and
 `backend-dotnet/scripts/requirements_coverage_seb.py` holds the scenarios to the .NET tests.
+The edition's use cases (Use-Case 3.0, ADR 0078) are in `docs/seb/use-cases/`: each step names
+the requirements it serves and each slice the scenarios that complete it, and
+`backend-dotnet/scripts/use_cases_seb.py` refuses a change that breaks either.
 Nothing on this branch ships to `main` or Railway.
 
 ## 1. What Compliance Watch is
@@ -295,7 +298,9 @@ app that triggers them. Never invent another spec format. On this branch the
 requirements table has an "SEB edition" column (`kept`, `changed (SPEC n)`,
 `removed (SPEC n)` or `new (SPEC n)`), and the line under a scenario's heading may be
 `Not in the SEB edition: SPEC <section>.`, which takes the scenario out of the
-edition, or `SEB edition reads: ...`, which gives its wording for the edition.
+edition, or `SEB edition reads: ...`, which gives its wording for the edition. A change to a
+requirement or a scenario also changes the use cases in `docs/seb/use-cases/` that name it, in
+the same commit; that folder's README says how a use case is written.
 
 ## 11. E2E user-flow testing (MANDATORY)
 
