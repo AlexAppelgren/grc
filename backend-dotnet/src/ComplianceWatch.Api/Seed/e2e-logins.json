@@ -255,6 +255,42 @@
       "locale": "en",
       "deactivated": true
     },
+    "svAdmin": {
+      "id": "5eb0e2e0-0000-4000-8000-000000000301",
+      "oid": "5eb0e2e0-0000-4000-8000-000000000401",
+      "email": "sv-admin@seb.test",
+      "name": "Lena Åkesson",
+      "title": "Administrator, group functions",
+      "roles": [
+        "admin"
+      ],
+      "platformRoles": [],
+      "locale": "sv"
+    },
+    "managedMember": {
+      "id": "5eb0e2e0-0000-4000-8000-000000000302",
+      "oid": "5eb0e2e0-0000-4000-8000-000000000402",
+      "email": "managed@seb.test",
+      "name": "Tove Lindahl",
+      "title": "Legal counsel, group functions",
+      "roles": [
+        "reader"
+      ],
+      "platformRoles": [],
+      "locale": "en"
+    },
+    "sessionWriter": {
+      "id": "5eb0e2e0-0000-4000-8000-000000000303",
+      "oid": "5eb0e2e0-0000-4000-8000-000000000403",
+      "email": "session-writer@seb.test",
+      "name": "Elin Strand",
+      "title": "Approver, group compliance",
+      "roles": [
+        "approver"
+      ],
+      "platformRoles": [],
+      "locale": "en"
+    },
     "noRole": {
       "id": "5eb0e2e0-0000-4000-8000-00000000012b",
       "oid": "0b1c7a52-5d0e-4f43-9a0e-1f6a3c2b9d04",
