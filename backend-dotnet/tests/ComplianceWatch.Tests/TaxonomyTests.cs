@@ -325,6 +325,18 @@ public sealed class TaxonomyTests(TestApp app)
     }
 
     [Fact]
+    public async Task TEN_S8_a_team_added_without_an_address_or_a_department_is_saved()
+    {
+        var admin = await app.Person("admin");
+        var key = Taxonomy.Unique("team");
+        var created = await admin.Post("/api/v1/vocab/team", new { key, labels = Labels($"Sanctions screening {key}") });
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var extra = (await created.Json()).GetProperty("extra");
+        Assert.Equal("", extra.GetProperty("email").GetString());
+        Assert.Equal(JsonValueKind.Null, extra.GetProperty("orgUnitId").ValueKind);
+    }
+
+    [Fact]
     public async Task ADM_S18_an_approved_relabel_of_a_library_list_value_is_applied()
     {
         // The apply reads the row it relabels; that read was refused before it reached the database,

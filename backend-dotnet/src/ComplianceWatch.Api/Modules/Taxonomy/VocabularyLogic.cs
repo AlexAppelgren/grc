@@ -338,6 +338,9 @@ internal sealed class VocabularyLogic(AppDb db, Caller caller, Auditor auditor, 
         await CheckNearDuplicate(entry, labels, body.Force, ct);
         var kind = ValidatedKind(entry, body.Kind);
         var extra = await ExtraColumns(entry, body.Extra, ct);
+        // A column the body leaves out takes the model's default: on, nought, no address or no reference.
+        foreach (var column in entry.ExtraColumns.Where(c => !extra.ContainsKey(c)))
+            extra[column] = column.Type switch { ExtraType.Bool => true, ExtraType.PositiveInt => 0, ExtraType.Email => "", _ => null };
         var sortOrder = body.SortOrder ?? await db.Scalar<int>($"SELECT coalesce(max(sort_order) + 1, 0)::int FROM {entry.Table}", [], ct);
         var id = Guid.CreateVersion7();
         object?[] args = [id, key, kind, (body.UsageNote ?? "").Trim(), sortOrder, clock.GetUtcNow().UtcDateTime, .. extra.Values];
