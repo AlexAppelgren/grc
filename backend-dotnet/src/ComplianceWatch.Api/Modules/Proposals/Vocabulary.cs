@@ -88,8 +88,13 @@ internal static class VocabularyLists
             UsageSql: "SELECT ((SELECT count(*) FROM instrument WHERE jurisdiction_id = {0}) + (SELECT count(*) FROM authority WHERE jurisdiction_id = {0}))::int AS \"Value\""),
     ];
 
-    private const string RowColumns = "id AS \"Id\", key AS \"Key\", kind AS \"Kind\", active AS \"Active\", is_system AS \"IsSystem\", " +
-        "verified_origin AS \"VerifiedOrigin\", usage_note AS \"UsageNote\", sort_order AS \"SortOrder\", version AS \"Version\"";
+    // The columns a row is read with, written into the statement's own text: their quoted aliases are
+    // this file's constant, never a filled-in piece, so ListSql's check of the pieces stays as strict.
+    private const string SelectRow = "SELECT id AS \"Id\", key AS \"Key\", kind AS \"Kind\", active AS \"Active\", is_system AS \"IsSystem\", " +
+        "verified_origin AS \"VerifiedOrigin\", usage_note AS \"UsageNote\", sort_order AS \"SortOrder\", version AS \"Version\" ";
+
+    private static string RowStatement(string rest, params object[] pieces) =>
+        ListSql.Of(System.Runtime.CompilerServices.FormattableStringFactory.Create(SelectRow + rest, pieces));
 
     public static VocabularyList? Find(string name) => All.FirstOrDefault(l => l.Name == name);
 
@@ -109,7 +114,7 @@ internal static class VocabularyLists
     /// <summary>The row `key` names, locked (H34), or null.</summary>
     public static async Task<VocabRow?> Row(AppDb db, VocabularyList list, string key, CancellationToken ct) =>
         (await db.Database.SqlQueryRaw<VocabRow>(
-            ListSql.Of($"SELECT {RowColumns} FROM {list.Name} WHERE key = {{0}} ORDER BY sort_order, key LIMIT 1 FOR UPDATE"), key).ToListAsync(ct)).FirstOrDefault();
+            RowStatement("FROM {0} WHERE key = {{0}} ORDER BY sort_order, key LIMIT 1 FOR UPDATE", list.Name), key).ToListAsync(ct)).FirstOrDefault();
 
     public static async Task<bool> KeyTaken(AppDb db, VocabularyList list, string key, CancellationToken ct) =>
         (await db.Database.SqlQueryRaw<int>(ListSql.Of($"SELECT count(*)::int AS \"Value\" FROM {list.Name} WHERE lower(key) = lower({{0}})"), key).ToListAsync(ct))[0] > 0;
@@ -201,7 +206,7 @@ internal static class VocabularyLists
     public static async Task<(VocabRow Source, VocabRow Target)> MergePair(AppDb db, VocabularyList list, string key, string into, bool lockRows, CancellationToken ct)
     {
         var rows = await db.Database.SqlQueryRaw<VocabRow>(
-            ListSql.Of($"SELECT {RowColumns} FROM {list.Name} WHERE key IN ({{0}}, {{1}}) ORDER BY id{(lockRows ? " FOR UPDATE" : "")}"), key, into).ToListAsync(ct);
+            RowStatement("FROM {0} WHERE key IN ({{0}}, {{1}}) ORDER BY id{1}", list.Name, lockRows ? " FOR UPDATE" : ""), key, into).ToListAsync(ct);
         VocabRow Of(string value) => rows.FirstOrDefault(r => r.Key == value) ?? throw Problems.Of("not_found", $"'{value}' is not a row of '{list.Name}'.");
         var (source, target) = (Of(key), Of(into));
         if (source.Id == target.Id) throw Problems.Of("validation_error", "Choose a different value to merge into.");

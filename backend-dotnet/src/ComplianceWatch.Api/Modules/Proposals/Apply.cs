@@ -476,6 +476,10 @@ internal sealed class ProposalApplier(AppDb db, ProposalChecks checks, Auditor a
         return list;
     }
 
+    /// <summary>A value of a list row's statement as a parameter of its own: EF Core gives a bare null or
+    /// DBNull no type, and refuses it, where Npgsql lets the column type it.</summary>
+    private static object NullableParameter(object? value) => new NpgsqlParameter { Value = value ?? DBNull.Value };
+
     private async Task<VocabRow> LockedRow(VocabularyList list, string key, CancellationToken ct) =>
         await VocabularyLists.Row(db, list, key, ct) ?? throw Problems.Of("not_found", $"'{key}' is not a row of '{list.Name}'.");
 
@@ -505,7 +509,7 @@ internal sealed class ProposalApplier(AppDb db, ProposalChecks checks, Auditor a
         }
         var placeholders = string.Join(", ", values.Select((_, i) => $"{{{i}}}"));
         await db.Database.ExecuteSqlRawAsync(ListSql.Of($"INSERT INTO {list.Name} ({string.Join(", ", columns)}) VALUES ({placeholders})"),
-            values.Select(v => v ?? DBNull.Value), ct);
+            values.Select(NullableParameter), ct);
         await VocabularyLists.WriteLabels(db, list, id, payload.Labels, reviewer.AgentId is not null, ct);
         await Audit("vocabulary.created", "vocabulary", id, $"{payload.List}:{payload.Key}",
             $"Added {payload.Key} to {payload.List} (proposal {proposal.Id}).", reviewer, stepUp,
@@ -522,7 +526,7 @@ internal sealed class ProposalApplier(AppDb db, ProposalChecks checks, Auditor a
         var was = new Dictionary<string, JsonNode?>();
         foreach (var column in columns.Keys) was[column.Camel] = await VocabularyLists.CurrentExtra(db, list, column, row.Id, ct);
         var usageNote = payload.UsageNote ?? row.UsageNote;
-        var sets = new List<string> { "usage_note = {0}", "sort_order = {1}", "version = version + 1" };
+        var sets = new List<string> { "usage_note = {0}", "sort_order = {1}" };
         var values = new List<object?> { usageNote, payload.SortOrder ?? row.SortOrder };
         foreach (var (column, value) in columns)
         {
@@ -543,8 +547,8 @@ internal sealed class ProposalApplier(AppDb db, ProposalChecks checks, Auditor a
             }
         }
         values.Add(row.Id);
-        await db.Database.ExecuteSqlRawAsync(ListSql.Of($"UPDATE {list.Name} SET {string.Join(", ", sets)} WHERE id = {{{values.Count - 1}}}"),
-            values.Select(v => v ?? DBNull.Value), ct);
+        await db.Database.ExecuteSqlRawAsync(ListSql.Of($"UPDATE {list.Name} SET version = version + 1, {string.Join(", ", sets)} WHERE id = {{{values.Count - 1}}}"),
+            values.Select(NullableParameter), ct);
         if (list.Name == "jurisdiction") await MirroredTermFollows(row.Id, row.Key, row.Active, payload.Labels, payload.SortOrder, proposal, reviewer, stepUp, ct);
         var labelsAfter = new Dictionary<string, string>(before);
         foreach (var (language, text) in payload.Labels) labelsAfter[language] = text;
