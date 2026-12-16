@@ -216,6 +216,15 @@ describe('DecideDialog for one obligation', () => {
     expect(hint()).toBeInTheDocument();
   });
 
+  it('leaves the field alone when the suggestion arrives while the person is in it', () => {
+    // The person may be about to type: a reason put in under the caret joins their words to it.
+    const { view } = one({ suggestion: '' });
+    fireEvent.focus(reason());
+    arrive(view);
+    expect(reason().value).toBe('');
+    fireEvent.blur(reason());
+  });
+
   it('leaves what the person typed alone when the suggestion arrives after it', () => {
     const { view } = one({ suggestion: '' });
     fireEvent.change(reason(), { target: { value: 'The fund company buys research.' } });

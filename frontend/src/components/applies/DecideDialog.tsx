@@ -91,12 +91,14 @@ export function DecideDialog(props: DecideDialogProps) {
   const [reason, setReason] = useState(filled(stored ?? 'applies'));
   // Only the person's own words in this dialog, which a change of answer never replaces.
   const [typed, setTyped] = useState(false);
+  // While the person is in the field they may be about to type, so nothing is put in under the caret.
+  const [inField, setInField] = useState(false);
   const showsStored = current !== undefined && current !== null && answer === current.applicability;
-  // A suggestion that arrives while the field still holds none of the person's own words is put in.
+  // A suggestion that arrives while the field still holds none of the person's own words, and the person is not in it, is put in.
   const [offered, setOffered] = useState(suggestion);
   if (offered !== suggestion) {
     setOffered(suggestion);
-    if (!typed && answer === 'applies' && !showsStored && aiDraft === null) setReason(suggestion);
+    if (!typed && !inField && answer === 'applies' && !showsStored && aiDraft === null) setReason(suggestion);
   }
   const choose = (next: Applicability) => {
     setAnswer(next);
@@ -177,6 +179,8 @@ export function DecideDialog(props: DecideDialogProps) {
           maxLength={REASON_MAX}
           placeholder={answer === 'not_applicable' ? t('applies.dialog.reasonPlaceholder') : undefined}
           aria-describedby={describedBy}
+          onFocus={() => setInField(true)}
+          onBlur={() => setInField(false)}
           onChange={(event) => {
             setReason(event.target.value);
             setTyped(true);
