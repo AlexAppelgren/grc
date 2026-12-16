@@ -1,55 +1,32 @@
-import { execFileSync } from 'node:child_process';
-import path from 'node:path';
+import type { Locator, Page } from '@playwright/test';
 
-import type { Page } from '@playwright/test';
-
-import { confirmWithPasskey } from './support/agent-access-screens';
 import { expect, test, type ApiGuard } from './support/api-guard';
-import { openCase } from './support/cases-signoff';
-import { allowRegisterEntryPending } from './support/obligation-page';
-import { adminSection, allowFreshContext, BACKEND_URL, LOGINS, mailOutbox, mailsTo, notInThisEdition, openAdminSection, restrictedScreen, signInAs, signOut } from './support/sign-in';
+import { adminSection, allowStepUp, LOGINS, openAdminSection, type Person, restrictedScreen, signInAs, signOut, stepUpIfAsked } from './support/sign-in';
 
-// tenants: the @e2e scenarios from backend/apps/tenants/app.md (playbook Appendix B).
-// Each stays test.fixme until its chunk builds the journey; the scenario ID in
-// the title is what scripts/requirements_coverage.py looks for. Never delete a
-// stub: un-fixme it when the journey is real.
+// tenants: the @e2e scenarios from backend/apps/tenants/app.md, on the SEB edition's stack.
+// There is one organisation, so the steps about another bank and the support access a
+// platform grants a bank are gone (the line under each heading in app.md says how the
+// scenario reads now), and a sensitive action is confirmed by signing in again with Entra ID.
 
-// TEN-S7's tenant-A rows (backend/apps/shared/e2e_seed.py, EXPECTED_TENANT_A_ONLY and
-// EXPECTED_FOOTPRINTS): a custom role, a tenant tag, terms A holds and B does not, and the
-// compliance officer who files A's pending scope request.
-const A_ONLY_ROLE = 'sanctions_lead';
-const A_ONLY_TAG_LIST = 'tenant_tag';
-const A_ONLY_TAG = 'whistleblowing';
-const A_ONLY_TERMS: ReadonlyArray<readonly [string, string]> = [
-  ['regime', 'insurance'],
-  ['account_type', 'isk'],
-  ['legal_entity', 'insurer'],
-  ['service_type', 'advice'],
-];
-const A_REQUESTER = 'Sara Lindqvist';
+/** The custom role the seed gives Magnus Öberg and nobody else holds (Seed/E2ESeed.Admin.cs). */
+const CUSTOM_ROLE = 'Sanctions lead';
+const CUSTOM_ROLE_KEY = 'sanctions_lead';
 
-// c11-fe-admin-security (ADM-S1, ID-08): the admin sets the bank's session limits. Above the
+// ADM-S1, ID-08: the administrator sets the organisation's session limits. Above the
 // platform maximum the server's 422 renders under its field; a limit at the maximum saves
-// behind the passkey step-up. The limits the bank had are restored whatever happens, so no
-// other journey signs in under a changed session policy for longer than this step.
+// after a fresh sign-in. The limits held before are restored whatever happens, so no other
+// journey signs in under a changed session policy for longer than this step.
 const SECURITY_POLICY = /\/api\/v1\/tenant\/security-policy$/;
 type SessionLimits = { sessionIdleMinutes: number | null; sessionAbsoluteHours: number | null; sessionAbsoluteHoursMax: number };
 
-async function saveSecurityPage(page: Page): Promise<void> {
-  const answered = page.waitForResponse((r) => SECURITY_POLICY.test(r.url()) && r.request().method() === 'PUT' && r.status() !== 403);
+/** Saves the security page and settles on `done`, signing in again when the step-up is not fresh. */
+async function saveSecurityPage(page: Page, person: Person, done: Locator): Promise<void> {
   await page.getByRole('button', { name: 'Save' }).click();
-  // The step-up is asked for unless this session's passkey assertion is still fresh.
-  const prompt = page.getByRole('dialog', { name: 'Confirm with your passkey' });
-  const prompted = prompt.waitFor({ state: 'visible' }).then(
-    () => true,
-    () => false,
-  );
-  if (await Promise.race([answered.then(() => false), prompted])) await prompt.getByRole('button', { name: 'Use passkey' }).click();
-  await answered;
+  await stepUpIfAsked(page, person, done);
 }
 
 async function setSessionLimits(page: Page, apiGuard: ApiGuard): Promise<void> {
-  apiGuard.allow(SECURITY_POLICY, 403, 'the save answers step_up_required first and opens the prompt');
+  allowStepUp(apiGuard, SECURITY_POLICY);
   apiGuard.allow(SECURITY_POLICY, 422, 'a limit above the platform maximum is refused with above_platform_maximum');
   const read = page.waitForResponse((r) => SECURITY_POLICY.test(r.url()) && r.request().method() === 'GET');
   await page.goto('/admin/security');
@@ -57,179 +34,55 @@ async function setSessionLimits(page: Page, apiGuard: ApiGuard): Promise<void> {
   const absolute = page.getByLabel('Sign out after this long in all, in hours', { exact: true });
   const idle = page.getByLabel('Sign out after this long without activity, in minutes', { exact: true });
   const max = held.sessionAbsoluteHoursMax;
+  const saved = page.getByText('Saved. New limits apply to sessions from their next refresh.', { exact: true });
   await expect(page.getByText(`At most ${max} hours.`, { exact: false })).toBeVisible();
-  // No passkey policy on this page in this release (D-100).
-  await expect(page.getByText('Passkeys we accept')).toHaveCount(0);
   try {
     await absolute.fill(String(max + 1));
-    await saveSecurityPage(page);
-    await expect(page.getByText(`At most ${max} hours. Choose ${max} or fewer.`, { exact: true })).toBeVisible();
+    await saveSecurityPage(page, LOGINS.admin, page.getByText(`At most ${max} hours. Choose ${max} or fewer.`, { exact: true }));
     await expect(absolute).toHaveAttribute('aria-invalid', 'true');
 
-    // At the maximum, never below what the bank had: nobody is signed out sooner by this step.
+    // At the maximum, never below what the organisation had: nobody is signed out sooner by this step.
     await absolute.fill(String(max));
-    await saveSecurityPage(page);
-    await expect(page.getByText('Saved. New limits apply to sessions from their next refresh.', { exact: true })).toBeVisible();
+    await saveSecurityPage(page, LOGINS.admin, saved);
     await page.reload();
     await expect(absolute).toHaveValue(String(max));
   } finally {
     await page.goto('/admin/security');
     await idle.fill(held.sessionIdleMinutes === null ? '' : String(held.sessionIdleMinutes));
     await absolute.fill(held.sessionAbsoluteHours === null ? '' : String(held.sessionAbsoluteHours));
-    await saveSecurityPage(page);
-    await expect(page.getByText('Saved. New limits apply to sessions from their next refresh.', { exact: true })).toBeVisible();
+    await saveSecurityPage(page, LOGINS.admin, saved);
   }
 }
 
-// TEN-S6's people (backend/apps/shared/e2e_logins.py): tenant A by its organisation name,
-// its administrator, whose name the console must never show, and the platform admin.
-const BANK = 'Example Bank AB';
-const BANK_ADMIN = 'Erik Holm';
-const PLATFORM_PERSON = 'Per Ström';
-
-/** The signed-in session's own bearer: its refresh cookie, turned into an access token as the client does. */
-async function bearerOf(page: Page): Promise<Record<string, string>> {
-  const refreshed = await page.request.post(`${BACKEND_URL}/api/v1/auth/refresh`);
-  expect(refreshed.status(), 'the session the UI opened refreshes').toBe(200);
-  return { Authorization: `Bearer ${((await refreshed.json()) as { accessToken: string }).accessToken}` };
+/** Opens a member's page from the members list. */
+async function openMember(page: Page, person: Person): Promise<void> {
+  await page.goto('/admin/members');
+  await page.locator('[data-member-id]', { hasText: person.email }).click();
+  await expect(page.getByRole('heading', { level: 1, name: person.name })).toBeVisible();
 }
 
-// r2-j8-isolation (TEN-S7, J-8): tenant A's R2 rows the journey reaches for from tenant B, as
-// backend/apps/shared/e2e_seed.py seeds them (EXPECTED_J8_ISOLATION, EXPECTED_ORG_REGISTER,
-// EXPECTED_COMMENTS and the participants block). The fixed ids are the seed's; the rest are
-// found by name or purpose in tenant A's own session.
-const A_ONLY = {
-  sharedCase: { stableKey: 'chg-e2e-c5-timeline', title: 'FI clarifies the appropriateness assessment for complex instruments' },
-  caseComment: 'Erik, the appropriateness procedure for structured products now names the new test; the evidence is attached.',
-  evidence: 'Research payment criteria.pdf',
-  commentedObligation: 'obl-dora-ict-register',
-  obligationComment: 'Oskar, does the register also need the sub-outsourcing chain for the card processor?',
-  participationObligation: 'obl-costs-charges',
-  participant: 'Oskar Lund',
-  entity: 'Example Liv Försäkring AB',
-  department: 'Retail Banking',
-  product: 'Guided investing',
-  team: 'cards',
-  grantPurpose: "Checking why last week's briefing reached nobody at the bank.",
-  entryId: '00000000-0000-4000-a000-000000008c03',
-  entryName: 'Card settlement checker',
-  keyId: '00000000-0000-4000-a000-000000008c04',
-  tenantAgentKey: 'tenant-source-watch',
-  idleMinutes: '45',
-} as const;
-// Tenant B's own rows beside them, so every list below is not empty by accident.
-const B_OWN = {
-  obligationComment: 'The register must be complete before we file it with Finanstilsynet.',
-  participant: 'Freja Madsen',
-  entity: 'Second Bank A/S',
-  product: 'Online custody account',
-  team: 'aml_desk',
-  evidence: 'Research payment criteria (DK).pdf',
-} as const;
-
-type Named = { id: string; name: string };
-
-/** A read in the signed-in bank's own session, which must answer. */
-async function readAs<T>(page: Page, headers: Record<string, string>, path: string): Promise<T> {
-  const response = await page.request.get(`${BACKEND_URL}/api/v1${path}`, { headers });
-  expect(response.status(), path).toBe(200);
-  return (await response.json()) as T;
-}
-
-function idNamed(items: readonly Named[], name: string): string {
-  const row = items.find((item) => item.name === name);
-  if (row === undefined) throw new Error(`tenant A has no "${name}"`);
-  return row.id;
-}
-
-/**
- * Calls the API from the signed-in page, as a person typing the URL would reach it, and
- * expects 404 `not_found`: another bank's record is not there, never forbidden. The 404 is
- * declared where it is expected, so any other failure still fails the journey.
- */
-async function expectNotFound(page: Page, apiGuard: ApiGuard, headers: Record<string, string>, method: string, path: string, body?: object): Promise<void> {
-  // On the page's own origin, as every call of the app goes (next.config.ts); the content policy allows no other.
-  const url = `/api/v1${path}`;
-  // The path alone: a query is no part of what the guard matches.
-  apiGuard.allow(url.split('?')[0] ?? url, 404, "tenant A's record is not there for tenant B");
-  const answer = await page.evaluate(
-    async ({ url, method, headers, body }) => {
-      const response = await fetch(url, {
-        method,
-        headers: { ...headers, ...(body === null ? {} : { 'Content-Type': 'application/json', 'If-Match': '"1"' }) },
-        body: body === null ? undefined : JSON.stringify(body),
-      });
-      return { status: response.status, code: ((await response.json()) as { code?: string }).code };
-    },
-    { url, method, headers, body: body ?? null },
-  );
-  expect(answer, `${method} ${path}`).toEqual({ status: 404, code: 'not_found' });
-}
-
-/**
- * A real passkey step-up in the signed-in page, the ceremony the app's prompt runs, so a
- * route behind a fresh assertion answers for the record rather than for the missing step-up.
- */
-async function stepUp(page: Page, headers: Record<string, string>): Promise<void> {
-  const status = await page.evaluate(
-    async ({ base, headers }) => {
-      type Options = { challenge: string; rpId?: string; timeout?: number; userVerification?: UserVerificationRequirement; allowCredentials?: { id: string }[] };
-      const bytes = (value: string) => Uint8Array.from(atob(value.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(value.length / 4) * 4, '=')), (c) => c.charCodeAt(0));
-      const text = (buffer: ArrayBuffer) => btoa(String.fromCharCode(...new Uint8Array(buffer))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-      const post = (route: string, body: unknown) => fetch(`${base}${route}`, { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-      const answer = (await (await post('/auth/step-up/options', {})).json()) as Options | { publicKey: Options };
-      const options = 'publicKey' in answer ? answer.publicKey : answer;
-      const credential = (await navigator.credentials.get({
-        publicKey: {
-          challenge: bytes(options.challenge),
-          rpId: options.rpId,
-          timeout: options.timeout,
-          userVerification: options.userVerification,
-          allowCredentials: (options.allowCredentials ?? []).map((allowed) => ({ type: 'public-key' as const, id: bytes(allowed.id) })),
-        },
-      })) as PublicKeyCredential;
-      const signed = credential.response as AuthenticatorAssertionResponse;
-      const verified = await post('/auth/step-up/verify', {
-        credential: {
-          id: credential.id,
-          rawId: text(credential.rawId),
-          type: credential.type,
-          clientExtensionResults: {},
-          response: {
-            clientDataJSON: text(signed.clientDataJSON),
-            authenticatorData: text(signed.authenticatorData),
-            signature: text(signed.signature),
-            userHandle: signed.userHandle === null ? null : text(signed.userHandle),
-          },
-        },
-      });
-      return verified.status;
-    },
-    { base: '/api/v1', headers },
-  );
-  expect(status, 'the passkey step-up').toBe(200);
-}
-
-test.describe('tenants journeys', () => {
-  test("TEN-S1: A tenant profile holds timezone, languages and the onboarding checklist", async ({ page, apiGuard }) => {
-    // pending: TEN-S1 (TEN-01) -> built in chunk 1. Deadlines do not exist yet, so the
-    // Helsinki rendering of a deadline waits for the first screen that shows one.
-    allowFreshContext(apiGuard);
-    await signInAs(page, LOGINS.admin);
-    await page.goto('/admin/organisation');
+test.describe('tenants journeys @seb', () => {
+  test("TEN-S1: A tenant profile holds timezone, languages and the onboarding checklist", async ({ page }) => {
+    // As the edition reads it: the profile is the organisation's; its administrator sets the
+    // timezone and the content languages, and the change is audited. The name stays as
+    // seeded, because other journeys read it on screen while this one runs. Deadlines in the
+    // organisation's timezone are I18N-S4's.
+    await signInAs(page, LOGINS.admin, '/admin/organisation');
     await expect(page.getByRole('heading', { level: 1, name: 'Organisation' })).toBeVisible();
     const checklist = page.locator('[data-onboarding]');
     await expect(checklist).toBeVisible();
-    // The checklist names footprint, members and vocabularies among its steps; a step not
-    // done yet links to the screen that does it. Tenant A is not new: its seeded footprint
-    // (chunk 2) ticks that step, and nothing ticks vocabularies yet.
-    await expect(checklist.locator('[data-step]')).toHaveCount(5);
-    for (const step of ['footprint', 'members', 'vocabularies']) {
+    // The checklist names the profile, members, regulatory scope and vocabularies. The seed
+    // sets the scope; a vocabulary step that is still open links to the screen that does it,
+    // and other journeys may close it by adding a value.
+    await expect(checklist.locator('[data-step]')).toHaveCount(4);
+    for (const step of ['profile', 'members', 'footprint', 'vocabularies']) {
       await expect(checklist.locator(`[data-step="${step}"]`)).toHaveCount(1);
     }
     await expect(checklist.locator('[data-step="footprint"][data-done]')).toHaveCount(1);
-    const vocabularies = checklist.locator('[data-step="vocabularies"]:not([data-done])');
-    await expect(vocabularies.getByRole('link', { name: 'Review the vocabularies' })).toHaveAttribute('href', '/admin/vocabularies');
+    const vocabularies = checklist.locator('[data-step="vocabularies"]');
+    if ((await vocabularies.getAttribute('data-done')) === null) {
+      await expect(vocabularies.getByRole('link', { name: 'Review the vocabularies' })).toHaveAttribute('href', '/admin/vocabularies');
+    }
 
     try {
       await page.getByLabel('Timezone').fill('Europe/Helsinki');
@@ -245,6 +98,13 @@ test.describe('tenants journeys', () => {
       await expect(page.locator('label', { hasText: /^Suomi/ }).getByRole('checkbox')).toBeChecked();
       await expect(page.locator('label', { hasText: /^Svenska/ }).getByRole('checkbox')).toBeChecked();
       await expect(page.locator('label', { hasText: /^English/ }).getByRole('checkbox')).toBeChecked();
+
+      // Audited, with the timezone before and after, under the administrator.
+      await page.goto('/admin/audit-log');
+      await page.getByLabel('Record kind').selectOption('tenant');
+      const updated = page.locator('[data-audit-row][data-action="tenant.updated"]').first();
+      await expect(updated).toContainText(`By ${LOGINS.admin.name}`);
+      await expect(updated.locator('[data-audit-diff] [data-field="timezone"] [data-after]')).toHaveText('Europe/Helsinki');
     } finally {
       // Restore the seeded profile whatever happened above.
       await page.goto('/admin/organisation');
@@ -260,8 +120,7 @@ test.describe('tenants journeys', () => {
   // reads them and gets no Edit or Add. The register line (a status per entity) is the
   // register's to prove (c8-reg-entity-status). Units and products are never deleted, so the
   // journey names its rows by run and deactivates and retires them on the way out.
-  test("TEN-S2: Legal entities and products are scoped like obligations", async ({ page, apiGuard }, testInfo) => {
-    allowFreshContext(apiGuard);
+  test("TEN-S2: Legal entities and products are scoped like obligations", async ({ page }, testInfo) => {
     const run = `${Date.now()}-${testInfo.retry}`;
     const entityName = `Bank AB ${run}`;
     const productName = `Custody ${run}`;
@@ -347,20 +206,19 @@ test.describe('tenants journeys', () => {
 
   test("TEN-S4: An out-of-office delegate receives approvals and reminders", async ({ page, apiGuard }) => {
     // TEN-S4 (TEN-04, COL-02): the absent approver's own screen. Henrik Wallin sets his
-    // last day away on the bank's calendar and a delegate who holds his approve
+    // last day away on the organisation's calendar and a delegate who holds his approve
     // permissions; a delegate who cannot approve is refused under the field, a second
     // absence set meanwhile from another tab is refused as already_delegated, and End now
     // brings the work back. Where the notices then go is proved by the integration
-    // scenario (tenants/tests_scenarios.py, collab/tests_delegation.py): no screen yet
+    // scenario's .NET tests (MeTests, CollabTests): no screen yet
     // requests a sign-off or sends a reminder on demand.
-    allowFreshContext(apiGuard);
     apiGuard.allow(/\/api\/v1\/me\/out-of-office$/, 422, 'a contributor cannot approve, so cannot stand in');
     apiGuard.allow(/\/api\/v1\/me\/out-of-office$/, 409, 'the absence was set meanwhile from another tab');
-    // The seeded approver roles (backend/apps/shared/e2e_logins.py): Maria Ek holds what
-    // Henrik approves; Karin Nyström, a contributor, holds none of it.
-    const DELEGATE = 'Maria Ek';
-    const CANNOT_APPROVE = 'Karin Nyström';
-    // A week from the bank's today (Europe/Stockholm), never a literal date.
+    // The roster (Seed/e2e-logins.json): Maria Ek holds what Henrik approves; Karin Nyström,
+    // a contributor, holds none of it.
+    const DELEGATE = LOGINS.approver.name;
+    const CANNOT_APPROVE = LOGINS.contributor.name;
+    // A week from the organisation's today (Europe/Stockholm), never a literal date.
     const bankToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Stockholm' }).format(new Date());
     const lastDay = new Date(`${bankToday}T12:00:00Z`);
     lastDay.setUTCDate(lastDay.getUTCDate() + 7);
@@ -429,32 +287,29 @@ test.describe('tenants journeys', () => {
     }
   });
 
-  // c8-ui-departments-teams-removal (TEN-05). The seeded leaver owns three obligations and a
-  // gap (backend/apps/shared/e2e_seed.py, LEAVER); the case kinds join with chunk 9. One
-  // transaction with one audit event per item is proven on the server
-  // (apps/tenants/tests_reassignment.py); this journey proves the screen, and puts the
-  // leaver back afterwards, on failure too.
-  test("TEN-S5: Removing a member with open work offers bulk reassignment", async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
-    apiGuard.allow(/\/tenant\/members\/[^/]+\/remove$/, 403, 'the first removal answers step_up_required and opens the passkey prompt');
-    apiGuard.allow(/\/tenant\/members\/[^/]+\/remove$/, 422, 'confirming with no new owner for a kind is refused with reassignment_required');
-    try {
+  // TEN-05: the seeded leaver owns three obligations and a gap (Seed/E2ESeed.Register.cs). One
+  // transaction with one audit event per item is the .NET tests' half; this journey proves the
+  // screen. A removed member cannot be put back through any route, so the journey spends the
+  // leaver, who no other journey signs in as, and never retries: a second run needs a fresh stack.
+  test.describe('the member TEN-S5 spends', () => {
+    test.describe.configure({ retries: 0 });
+
+    test("TEN-S5: Removing a member with open work offers bulk reassignment", async ({ page, apiGuard }) => {
+      allowStepUp(apiGuard, /\/tenant\/members\/[^/]+\/remove$/);
+      apiGuard.allow(/\/tenant\/members\/[^/]+\/remove$/, 422, 'confirming with no new owner for a kind is refused with reassignment_required');
       await signInAs(page, LOGINS.admin);
-      await page.goto('/admin/members');
-      await page.locator('[data-member-id]', { hasText: LOGINS.leaver.email }).click();
-      await expect(page.getByRole('heading', { level: 1, name: 'Gustav Sjöberg' })).toBeVisible();
+      await openMember(page, LOGINS.leaver);
+      await expect(page.locator('[data-pill]', { hasText: 'Deactivated' }), 'the leaver is active (the journey spends them: restart the stack)').toHaveCount(0);
       await page.getByRole('button', { name: 'Deactivate' }).click();
-      const dialog = page.getByRole('dialog', { name: 'Deactivate Gustav Sjöberg' });
+      const dialog = page.getByRole('dialog', { name: `Deactivate ${LOGINS.leaver.name}` });
       await expect(dialog.locator('[data-removal-kind="register_entry"]')).toContainText('3 obligations');
       await expect(dialog.locator('[data-removal-kind="gap"]')).toContainText('1 gap');
 
       // Confirming with no new owner changes nothing, and the refusal names what is still owned.
       await dialog.getByRole('button', { name: 'Deactivate' }).click();
-      const prompt = page.getByRole('dialog', { name: 'Confirm with your passkey' });
       const refused = dialog.getByRole('alert');
-      await expect(prompt.or(refused).first()).toBeVisible();
-      if (await prompt.isVisible()) await prompt.getByRole('button', { name: 'Use passkey' }).click();
-      await expect(refused).toContainText('Gustav Sjöberg still owns open work');
+      await stepUpIfAsked(page, LOGINS.admin, refused);
+      await expect(refused).toContainText(`${LOGINS.leaver.name} still owns open work`);
       await expect(refused).toContainText('3 obligations');
       await dialog.getByRole('button', { name: 'Cancel' }).click();
       await expect(dialog).toBeHidden();
@@ -464,462 +319,197 @@ test.describe('tenants journeys', () => {
       await page.getByRole('button', { name: 'Deactivate' }).click();
       await expect(dialog.locator('[data-removal-kind="register_entry"]')).toBeVisible();
       for (const kind of await dialog.locator('[data-removal-kind]').evaluateAll((rows) => rows.map((row) => row.getAttribute('data-removal-kind')))) {
-        await dialog.locator(`[data-removal-kind="${kind}"] select`).selectOption({ label: kind === 'register_entry' ? A_REQUESTER : 'Retail compliance' });
+        await dialog.locator(`[data-removal-kind="${kind}"] select`).selectOption({ label: kind === 'register_entry' ? LOGINS.complianceOfficer.name : 'Retail compliance' });
       }
       await dialog.getByRole('button', { name: 'Deactivate' }).click();
-      await expect(prompt.or(page.getByRole('heading', { level: 1, name: 'Members' })).first()).toBeVisible();
-      if (await prompt.isVisible()) await prompt.getByRole('button', { name: 'Use passkey' }).click();
-      await expect(page.getByRole('heading', { level: 1, name: 'Members' })).toBeVisible();
+      await stepUpIfAsked(page, LOGINS.admin, page.getByRole('heading', { level: 1, name: 'Members' }));
       await expect(page.locator('[data-member-id]', { hasText: LOGINS.leaver.email })).toContainText('Deactivated');
-    } finally {
-      restoreLeaver();
-    }
-  });
-
-  test("TEN-S6: Support access is requested by the platform, approved by the bank and time-boxed", async ({ page, browser, apiGuard }, testInfo) => {
-    // TEN-S6 (TEN-06, D-49): the platform admin asks through the console, the bank's admin
-    // approves with a passkey, the platform admin enters with a passkey and reads, and the
-    // bank revokes. The reads under the grant are the support session's own requests, made
-    // with the session the Enter button opened; the window passing and a declined or
-    // lapsed request are proven in test_ten_s6, because no journey may move the clock.
-    allowFreshContext(apiGuard);
-    apiGuard.allow(/\/tenant\/support-access\/[^/]+\/approve$/, 403, 'approving answers step_up_required first and opens the prompt');
-    apiGuard.allow(/\/console\/support-access\/[^/]+\/enter$/, 403, 'entering answers step_up_required first and opens the prompt');
-    const purpose = `The watch feed shows two changes twice (run ${Date.now()}).`;
-    const ticket = `SUP-${Date.now()}`;
-
-    const bankContext = await browser.newContext({ baseURL: testInfo.project.use.baseURL });
-    const bank = await bankContext.newPage();
-    apiGuard.watch(bank);
-    let grantId: string | null = null;
-    try {
-      // Given a platform admin without any grant, the bank answers 404.
-      await signInAs(page, LOGINS.platform);
-      expect((await page.request.get(`${BACKEND_URL}/api/v1/tenant/support-access`, { headers: await bearerOf(page) })).status()).toBe(404);
-
-      // They ask for two hours with a purpose, from the console.
-      await page.goto('/console/support-access');
-      await expect(page.getByRole('heading', { level: 1, name: 'Support access' })).toBeVisible();
-      await page.getByRole('button', { name: 'Ask for access' }).click();
-      const form = page.getByRole('dialog', { name: 'Ask for access' });
-      await form.getByLabel('Bank').selectOption({ label: BANK });
-      await form.getByLabel('Purpose').fill(purpose);
-      await form.getByLabel('Ticket').fill(ticket);
-      await form.getByLabel('How long, in hours').fill('2');
-      const asked = page.waitForResponse((r) => /\/console\/tenants\/[^/]+\/support-access$/.test(r.url()) && r.request().method() === 'POST' && r.status() === 201);
-      await form.getByRole('button', { name: 'Ask for access' }).click();
-      grantId = ((await (await asked).json()) as { id: string }).id;
-      await expect(page.getByText(`Asked. ${BANK}'s administrators have been emailed.`)).toBeVisible();
-      const request = page.locator(`[data-grant-id="${grantId}"]`);
-      await expect(request).toHaveAttribute('data-grant-state', 'pending');
-      await expect(request.getByText('Waiting for approval')).toBeVisible();
-      await expect(request.getByRole('button', { name: 'Enter' })).toHaveCount(0);
-
-      // Nothing is granted: the bank still answers 404, and its security.manage holders are told.
-      expect((await page.request.get(`${BACKEND_URL}/api/v1/tenant/support-access`, { headers: await bearerOf(page) })).status()).toBe(404);
-      await expect
-        .poll(async () => mailsTo(await mailOutbox(page.request), LOGINS.admin).some((mail) => mail.body.includes(purpose)), { timeout: 15_000 })
-        .toBe(true);
-
-      // A tenant admin approves with a fresh step-up; the panel shows the purpose, the person and the end.
-      await signInAs(bank, LOGINS.admin);
-      await bank.goto('/admin/support-access');
-      const pending = bank.locator(`[data-support-section="pending"] [data-grant-id="${grantId}"]`);
-      await expect(pending).toContainText(purpose);
-      const approved = bank.waitForResponse((r) => r.url().endsWith(`/tenant/support-access/${grantId}/approve`) && r.ok());
-      await pending.getByRole('button', { name: 'Approve' }).click();
-      const prompt = bank.getByRole('dialog', { name: 'Confirm with your passkey' });
-      await expect(prompt).toBeVisible();
-      await prompt.getByRole('button', { name: 'Use passkey' }).click();
-      const approval = (await (await approved).json()) as { decidedAt: string; endsAt: string };
-      // The window is the two hours asked for, from the moment of approval.
-      expect(Date.parse(approval.endsAt) - Date.parse(approval.decidedAt)).toBe(2 * 60 * 60 * 1000);
-      const live = bank.locator(`[data-support-section="active"] [data-grant-id="${grantId}"]`);
-      await expect(live).toContainText(purpose);
-      await expect(live).toContainText(`${PLATFORM_PERSON}, bleqq support`);
-      await expect(live.getByText('Until')).toBeVisible();
-
-      // The console shows it live, the approval as a time and nobody at the bank by name.
-      await page.reload();
-      const grant = page.locator(`[data-grant-id="${grantId}"]`);
-      await expect(grant).toHaveAttribute('data-grant-state', 'active');
-      await expect(grant).toContainText(ticket);
-      await expect(page.locator('main')).not.toContainText(BANK_ADMIN);
-
-      // The platform admin enters with a fresh step-up; the console session becomes the support session.
-      const entered = page.waitForResponse((r) => r.url().endsWith(`/console/support-access/${grantId}/enter`) && r.ok());
-      await grant.getByRole('button', { name: 'Enter' }).click();
-      const enterPrompt = page.getByRole('dialog', { name: 'Confirm with your passkey' });
-      await expect(enterPrompt).toBeVisible();
-      await enterPrompt.getByRole('button', { name: 'Use passkey' }).click();
-      await entered;
-      await expect(page.locator('[data-support-banner]')).toContainText(`Support access to ${BANK}.`);
-      await expect(page.locator('main')).not.toContainText(BANK_ADMIN);
-
-      // Every read under it is in the bank's audit log as support_access.read, with the route
-      // and the platform person; a write answers 403 support_read_only.
-      const support = await bearerOf(page);
-      expect((await page.request.get(`${BACKEND_URL}/api/v1/changes`, { headers: support })).status()).toBe(200);
-      const write = await page.request.patch(`${BACKEND_URL}/api/v1/tenant/workflow`, { headers: support, data: { escalateAfterDays: 7 } });
-      expect([write.status(), ((await write.json()) as { code: string }).code]).toEqual([403, 'support_read_only']);
-      await bank.goto('/admin/audit-log');
-      await bank.getByLabel('Record kind').selectOption('support_access');
-      const reads = bank.locator(`[data-audit-row][data-subject-id="${grantId}"][data-action="support_access.read"]`);
-      await expect(reads.first()).toBeVisible();
-      await expect(reads.first()).toContainText(`By ${PLATFORM_PERSON}`);
-      await expect(reads.filter({ hasText: '/changes' }).first()).toBeVisible();
-
-      // The tenant admin revokes it: the next request answers 401 support_access_ended.
-      await bank.goto('/admin/support-access');
-      await bank.locator(`[data-support-section="active"] [data-grant-id="${grantId}"]`).getByRole('button', { name: 'Revoke' }).click();
-      await expect(bank.locator(`[data-support-section="history"] [data-grant-id="${grantId}"]`)).toHaveAttribute('data-grant-state', 'revoked');
-      const ended = await page.request.get(`${BACKEND_URL}/api/v1/changes`, { headers: support });
-      expect([ended.status(), ((await ended.json()) as { code: string }).code]).toEqual([401, 'support_access_ended']);
-
-      // And the ones after that are the platform admin's next console session: 404 again.
-      await signInAs(page, LOGINS.platform);
-      expect((await page.request.get(`${BACKEND_URL}/api/v1/tenant/support-access`, { headers: await bearerOf(page) })).status()).toBe(404);
-      await page.goto('/console/support-access');
-      await expect(page.locator(`[data-grant-id="${grantId}"]`)).toHaveAttribute('data-grant-state', 'revoked');
-      await expect(page.locator('main')).not.toContainText(BANK_ADMIN);
-      grantId = null;
-    } finally {
-      // Whatever happened above, no request or grant of this run stays open in the bank.
-      if (grantId !== null) {
-        const headers = await bearerOf(bank);
-        for (const verb of ['decline', 'revoke']) await bank.request.post(`${BACKEND_URL}/api/v1/tenant/support-access/${grantId}/${verb}`, { headers });
-      }
-      await bankContext.close();
-    }
-  });
-
-  test("TEN-S7 J-8 @smoke: tenant B cannot see tenant A", async ({ page, apiGuard }) => {
-    // TEN-S7 (NFR-01, TEN-02, TEN-03, TEN-06, COL-01, COL-02, COL-04, AGT-04, ACC-01, ID-08, J-8):
-    // tenant A's members, scope, roles and tags, and its R2 records and configuration, are not
-    // there for tenant B, by URL or in a list; B's own rows are.
-    test.slow();
-    allowFreshContext(apiGuard);
-    allowRegisterEntryPending(apiGuard);
-    apiGuard.allow(/\/tenant\/members\/[^/]+\/sessions$/, 404, "another tenant's member is not there, never forbidden");
-    apiGuard.allow(/\/api\/v1\/agent-access\/[^/]+(\/calls)?$/, 404, "tenant A's agent access entry is not there for tenant B");
-
-    // Tenant A: the member, role and tag exist, and so does each R2 record below, so their
-    // absence in B is not vacuous. Ids B cannot learn from its own screens are read here.
-    await signInAs(page, LOGINS.admin);
-    await page.goto('/admin/members');
-    const memberOfA = page.locator('[data-member-id]', { hasText: LOGINS.reader.email });
-    await expect(memberOfA).toBeVisible();
-    const memberUrl = await memberOfA.getAttribute('href');
-    expect(memberUrl).toMatch(/^\/admin\/members\/.+/);
-    await page.goto('/admin/roles');
-    await expect(page.locator(`[data-role-key="${A_ONLY_ROLE}"]`)).toBeVisible();
-    await page.goto(`/admin/vocabularies/${A_ONLY_TAG_LIST}`);
-    await expect(page.locator(`[data-value-key="${A_ONLY_TAG}"]`)).toBeVisible();
-    await page.goto(`/admin/agents/access/${A_ONLY.entryId}`);
-    await expect(page.getByText(A_ONLY.entryName).first()).toBeVisible();
-    await openCase(page, A_ONLY.sharedCase);
-    await expect(page.locator('[data-comments-panel="change_case"]')).toContainText(A_ONLY.caseComment);
-    const changeId = new URL(page.url()).pathname.split('/').pop() ?? '';
-    const asA = await bearerOf(page);
-    const aCaseId = (await readAs<{ case: { id: string } }>(page, asA, `/changes/${changeId}`)).case.id;
-    const aEvidenceId = idNamed((await readAs<{ items: Named[] }>(page, asA, `/changes/${changeId}/evidence`)).items, A_ONLY.evidence);
-    const aUnits = (await readAs<{ items: Named[] }>(page, asA, '/tenant/org-units?limit=100')).items;
-    const aEntityId = idNamed(aUnits, A_ONLY.entity);
-    const aDepartmentId = idNamed(aUnits, A_ONLY.department);
-    const aProductId = idNamed((await readAs<{ items: Named[] }>(page, asA, '/tenant/products?limit=100')).items, A_ONLY.product);
-    const aGrants = (await readAs<{ items: { id: string; purpose: string }[] }>(page, asA, '/tenant/support-access?limit=100')).items;
-    const aGrantId = aGrants.find((grant) => grant.purpose === A_ONLY.grantPurpose)?.id ?? '';
-    expect(aGrantId, "A's declined support request").not.toBe('');
-    const library = (await readAs<{ items: { id: string; stableKey: string }[] }>(page, asA, '/obligations?footprint=all&limit=100')).items;
-    const obligationPath = (stableKey: string): string => `/inventory/obligations/${library.find((row) => row.stableKey === stableKey)?.id ?? stableKey}`;
-    const aInbox = (await readAs<{ items: { id: string; subjectId: string }[] }>(page, asA, '/notifications?limit=100')).items;
-    const aTenantAgentId = (await readAs<{ items: { id: string; agent: string }[] }>(page, asA, '/agents')).items.find((row) => row.agent === A_ONLY.tenantAgentKey)?.id ?? '';
-    expect(aTenantAgentId, "A's own agent").not.toBe('');
-    const aNotificationId = aInbox.find((row) => row.subjectId === aCaseId)?.id;
-    expect(aNotificationId, "the mention on A's case is in A's inbox").toBeDefined();
-    await signOut(page);
-
-    // Tenant B's compliance officer: B's own case on the change both banks work on, the
-    // obligations both discuss and take part in, and B's inbox.
-    await signInAs(page, notInThisEdition('secondBankComplianceOfficer'));
-    await expect(page.locator('[data-who-panel]')).toContainText('Second Bank A/S');
-    const commentsRead = page.waitForResponse((r) => r.url().includes('/api/v1/comments?') && r.request().method() === 'GET');
-    await openCase(page, A_ONLY.sharedCase);
-    expect((await commentsRead).status(), "B's comments on its own case").toBe(200);
-    const caseComments = page.locator('[data-comments-panel="change_case"]');
-    await expect(caseComments).toBeVisible();
-    await expect(caseComments).not.toContainText(A_ONLY.caseComment);
-    const asB = await bearerOf(page);
-    const bEvidence = (await readAs<{ items: Named[] }>(page, asB, `/changes/${changeId}/evidence`)).items.map((row) => row.name);
-    expect(bEvidence).toContain(B_OWN.evidence);
-    expect(bEvidence).not.toContain(A_ONLY.evidence);
-    await expectNotFound(page, apiGuard, asB, 'GET', `/comments?subjectType=change_case&subjectId=${aCaseId}`);
-    await expectNotFound(page, apiGuard, asB, 'GET', `/evidence/${aEvidenceId}/download`);
-
-    // Opened by URL: neither obligation need be in B's own scope for B to discuss it.
-    await page.goto(obligationPath(A_ONLY.commentedObligation));
-    const obligationComments = page.locator('[data-comments-panel="obligation"]');
-    await expect(obligationComments).toContainText(B_OWN.obligationComment);
-    await expect(obligationComments).not.toContainText(A_ONLY.obligationComment);
-
-    await page.goto(obligationPath(A_ONLY.participationObligation));
-    const participants = page.locator('[data-participants-panel]');
-    await expect(participants.locator('[data-participant-id]').filter({ hasText: B_OWN.participant })).toHaveCount(1);
-    await expect(participants).not.toContainText(A_ONLY.participant);
-
-    const inbox = page.waitForResponse((r) => /\/api\/v1\/notifications(\?|$)/.test(r.url()) && r.request().method() === 'GET');
-    await page.goto('/notifications');
-    const bInbox = ((await (await inbox).json()) as { items: { id: string }[] }).items.map((row) => row.id);
-    await expect(page.locator('[data-notifications-list]').or(page.locator('[data-empty-state]')).first()).toBeVisible();
-    expect(bInbox).not.toContain(aNotificationId);
-    await expect(page.locator(`[data-notification-id="${aNotificationId}"]`)).toHaveCount(0);
-    await expectNotFound(page, apiGuard, asB, 'POST', `/notifications/${aNotificationId}/read`);
-    await signOut(page);
-
-    // Tenant B's administrator: A's member, agent access entry and configuration by URL, and
-    // B's own lists.
-    await signInAs(page, notInThisEdition('secondBankAdmin'));
-    await expect(page.locator('[data-who-panel]')).toContainText('Second Bank A/S');
-    await page.goto(memberUrl ?? '/admin/members/none');
-    await expect(page.getByRole('heading', { level: 1, name: 'Not found' })).toBeVisible();
-    await expect(page.getByText('This page is not available to you')).toHaveCount(0);
-    await page.goto(`/admin/agents/access/${A_ONLY.entryId}`);
-    await expect(page.getByRole('heading', { level: 1, name: 'Not found' })).toBeVisible();
-    await expect(page.getByText('This page is not available to you')).toHaveCount(0);
-    await expect(page.locator('main')).not.toContainText(A_ONLY.entryName);
-
-    const asBAdmin = await bearerOf(page);
-    await expectNotFound(page, apiGuard, asBAdmin, 'POST', `/tenant/org-units/${aEntityId}/licences`, { licenceType: 'bank' });
-    await expectNotFound(page, apiGuard, asBAdmin, 'PATCH', `/tenant/org-units/${aDepartmentId}`, {});
-    await expectNotFound(page, apiGuard, asBAdmin, 'PATCH', `/tenant/products/${aProductId}`, {});
-    await expectNotFound(page, apiGuard, asBAdmin, 'PATCH', `/vocab/team/${A_ONLY.team}`, {});
-    await expectNotFound(page, apiGuard, asBAdmin, 'POST', `/tenant/support-access/${aGrantId}/decline`);
-    await expectNotFound(page, apiGuard, asBAdmin, 'PATCH', `/agents/${aTenantAgentId}`, {});
-    await expectNotFound(page, apiGuard, asBAdmin, 'PATCH', `/agents/${aTenantAgentId}`, { paused: true });
-    await expectNotFound(page, apiGuard, asBAdmin, 'GET', `/agent-access/${A_ONLY.entryId}/calls`);
-    // Revoking a key needs a fresh passkey; with it, A's key is not there either.
-    await stepUp(page, asBAdmin);
-    await expectNotFound(page, apiGuard, asBAdmin, 'POST', `/agent-access/${A_ONLY.entryId}/keys/${A_ONLY.keyId}/revoke`);
-
-    await page.goto('/admin/members');
-    const rows = page.locator('[data-member-id]');
-    await expect(rows.first()).toBeVisible();
-    const emails = await rows.allTextContents();
-    expect(emails.length).toBeGreaterThan(0);
-    for (const text of emails) {
-      expect(text).toContain('second-bank.test');
-      expect(text).not.toContain('example-bank.test');
-    }
-
-    // B's organisation: its own entity, product and team, and none of A's.
-    await page.goto('/admin/organisation');
-    await expect(page.locator(`[data-org-unit="${B_OWN.entity}"]`)).toBeVisible();
-    await expect(page.locator(`[data-product="${B_OWN.product}"]`)).toBeVisible();
-    await expect(page.locator(`[data-team="${B_OWN.team}"]`)).toBeVisible();
-    await expect(page.locator(`[data-org-unit="${A_ONLY.entity}"]`)).toHaveCount(0);
-    await expect(page.locator(`[data-department="${A_ONLY.department}"]`)).toHaveCount(0);
-    await expect(page.locator(`[data-product="${A_ONLY.product}"]`)).toHaveCount(0);
-    await expect(page.locator(`[data-team="${A_ONLY.team}"]`)).toHaveCount(0);
-
-    // B's support access, agents, agent access entries and session limits are B's own.
-    await page.goto('/admin/support-access');
-    await expect(page.locator('[data-support-section="history"]').or(page.locator('[data-empty-state]')).first()).toBeVisible();
-    await expect(page.locator(`[data-grant-id="${aGrantId}"]`)).toHaveCount(0);
-    await page.goto('/admin/agents');
-    await expect(page.locator('[data-our-agents]')).toBeVisible();
-    await expect(page.locator(`[data-tenant-agent="${aTenantAgentId}"]`)).toHaveCount(0);
-    await page.goto('/admin/agents/access');
-    await expect(page.locator('[data-access-list]').or(page.locator('[data-empty-state]')).first()).toBeVisible();
-    await expect(page.locator(`[data-entry-id="${A_ONLY.entryId}"]`)).toHaveCount(0);
-    await page.goto('/admin/security');
-    const idle = page.getByLabel('Sign out after this long without activity, in minutes', { exact: true });
-    await expect(idle).toBeVisible();
-    await expect(idle).not.toHaveValue(A_ONLY.idleMinutes);
-
-    // B's regulatory scope: Denmark, which A watches, is not watched here (FP-S8 may be
-    // operating it in B right now, so only "watching" is ruled out); none of A's terms is
-    // held; A's pending request and A's people appear nowhere on the page.
-    await page.goto('/admin/footprint');
-    await expect(page.locator('[data-footprint-dimensions]')).toBeVisible();
-    const denmark = page.locator('[data-markets] [data-market="dk"]');
-    await expect(denmark).toBeVisible();
-    await expect(denmark.getByRole('button', { pressed: true })).toHaveCount(0);
-    for (const [dimension, term] of A_ONLY_TERMS) {
-      await expect(page.locator(`[data-dimension="${dimension}"] [data-term="${term}"]`)).toContainText('Not in our scope');
-    }
-    await expect(page.locator('[data-footprint-history]')).toBeVisible();
-    await expect(page.locator('main')).not.toContainText(A_REQUESTER);
-    await expect(page.locator('[data-pending-request]').filter({ hasText: 'Remove Advice' })).toHaveCount(0);
-
-    // B's roles and vocabulary rows are B's own.
-    await page.goto('/admin/roles');
-    await expect(page.locator('[data-role-key="admin"]')).toBeVisible();
-    await expect(page.locator(`[data-role-key="${A_ONLY_ROLE}"]`)).toHaveCount(0);
-    await page.goto(`/admin/vocabularies/${A_ONLY_TAG_LIST}`);
-    await expect(page.locator(`[data-vocabulary-values="${A_ONLY_TAG_LIST}"]`).or(page.locator('[data-empty-state]')).first()).toBeVisible();
-    await expect(page.locator(`[data-value-key="${A_ONLY_TAG}"]`)).toHaveCount(0);
+    });
   });
 
   test("ADM-S1: Tenant admin surfaces are gated by their own permissions", async ({ page, apiGuard }) => {
-    // pending: ADM-S1 (ADM-01, ADM-03) -> built in chunk 1. No seeded role holds
-    // members.manage alone, so the admin proves what is reachable and the compliance
-    // officer (vocab and workflow, no members) proves what is not.
-    allowFreshContext(apiGuard);
-    await signInAs(page, LOGINS.admin);
-    await page.goto('/admin');
-    for (const section of ['admin-organisation', 'admin-members', 'admin-roles', 'admin-api-keys', 'admin-security-log']) {
+    // No seeded role holds members.manage alone, so the administrator proves what is reachable
+    // and the compliance officer (vocabularies and workflow, no members) proves what is not.
+    // There is no Invitations page and no keys page.
+    await signInAs(page, LOGINS.admin, '/admin');
+    for (const section of ['admin-organisation', 'admin-members', 'admin-roles', 'admin-security-log', 'admin-security']) {
       await expect(adminSection(page, section)).toBeVisible();
     }
-    // c11-fe-admin-security: the security page (ID-08) is the admin's by security.manage.
-    await expect(adminSection(page, 'admin-security')).toBeVisible();
+    for (const gone of ['admin-invitations', 'admin-api-keys']) {
+      await expect(adminSection(page, gone)).toHaveCount(0);
+    }
     await setSessionLimits(page, apiGuard);
     await signOut(page);
 
-    await signInAs(page, LOGINS.complianceOfficer);
-    await page.goto('/admin');
+    await signInAs(page, LOGINS.complianceOfficer, '/admin');
     await expect(adminSection(page, 'admin-organisation')).toBeVisible();
     await expect(adminSection(page, 'admin-members')).toHaveCount(0);
     await expect(adminSection(page, 'admin-security-log')).toHaveCount(0);
+    await expect(adminSection(page, 'admin-security')).toHaveCount(0);
     await page.goto('/admin/members');
     await expect(restrictedScreen(page)).toContainText('Needs members manage');
-    // c11-fe-admin-security: without security.manage the security page is neither listed nor open.
-    await expect(adminSection(page, 'admin-security')).toHaveCount(0);
     await page.goto('/admin/security');
     await expect(restrictedScreen(page)).toContainText('Needs security manage');
 
-    // --- c11-fe-admin-agents: Agents (AGT-03, AGT-04, ADM-01) ---------------------------
-    // Every member holding watch.read reaches Agents and reads what bleqq watches; the
-    // controls are drawn only for agents.manage, which the compliance officer lacks, so the
-    // page says what changing agents needs instead of answering a page-level 403.
+    // Agents: every member holding watch.read reads what the library team's agents watch;
+    // the controls are drawn only for agents.manage, which the compliance officer lacks, so
+    // the page says what changing agents needs instead of answering a page-level 403.
     await page.goto('/admin');
     await openAdminSection(page, 'admin-agents');
     await expect(page).toHaveURL(/\/admin\/agents$/);
-    await expect(page.getByRole('heading', { name: 'What bleqq watches' })).toBeVisible();
-    // bleqq's agents, or the empty state until the seed publishes one: settled, then read.
+    await expect(page.getByRole('heading', { name: "What the library's agents watch" })).toBeVisible();
     const watch = page.locator('[data-platform-watch]');
     await expect(watch.locator('[data-platform-agent]').or(watch.getByRole('heading', { name: 'Nothing to show yet' })).first()).toBeVisible();
     await expect(page.getByText('Changing agents needs agents manage.')).toBeVisible();
     await expect(page.locator('[data-our-agents], [data-agent-budget]')).toHaveCount(0);
-    await expect(page.locator('[data-platform-watch]').getByRole('button')).toHaveCount(0);
+    await expect(watch.getByRole('button')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Add an agent' })).toHaveCount(0);
     await signOut(page);
 
-    // The admin holds agents.manage: bleqq's watch stays read-only above the bank's own
-    // spend and agents. Research requests answer 501 until c11-research-requests builds them,
-    // and a seeded agent of the bank's own would open that panel.
-    apiGuard.allow(/\/research-requests$/, 501, 'research requests are built by c11-research-requests');
-    await signInAs(page, LOGINS.admin);
-    await page.goto('/admin');
+    // The administrator holds agents.manage: the library's watch stays read-only above the
+    // organisation's own spend and agents.
+    await signInAs(page, LOGINS.admin, '/admin');
     await openAdminSection(page, 'admin-agents');
     await expect(page).toHaveURL(/\/admin\/agents$/);
-    await expect(page.getByRole('heading', { name: 'What bleqq watches' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: "What the library's agents watch" })).toBeVisible();
     await expect(page.locator('[data-platform-watch]').getByRole('button')).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Spend this month' })).toBeVisible();
-    await expect(page.getByText("Our own agents only. bleqq's watch runs at bleqq's cost and is not counted here.")).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Our agents', exact: true })).toBeVisible();
+    await expect(page.getByText("Our own agents only. The library's agents have a budget of their own and are not counted here.")).toBeVisible();
+    await expect(page.locator('[data-our-agents]')).toBeVisible();
     await expect(page.getByText('Changing agents needs agents manage.')).toHaveCount(0);
-    // --- end c11-fe-admin-agents ----------------------------------------------------------
   });
 
-  test.describe('the member ADM-S2 spends', () => {
-    // Re-issue cannot be undone, so a retry would run against a member the first attempt
-    // already spent and fail for that, not for the real cause. Like Anna's chain in the
-    // identity journeys, it never retries; the first failure is the real one.
-    test.describe.configure({ retries: 0 });
+  test("ADM-S2: The members screen invites, assigns roles, re-issues enrolment and revokes sessions", async ({ page, browser, apiGuard }, testInfo) => {
+    // As the edition reads it: nobody is invited or re-enrolled, and system roles come from
+    // Entra ID. The administrator gives a member a custom role, which asks for a fresh
+    // sign-in, and ends every session of theirs; the member's open page then answers 401 and
+    // lands on the sign-in screen. Tove Lindahl is seeded for this journey alone, and the
+    // role is taken back on the way out, on failure too.
+    allowStepUp(apiGuard, /\/tenant\/members\/[^/]+$/);
+    const role = (on: Page) => on.locator('label', { hasText: new RegExp(`^${CUSTOM_ROLE}`) }).getByRole('checkbox');
+    const memberContext = await browser.newContext({ baseURL: testInfo.project.use.baseURL });
+    const member = await memberContext.newPage();
+    apiGuard.watch(member);
+    try {
+      await signInAs(member, LOGINS.managedMember, '/me/sessions');
+      await expect(member.locator('[data-session-id][data-current]')).toHaveCount(1);
 
-    test("ADM-S2: The members screen invites, assigns roles, re-issues enrolment and revokes sessions", async ({ page, apiGuard }) => {
-      // pending: ADM-S2 (ADM-01) -> built in chunk 1
-      allowFreshContext(apiGuard);
-      apiGuard.allow(/\/tenant\/members(\/[^/]+)?$/, 403, 'the invitation and the role change answer step_up_required first and open the prompt');
       await signInAs(page, LOGINS.admin);
-      await page.goto('/admin/members');
-
-      // Invite with two roles.
-      await page.getByRole('button', { name: 'Invite a person' }).click();
-      const dialog = page.getByRole('dialog', { name: 'Invite a person' });
-      await dialog.getByLabel('Email address', { exact: true }).fill('new.person@example-bank.test');
-      await dialog.getByLabel('Title', { exact: true }).fill('Compliance analyst');
-      await dialog.locator('label', { hasText: /^Reader/ }).getByRole('checkbox').check();
-      await dialog.locator('label', { hasText: /^Auditor/ }).getByRole('checkbox').check();
-      const invited = page.waitForResponse((r) => r.url().endsWith('/api/v1/tenant/members') && r.request().method() === 'POST' && r.ok());
-      await dialog.getByRole('button', { name: 'Send invitation' }).click();
-      await confirmWithPasskey(page, page.getByText('Invitation sent to new.person@example-bank.test.'));
-      // Pinned by the id this run created: a revoked invitation stays listed, so an
-      // earlier attempt's row for the same address must not match (playbook 8.3 rule 4).
-      const { id: invitationId } = (await (await invited).json()) as { id: string };
-      const invitation = page.locator(`[data-invitation-id="${invitationId}"]`);
-      try {
-        await expect(page.getByText('Invitation sent to new.person@example-bank.test.')).toBeVisible();
-        await page.getByRole('tab', { name: 'Invitations' }).click();
-        await expect(invitation).toBeVisible();
-        await expect(invitation).toContainText('Awaiting enrolment');
-        await expect(invitation).toContainText('Compliance analyst');
-      } finally {
-        // Teardown that runs on failure too: the invitation never outlives the attempt.
-        await page.goto('/admin/members');
-        await page.getByRole('tab', { name: 'Invitations' }).click();
-        await invitation.getByRole('button', { name: 'Revoke' }).click();
-        await expect(invitation).toContainText('Revoked');
-      }
-
-      // Change the roles later, behind step-up (still fresh from the invitation, so the
-      // prompt may not open again). The member is the login seeded for this journey alone:
-      // re-issue retires their passkeys and the UI cannot undo it, so it is never spent on
-      // a login another journey signs in as (playbook 8.3 rule 4).
-      await page.getByRole('tab', { name: 'Members' }).click();
-      await page.locator('[data-member-id]', { hasText: notInThisEdition('reissue') }).click();
-      await page.locator('label', { hasText: /^Reader/ }).getByRole('checkbox').check();
+      await openMember(page, LOGINS.managedMember);
+      // Reader comes from Entra ID: shown, never changed here.
+      await expect(page.locator('label', { hasText: /^Reader/ }).getByRole('checkbox')).toBeDisabled();
+      await expect(role(page)).not.toBeChecked();
+      await role(page).check();
       await page.getByRole('button', { name: 'Save', exact: true }).click();
-      await confirmWithPasskey(page, page.getByText('Saved.'));
+      await stepUpIfAsked(page, LOGINS.admin, page.getByText('Saved.', { exact: true }));
+      await expect(role(page)).toBeChecked();
 
-      // Revoke every session, then re-issue enrolment (the assertion is still fresh).
+      // Every session ends, after a second question.
+      await expect(page.locator('dd').filter({ hasText: /^[1-9]\d*$/ })).toHaveCount(1);
       await page.getByRole('button', { name: 'Revoke all sessions' }).click();
+      await expect(page.getByText('Sign this person out everywhere?')).toBeVisible();
       await page.getByRole('button', { name: 'Revoke all sessions' }).click();
       await expect(page.getByText('All sessions revoked.')).toBeVisible();
-      await page.getByRole('button', { name: 'Re-issue enrolment' }).click();
-      await page.getByRole('button', { name: 'Re-issue enrolment' }).click();
-      await expect(page.getByText('Enrolment re-issued. A new invitation is on its way.')).toBeVisible();
+      await expect(page.getByText('No active sessions.')).toBeVisible();
 
       // The member list shows the resulting state.
       await page.goto('/admin/members');
-      const row = page.locator('[data-member-id]', { hasText: notInThisEdition('reissue') });
-      await expect(row).toContainText('Awaiting enrolment');
-      await expect(row).toContainText('Reader');
-      await expect(row).toContainText('No passkey');
-    });
+      const row = page.locator('[data-member-id]', { hasText: LOGINS.managedMember.email });
+      await expect(row).toContainText(CUSTOM_ROLE);
+      await expect(row).toContainText('No session');
+
+      // The member's next request answers 401 and lands on the sign-in screen.
+      apiGuard.allow(/\/api\/v1\/(me|auth\/sessions)$/, 401, "an administrator ended the member's sessions");
+      await member.reload();
+      await expect(member).toHaveURL((url) => url.pathname === '/sign-in');
+    } finally {
+      // Teardown that runs on failure too: the member holds the seeded roles again.
+      await openMember(page, LOGINS.managedMember);
+      await expect(role(page)).toBeVisible();
+      if (await role(page).isChecked()) {
+        await role(page).uncheck();
+        await page.getByRole('button', { name: 'Save', exact: true }).click();
+        await stepUpIfAsked(page, LOGINS.admin, page.getByText('Saved.', { exact: true }));
+        await expect(role(page)).not.toBeChecked();
+      }
+      await memberContext.close();
+    }
   });
 
-  test("ADM-S3: User administration and business configuration can sit with different people", async ({ page, apiGuard }) => {
-    // pending: ADM-S3 (ADM-03) -> built in chunk 1 for the people side; the vocabulary
-    // and workflow screens join when chunk 2 builds them.
-    allowFreshContext(apiGuard);
-    await signInAs(page, LOGINS.complianceOfficer);
-    await page.goto('/admin/members');
+  test("ADM-S3: User administration and business configuration can sit with different people", async ({ page }) => {
+    await signInAs(page, LOGINS.complianceOfficer, '/admin/members');
     await expect(restrictedScreen(page)).toContainText('Needs members manage');
     await page.goto('/admin/roles');
     await expect(restrictedScreen(page)).toContainText('Needs roles manage');
     await signOut(page);
 
-    await signInAs(page, LOGINS.admin);
-    await page.goto('/admin/members');
+    await signInAs(page, LOGINS.admin, '/admin/members');
     await expect(page.getByRole('heading', { level: 1, name: 'Members' })).toBeVisible();
     await page.goto('/admin/roles');
     await expect(page.getByRole('heading', { level: 1, name: 'Roles' })).toBeVisible();
   });
+
+  test('a refused name is explained in the reader’s language, with the server’s own line under the field', async ({ page, apiGuard }) => {
+    // A 422 validation_error names the field and the rule. A Swedish administrator reads the
+    // catalog's Swedish sentence under the field, and after it the server's English line,
+    // which alone carries the limit. Nothing is saved.
+    apiGuard.allow(/\/api\/v1\/tenant\/org-units$/, 422, 'a name longer than 200 characters is refused (validation_error)');
+    await signInAs(page, LOGINS.svAdmin, '/admin/organisation');
+    await expect(page.getByRole('heading', { level: 1, name: 'Organisation' })).toBeVisible();
+    await page.getByRole('button', { name: 'Lägg till en juridisk person' }).click();
+    const dialog = page.getByRole('dialog');
+    const name = dialog.getByLabel('Namn', { exact: true });
+    await name.fill('Juridisk person '.repeat(13).trim().padEnd(201, 'x'));
+    await dialog.getByRole('button', { name: 'Spara' }).click();
+    await expect(dialog.locator('#unit-name-error')).toHaveText('Ett värde du angav godtogs inte. Serverns svar: ”Give one line of at most 200 visible characters.”');
+    await expect(name).toHaveAttribute('aria-invalid', 'true');
+    await dialog.getByRole('button', { name: 'Avbryt' }).click();
+    await expect(dialog).toBeHidden();
+  });
+
+  test('an administrator is told why they cannot change their own roles, or what a role they hold allows', async ({ page, apiGuard }) => {
+    // The server answers 422 own_roles after the fresh sign-in either asks for; the screen says
+    // in words that another administrator does it, and nothing changes.
+    allowStepUp(apiGuard, /\/tenant\/(members\/[^/]+|roles\/[^/]+)$/);
+    apiGuard.allow(/\/tenant\/members\/[^/]+$/, 422, 'nobody changes their own roles (own_roles)');
+    apiGuard.allow(/\/tenant\/roles\/[^/]+$/, 422, 'nobody changes what a role they hold allows (own_roles)');
+
+    await signInAs(page, LOGINS.securityAdmin);
+    await openMember(page, LOGINS.securityAdmin);
+    const own = page.locator('label', { hasText: new RegExp(`^${CUSTOM_ROLE}`) }).getByRole('checkbox');
+    await expect(own).toBeChecked();
+    await own.uncheck();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    const refusal = page.getByText('You cannot change your own roles. Ask another administrator to change them.', { exact: true });
+    await stepUpIfAsked(page, LOGINS.securityAdmin, refusal);
+    await page.reload();
+    await expect(own).toBeChecked();
+
+    // The role they hold: its permissions are another administrator's to change.
+    await page.goto('/admin/roles');
+    const row = page.locator(`[data-role-key="${CUSTOM_ROLE_KEY}"]`);
+    await row.getByRole('button', { name: 'Edit' }).click();
+    const form = page.locator('[data-role-form]');
+    const permission = form.locator('label', { hasText: /^audit read/ }).getByRole('checkbox');
+    await expect(permission).not.toBeChecked();
+    await permission.check();
+    await form.getByRole('button', { name: 'Save role' }).click();
+    await stepUpIfAsked(page, LOGINS.securityAdmin, form.getByText('You hold this role, so you cannot change what it allows. Ask another administrator to change it.', { exact: true }));
+    await form.getByRole('button', { name: 'Cancel' }).click();
+    await page.reload();
+    await expect(row).not.toContainText('audit read');
+  });
 });
 
-// PRD 0.3: departments with heads and team membership (TEN-02, TEN-03) and
-// certificates on a legal entity (TEN-02, AC-TEN1). Each stays test.fixme
-// until the task in docs/plans/briefs/FEATURES_0_3_TASKS.md that builds it lands.
-test.describe('departments, teams and certificates', () => {
+// Departments with heads and team membership (TEN-02, TEN-03), certificates on a legal
+// entity (TEN-02, AC-TEN1) and the licences page (TEN-02, TEN-07).
+test.describe('departments, teams and certificates @seb', () => {
   // c8-ui-departments-teams-removal and ten02-team-department (TEN-02, TEN-03). Karin heads
-  // the new department; a team is added to the bank's team list in it, moved to the seeded
-  // Retail Banking, and the reserved member is put in it on the member row, then taken out
-  // again, on failure too. GET /me's departments, the audit events before and after, the
-  // refusal of another bank's department and member and the database's composite keys are
-  // proven on the server (apps/tenants/tests_scenarios.py).
-  test("TEN-S8: A department has a head and teams, and team membership is set on the member row", async ({ page, apiGuard }, testInfo) => {
-    allowFreshContext(apiGuard);
+  // the new department; a team is added to the organisation's team list in it, moved to the
+  // seeded Retail Banking, and the reserved member is put in it on the member row, then taken
+  // out again, on failure too. GET /me's departments, the audit events before and after and
+  // the refusal of a person who is not a member are the .NET tests' half.
+  test("TEN-S8: A department has a head and teams, and team membership is set on the member row", async ({ page }, testInfo) => {
     const run = `${Date.now()}-${testInfo.retry}`;
     const department = `Private Banking ${run}`;
     const team = `Private banking compliance ${run}`;
@@ -993,9 +583,8 @@ test.describe('departments, teams and certificates', () => {
   // c8-ui-organisation (TEN-02, AC-TEN1). The certificate is a licence row with a
   // certificate's fields and an owner; its dates are anchored to the tenant-local day. The
   // audit rows before and after and "no obligation, scope row or applicability changes" are
-  // proven on the server (apps/tenants/tests_organisation.py); this journey proves the screen.
-  test("TEN-S10: A legal entity records a certificate it holds", async ({ page, apiGuard }, testInfo) => {
-    allowFreshContext(apiGuard);
+  // the .NET tests' half (OrgUnitsTests); this journey proves the screen.
+  test("TEN-S10: A legal entity records a certificate it holds", async ({ page }, testInfo) => {
     const number = `EC-27001-${Date.now()}-${testInfo.retry}`;
     const day = (days: number) => {
       const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
@@ -1055,8 +644,7 @@ test.describe('departments, teams and certificates', () => {
   // out, on failure too.
   // The register's lines and the terms each brings are read in J-13 (taxonomy.journey.spec.ts):
   // nothing seeded carries register facts, and that journey is the one that reads them in.
-  test("TEN-S16: A member reads every company's licences and what each brings into scope", async ({ page, apiGuard }, testInfo) => {
-    allowFreshContext(apiGuard);
+  test("TEN-S16: A member reads every company's licences and what each brings into scope", async ({ page }, testInfo) => {
     const reference = `FI S16 ${Date.now()}-${testInfo.retry}`;
     const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Stockholm', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 
@@ -1102,13 +690,16 @@ test.describe('departments, teams and certificates', () => {
   });
 });
 
-// PRD 0.9: the legal entities filled in from the public registers (TEN-07, TEN-S13) are the
-// first half of J-13, in taxonomy.journey.spec.ts's "operating markets" block: the journey
-// files a regulatory scope request on tenant B, and only one request waits per bank.
+// The legal entities filled in from the public registers (TEN-07, TEN-S13) are the first half
+// of J-13, in taxonomy.journey.spec.ts.
 
-/** TEN-S5's teardown: the E2E-only `manage.py e2e_restore_leaver` puts the removed member back as seeded. */
-function restoreLeaver(): void {
-  // Forward slashes: bash opens the script by this path, and a Windows checkout hands path.join backslashes.
-  const script = path.join(test.info().project.testDir, 'support', 'start-backend.sh').split(path.sep).join('/');
-  execFileSync('bash', [script, 'manage', 'e2e_restore_leaver'], { encoding: 'utf8' });
-}
+// Scenarios the SEB edition does not have (the line under each heading in
+// backend/apps/tenants/app.md says so): support access a platform grants a bank (SPEC 11) and a
+// second bank kept apart from the first (SPEC 2). Their journeys are deleted. The other
+// edition's coverage gate (backend/scripts/requirements_coverage.py) looks for each scenario's
+// ID in a title here, so the titles stay as stubs, outside @seb, until that gate reads the
+// edition mark.
+test.describe('tenants: not in the SEB edition', () => {
+  test.fixme('TEN-S6: Support access is requested by the platform, approved by the bank and time-boxed', () => {});
+  test.fixme('TEN-S7 J-8 @smoke: tenant B cannot see tenant A', () => {});
+});
