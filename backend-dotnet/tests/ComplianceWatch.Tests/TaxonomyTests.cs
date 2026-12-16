@@ -325,6 +325,41 @@ public sealed class TaxonomyTests(TestApp app)
     }
 
     [Fact]
+    public async Task VOC_S11_a_library_editor_approves_a_new_flag_its_new_label_and_its_merge()
+    {
+        // A flag has no kind and a person's approval names no agent: both are written as null. The
+        // relabel and the merge read the row under a lock and raise its version.
+        var officer = await app.Person("compliance_officer");
+        var editor = await app.Person("library_editor");
+        var key = Taxonomy.Unique("flag");
+        var proposed = await officer.Post("/api/v1/vocab/flag", new { key, labels = Labels($"Client money {key}") });
+        Assert.Equal(HttpStatusCode.Accepted, proposed.StatusCode);
+        var create = (await proposed.Json()).GetProperty("proposal").GetProperty("id").GetGuid();
+        await editor.StepUp();
+        Assert.Equal(HttpStatusCode.OK, (await editor.Post($"/api/v1/proposals/{create}/approve", new { note = "" })).StatusCode);
+        var row = await officer.Get($"/api/v1/vocab/flag/{key}");
+        Assert.Equal($"Client money {key}", row.GetProperty("label").GetString());
+
+        var relabelled = await officer.Send(HttpMethod.Patch, $"/api/v1/vocab/flag/{key}", new { labels = Labels($"Segregated client money {key}") });
+        Assert.Equal(HttpStatusCode.Accepted, relabelled.StatusCode);
+        var relabel = (await relabelled.Json()).GetProperty("proposal").GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.OK, (await editor.Post($"/api/v1/proposals/{relabel}/approve", new { note = "" })).StatusCode);
+        Assert.Equal($"Segregated client money {key}", (await officer.Get($"/api/v1/vocab/flag/{key}")).GetProperty("label").GetString());
+        Assert.True(await app.Db(db => db.AuditEvents.AnyAsync(e => e.Action == "vocabulary.created" && e.SubjectTitle == $"flag:{key}", Ct)));
+
+        var into = Taxonomy.Unique("flag");
+        var second = await officer.Post("/api/v1/vocab/flag", new { key = into, labels = Labels($"Advice {into}") });
+        var createSecond = (await second.Json()).GetProperty("proposal").GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.OK, (await editor.Post($"/api/v1/proposals/{createSecond}/approve", new { note = "" })).StatusCode);
+        var merged = await officer.Post($"/api/v1/vocab/flag/{key}/merge", new { into });
+        Assert.Equal(HttpStatusCode.Accepted, merged.StatusCode);
+        var merge = (await merged.Json()).GetProperty("proposal").GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.OK, (await editor.Post($"/api/v1/proposals/{merge}/approve", new { note = "" })).StatusCode);
+        Assert.False((await officer.Get($"/api/v1/vocab/flag/{key}")).GetProperty("active").GetBoolean());
+        Assert.True((await officer.Get($"/api/v1/vocab/flag/{into}")).GetProperty("active").GetBoolean());
+    }
+
+    [Fact]
     public async Task VOC_S12_bulk_tagging_previews_then_tags_with_one_audit_row()
     {
         var admin = await app.Person("admin");

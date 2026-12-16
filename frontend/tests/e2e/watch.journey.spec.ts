@@ -358,6 +358,8 @@ async function noHorizontalScroll(page: Page): Promise<void> {
 }
 
 test.describe('the watch feed @seb', () => {
+  test.afterEach(unlockTenantAScope);
+
   test('a compliance officer opens Watch and finds the tabs, the filters and where the feed stands', async ({ page }) => {
     await signInAs(page, LOGINS.complianceOfficer);
     await openFeed(page);
@@ -438,7 +440,9 @@ test.describe('the watch feed @seb', () => {
 
   test('a reader arriving at a scope with nothing in it is shown the way back', async ({ page }) => {
     // The organisation watches no market as seeded, so its "Markets we watch" is empty
-    // rather than quietly showing the ordinary feed under another name.
+    // rather than quietly showing the ordinary feed under another name. FP-S13 and FP-S15
+    // (taxonomy.journey.spec.ts) watch Denmark for their length, so this takes its turn.
+    await lockTenantAScope();
     await signInAs(page, LOGINS.complianceOfficer);
     await openFeed(page, '?scope=watched');
 

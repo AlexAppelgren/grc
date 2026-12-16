@@ -72,6 +72,9 @@ public static partial class E2ESeed
         counts["watch_changes"] = await SeedWatch(seed);
         counts["register_entries"] = await SeedRegister(seed);
         counts["feedback"] = await SeedFeedback(seed);
+        counts["library_journey_records"] = await SeedLibraryJourneys(seed);
+        counts["waiting_proposals"] = await SeedProposals(seed);
+        counts["taxonomy_journey_records"] = await SeedTaxonomy(seed);
         await tx.CommitAsync();
         return counts;
     }

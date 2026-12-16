@@ -2,13 +2,13 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './support/api-guard';
 import { SEEDED_OWN_INSTRUMENT, SEEDED_OWN_OBLIGATION } from './support/own-records';
-import { allowFreshContext, LOGINS, notInThisEdition, signInAs, signOut } from './support/sign-in';
+import { LOGINS, signInAs } from './support/sign-in';
 import { lockTenantAScope, unlockTenantAScope } from './support/tenant-scope';
 
-// library: the @e2e scenarios from backend/apps/library/app.md (playbook Appendix B).
-// Each stays test.fixme until its chunk builds the journey; the scenario ID in
-// the title is what scripts/requirements_coverage.py looks for. Never delete a
-// stub: un-fixme it when the journey is real.
+// library: the @e2e scenarios from backend/apps/library/app.md, on the SEB edition's stack. There
+// is one organisation, so the steps that read another bank's copy of a record are gone; what
+// they proved is the integration tests'. The scenario ID in a title is what the coverage gates
+// look for.
 //
 // The seed's anchor date, which the inventory list is read as of. The cards
 // themselves open on today's date, so a step on a card either chooses a
@@ -18,8 +18,8 @@ import { lockTenantAScope, unlockTenantAScope } from './support/tenant-scope';
 const AS_OF = '2026-09-16';
 
 // The day the research payment rules change. The provision tree opens on the
-// version in force today where the seeded bank is (Europe/Stockholm), so a
-// journey works out which version that is from the same tenant-local date
+// version in force today where the organisation is (Europe/Stockholm), so a
+// journey works out which version that is from the same local date
 // rather than assuming one.
 const AMENDMENT_DAY = '2026-10-01';
 
@@ -32,9 +32,9 @@ function tenantToday(): string {
 const RESEARCH = 'obl-research-payments';
 const DORA = 'obl-dora-ict-register';
 const ESMA = 'obl-esma-warnings';
-// c8-ui-inventory-overlay: a duty both seeded banks keep in their register, each its own
-// way (tenant A partly compliant, owned by its compliance officer; tenant B compliant,
-// owned by a team), and one tenant A's retail compliance team owns.
+// c8-ui-inventory-overlay: a duty the organisation keeps in its register as partly compliant,
+// owned by its compliance officer, and one its retail compliance team owns
+// (Seed/E2ESeed.Register.cs).
 const COSTS = 'obl-costs-charges';
 const SUITABILITY = 'obl-suitability';
 
@@ -58,8 +58,8 @@ async function openInstrument(page: Page, stableKey: string): Promise<void> {
   await expect(page.locator(`[data-instrument="${stableKey}"] [data-header-pills]`)).toBeVisible();
 }
 
-/** The session's own calls on a full load: sign-in is renewed, and answers with the person. */
-const SESSION_CALLS = new Set(['/api/v1/auth/refresh', '/api/v1/me']);
+/** The session's own call on a full load: who is signed in. */
+const SESSION_CALLS = new Set(['/api/v1/me']);
 
 /**
  * Loads a card from its address, as a bookmark or a reload does, and returns the API calls it
@@ -95,9 +95,8 @@ function headerPills(page: Page) {
   return page.locator('[data-header-pills] [data-pill]');
 }
 
-test.describe('library journeys', () => {
-  test("INV-S1: An instrument carries its identity, dates and lineage", async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
+test.describe('library journeys @seb', () => {
+  test("INV-S1: An instrument carries its identity, dates and lineage", async ({ page }) => {
     await signInAs(page, LOGINS.complianceOfficer);
     await openInstrument(page, 'fffs-2017-2');
 
@@ -167,8 +166,7 @@ test.describe('library journeys', () => {
     await expect(page.locator('[data-inventory-filters]').getByRole('button', { name: 'Remove the Regulation filter, FFFS 2017:2' })).toBeVisible();
   });
 
-  test("INV-S2: The provision tree holds verbatim text versions", async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
+  test("INV-S2: The provision tree holds verbatim text versions", async ({ page }) => {
     await signInAs(page, LOGINS.complianceOfficer);
     await openInstrument(page, 'fffs-2017-2');
 
@@ -229,8 +227,7 @@ test.describe('library journeys', () => {
     await expect(page.locator('[data-identity-panel]').getByText('Last verified')).toBeVisible();
   });
 
-  test("INV-S16: A regulation says what it is and what applies", async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
+  test("INV-S16: A regulation says what it is and what applies", async ({ page }) => {
     await signInAs(page, LOGINS.complianceOfficer);
 
     // The Regulations tab pages: the range of the total, and every row at once on request.
@@ -258,10 +255,9 @@ test.describe('library journeys', () => {
   });
 
   // The seeded directive carries the reference real directives carry ("Directive 2014/65/EU"),
-  // which LVM (SE, in tenant A's scope) and Verdipapirhandelloven (NO, outside it) both name in
-  // what they implement (backend/apps/library/fixtures/prototype_data.json).
-  test("INV-S21: A directive opens its national laws in place, with their obligations", async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
+  // which LVM (SE, in the organisation's scope) and Verdipapirhandelloven (NO, outside it) both name in
+  // what they implement (Seed/prototype_data.json).
+  test("INV-S21: A directive opens its national laws in place, with their obligations", async ({ page }) => {
     await signInAs(page, LOGINS.complianceOfficer);
     await page.goto('/inventory?tab=instruments');
     const pager = page.locator('[data-list-pager]');
@@ -297,8 +293,7 @@ test.describe('library journeys', () => {
     await expect(page.locator('[data-instrument="sfs-2007-528"] [data-header-pills]')).toBeVisible();
   });
 
-  test("INV-S17: The inventory narrows to one country or several", async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
+  test("INV-S17: The inventory narrows to one country or several", async ({ page }) => {
     await signInAs(page, LOGINS.complianceOfficer);
     await openInventory(page);
 
@@ -337,8 +332,7 @@ test.describe('library journeys', () => {
     await expect(page).toHaveURL(/[?&]jurisdiction=eu(&|$)/);
   });
 
-  test("INV-S3: An obligation states the duty and its facets", async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
+  test("INV-S3: An obligation states the duty and its facets", async ({ page }) => {
     await signInAs(page, LOGINS.complianceOfficer);
 
     // The header slots in their order: instrument brand, regime information,
@@ -389,8 +383,8 @@ test.describe('library journeys', () => {
     const costs = page.locator(`[data-obligation-rows] [data-obligation="${COSTS}"]`);
     await expect(costs.getByText('Applies', { exact: true })).toHaveAttribute('data-pill', 'positive');
     await expect(costs.locator('[data-pill="warning"]')).toHaveCount(1);
-    await expect(costs).toContainText('Sara Lindqvist');
-    // Tenant tags and "Private to us" keep their places: no row here waits for approval.
+    await expect(costs).toContainText(LOGINS.complianceOfficer.name);
+    // The organisation's tags and "Private to us" keep their places: no row here waits for approval.
     await expect(page.locator('[data-obligation-rows]').getByText(/pending|approval/i)).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Remove the Compliance status filter, Partly compliant', exact: true })).toBeVisible();
 
@@ -412,25 +406,9 @@ test.describe('library journeys', () => {
     await page.goto(`/inventory?asOf=${AS_OF}&ownerTeam=retail_compliance`);
     await expect(page.locator(`[data-obligation-rows] [data-obligation="${SUITABILITY}"]`)).toBeVisible();
     await expect(page.locator(`[data-obligation-rows] [data-obligation="${COSTS}"]`)).toHaveCount(0);
-    await signOut(page);
-
-    // The other bank reads the same shared duty with its own judgement and none of tenant
-    // A's, and a duty it has no entry for shows empty columns: no applicability, no status
-    // and no owner.
-    await signInAs(page, notInThisEdition('secondBankAdmin'));
-    await page.goto(`/inventory?asOf=${AS_OF}&scope=all&complianceStatus=compliant`);
-    const theirs = page.locator(`[data-obligation-rows] [data-obligation="${COSTS}"]`);
-    await expect(theirs.locator('[data-pill="positive"]')).toHaveCount(2);
-    await expect(theirs).not.toContainText('Sara Lindqvist');
-    await page.goto(`/inventory?asOf=${AS_OF}&scope=all&instrument=fffs-2017-2`);
-    const unworked = page.locator(`[data-obligation-rows] [data-obligation="${RESEARCH}"]`);
-    await expect(unworked).toBeVisible();
-    await expect(unworked.getByText('Applies', { exact: true })).toHaveCount(0);
-    await expect(unworked.locator('[data-pill="positive"], [data-pill="warning"], [data-pill="negative"]')).toHaveCount(0);
   });
 
-  test("INV-S4: \"As of\" returns the version in force on a date", async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
+  test("INV-S4: \"As of\" returns the version in force on a date", async ({ page }) => {
     await signInAs(page, LOGINS.complianceOfficer);
     await openObligation(page, RESEARCH);
 
@@ -467,8 +445,7 @@ test.describe('library journeys', () => {
     await expect(costs.locator('[data-pill="warning"]')).toHaveCount(1);
   });
 
-  test("INV-S5: The diff between two versions is at sentence level", async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
+  test("INV-S5: The diff between two versions is at sentence level", async ({ page }) => {
     await signInAs(page, LOGINS.complianceOfficer);
     await openObligation(page, RESEARCH);
 
@@ -491,8 +468,7 @@ test.describe('library journeys', () => {
     await expect(banner).toHaveCount(0);
   });
 
-  test("INV-S6: Text exists in the original language with labelled translations", async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
+  test("INV-S6: Text exists in the original language with labelled translations", async ({ page }) => {
     // The officer reads in English; the research payment summary is written in
     // Swedish, so what they are served is a machine translation and says so.
     await signInAs(page, LOGINS.complianceOfficer);
@@ -511,12 +487,11 @@ test.describe('library journeys', () => {
     await expect(page.locator('[data-summary]')).not.toContainText('original');
   });
 
-  test("INV-S22: A reader sees the rule's own words beside the summary, each labelled for what it is", async ({ page, apiGuard }) => {
+  test("INV-S22: A reader sees the rule's own words beside the summary, each labelled for what it is", async ({ page }) => {
     // INV-02, INV-05: the research payment duty cites FFFS 2017:2, 9 kap. 6 §, which FI
     // published in Swedish and the library holds with an English machine translation. Both
     // versions of the section read the same way here, so the run passes either side of the
     // day the rules change.
-    allowFreshContext(apiGuard);
     await signInAs(page, LOGINS.complianceOfficer);
     await openObligation(page, RESEARCH);
 
@@ -551,9 +526,8 @@ test.describe('library journeys', () => {
     await expect(page.locator('[data-instrument="fffs-2017-2"] [data-header-pills]')).toBeVisible();
   });
 
-  test("INV-S7: Every record has a source link, a last-verified date and a way to report it", async ({ page, apiGuard }) => {
+  test("INV-S7: Every record has a source link, a last-verified date and a way to report it", async ({ page }) => {
     // The provision half arrives with the provision tree panel (chunk3-rest-T18).
-    allowFreshContext(apiGuard);
     await signInAs(page, LOGINS.complianceOfficer);
     await openObligation(page, RESEARCH);
 
@@ -565,7 +539,7 @@ test.describe('library journeys', () => {
     await expect(provenance.getByText('Last verified')).toBeVisible();
     await expect(provenance.locator('[data-last-verified]')).toHaveText(/\d{4}$/);
 
-    // "This looks wrong": the reader's own words, filed inside their own bank.
+    // "This looks wrong": the reader's own words, filed inside the organisation.
     await provenance.getByRole('button', { name: 'This looks wrong' }).click();
     const dialog = page.getByRole('dialog', { name: 'What looks wrong?' });
     await expect(dialog.getByText('Colleagues in your organisation read this and take it up. It reaches nobody outside your organisation.')).toBeVisible();
@@ -595,20 +569,19 @@ test.describe('library journeys', () => {
 });
 
 // PRD 0.3: a standard is an instrument of public facts with no provision tree
-// (INV-08). The one standard is seeded for E2E only (backend/apps/shared/e2e_seed.py,
-// E2E_STANDARD_INSTRUMENT and E2E_STANDARD_OBLIGATION) and no seeded bank follows it,
+// (INV-08). The one standard is seeded for E2E only (Seed/E2ESeed.Library.cs,
+// StandardInstrument and StandardObligation) and the organisation does not follow it,
 // so its conformance duty is reached through "Show all items". Its instrument
-// carries only its regime, which tenant A holds, so the Instruments tab lists it.
+// carries only its regime, which the organisation holds, so the Instruments tab lists it.
 const STANDARD_INSTRUMENT = 'iso-iec-27001-2022';
 const STANDARD_OBLIGATION = 'iso-iec-27001-2022-conformance';
 
-test.describe('standards in the library', () => {
+test.describe('standards in the library @seb', () => {
   test.beforeEach(lockTenantAScope);
   test.afterEach(unlockTenantAScope);
-  test("INV-S11: An edition of a standard is an instrument with public facts and no text", async ({ page, apiGuard }) => {
+  test("INV-S11: An edition of a standard is an instrument with public facts and no text", async ({ page }) => {
     // INV-S11 (INV-01, INV-02, INV-08). The API's bindingLevel and the single obligation
     // with no provision are proved by the backend's INV-S11 test; here, the screens.
-    allowFreshContext(apiGuard);
     await signInAs(page, LOGINS.complianceOfficer);
     await openInstrument(page, STANDARD_INSTRUMENT);
 
@@ -636,8 +609,8 @@ test.describe('standards in the library', () => {
     await expect(catalogue).toHaveAttribute('href', /^https:\/\//);
     await expect(catalogue).toHaveAttribute('rel', /noopener/);
 
-    // The one conformance duty, through the inventory's outside view: no seeded bank
-    // follows the standard, so it is absent until "Show all items", where its
+    // The one conformance duty, through the inventory's outside view: the organisation does
+    // not follow the standard, so it is absent until "Show all items", where its
     // row reads "Standard" and never "Guidance".
     await page.goto(`/inventory?regime=ai_ict&asOf=${AS_OF}`);
     const duty = page.locator(`[data-obligation="${STANDARD_OBLIGATION}"]`);
@@ -656,7 +629,7 @@ test.describe('standards in the library', () => {
 });
 
 // PRD 0.4: a library record confirmed by agents is labelled machine-confirmed
-// (INV-05, D-62, D-74). The seed (EXPECTED_MACHINE_CONFIRMED in e2e_seed.py) has
+// (INV-05, D-62, D-74). The seed (SeedLibraryJourneys in Seed/E2ESeed.Library.cs) has
 // the watch sweeper propose a new wording of two records and the library
 // confirmer, an independent agent, approve both; a library editor then
 // re-verified the second against its source. No other journey names either.
@@ -665,9 +638,8 @@ const REVERIFIED = 'obl-isk-approved-assets';
 const REVERIFIER = 'Ida Holm';
 const BOTH_AGENTS = 'proposed by watch-sweeper, confirmed by library-confirmer';
 
-test.describe('machine-confirmed provenance', () => {
-  test("INV-S14: A record an agent confirmed reads as machine-confirmed", async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
+test.describe('machine-confirmed provenance @seb', () => {
+  test("INV-S14: A record an agent confirmed reads as machine-confirmed", async ({ page }) => {
     await signInAs(page, LOGINS.complianceOfficer);
 
     // The inventory row reads machine-confirmed where the verified date would,
@@ -711,16 +683,15 @@ test.describe('machine-confirmed provenance', () => {
   });
 });
 
-// The bank's own records (PRD 0.7, OWN-04): the duty tenant A's own agent filed for the seeded
-// regulation and the approver approved (e2e_seed.py, EXPECTED_OWN_RECORDS). Read only, so
+// The organisation's own records (PRD 0.7, OWN-04): the duty its own agent filed for the seeded
+// regulation and the approver approved (Seed/E2ESeed.Library.cs, OwnInstrument). Read only, so
 // nothing here needs restoring.
-test.describe("the bank's own records", () => {
-  test("INV-S15: The bank's own records read Private to us, and nothing changes when the library catches up", async ({ page, apiGuard }) => {
-    // OWN-04, INV-07, AC-OWN1, on screen: tenant A's inventory lists the duty beside the
-    // shared library as "Private to us", on its row and on its page, and tenant B finds
-    // nothing at its address. The support session, what-applies and the library catching
-    // up are the integration test's (test_inv_s15).
-    allowFreshContext(apiGuard);
+test.describe("the bank's own records @seb", () => {
+  test("INV-S15: The bank's own records read Private to us, and nothing changes when the library catches up", async ({ page }) => {
+    // OWN-04, INV-07, AC-OWN1, on screen: the organisation's inventory lists the duty beside
+    // the shared library as "Private to us", on its row and on its page. That an agent access
+    // entry's answer leaves it out, and that nothing links it when the library catches up, are
+    // the integration test's.
     await signInAs(page, LOGINS.reader);
     await page.goto(`/inventory?instrument=${SEEDED_OWN_INSTRUMENT}`);
     const own = page.locator(`[data-obligation="${SEEDED_OWN_OBLIGATION}"]`);
@@ -729,22 +700,9 @@ test.describe("the bank's own records", () => {
     await own.click();
     await expect(page).toHaveURL(/\/inventory\/obligations\/[^/]+$/);
     await expect(page.locator(`[data-obligation="${SEEDED_OWN_OBLIGATION}"] [data-header-pills]`).getByText('Private to us', { exact: true })).toBeVisible();
-    const address = new URL(page.url()).pathname;
     // Beside the shared library: a shared duty still reads in the same inventory, unmarked.
     await page.goto('/inventory?instrument=fffs-2017-2');
     await expect(page.locator(`[data-obligation="${RESEARCH}"]`)).toBeVisible();
     await expect(page.locator(`[data-obligation="${RESEARCH}"]`).getByText('Private to us', { exact: true })).toHaveCount(0);
-    await signOut(page);
-
-    const obligationId = address.split('/').pop() ?? '';
-    apiGuard.allow(new RegExp(`/api/v1/[^?]*${obligationId}`), 404, "tenant A's own record is not found from tenant B");
-    // The card's panels ask beside it, from the id in the address; the comments and
-    // participants lists name their subject in the query, which the guard does not read,
-    // and are refused the same way.
-    apiGuard.allow(/^\/api\/v1\/comments$/, 404, "tenant A's own record's comments are not found from tenant B");
-    apiGuard.allow(/^\/api\/v1\/participants$/, 404, "tenant A's own record's participants are not found from tenant B");
-    await signInAs(page, notInThisEdition('secondBankAdmin'));
-    await page.goto(address);
-    await expect(page.locator('[data-not-found]')).toBeVisible();
   });
 });

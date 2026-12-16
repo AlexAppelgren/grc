@@ -14236,7 +14236,7 @@
               },
               {
                 "$ref": "#/components/schemas/WatchObligationChangePage",
-                "description": "The related-changes panel; read it from `GET /obligations/{obligationId}/changes`. Null in this edition until the watch module serves it here."
+                "description": "The first 20 changes touching the obligation, as `GET /obligations/{obligationId}/changes` lists them; null without `watch.read`."
               }
             ]
           },

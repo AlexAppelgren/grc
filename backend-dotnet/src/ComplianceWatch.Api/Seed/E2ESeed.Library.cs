@@ -228,6 +228,373 @@ public static partial class E2ESeed
         };
     }
 
+    /// <summary>The first standard of the library, for E2E only (INV-S11, FP-S16), as e2e_seed.py's E2E_STANDARD names it.</summary>
+    internal const string StandardInstrument = "iso-iec-27001-2022";
+    internal const string StandardObligation = "iso-iec-27001-2022-conformance";
+
+    /// <summary>INV-S14: the record two agents confirmed, and the one a library editor re-verified afterwards.</summary>
+    internal const string MachineConfirmedObligation = "obl-switch-documentation";
+    internal const string ReverifiedObligation = "obl-isk-approved-assets";
+
+    /// <summary>INV-S15: the organisation's own regulation and its duties, as the mock runner keys them (own_record_keys).</summary>
+    internal const string OwnInstrument = "own-lagen-om-vissa-kontanttjanster";
+    internal const string OwnReference = "SFS 2020:272";
+    internal const string OwnSourceUrl = "https://www.riksdagen.se/sv/dokument-och-lagar/dokument/svensk-forfattningssamling/lag-2020272-om-vissa-kontanttjanster_sfs-2020-272/";
+
+    private const string FiUrl = "https://www.fi.se/";
+    private const string AgentModel = "agent pipeline 0.4";
+
+    private sealed record Wording(string Obligation, string Sv, string En);
+
+    private static readonly Wording[] MachineConfirmedWordings =
+    [
+        new(MachineConfirmedObligation,
+            "När rådgivningen innebär byte av underliggande placeringar ska distributören dokumentera varför fördelarna med bytet överväger kostnaderna, och ge kunden en skriftlig förklaring av hur rådet motsvarar kundens önskemål och mål innan bytet genomförs.",
+            "When advice involves switching underlying investments, the distributor documents why the benefits of the switch outweigh its costs, and gives the customer a written explanation of how the advice meets their preferences and objectives before the switch is made."),
+        new(ReverifiedObligation,
+            "På ett investeringssparkonto får endast godkända investeringstillgångar förvaras. Tillgångar som upphör att vara godkända ska flyttas från kontot inom den tid lagen anger, och kunden ska informeras om det.",
+            "Only approved investment assets may be held on an investment savings account. Assets that stop qualifying must be moved out within the period the act allows, and the customer is told."),
+    ];
+
+    private sealed record OwnDuty(string DutyType, string RefLabel, string TitleSv, string TitleEn, string SummarySv, string SummaryEn);
+
+    private static readonly OwnDuty[] OwnDuties =
+    [
+        new("reporting", "1 §", $"Rapportera till tillsynsmyndigheten enligt {OwnReference}", $"Report to the supervisor under {OwnReference}",
+            $"Institutet rapporterar till tillsynsmyndigheten det som {OwnReference} kräver, i den form och vid de tidpunkter som myndigheten bestämmer.",
+            $"The institution reports to the supervisor what {OwnReference} requires, in the form and by the dates the supervisor sets."),
+        new("record_keeping", "2 §", $"Dokumentera det som {OwnReference} kräver", $"Keep records of what {OwnReference} requires",
+            $"Institutet dokumenterar hur det uppfyller {OwnReference} och sparar dokumentationen i fem år.",
+            $"The institution documents how it meets {OwnReference} and keeps the records for five years."),
+    ];
+
+    /// <summary>
+    /// What the library journeys read beside the prototype's library, as e2e_seed.py seeds it:
+    /// the one standard with its conformance duty and no text (INV-S11); two records whose new
+    /// wording the watch sweeper proposed and the library confirmer, an agent of another
+    /// definition, approved, the second re-verified by a library editor afterwards (INV-S14);
+    /// and the organisation's own regulation with its two duties, proposed by its own agent and
+    /// approved by its approver (INV-S15). The agents' identities are SeedWatch's, so this runs
+    /// after it. Each row is written as the approval that would have applied it writes it.
+    /// </summary>
+    private static async Task<int> SeedLibraryJourneys(Context seed)
+    {
+        await seed.Sql.Execute("SELECT set_config('cw.library_door', 'seed', true)");
+        var terms = await Terms(seed);
+        var levels = await seed.Sql.Map("SELECT key, id FROM instrument_level");
+        var jurisdictions = await seed.Sql.Map("SELECT key, id FROM jurisdiction");
+        var dutyTypes = await seed.Sql.Map("SELECT key, id FROM duty_type");
+        var agents = await seed.Sql.Map("SELECT key, id FROM agent");
+
+        // --- The standard: public facts and one duty to conform in our own words, never its text (INV-08, D-35).
+        var isoIec = SeedSql.Id("authority", "iso-iec");
+        await seed.Sql.Insert("authority", new
+        {
+            id = isoIec, key = "iso-iec", short_name = "ISO/IEC",
+            name = "International Organization for Standardization and International Electrotechnical Commission",
+            url = "https://webstore.iec.ch/", jurisdiction_id = jurisdictions["intl"],
+        });
+        var standard = SeedSql.Id("instrument", StandardInstrument);
+        var standardVerified = seed.Midnight(new DateOnly(2026, 9, 19));
+        await seed.Seeded("instrument", standard, StandardInstrument, new
+        {
+            id = standard,
+            stable_key = StandardInstrument,
+            short_name = "ISO/IEC 27001:2022",
+            official_ref = "ISO/IEC 27001:2022",
+            eli_uri = "",
+            source_url = "https://webstore.iec.ch/en/publication/79694",
+            binding = false,
+            in_force_from = new DateOnly(2022, 10, 25),
+            in_force_from_precision = "day",
+            in_force_to = (DateOnly?)null,
+            in_force_to_precision = "day",
+            implements_note = "The Nordic national standards bodies adopt this edition under references of their own. Which adoption a bank certifies against is the bank's to record.",
+            status = "active",
+            created_origin = "user",
+            last_verified_at = standardVerified,
+            verified_origin = "",
+            created_at = seed.Now,
+            authority_id = isoIec,
+            jurisdiction_id = jurisdictions["intl"],
+            level_id = levels["standard"],
+            regime_id = terms["regime:ai_ict"],
+        }, new { stableKey = StandardInstrument });
+        await seed.Sql.Insert("instrument_title", new
+        {
+            id = SeedSql.Id("instrument_title", StandardInstrument), text = "ISO/IEC 27001:2022", is_original = true, is_machine = false, instrument_id = standard, language_id = "en",
+        });
+        var conformance = SeedSql.Id("obligation", StandardObligation);
+        if (await seed.Seeded("obligation", conformance, StandardObligation, new
+        {
+            id = conformance,
+            stable_key = StandardObligation,
+            ref_label = "ISO/IEC 27001:2022",
+            product_scope = "",
+            trigger_frequency = "",
+            retention = "",
+            sanction_exposure = "",
+            status = "active",
+            created_origin = "user",
+            created_model = "",
+            source_url = "https://webstore.iec.ch/en/publication/79694",
+            source_label = "ISO/IEC 27001:2022, ISO/IEC 27001:2022",
+            last_verified_at = standardVerified,
+            verified_origin = "",
+            created_at = seed.Now,
+            instrument_id = standard,
+            duty_type_id = dutyTypes["governance"],
+        }, new { stableKey = StandardObligation }))
+        {
+            await seed.Sql.Insert("obligation_title", new { id = SeedSql.Id("obligation_title", StandardObligation), text = "ISO/IEC 27001:2022 conformance", is_original = true, is_machine = false, language_id = "en", obligation_id = conformance });
+            await seed.Sql.Insert("obligation_term", new { id = SeedSql.Id("obligation_term", $"{StandardObligation}:standard:iso_iec_27001"), obligation_id = conformance, term_id = terms["standard:iso_iec_27001"] });
+            var version = SeedSql.Id("obligation_version", $"{StandardObligation}:1");
+            await seed.Sql.Insert("obligation_version", new
+            {
+                id = version, version_number = 1, effective_from = (DateOnly?)null, effective_from_precision = "day", verified_origin = "", created_at = seed.Now, obligation_id = conformance,
+            });
+            await Summaries(seed, version, "en", isMachine: true,
+                ("en", "A bank that has chosen to follow this edition meets every requirement it sets and can show that it does. The text of the standard is licensed: it is read at the publisher's catalogue, not here."),
+                ("sv", "En bank som har valt att följa den här utgåvan uppfyller varje krav den ställer och kan visa att den gör det. Standardens text är licensierad: den läses i utgivarens katalog, inte här."));
+        }
+
+        // --- Two records the agents confirmed three days ago; a library editor re-verified the second a day later.
+        var (sweeperAgent, confirmerAgent) = (agents["watch-sweeper"], agents["library-confirmer"]);
+        var approvedAt = seed.At(-3);
+        foreach (var wording in MachineConfirmedWordings)
+        {
+            var obligation = SeedSql.Id("obligation", wording.Obligation);
+            var proposal = SeedSql.Id("proposal", $"machine-confirmed:{wording.Obligation}");
+            if (!await seed.Seeded("proposal", proposal, "Refresh the wording against the source", new
+            {
+                id = proposal,
+                kind = "new_obligation_version",
+                target_type = "obligation",
+                target_id = obligation,
+                title = "Refresh the wording against the source",
+                payload = new Jsonb(JsonSerializer.Serialize(new
+                {
+                    summaries = new SortedDictionary<string, string> { ["en"] = wording.En, ["sv"] = wording.Sv },
+                    originalLanguage = "sv",
+                    isMachine = true,
+                    effectiveFromPrecision = "day",
+                })),
+                field_sources = new Jsonb(JsonSerializer.Serialize(new SortedDictionary<string, string> { ["summaries.en"] = FiUrl, ["summaries.sv"] = FiUrl })),
+                source_label = "Finansinspektionen, consolidated regulation",
+                source_url = FiUrl,
+                risk_flags = Array.Empty<string>(),
+                origin = "agent",
+                model = AgentModel,
+                status = "approved",
+                reviewed_at = approvedAt,
+                rejection_code = "",
+                review_note = "",
+                applied_at = approvedAt,
+                is_batch = false,
+                row_count = 0,
+                created_at = seed.At(-4),
+                proposed_by_agent_id = sweeperAgent,
+                proposed_by_api_key_id = SeedSql.Id("machine_principal", "watch-sweeper"),
+                reviewed_by_agent_id = confirmerAgent,
+                reviewed_by_api_key_id = SeedSql.Id("machine_principal", "library-confirmer"),
+            }, new { kind = "new_obligation_version", status = "approved", obligation = wording.Obligation })) continue;
+            var version = SeedSql.Id("obligation_version", $"{wording.Obligation}:2");
+            await seed.Sql.Insert("obligation_version", new
+            {
+                id = version,
+                version_number = 2,
+                effective_from = (DateOnly?)null, // in force whatever day a screen reads
+                effective_from_precision = "day",
+                approved_at = approvedAt,
+                verified_origin = "agent",
+                created_at = approvedAt,
+                obligation_id = obligation,
+                applied_by_proposal_id = proposal,
+                verified_by_agent_id = confirmerAgent,
+            });
+            await Summaries(seed, version, "sv", isMachine: true, ("sv", wording.Sv), ("en", wording.En));
+            if (wording.Obligation != ReverifiedObligation) continue;
+            // The re-verification stamp, the one write outside a proposal (INV-06): only the date and the verifier move.
+            await seed.Seeded("verification", SeedSql.Id("verification", wording.Obligation), wording.Obligation, new
+            {
+                id = SeedSql.Id("verification", wording.Obligation),
+                subject_type = "obligation",
+                subject_id = obligation,
+                verified_at = seed.At(-2),
+                outcome = "no_change",
+                note = "Read against the consolidated regulation after the agents confirmed the new wording.",
+                verified_by_id = seed.Person("editor"),
+            }, new { outcome = "no_change" });
+            await seed.Sql.Execute("UPDATE obligation SET last_verified_at = @p1, verified_by_id = @p2 WHERE id = @p3", seed.At(-2), seed.Person("editor"), obligation);
+        }
+
+        // --- The organisation's own regulation and its duties: private rows, approved inside the organisation (INV-07, OWN-04).
+        var own = SeedSql.Id("instrument", OwnInstrument);
+        var researcher = agents["scope-researcher"];
+        var approver = seed.Person("approver");
+        var ownApprovedAt = seed.At(-9);
+        var ownProposal = SeedSql.Id("proposal", $"own:{OwnInstrument}");
+        if (await seed.Seeded("proposal", ownProposal, $"New instrument: {OwnReference}", new
+        {
+            id = ownProposal,
+            kind = "new_instrument",
+            target_type = "",
+            title = $"New instrument: {OwnReference}",
+            payload = new Jsonb(JsonSerializer.Serialize(new
+            {
+                key = OwnInstrument,
+                titles = new SortedDictionary<string, string> { ["en"] = "Lagen om vissa kontanttjänster", ["sv"] = "Lagen om vissa kontanttjänster" },
+                originalLanguage = "sv",
+                isMachine = true,
+                shortName = OwnReference,
+                officialRef = OwnReference,
+                level = "act",
+                jurisdiction = "se",
+                regime = "regime:banking",
+            })),
+            field_sources = new Jsonb("{}"),
+            source_label = $"New instrument: {OwnReference}",
+            source_url = OwnSourceUrl,
+            risk_flags = Array.Empty<string>(),
+            origin = "agent",
+            model = "mock",
+            status = "approved",
+            reviewed_at = ownApprovedAt,
+            rejection_code = "",
+            review_note = "",
+            applied_at = ownApprovedAt,
+            is_batch = false,
+            row_count = 0,
+            created_at = seed.At(-10),
+            proposed_by_agent_id = researcher,
+            reviewed_by_id = approver,
+            @private = true,
+        }, new { kind = "new_instrument", status = "approved", key = OwnInstrument }))
+        {
+            await seed.Seeded("instrument", own, OwnInstrument, new
+            {
+                id = own,
+                stable_key = OwnInstrument,
+                short_name = OwnReference,
+                official_ref = OwnReference,
+                eli_uri = "",
+                source_url = OwnSourceUrl,
+                binding = true,
+                in_force_from = (DateOnly?)null,
+                in_force_from_precision = "day",
+                in_force_to = (DateOnly?)null,
+                in_force_to_precision = "day",
+                implements_note = "",
+                status = "active",
+                created_origin = "agent",
+                verified_origin = "user",
+                created_at = ownApprovedAt,
+                jurisdiction_id = jurisdictions["se"],
+                level_id = levels["act"],
+                regime_id = terms["regime:banking"],
+                @private = true,
+            }, new { stableKey = OwnInstrument });
+            foreach (var language in new[] { "sv", "en" })
+                await seed.Sql.Insert("instrument_title", new
+                {
+                    id = SeedSql.Id("instrument_title", $"{OwnInstrument}:{language}"), text = "Lagen om vissa kontanttjänster", is_original = language == "sv", is_machine = language != "sv",
+                    instrument_id = own, language_id = language,
+                });
+        }
+        foreach (var (duty, n) in OwnDuties.Select((duty, i) => (duty, i + 1)))
+        {
+            var key = $"{OwnInstrument}-{n}";
+            var id = SeedSql.Id("obligation", key);
+            var proposal = SeedSql.Id("proposal", $"own:{key}");
+            if (!await seed.Seeded("proposal", proposal, $"New obligation: {duty.TitleEn}", new
+            {
+                id = proposal,
+                kind = "new_obligation",
+                target_type = "",
+                title = $"New obligation: {duty.TitleEn}",
+                payload = new Jsonb(JsonSerializer.Serialize(new
+                {
+                    key,
+                    instrument = OwnInstrument,
+                    titles = new SortedDictionary<string, string> { ["en"] = duty.TitleEn, ["sv"] = duty.TitleSv },
+                    summaries = new SortedDictionary<string, string> { ["en"] = duty.SummaryEn, ["sv"] = duty.SummarySv },
+                    originalLanguage = "sv",
+                    isMachine = true,
+                    refLabel = duty.RefLabel,
+                    dutyType = duty.DutyType,
+                    effectiveFromPrecision = "day",
+                })),
+                field_sources = new Jsonb("{}"),
+                source_label = $"New obligation: {duty.TitleEn}",
+                source_url = OwnSourceUrl,
+                risk_flags = Array.Empty<string>(),
+                origin = "agent",
+                model = "mock",
+                status = "approved",
+                reviewed_at = ownApprovedAt,
+                rejection_code = "",
+                review_note = "",
+                applied_at = ownApprovedAt,
+                is_batch = false,
+                row_count = 0,
+                created_at = seed.At(-10),
+                proposed_by_agent_id = researcher,
+                reviewed_by_id = approver,
+                @private = true,
+            }, new { kind = "new_obligation", status = "approved", key })) continue;
+            await seed.Seeded("obligation", id, key, new
+            {
+                id,
+                stable_key = key,
+                ref_label = duty.RefLabel,
+                product_scope = "",
+                trigger_frequency = "",
+                retention = "",
+                sanction_exposure = "",
+                status = "active",
+                created_origin = "agent",
+                created_model = "mock",
+                source_url = OwnSourceUrl,
+                source_label = $"New obligation: {duty.TitleEn}",
+                verified_origin = "user",
+                created_at = ownApprovedAt,
+                instrument_id = own,
+                duty_type_id = dutyTypes[duty.DutyType],
+                @private = true,
+            }, new { stableKey = key });
+            await seed.Sql.Insert("obligation_title", new { id = SeedSql.Id("obligation_title", $"{key}:sv"), text = duty.TitleSv, is_original = true, is_machine = false, language_id = "sv", obligation_id = id });
+            await seed.Sql.Insert("obligation_title", new { id = SeedSql.Id("obligation_title", $"{key}:en"), text = duty.TitleEn, is_original = false, is_machine = true, language_id = "en", obligation_id = id });
+            var version = SeedSql.Id("obligation_version", $"{key}:1");
+            await seed.Sql.Insert("obligation_version", new
+            {
+                id = version,
+                version_number = 1,
+                effective_from = (DateOnly?)null,
+                effective_from_precision = "day",
+                approved_at = ownApprovedAt,
+                verified_origin = "user",
+                created_at = ownApprovedAt,
+                obligation_id = id,
+                applied_by_proposal_id = proposal,
+                approved_by_id = approver,
+            });
+            await Summaries(seed, version, "sv", isMachine: true, ("sv", duty.SummarySv), ("en", duty.SummaryEn));
+        }
+        await seed.Sql.Execute("SELECT set_config('cw.library_door', '', true)");
+        return 1 + MachineConfirmedWordings.Length + 1 + OwnDuties.Length;
+    }
+
+    /// <summary>A version's summary in each language given: the original unlabelled, the others machine translations.</summary>
+    private static async Task Summaries(Context seed, Guid versionId, string original, bool isMachine, params (string Language, string Text)[] texts)
+    {
+        foreach (var (language, text) in texts)
+            await seed.Sql.Insert("obligation_summary", new
+            {
+                id = SeedSql.Id("obligation_summary", $"{versionId}:{language}"), text, is_original = language == original,
+                is_machine = language != original && isMachine, language_id = language, version_id = versionId,
+            });
+    }
+
     /// <summary>
     /// A version's texts in each language the fixture has (`summary_sv`, `text_en`, ...): the
     /// original language's is the original, every other one a machine translation.
