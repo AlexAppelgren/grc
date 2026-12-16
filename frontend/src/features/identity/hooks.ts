@@ -94,8 +94,9 @@ export function stepUpFresh(me: Pick<Me, 'stepUpValidUntil'> | null | undefined,
 export function useCheckStepUp(): () => Promise<boolean> {
   const queryClient = useQueryClient();
   return async () => {
-    // Fetched even with no screen holding the session, and every screen holding it sees the new answer.
-    const me = await queryClient.fetchQuery({ queryKey: identityKeys.me, queryFn: fetchSession });
+    // Fetched even with no screen holding the session, and every screen holding it sees the new answer. Always from
+    // the API: a session cached a moment before the step-up still says it is not fresh.
+    const me = await queryClient.fetchQuery({ queryKey: identityKeys.me, queryFn: fetchSession, staleTime: 0 });
     return stepUpFresh(me, Date.now());
   };
 }

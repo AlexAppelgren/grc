@@ -177,6 +177,23 @@ describe('identity hooks', () => {
     expect(sent.filter((s) => s.path === '/api/v1/me')).toHaveLength(2);
   });
 
+  it('useCheckStepUp asks the API even while the cached session is younger than the app stale time', async () => {
+    // The app keeps answers 30 s; a session read just before the step-up still says it is not fresh.
+    const until = new Date(Date.now() + 300_000).toISOString();
+    let reads = 0;
+    installAdapter(() => {
+      reads += 1;
+      return { status: 200, data: { ...me, stepUpValidUntil: reads === 1 ? null : until } };
+    });
+    const { wrapper, queryClient } = queryWrapper();
+    queryClient.setDefaultOptions({ queries: { retry: false, gcTime: 0, staleTime: 30_000 } });
+    const session = renderHook(() => useSession(), { wrapper });
+    await waitFor(() => expect(session.result.current.status).toBe('signed-in'));
+    const check = renderHook(() => useCheckStepUp(), { wrapper });
+    await expect(check.result.current()).resolves.toBe(true);
+    expect(reads).toBe(2);
+  });
+
   it('useSignOut posts sign-out under its key, clears the cache, then hands on', async () => {
     const sent = installAdapter(() => ({ status: 204 }));
     const { wrapper, queryClient } = queryWrapper();
