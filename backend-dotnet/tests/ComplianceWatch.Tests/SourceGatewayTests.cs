@@ -633,7 +633,7 @@ public sealed class SourceGatewayTests(TestApp app) : IAsyncDisposable
         var id = refused.GetProperty("id").GetGuid();
 
         Assert.False(await Fetcher.FetchNext(Ct));
-        Assert.DoesNotContain(Web.Seen, s => s.Url.Contains("attacker.example", StringComparison.Ordinal) || s.Url.Contains("169.254", StringComparison.Ordinal) || s.Url.StartsWith("http://", StringComparison.Ordinal) || s.Url.Contains("8443", StringComparison.Ordinal) || s.Url.Contains("hunter2", StringComparison.Ordinal));
+        Assert.DoesNotContain(Web.Seen, s => s.Url.Contains("attacker.example", StringComparison.Ordinal) || s.Url.Contains("169.254", StringComparison.Ordinal) || s.Url.StartsWith("http://", StringComparison.Ordinal) || new Uri(s.Url).Port == 8443 || s.Url.Contains("hunter2", StringComparison.Ordinal));
         var row = await app.Db(db => db.SourceFetches.SingleAsync(f => f.Id == id, Ct));
         Assert.Equal(("refused", reason, (DateTime?)null), (row.Status, row.ReasonCode, row.StartedAt));
         Assert.NotNull(row.FinishedAt);
