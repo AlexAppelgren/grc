@@ -1,3 +1,5 @@
+import type { Page } from '@playwright/test';
+
 import { expect, test } from './support/api-guard';
 import { answerEntra } from './support/entra';
 import { allowFreshContext, allowStepUp, LOGINS, signInAs, signOut, stepUp } from './support/sign-in';
@@ -161,5 +163,133 @@ test.describe('SEB sign-in through Entra ID @seb', () => {
     await page.goto('/step-up-done?error=step_up_failed');
     await expect(page.getByRole('heading', { level: 1, name: 'The confirmation did not go through' })).toBeVisible();
     await expect(page.getByText('Confirmation received')).toHaveCount(0);
+  });
+});
+
+// A session that ends while a person is writing (SPEC 4.1): the page stays, the prompt asks
+// them to sign in again in a window, and what they typed is still there. The session is ended
+// the way a person ends one, from My sessions on another device of theirs. Elin Strand is the
+// roster's person for these two journeys alone, so ending every other session of hers ends
+// nobody else's; they run one after the other for the same reason.
+test.describe('a session that ends while a person is writing @seb', () => {
+  test.describe.configure({ mode: 'serial' });
+
+  const WRITER = LOGINS.sessionWriter;
+  const DELEGATE = LOGINS.ownerApprover.name;
+  const ENDED = 'the session was ended from another device, so the write finds none';
+  // A week from the organisation's today (Europe/Stockholm), never a literal date.
+  const bankToday = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Stockholm' }).format(new Date());
+  const lastDay = new Date(`${bankToday}T12:00:00Z`);
+  lastDay.setUTCDate(lastDay.getUTCDate() + 7);
+  const untilDate = lastDay.toISOString().slice(0, 10);
+
+  /** Her other device: signed in, on My sessions, where she signs out every device but this one. */
+  async function signOutHerOtherDevices(device: Page): Promise<void> {
+    await device.goto('/me/sessions');
+    await expect(device.getByRole('heading', { level: 1, name: 'My sessions' })).toBeVisible();
+    const others = device.locator('[data-session-id]:not([data-current])');
+    await expect(others.first()).toBeVisible();
+    while ((await others.count()) > 0) {
+      const before = await others.count();
+      await others.first().getByRole('button', { name: 'Sign out this device' }).click();
+      await expect(others).toHaveCount(before - 1);
+    }
+  }
+
+  /** Ends an absence a failed earlier run may have left, and settles on the empty form. */
+  async function backAtWork(target: Page): Promise<void> {
+    await target.goto('/me/out-of-office');
+    const endNow = target.getByRole('button', { name: 'End now' });
+    const setButton = target.getByRole('button', { name: 'Set out of office' });
+    await expect(endNow.or(setButton).first()).toBeVisible();
+    if (await endNow.isVisible()) await endNow.click();
+    await expect(setButton).toBeVisible();
+  }
+
+  /** Types the absence into the form: the last day and the delegate, picked from the list. */
+  async function typeAbsence(page: Page): Promise<void> {
+    await page.goto('/me/out-of-office');
+    await expect(page.getByRole('heading', { level: 1, name: 'Out of office' })).toBeVisible();
+    await page.getByLabel('Away until').fill(untilDate);
+    const combo = page.getByRole('combobox', { name: 'Delegate' });
+    await combo.fill(DELEGATE.slice(0, 4));
+    await page.getByRole('listbox', { name: 'People' }).getByRole('option', { name: DELEGATE, exact: true }).click();
+    await expect(combo).toHaveValue(DELEGATE);
+  }
+
+  /** Saves, finds the session ended, and opens the sign-in window from the prompt. */
+  async function saveIntoEndedSession(page: Page): Promise<Page> {
+    await page.getByRole('button', { name: 'Set out of office' }).click();
+    const prompt = page.getByRole('dialog', { name: 'Your session has ended' });
+    await expect(prompt).toBeVisible();
+    await expect(prompt).toContainText('What you just sent was not saved.');
+    await expect(page).toHaveURL((url) => url.pathname === '/me/out-of-office');
+    const opened = page.waitForEvent('popup');
+    await prompt.getByRole('button', { name: 'Sign in with Entra ID' }).click();
+    return opened;
+  }
+
+  test('the same person signs in again in a window and saves what they had typed', async ({ page, browser, apiGuard }) => {
+    apiGuard.allow(/\/api\/v1\/me\/out-of-office$/, 401, ENDED);
+    const deviceContext = await browser.newContext();
+    const device = await deviceContext.newPage();
+    apiGuard.watch(device);
+    try {
+      await signInAs(device, WRITER);
+      await signInAs(page, WRITER, '/me/out-of-office');
+      await backAtWork(page);
+      await typeAbsence(page);
+
+      await signOutHerOtherDevices(device);
+      const popup = await saveIntoEndedSession(page);
+      const closed = popup.waitForEvent('close');
+      await answerEntra(popup, WRITER);
+      await closed;
+      await expect(page.getByRole('dialog', { name: 'Your session has ended' })).toBeHidden();
+
+      // The page kept what she typed, and the second save goes through on the new session.
+      await expect(page.getByLabel('Away until')).toHaveValue(untilDate);
+      await expect(page.getByRole('combobox', { name: 'Delegate' })).toHaveValue(DELEGATE);
+      await page.getByRole('button', { name: 'Set out of office' }).click();
+      await expect(page.locator('[data-away]').getByRole('heading', { name: 'You are away' })).toBeVisible();
+      await expect(page.locator('[data-who-panel]')).toContainText(WRITER.name);
+    } finally {
+      // Leave her at work, on failure too, from the device whose session never ended.
+      try {
+        await backAtWork(device);
+      } finally {
+        await deviceContext.close();
+      }
+    }
+  });
+
+  test('another person who signs in in that window gets a page loaded afresh, never the first person’s', async ({ page, browser, apiGuard }) => {
+    apiGuard.allow(/\/api\/v1\/me\/out-of-office$/, 401, ENDED);
+    const deviceContext = await browser.newContext();
+    const device = await deviceContext.newPage();
+    apiGuard.watch(device);
+    try {
+      await signInAs(device, WRITER);
+      await signInAs(page, WRITER, '/me/out-of-office');
+      await backAtWork(page);
+      await typeAbsence(page);
+
+      await signOutHerOtherDevices(device);
+      const popup = await saveIntoEndedSession(page);
+      const closed = popup.waitForEvent('close');
+      const reloaded = page.waitForEvent('load');
+      await answerEntra(popup, LOGINS.reader);
+      await closed;
+      await reloaded;
+
+      // The page is loaded afresh for the person who signed in: her typing is gone with her.
+      await expect(page.getByRole('dialog', { name: 'Your session has ended' })).toHaveCount(0);
+      await expect(page.locator('[data-who-panel]')).toContainText(LOGINS.reader.name);
+      await expect(page.locator('[data-who-panel]')).not.toContainText(WRITER.name);
+      await expect(page.getByLabel('Away until')).toHaveValue('');
+      await expect(page.getByRole('combobox', { name: 'Delegate' })).toHaveValue('');
+    } finally {
+      await deviceContext.close();
+    }
   });
 });

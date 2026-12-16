@@ -2,19 +2,16 @@ import { readFileSync } from 'node:fs';
 
 import type { Page } from '@playwright/test';
 
-import { destinations, surfaceOf, unlocks } from '@/shared/navigation/registry';
+import { destinations, unlocks } from '@/shared/navigation/registry';
 import { AA_NON_TEXT, AA_NORMAL_TEXT, contrastRatio, flatten, NON_TEXT, PAIRS, type Pair } from '@/styles/contrast';
 
 import { expect, test } from './support/api-guard';
-import { allowFreshContext, LOGINS, type Person, signInAs, signOut } from './support/sign-in';
+import { LOGINS, type Person, signInAs, signOut } from './support/sign-in';
 import { budgetGaps, budgetOf } from './support/screen-budgets';
 import { measureScreen, SCREEN_SAMPLES } from './support/screen-timing';
 import { CHUNK5_WATCH, openChangeByStableKey, openWatchFeed } from './support/watch-coverage';
 
-// shared: the @e2e scenarios from backend/apps/shared/app.md (playbook Appendix B).
-// Each stays test.fixme until its chunk builds the journey; the scenario ID in
-// the title is what scripts/requirements_coverage.py looks for. Never delete a
-// stub: un-fixme it when the journey is real.
+// shared: the @e2e scenarios from backend/apps/shared/app.md, on the SEB edition's stack.
 //
 // NFR-S8, the pill gallery, is real in pills.gallery.spec.ts, beside the
 // screenshot baselines it compares against.
@@ -116,7 +113,7 @@ interface Screen {
 }
 
 // The seeded screens a bank reads. Library titles and keys are seeded data
-// (apps/shared/e2e_seed.py), so records are found by stable key or by pattern.
+// (backend-dotnet/src/ComplianceWatch.Api/Seed/), so records are found by stable key or by pattern.
 const TENANT_SCREENS: readonly Screen[] = [
   {
     name: 'Today',
@@ -171,17 +168,18 @@ const TENANT_SCREENS: readonly Screen[] = [
   },
 ];
 
-// NFR-S7's four parts (see the journey): the tenant screens three ways by their
-// position in the registry, measured by a bank's administrator, and every other
-// screen by the same three people the single journey used.
+// NFR-S7's four parts (see the journey): the organisation's screens three ways by their
+// position in the registry, measured by its administrator and, for the private records the
+// administrator does not approve, its compliance officer; the console's screens by the
+// administrator and the library team's two roles.
 const SCREEN_PARTS: readonly { name: string; logins: readonly Person[]; picks: (destination: (typeof destinations)[number], index: number) => boolean }[] = [
-  { name: 'tenant screens, part 1 of 3', logins: [LOGINS.admin], picks: (d, index) => d.surface === 'tenant' && index % 3 === 0 },
-  { name: 'tenant screens, part 2 of 3', logins: [LOGINS.admin], picks: (d, index) => d.surface === 'tenant' && index % 3 === 1 },
-  { name: 'tenant screens, part 3 of 3', logins: [LOGINS.admin], picks: (d, index) => d.surface === 'tenant' && index % 3 === 2 },
+  { name: 'tenant screens, part 1 of 3', logins: [LOGINS.admin, LOGINS.complianceOfficer], picks: (d, index) => d.surface === 'tenant' && index % 3 === 0 },
+  { name: 'tenant screens, part 2 of 3', logins: [LOGINS.admin, LOGINS.complianceOfficer], picks: (d, index) => d.surface === 'tenant' && index % 3 === 1 },
+  { name: 'tenant screens, part 3 of 3', logins: [LOGINS.admin, LOGINS.complianceOfficer], picks: (d, index) => d.surface === 'tenant' && index % 3 === 2 },
   { name: 'console and every other screen', logins: [LOGINS.admin, LOGINS.editor, LOGINS.platform], picks: (d) => d.surface !== 'tenant' },
 ];
 
-test.describe('shared journeys', () => {
+test.describe('shared journeys @seb', () => {
   test('NFR-S7: Every registered destination has a screen budget', () => {
     // A destination joins the registry with a row in support/screen-budgets.ts,
     // so the journey below can never leave a screen unmeasured.
@@ -193,18 +191,15 @@ test.describe('shared journeys', () => {
   // their position in the registry, three ways, and every other screen in the
   // fourth, so no destination can fall between them.
   for (const part of SCREEN_PARTS) {
-    test(`NFR-S7: Every screen reaches real data within its budget (${part.name})`, async ({ page, apiGuard }, testInfo) => {
+    test(`NFR-S7: Every screen reaches real data within its budget (${part.name})`, async ({ page }, testInfo) => {
       const mine = destinations.filter((destination, index) => part.picks(destination, index));
       // Every sample loads a start screen from cold before it navigates, so the
       // time limit grows with the samples and the screens.
       test.setTimeout(60_000 + SCREEN_SAMPLES * mine.length * 6_000);
-      allowFreshContext(apiGuard);
-      // Admin, Agents lists the bank's research requests, whose route answers 501 until
-      // c11-research-requests builds it; the page stands without them (ADM-S1 declares the same).
-      apiGuard.allow(/\/research-requests$/, 501, 'research requests are built by c11-research-requests');
-
-      // A bank's administrator unlocks every tenant destination; the console's
-      // destinations are split between a library editor and a platform admin.
+      // There is one set of destinations and no separate console sign-in: the
+      // organisation's administrator opens the organisation's screens and the console's
+      // agent identities, its compliance officer the private records, and the library
+      // team's two roles the rest of the console.
       // Each person measures what their own permissions open, read from GET /me
       // exactly as the client gate reads them, never from a role name.
       const times = new Map<string, number>();
@@ -212,9 +207,8 @@ test.describe('shared journeys', () => {
         const me = page.waitForResponse((response) => response.request().method() === 'GET' && new URL(response.url()).pathname === '/api/v1/me' && response.ok());
         await signInAs(page, login);
         const principal = (await (await me).json()) as MeRead;
-        const surface = surfaceOf(principal);
         for (const destination of mine) {
-          if (destination.surface !== surface || times.has(destination.id) || !unlocks(destination.anyOfPermissions, principal.permissions)) continue;
+          if (times.has(destination.id) || !unlocks(destination.anyOfPermissions, principal.permissions)) continue;
           times.set(destination.id, await measureScreen(page, destination));
         }
         await signOut(page);
@@ -254,11 +248,10 @@ test.describe('shared journeys', () => {
     expect(failures).toEqual([]);
   });
 
-  test("NFR-S9: Every pill on the seeded tenant screens passes WCAG AA in both themes", async ({ page, apiGuard }) => {
-    // One sign-in for twelve views: a passkey ceremony is the most expensive
-    // step a journey takes, so the views share one and the time limit grows.
+  test("NFR-S9: Every pill on the seeded tenant screens passes WCAG AA in both themes", async ({ page }) => {
+    // One sign-in for twelve views: signing in is the most expensive step a
+    // journey takes, so the views share one and the time limit grows.
     test.slow();
-    allowFreshContext(apiGuard);
     await signInAs(page, LOGINS.complianceOfficer);
 
     const failures: string[] = [];
@@ -273,10 +266,9 @@ test.describe('shared journeys', () => {
     expect(failures).toEqual([]);
   });
 
-  test("NFR-S9: Every pill on the console queue passes WCAG AA in both themes", async ({ page, apiGuard }) => {
+  test("NFR-S9: Every pill on the console queue passes WCAG AA in both themes", async ({ page }) => {
     // Six views on one sign-in, as above.
     test.slow();
-    allowFreshContext(apiGuard);
     await signInAs(page, LOGINS.editor);
 
     const failures: string[] = [];
@@ -305,8 +297,7 @@ test.describe('shared journeys', () => {
   // the vocabulary labels coming from their Swedish rows. The login is its own
   // (reserved for I18N-S3), because the language is saved on the person and every
   // session of theirs follows it.
-  test('I18N-S3: Every UI string is in the catalog for every shipped language', async ({ page, apiGuard }) => {
-    allowFreshContext(apiGuard);
+  test('I18N-S3: Every UI string is in the catalog for every shipped language', async ({ page }) => {
     const desktop = page.viewportSize();
     if (desktop === null) throw new Error('the journey needs a fixed viewport');
     // Waits for the shell in either language, so a retry after a run whose teardown
@@ -320,12 +311,12 @@ test.describe('shared journeys', () => {
     const englishName = /^English$/;
     const svenska = page.getByRole('menuitemradio', { name: svenskaName });
     const english = page.getByRole('menuitemradio', { name: englishName });
-    // The role and the urgency are vocabulary rows, seeded with a label per language.
+    // The urgency is a vocabulary row, seeded with a label per language.
     const change = page.locator(`[data-change="${CHUNK5_WATCH.timelineChange}"]`);
     const urgency = (label: RegExp) => change.locator('[data-pill]').filter({ hasText: label });
     try {
       await openWatchFeed(page);
-      await expect(who).toContainText('Example Bank AB · Contributor');
+      await expect(who).toContainText('Nils Åberg');
       await expect(urgency(/^Within 3 months$/)).toBeVisible();
 
       await accountMenu.click();
@@ -338,7 +329,6 @@ test.describe('shared journeys', () => {
 
       const main = page.getByRole('navigation', { name: svCopy('nav', 'nav.main') });
       await expect(main.getByRole('link', { name: svCopy('nav', 'nav.watch') })).toHaveAttribute('aria-current', 'page');
-      await expect(who).toContainText('Example Bank AB · Bidragsgivare');
       await expect(urgency(/^Inom 3 månader$/)).toBeVisible();
 
       // Saved on the person, not the page: another screen, loaded from cold, reads Swedish too.
@@ -363,7 +353,7 @@ test.describe('shared journeys', () => {
       await expect(page.getByRole('heading', { level: 1, name: 'What is coming, and where we stand' })).toBeVisible();
 
       await page.setViewportSize(desktop);
-      await expect(who).toContainText('Example Bank AB · Contributor');
+      await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Today' })).toBeVisible();
     } finally {
       // Teardown that runs on failure too: the login goes back to English, from the
       // rail. A fresh load closes whatever was open; choosing the language in use saves nothing.
@@ -385,8 +375,7 @@ test.describe('shared journeys', () => {
   test.describe('in a browser in another timezone', () => {
     test.use({ timezoneId: 'America/New_York' });
 
-    test('I18N-S4: Dates, numbers and partial dates format per language and timezone', async ({ page, apiGuard }) => {
-      allowFreshContext(apiGuard);
+    test('I18N-S4: Dates, numbers and partial dates format per language and timezone', async ({ page }) => {
       // The one seeded login whose own language is Swedish, in tenant A (Europe/Stockholm).
       await signInAs(page, LOGINS.readerSv);
       // The journeys run in one pinned language: the browser is English
@@ -430,10 +419,8 @@ test.describe('shared journeys', () => {
   });
 });
 
-/** What NFR-S7 reads of the signed-in person: their roles, which decide the surface, and their permissions, as `GET /me` sends them. */
+/** What NFR-S7 reads of the signed-in person: their permissions, as `GET /me` sends them. */
 interface MeRead {
-  roles: unknown[];
-  platformRoles: unknown[];
   permissions: string[];
 }
 

@@ -75,6 +75,21 @@ public sealed class MeTests(TestApp app)
     }
 
     [Fact]
+    public async Task I18N_S3_a_person_switches_the_language_they_read_in_and_back()
+    {
+        var me = await app.Person("reader");
+        foreach (var locale in new[] { "sv", "en" })
+        {
+            var changed = await me.Client.PatchAsJsonAsync("/api/v1/me", new { locale }, Ct);
+            Assert.Equal(HttpStatusCode.OK, changed.StatusCode);
+            Assert.Equal(locale, (await changed.Content.ReadFromJsonAsync<JsonElement>(Ct)).GetProperty("user").GetProperty("locale").GetString());
+        }
+        var audit = await app.Db(db => db.AuditEvents.Where(a => a.Action == "user.updated" && a.SubjectId == me.Id).OrderBy(a => a.Id).Select(a => a.After).ToListAsync(Ct));
+        Assert.Equal(2, audit.Count);
+        Assert.Contains("\"sv\"", audit[0]);
+    }
+
+    [Fact]
     public async Task TEN_S4_an_out_of_office_delegate_must_hold_every_approval_of_the_absent_person()
     {
         var away = await app.Person("approver");

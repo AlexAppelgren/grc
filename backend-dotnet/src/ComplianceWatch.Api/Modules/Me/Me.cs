@@ -184,7 +184,8 @@ public sealed class MeLogic(AppDb db, Caller caller, Auditor auditor, Settings s
     {
         var uid = caller.RequireUserId();
         var user = await db.AppUsers.AsTracking().Include(u => u.Locale).SingleAsync(u => u.Id == uid, ct);
-        var before = new Dictionary<string, object?> { ["name"] = user.Name, ["locale"] = user.Locale?.Key };
+        var locale = user.Locale?.Key;
+        var before = new Dictionary<string, object?> { ["name"] = user.Name, ["locale"] = locale };
         var after = new Dictionary<string, object?>();
         Data.Entities.Membership? membership = null;
         MembershipNotificationPrefs? prefs = null;
@@ -210,11 +211,13 @@ public sealed class MeLogic(AppDb db, Caller caller, Auditor auditor, Settings s
         {
             var language = await db.Languages.FirstOrDefaultAsync(l => l.Key == body.Locale && l.Active, ct)
                            ?? throw Problems.Of("unknown_key", "Unknown language.");
+            // The key alone moves: the language row was read untracked, and handing it to the person
+            // would ask EF Core to insert it, which the library door refuses.
             user.LocaleId = language.Id;
-            user.Locale = language;
+            locale = language.Key;
         }
         after["name"] = user.Name;
-        after["locale"] = user.Locale?.Key;
+        after["locale"] = locale;
         if (membership is not null)
         {
             membership.NotificationPrefs = JsonSerializer.Serialize(prefs, JsonOptions.Api);
