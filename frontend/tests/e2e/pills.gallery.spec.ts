@@ -168,10 +168,10 @@ Our agents and their runs
   negative: Failed
   information: Rejected
   information: Cancelled
-  information: Platform
+  information: Library
   brand: Version 3
   positive: Active
-  information: For banks
+  information: For the organisation
   information: Draft
 Agent access
   positive: Active
@@ -179,14 +179,16 @@ Agent access
   positive: Active
   information: Library only
   information: Revoked
-  information: Service
+  positive: Active
+  brand: library-sweeper
+  information: Google
+  information: sources write
+  information: changes write
+  information: Never used
+  information: Entra ID
   information: library read
-  information: tenant read
-  information: Personal
-  warning: Expired
-  information: library read
-  information: Service
-  information: Revoked
+  warning: Revoked
+  information: Entra ID
   information: search read
 Our own records
   information outlined: Private to us
@@ -205,6 +207,12 @@ Our own records
 Feedback
   notice: New
   information: Done
+System health
+  positive: Nothing waiting
+  notice: 4 events waiting
+  negative: 2 given up
+  positive: Working
+  negative: Failing
 `.trim();
 
 async function settled(page: Page): Promise<void> {
@@ -225,7 +233,7 @@ async function galleryText(page: Page, column: 'light' | 'dark'): Promise<string
   return sections.join('\n');
 }
 
-test.describe('pill gallery', () => {
+test.describe('pill gallery @seb', () => {
   for (const scheme of ['light', 'dark'] as const) {
     test(`NFR-S8: The pill gallery matches the design card in both themes, ${scheme} system theme`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: scheme });

@@ -23,5 +23,6 @@
   "dev.pills.agents": "Våra agenter och deras körningar",
   "dev.pills.agentAccess": "Agentåtkomst",
   "dev.pills.ownRecords": "Våra egna poster",
-  "dev.pills.feedback": "Feedback"
+  "dev.pills.feedback": "Feedback",
+  "dev.pills.systemHealth": "Systemhälsa"
 }

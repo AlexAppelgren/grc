@@ -16,6 +16,7 @@ import type { Participant } from '@/features/participants/types';
 import type { PrivateProposalRow } from '@/features/private-records/types';
 import type { Applicability } from '@/features/register/types';
 import type { FeedbackOut } from '@/features/feedback/types';
+import type { SystemHealth, SystemHealthJob } from '@/features/governance/types';
 import type { VocabularyRow } from '@/features/vocabularies/types';
 
 // Sample facts for the gallery, taken from design/system/pills-and-labels.html
@@ -319,4 +320,14 @@ export const feedbackStatuses: readonly Pick<VocabularyRow, 'key' | 'label'>[] =
 export const feedbackItems: readonly Pick<FeedbackOut, 'statusKey' | 'statusKind'>[] = [
   { statusKey: 'new', statusKind: 'open' },
   { statusKey: 'done', statusKind: 'closed' },
+];
+
+/** System health (SEB edition): the worker's queue empty, then waiting with events given up; a job working, then failing. */
+export const workerQueues: readonly Pick<SystemHealth, 'outboxPending' | 'outboxDead'>[] = [
+  { outboxPending: 0, outboxDead: 0 },
+  { outboxPending: 4, outboxDead: 2 },
+];
+export const workerJobs: readonly Pick<SystemHealthJob, 'lastOkAt' | 'lastErrorAt'>[] = [
+  { lastOkAt: '2026-12-15T08:00:00Z', lastErrorAt: '2026-12-14T08:00:00Z' },
+  { lastOkAt: '2026-12-14T08:00:00Z', lastErrorAt: '2026-12-15T08:00:00Z' },
 ];
