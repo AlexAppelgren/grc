@@ -55,6 +55,17 @@ default stays. The review that raised most of them is
 
 ### Access and identity
 
+- [ ] **Bring back a member who was removed.** Removal deactivates the membership, and
+      every later sign-in answers `no_access` whatever Entra ID says; no route makes the
+      member active again (Django did it with a new invitation, which this edition
+      removed). Choose: a route `POST /tenant/members/{id}/reactivate` under
+      `members.manage` with a step-up, or a rule that a sign-in with a valid app role
+      makes the member active again. Today only someone with SQL can repair it.
+- [ ] **People before their first sign-in.** A person exists in the app only after
+      signing in once, so on day one the owner pickers miss colleagues Entra ID already
+      gives a role, and a sign-off request reaches only approvers who have signed in. The
+      screens now say so. Choose: ask everyone to sign in once at rollout, or provision
+      people from Microsoft Graph.
 - [ ] **Confirm one session for both kinds of role.** A person who holds an organisation
       role and a library team role has the permissions of both in one session, with no
       switch. ADR 0072 now says it amends ADR 0067 and D-122 for this edition; you have not
@@ -108,6 +119,10 @@ default stays. The review that raised most of them is
 
 ### Agents
 
+- [ ] **What a research run gives back.** "Research a topic", "Check a web address" and
+      "Run now" file nothing and report only counts (D-149), and the screen now says so.
+      The column `research_request.result_summary` exists and is never filled. Choose
+      whether the run's summary is stored and shown to the person who asked.
 - [ ] **Release the agents.** The newest definitions are watch-sweeper v4,
       library-confirmer v6 and scope-researcher v4, and all three are drafts, so no agent
       runs on a schedule and `deploy.py` deploys none without `--allow-draft`. The six
