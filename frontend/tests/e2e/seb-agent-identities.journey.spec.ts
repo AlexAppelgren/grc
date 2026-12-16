@@ -76,7 +76,7 @@ test.describe('SEB agent identities @seb', () => {
       expect(stopped.ok()).toBe(true);
     }
   });
-  test('an administrator who manages agents is told in words that the library team registers and revokes its own agents\' identities', async ({ page, apiGuard }) => {
+  test('ID-S54: an administrator who manages agents is told in words that the library team registers and revokes its own agents\' identities', async ({ page, apiGuard }) => {
     // SPEC 4.2: registering or revoking the identity of a library team agent needs
     // agent_definitions.manage as well as agents.manage. The administrator holds only the
     // second, signs in again when asked, and is refused; the screen says why without naming

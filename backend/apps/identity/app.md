@@ -811,3 +811,16 @@ But when another person signs in in that window
 Then the page loads afresh for that person, the who panel names them, and the first person's text is gone
 ```
 Added for the SEB edition (SPEC 4.1): sign-in again happens in a window, so a page never loses what a person typed, and never shows it to someone else.
+
+### ID-S54 — An administrator who manages agents cannot register or revoke the identity of a library team agent `@e2e` (ID-10, ID-09)
+```gherkin
+Given an administrator holding agents.manage without agent_definitions.manage
+And an identity the library team registered for one of its agents
+When the administrator registers another identity for that agent after a fresh Entra ID sign-in
+Then the request answers 403 naming agent_definitions.manage
+And the screen says that the library team registers and revokes its own agents' identities, and names no permission
+When the administrator tries to revoke the library team's identity
+Then the same refusal is shown
+And the identity stays live and never used
+```
+Added for the SEB edition (SPEC 4.2): an identity of a library team agent needs `agent_definitions.manage` as well as `agents.manage`.

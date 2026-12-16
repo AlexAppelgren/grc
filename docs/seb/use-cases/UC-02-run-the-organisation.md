@@ -114,6 +114,13 @@ The flow rejoins at step 7.
 
 The flow rejoins at step 9.
 
+### A12 — The identity of a library team agent (at step 9)
+
+1. An administrator who holds `agents.manage` but not `agent_definitions.manage` registers or revokes the identity of an agent of the library team, with a step-up. [ID-10, ID-06]
+2. The system refuses with 403, the screen says in words that the library team registers and revokes its own agents' identities, and the identity stays as it was. [ID-10, ID-09]
+
+The use case ends.
+
 ## Slices
 
 | Slice | Flows | Test cases | State |
@@ -135,3 +142,4 @@ The flow rejoins at step 9.
 | UC-02.15 A delegate while a member is away | Basic, A10 | TEN-S4 | Verified |
 | UC-02.16 A machine identity with scopes and no secret | Basic, A11 | ID-S20, ID-S50 | Verified |
 | UC-02.17 No machine scope reaches a library row | Basic, A11 | ID-S21, ID-S31 | Implemented |
+| UC-02.18 A library team agent's identity stays the library team's | Basic, A12 | ID-S54 | Verified |
