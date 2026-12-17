@@ -293,6 +293,9 @@ test.describe('library journeys @seb', () => {
     await expect(page.locator('[data-instrument="sfs-2007-528"] [data-header-pills]')).toBeVisible();
   });
 
+  // The grouped inventory's screen lands in the next commit; the API's half is proved by INV_S24 in LibraryTests.
+  test.fixme('INV-S24: The inventory shows each regulation with its obligations in one view', () => {});
+
   test("INV-S17: The inventory narrows to one country or several", async ({ page }) => {
     await signInAs(page, LOGINS.complianceOfficer);
     await openInventory(page);

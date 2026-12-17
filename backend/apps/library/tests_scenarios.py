@@ -41,7 +41,7 @@ import logging
 import uuid
 from collections.abc import Iterator
 from typing import Any
-from unittest import mock
+from unittest import mock, skip
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -1179,6 +1179,13 @@ class LibraryScenarioTests(ScenarioTestCase):
         # And a version holding no text carries an empty list and no text.
         (row,) = versions(finnish_act, english, "2 §")
         self.assertEqual((row["texts"], row["text"]), ([], None))
+
+    @skip("pending: INV-S24 (SEB edition, not built in Django; an xUnit test of the same ID in backend-dotnet proves it)")
+    def test_inv_s24(self) -> None:
+        """INV-S24
+
+        The inventory shows each regulation with its obligations in one view (INV-01, INV-03, FP-03).
+        """
 
     def _found_and_approved(self, filing: dict[str, Any], approver: User) -> Any:
         """`filing` found by the bank's own agent in the worker, then approved in the bank's

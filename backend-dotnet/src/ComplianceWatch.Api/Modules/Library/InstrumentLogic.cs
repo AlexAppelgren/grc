@@ -12,7 +12,7 @@ public sealed record ProvisionVersionData(Guid Id, Guid ProvisionId, int Version
 /// authorities and the content languages (INV-01, INV-02, INV-04, INV-05, INV-09, FP-03, FP-04).
 /// Nothing here writes. What a caller may not read is the same 404 as an id that names nothing.
 /// </summary>
-public sealed class InstrumentLogic(LibraryCore core)
+public sealed class InstrumentLogic(LibraryCore core, ObligationLogic obligations)
 {
     private AppDb Db => core.Db;
 
@@ -23,19 +23,29 @@ public sealed class InstrumentLogic(LibraryCore core)
 
     // --- GET /instruments ---
 
-    public async Task<InstrumentPage> List(string? regime, string? q, string? footprintValue, string? outsideFootprint, (int Limit, int Offset) page, CancellationToken ct)
+    public async Task<InstrumentPage> List(string? regime, string? q, string[]? jurisdiction, ObligationFilters narrow, (int Limit, int Offset) page, CancellationToken ct)
     {
         var reader = await core.Reader(ct);
-        var footprint = ObligationLogic.Footprint(footprintValue, outsideFootprint);
+        var footprint = ObligationLogic.Footprint(narrow.Footprint, narrow.OutsideFootprint);
         ObligationLogic.Key("regime", regime);
         ObligationLogic.Phrase(q);
+        var jurisdictions = obligations.Keys("jurisdiction", jurisdiction);
         ObligationLogic.RefuseBeyond(reader, footprint, bankFilters: false);
+        // A filter only an obligation has keeps the instruments with at least one obligation it lets through,
+        // and each row then counts those; without one an instrument shows whether it has obligations or not.
+        var narrowed = narrow.DutyType is not null || narrow.Term is { Length: > 0 } || narrow.TenantTag is { Length: > 0 } || narrow.Applicability is not null
+                       || narrow.ComplianceStatus is not null || narrow.Owner is not null || narrow.OwnerTeam is not null;
+        Func<SqlArgs, Task<List<string>>> duties = narrowed
+            ? args => obligations.Where(narrow, reader, footprint, args, ct)
+            : args => Task.FromResult(new List<string> { ObligationView(footprint), LibraryCore.ReachSql(reader, "o", LibraryCore.ObligationScopeSql("o", "i"), args) });
         var args = new SqlArgs();
         var where = new List<string>();
         if (regime is not null) where.Add($"i.regime_id IN (SELECT id FROM taxonomy_term WHERE key = {args.P(regime)})");
+        if (jurisdictions.Length > 0) where.Add($"i.jurisdiction_id IN (SELECT id FROM jurisdiction WHERE key = ANY({args.P(jurisdictions)}))");
         if (q is { Length: > 0 }) where.Add(Matching("i", args.P(q)));
         where.Add(LibraryCore.ViewSql(footprint, reach => LibraryCore.InstrumentScopeSql("i", reach), "i"));
         where.Add(LibraryCore.ReachSql(reader, "i", LibraryCore.InstrumentScopeSql("i"), args));
+        if (narrowed) where.Add($"EXISTS (SELECT 1 FROM obligation o WHERE o.instrument_id = i.id AND {string.Join(" AND ", await duties(args))})");
         var from = $"FROM instrument i WHERE {string.Join(" AND ", where)}";
         var total = (await Db.Rows($"SELECT count(*)::int {from}", args.Values, r => r.GetInt32(0), ct))[0];
         var limit = args.P(page.Limit);
@@ -49,7 +59,10 @@ public sealed class InstrumentLogic(LibraryCore core)
         var levelRefs = await core.Refs("instrument_level", instruments.Select(i => i.LevelId), order, ct);
         var jurisdictionRefs = await core.Refs("jurisdiction", instruments.Select(i => i.JurisdictionId), order, ct);
         var titles = await core.Texts("instrument_title", "instrument_id", ids, ct);
-        var counts = await ObligationCounts(ids, footprint, reader, ct);
+        var counts = await Counted(ids, duties, ct);
+        var held = await ObligationCounts(ids, "all", reader, ct);
+        var inScope = await ObligationCounts(ids, "in", reader, ct);
+        (Dictionary<Guid, int> Undecided, Dictionary<Guid, int> OpenGaps)? register = reader.OverlayShown ? await RegisterCounts(ids, reader, ct) : null;
         var rows = new List<InstrumentRow>();
         foreach (var i in ids.Select(id => instruments.Single(x => x.Id == id)))
         {
@@ -57,9 +70,38 @@ public sealed class InstrumentLogic(LibraryCore core)
             rows.Add(new InstrumentRow(i.Id, i.StableKey, core.ShortName(i.ShortName, i.OfficialRef), LibraryText.Localized(titles.GetValueOrDefault(i.Id, []), order),
                 levelRefs[i.LevelId], i.Binding, jurisdictionRefs[i.JurisdictionId], i.Authority, termRefs[i.RegimeId], i.OfficialRef,
                 LibraryCore.Date(i.InForceFrom, i.InForceFromPrecision), LibraryCore.Date(i.InForceTo, i.InForceToPrecision), i.ImplementsNote,
-                counts.GetValueOrDefault(i.Id), outside.Count == 0, i.Private, i.LastVerifiedAt, i.SourceUrl));
+                counts.GetValueOrDefault(i.Id), outside.Count == 0, i.Private, i.LastVerifiedAt, i.SourceUrl,
+                new InstrumentRowCounts(held.GetValueOrDefault(i.Id), inScope.GetValueOrDefault(i.Id),
+                    register?.Undecided.GetValueOrDefault(i.Id), register?.OpenGaps.GetValueOrDefault(i.Id))));
         }
         return new InstrumentPage(rows, total);
+    }
+
+    /// <summary>The footprint view of an obligation <c>o</c> under its instrument <c>i</c>.</summary>
+    private static string ObligationView(string footprint) => LibraryCore.ViewSql(footprint, reach => LibraryCore.ObligationScopeSql("o", "i", reach), "i");
+
+    /// <summary>
+    /// From the organisation's register, per instrument: the obligations in its scope nobody has decided yet, as
+    /// GET /obligations with applicability under_assessment counts them, and the open or remediating gaps on those
+    /// in its scope, as the home page counts them. Two queries for the whole page, never one per row.
+    /// </summary>
+    private async Task<(Dictionary<Guid, int> Undecided, Dictionary<Guid, int> OpenGaps)> RegisterCounts(Guid[] ids, LibraryReader reader, CancellationToken ct)
+    {
+        var undecided = await Counted(ids, args => Task.FromResult(new List<string>
+        {
+            ObligationView("in"), LibraryCore.ReachSql(reader, "o", LibraryCore.ObligationScopeSql("o", "i"), args),
+            $"NOT EXISTS (SELECT 1 FROM tenant_obligation te WHERE te.obligation_id = o.id AND {ObligationLogic.AnswerSql} <> 'under_assessment')",
+        }), ct);
+        var gapArgs = new SqlArgs();
+        var gaps = await Db.Rows($"""
+            SELECT o.instrument_id, count(*)::int FROM gap g
+            JOIN gap_status gs ON gs.id = g.status_id JOIN tenant_obligation te ON te.id = g.tenant_obligation_id
+            JOIN obligation o ON o.id = te.obligation_id JOIN instrument i ON i.id = o.instrument_id
+            WHERE o.instrument_id = ANY({gapArgs.P(ids)}) AND gs.kind = ANY({gapArgs.P(Home.RoadmapLogic.OpenGaps)})
+              AND {ObligationView("in")} AND {LibraryCore.ReachSql(reader, "o", LibraryCore.ObligationScopeSql("o", "i"), gapArgs)}
+            GROUP BY o.instrument_id
+            """, gapArgs.Values, r => (r.GetGuid(0), r.GetInt32(1)), ct);
+        return (undecided, gaps.ToDictionary(r => r.Item1, r => r.Item2));
     }
 
     /// <summary>The official reference, short name or a title in any language containing the phrase, ignoring case.</summary>
@@ -68,15 +110,17 @@ public sealed class InstrumentLogic(LibraryCore core)
         + $"OR EXISTS (SELECT 1 FROM instrument_title mt WHERE mt.instrument_id = {i}.id AND strpos(lower(mt.text), lower({phrase})) > 0))";
 
     /// <summary>How many obligations of each instrument GET /obligations would list under the same footprint value and reader.</summary>
-    private async Task<Dictionary<Guid, int>> ObligationCounts(Guid[] ids, string footprint, LibraryReader reader, CancellationToken ct)
+    private Task<Dictionary<Guid, int>> ObligationCounts(Guid[] ids, string footprint, LibraryReader reader, CancellationToken ct) =>
+        Counted(ids, args => Task.FromResult(new List<string> { ObligationView(footprint), LibraryCore.ReachSql(reader, "o", LibraryCore.ObligationScopeSql("o", "i"), args) }), ct);
+
+    /// <summary>How many obligations <c>o</c> of each instrument <c>i</c> meet the conditions, in one query.</summary>
+    private async Task<Dictionary<Guid, int>> Counted(Guid[] ids, Func<SqlArgs, Task<List<string>>> conditions, CancellationToken ct)
     {
         if (ids.Length == 0) return [];
         var args = new SqlArgs();
         var sql = $"""
             SELECT o.instrument_id, count(*)::int FROM obligation o JOIN instrument i ON i.id = o.instrument_id
-            WHERE o.instrument_id = ANY({args.P(ids)})
-              AND {LibraryCore.ViewSql(footprint, reach => LibraryCore.ObligationScopeSql("o", "i", reach), "i")}
-              AND {LibraryCore.ReachSql(reader, "o", LibraryCore.ObligationScopeSql("o", "i"), args)}
+            WHERE o.instrument_id = ANY({args.P(ids)}) AND {string.Join(" AND ", await conditions(args))}
             GROUP BY o.instrument_id
             """;
         return (await Db.Rows(sql, args.Values, r => (r.GetGuid(0), r.GetInt32(1)), ct)).ToDictionary(r => r.Item1, r => r.Item2);

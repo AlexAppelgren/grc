@@ -98,3 +98,16 @@ operation addEvidence request body multipart/form-data.url: required: Django yes
 operation listChanges parameter query inFootprint: nullable: Django no, .NET yes # see the type line above: read only to refuse any value
 operation listInstruments parameter query outsideFootprint: nullable: Django no, .NET yes # see the type line above: read only to refuse any value
 operation listObligations parameter query outsideFootprint: nullable: Django no, .NET yes # see the type line above: read only to refuse any value
+
+# The inventory in one view (INV-S24): GET /instruments lists the regulations of the grouped
+# inventory, so it takes the country filter and the obligation filters of GET /obligations and
+# counts each regulation's obligations for its row, one read per page (CLAUDE.md section 6).
+operation listInstruments parameter query jurisdiction: only in .NET # the country filter works in the grouped view as in the list (INV-S24, INV-S17)
+operation listInstruments parameter query dutyType: only in .NET # an obligation filter keeps the regulations with an obligation it lets through (INV-S24)
+operation listInstruments parameter query term: only in .NET # an obligation filter keeps the regulations with an obligation it lets through (INV-S24)
+operation listInstruments parameter query tenantTag: only in .NET # an obligation filter keeps the regulations with an obligation it lets through (INV-S24)
+operation listInstruments parameter query applicability: only in .NET # an obligation filter keeps the regulations with an obligation it lets through (INV-S24)
+operation listInstruments parameter query complianceStatus: only in .NET # an obligation filter keeps the regulations with an obligation it lets through (INV-S24)
+operation listInstruments parameter query owner: only in .NET # an obligation filter keeps the regulations with an obligation it lets through (INV-S24)
+operation listInstruments parameter query ownerTeam: only in .NET # an obligation filter keeps the regulations with an obligation it lets through (INV-S24)
+schema InstrumentRow.counts: only in .NET # a regulation's row in the grouped inventory says its obligations in the library and the scope, the undecided and the open gaps (INV-S24)

@@ -111,6 +111,7 @@ const fffs: Instrument = {
   privateToUs: false,
   lastVerifiedAt: '2026-06-30',
   sourceUrl: 'https://www.fi.se/en/published/regulations/2017/fffs-20172/',
+  counts: { inLibrary: 3, inScope: 2, undecided: 1, openGaps: 1 },
 };
 
 const regimes = [

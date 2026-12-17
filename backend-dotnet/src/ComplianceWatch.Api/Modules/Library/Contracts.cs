@@ -204,11 +204,19 @@ public sealed record InstrumentRow(
     [property: Description("When it comes into force, or null.")] PartialDate? InForceFrom,
     [property: Description("When it ceases to be in force, or null.")] PartialDate? InForceTo,
     [property: Description("What it implements, as the official numbers say it, or empty.")] string ImplementsNote,
-    [property: Description("How many of its obligations this read would list under the same footprint value.")] int ObligationCount,
+    [property: Description("How many of its obligations GET /obligations would list for the same footprint value and obligation filters: what the inventory shows under it.")] int ObligationCount,
     [property: Description("True when it falls inside the organisation's regulatory scope.")] bool InFootprint,
     [property: Description("True for the organisation's own record.")] bool PrivateToUs,
     [property: Description("When a person last re-verified it, or null.")] DateTime? LastVerifiedAt,
-    [property: Description("The public page it was taken from.")] string SourceUrl);
+    [property: Description("The public page it was taken from.")] string SourceUrl,
+    [property: Description("Its obligations counted for the grouped inventory, whatever the footprint value and filters of this read.")] InstrumentRowCounts Counts);
+
+[Description("The obligations under one instrument, counted for its row in the grouped inventory.")]
+public sealed record InstrumentRowCounts(
+    [property: Description("Every obligation under it the caller may read, as GET /obligations with footprint all counts.")] int InLibrary,
+    [property: Description("Those inside the organisation's regulatory scope, as GET /obligations with footprint in counts.")] int InScope,
+    [property: Description("Of those inside the scope, how many the organisation's register has not decided yet (applicability under_assessment). Null when the caller may not read the register (register.read).")] int? Undecided,
+    [property: Description("How many gaps are open or being remediated on the obligations inside the scope. Null when the caller may not read the register (register.read).")] int? OpenGaps);
 
 [Description("One page of the instruments inventory.")]
 public sealed record InstrumentPage(

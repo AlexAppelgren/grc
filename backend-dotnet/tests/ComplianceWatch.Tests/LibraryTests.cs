@@ -530,6 +530,65 @@ public sealed class LibraryTests(TestApp app)
         Assert.True(card.GetProperty("summary").GetProperty("isOriginal").GetBoolean());
     }
 
+    [Fact]
+    public async Task INV_S24_the_inventory_groups_obligations_under_their_regulation_with_its_counts_in_one_read()
+    {
+        var reader = await app.Person("reader");
+        var token = Guid.NewGuid().ToString("N")[..12];
+        var act = await Instrument(Key("grp"), shortName: $"Grouped {token} act");
+        var empty = await Instrument(Key("grp"), shortName: $"Grouped {token} directive");
+        var undecided = await Obligation(act, Key("ob-open"));
+        var decided = await Obligation(act, Key("ob-gap"));
+        await Obligation(act, Key("ob-out"), terms: "standard:iso_iec_27001");
+        var entry = Guid.CreateVersion7();
+        await app.Db(db => db.Database.ExecuteSqlRawAsync("""
+            INSERT INTO tenant_obligation (id, applicability, applicability_reason, status_note, process, system, evidence_location, version, updated_at,
+                compliance_status_id, first_line_owner_id, obligation_id, owner_team_id)
+            VALUES ({0}, 'applies', '', '', '', '', '', 1, now(), (SELECT id FROM compliance_status WHERE key = 'gap'), {1}, {2}, NULL);
+            INSERT INTO gap (id, title, description, identified_at, remediation, acceptance_note, version, identified_by_id, severity_id, source_id, status_id, tenant_obligation_id)
+            VALUES ({3}, 'Open gap', '', now(), '', '', 1, {1}, (SELECT id FROM risk_rating ORDER BY sort_order LIMIT 1),
+                (SELECT id FROM gap_source ORDER BY sort_order LIMIT 1), (SELECT id FROM gap_status WHERE key = 'open'), {0});
+            INSERT INTO gap (id, title, description, identified_at, remediation, acceptance_note, version, identified_by_id, severity_id, source_id, status_id, tenant_obligation_id)
+            VALUES ({4}, 'Closed gap', '', now(), '', '', 1, {1}, (SELECT id FROM risk_rating ORDER BY sort_order LIMIT 1),
+                (SELECT id FROM gap_source ORDER BY sort_order LIMIT 1), (SELECT id FROM gap_status WHERE key = 'closed'), {0});
+            """, [entry, reader.Id, decided, Guid.CreateVersion7(), Guid.CreateVersion7()], Ct));
+        string Url(string query, string footprint = "all") => $"/api/v1/instruments?footprint={footprint}&q=Grouped%20{token}{query}";
+        JsonElement Row(JsonElement page, Guid id) => page.GetProperty("items").EnumerateArray().Single(r => r.GetProperty("id").GetGuid() == id);
+
+        // One read gives every regulation its counts: the library's, the scope's and the register's.
+        var page = await Get(reader, Url(""));
+        Assert.Equal(2, page.GetProperty("total").GetInt32());
+        var counts = Row(page, act).GetProperty("counts");
+        Assert.Equal(3, Row(page, act).GetProperty("obligationCount").GetInt32());
+        Assert.Equal((3, 2, 1, 1), (counts.GetProperty("inLibrary").GetInt32(), counts.GetProperty("inScope").GetInt32(),
+            counts.GetProperty("undecided").GetInt32(), counts.GetProperty("openGaps").GetInt32()));
+        var none = Row(page, empty).GetProperty("counts");
+        Assert.Equal((0, 0, 0), (none.GetProperty("inLibrary").GetInt32(), none.GetProperty("inScope").GetInt32(), Row(page, empty).GetProperty("obligationCount").GetInt32()));
+        var actKey = Row(page, act).GetProperty("stableKey").GetString();
+        Assert.Equal(undecided, Assert.Single((await Get(reader, $"/api/v1/obligations?instrument={actKey}&applicability=under_assessment")).GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
+
+        // A filter only an obligation has keeps the regulations with an obligation it lets through, and counts those.
+        var applying = await Get(reader, Url("&applicability=applies"));
+        Assert.Equal(act, Assert.Single(applying.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
+        Assert.Equal(1, applying.GetProperty("total").GetInt32());
+        Assert.Equal(1, Row(applying, act).GetProperty("obligationCount").GetInt32());
+        Assert.Equal(2, Row(await Get(reader, Url("&dutyType=conduct", "in")), act).GetProperty("obligationCount").GetInt32());
+        Assert.Equal(0, (await Get(reader, Url("&jurisdiction=dk"))).GetProperty("total").GetInt32());
+        Assert.Equal("unknown_key", await Code(await reader.Client.GetAsync(Url("&term=service_type:nothing"), Ct), HttpStatusCode.UnprocessableEntity));
+
+        // The register's counts and filters are for a reader of the register only.
+        var roleKey = Key("libonly");
+        await app.Db(db => db.Database.ExecuteSqlRawAsync("""
+            INSERT INTO tenant_role (id, key, usage_note, sort_order, active, is_system, is_default, created, permissions)
+            VALUES ({0}, {1}, '', 99, true, false, false, now(), {2})
+            """, [Guid.CreateVersion7(), roleKey, new[] { "library.read" }], Ct));
+        var libraryOnly = await app.Person(roleKey);
+        var withheld = Row(await Get(libraryOnly, Url("")), act).GetProperty("counts");
+        Assert.Equal(3, withheld.GetProperty("inLibrary").GetInt32());
+        Assert.Equal((JsonValueKind.Null, JsonValueKind.Null), (withheld.GetProperty("undecided").ValueKind, withheld.GetProperty("openGaps").ValueKind));
+        Assert.Equal("register.read", (await Json(await libraryOnly.Client.GetAsync(Url("&applicability=applies"), Ct), HttpStatusCode.Forbidden)).GetProperty("requiredPermission").GetString());
+    }
+
     // --- The gates and the register overlay ---
 
     [Fact]

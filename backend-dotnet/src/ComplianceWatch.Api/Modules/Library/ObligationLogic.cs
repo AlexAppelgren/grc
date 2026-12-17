@@ -52,6 +52,25 @@ public sealed class ObligationLogic(LibraryCore core, Caller caller, Auditor aud
     {
         var reader = await core.Reader(ct);
         var footprint = Footprint(filters.Footprint, filters.OutsideFootprint);
+        var asOf = AsOf(filters.AsOf) ?? reader.Today;
+        var args = new SqlArgs();
+        var where = await Where(filters, reader, footprint, args, ct);
+
+        var from = $"FROM obligation o JOIN instrument i ON i.id = o.instrument_id WHERE {string.Join(" AND ", where)}";
+        var total = (await Db.Rows($"SELECT count(*)::int {from}", args.Values, r => r.GetInt32(0), ct))[0];
+        var limit = args.P(page.Limit);
+        var offset = args.P(page.Offset);
+        var ids = await Db.Rows($"SELECT o.id {from} ORDER BY o.stable_key LIMIT {limit} OFFSET {offset}", args.Values, r => r.GetGuid(0), ct);
+        return new ObligationPage(await Rows(ids.ToArray(), reader, asOf, ct), total);
+    }
+
+    /// <summary>
+    /// The conditions of an obligation read over <c>o</c> joined to its instrument <c>i</c>: every filter of
+    /// GET /obligations, the footprint view and the reader's reach, each value checked and refused as
+    /// GET /obligations refuses it. GET /instruments narrows its rows by the same conditions.
+    /// </summary>
+    public async Task<List<string>> Where(ObligationFilters filters, LibraryReader reader, string footprint, SqlArgs args, CancellationToken ct)
+    {
         Key("instrument", filters.Instrument);
         Key("dutyType", filters.DutyType);
         Key("complianceStatus", filters.ComplianceStatus);
@@ -61,7 +80,6 @@ public sealed class ObligationLogic(LibraryCore core, Caller caller, Auditor aud
         var tenantTags = Keys("tenantTag", filters.TenantTag);
         var jurisdictions = Keys("jurisdiction", filters.Jurisdiction);
         Phrase(filters.Q);
-        var asOf = AsOf(filters.AsOf) ?? reader.Today;
         if (filters.Applicability is { } answer && !Answers.Contains(answer))
             throw Problems.Invalid("applicability", "invalid", "applicability is applies, not_applicable or under_assessment.");
         Guid? owner = filters.Owner is null ? null
@@ -74,7 +92,6 @@ public sealed class ObligationLogic(LibraryCore core, Caller caller, Auditor aud
             { RequiredPermission = Permissions.RegisterRead };
         RefuseBeyond(reader, footprint, bankFilters);
 
-        var args = new SqlArgs();
         var where = new List<string>();
         var scope = LibraryCore.ObligationScopeSql("o", "i");
         if (filters.Instrument is not null) where.Add($"i.stable_key = {args.P(filters.Instrument)}");
@@ -101,13 +118,7 @@ public sealed class ObligationLogic(LibraryCore core, Caller caller, Auditor aud
         where.Add(LibraryCore.ReachSql(reader, "o", scope, args));
         // A filter over the organisation's layer never tells an agent what was decided under a standard.
         if (reader.Confined && bankFilters) where.Add("NOT EXISTS (SELECT 1 FROM instrument_level fl WHERE fl.id = i.level_id AND fl.kind = 'standard')");
-
-        var from = $"FROM obligation o JOIN instrument i ON i.id = o.instrument_id WHERE {string.Join(" AND ", where)}";
-        var total = (await Db.Rows($"SELECT count(*)::int {from}", args.Values, r => r.GetInt32(0), ct))[0];
-        var limit = args.P(page.Limit);
-        var offset = args.P(page.Offset);
-        var ids = await Db.Rows($"SELECT o.id {from} ORDER BY o.stable_key LIMIT {limit} OFFSET {offset}", args.Values, r => r.GetGuid(0), ct);
-        return new ObligationPage(await Rows(ids.ToArray(), reader, asOf, ct), total);
+        return where;
     }
 
     private async Task<List<ObligationRow>> Rows(Guid[] ids, LibraryReader reader, DateOnly asOf, CancellationToken ct)
@@ -407,7 +418,7 @@ public sealed class ObligationLogic(LibraryCore core, Caller caller, Auditor aud
     private const string ApplyingSql =
         "EXISTS (SELECT 1 FROM tenant_obligation_scope sa WHERE sa.tenant_obligation_id = te.id AND sa.product_id IS NULL AND sa.applicability = 'applies')";
 
-    private const string AnswerSql =
+    public const string AnswerSql =
         $"(CASE WHEN te.applicability = 'applies' OR {ApplyingSql} THEN 'applies' WHEN te.applicability = 'does_not_apply' THEN 'not_applicable' ELSE 'under_assessment' END)";
 
     private const string ShownStatusSql = """
@@ -469,7 +480,7 @@ public sealed class ObligationLogic(LibraryCore core, Caller caller, Auditor aud
         if (value is { Length: > 80 }) throw Problems.Invalid(field, "too_long", $"{field} is at most 80 characters.");
     }
 
-    private string[] Keys(string field, string[]? values)
+    public string[] Keys(string field, string[]? values)
     {
         var list = values ?? [];
         if (list.Length > core.Limits.TermFilterMax) throw Problems.Invalid(field, "too_many", $"Send at most {core.Limits.TermFilterMax} values of {field}.");
