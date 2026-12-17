@@ -13,7 +13,7 @@ default stays. The review that raised most of them is
 
 ### Before the first deploy
 
-- [ ] **Answer SEB's twenty-three open points, O-01 to O-23 (`docs/seb/SPEC.md` section 13).**
+- [ ] **Answer SEB's twenty-four open points, O-01 to O-24 (`docs/seb/SPEC.md` section 13).**
       Each has a default that the code and Terraform already use. The ones that block a
       first deploy are O-01 (project, region, how SEB's network reaches the load balancer),
       O-02 (the Entra ID tenant and app registration), O-03 (which Gemini model SEB approves
@@ -161,6 +161,11 @@ default stays. The review that raised most of them is
       (`docs/runbooks/SEB_SOURCE_CHECK.md`). From the build network on 2026-12-15, 46 of 54
       addresses gave a page with text. A site can answer one network and refuse another, so
       the result counts only from the network the worker leaves through.
+- [ ] **Get the shape of SEB's token for a person from SEB's identity team (O-24).** Ask
+      who issues it, its format, its audience and its claims (object id, tenant, app roles,
+      authentication context, sign-in time, address). A sample with the values blanked out is
+      enough. Until then the token is a placeholder, and the API assumes Entra ID's v2.0
+      claims (ADR 0079).
 - [ ] **Decide how the agents read EU law (O-23).** EUR-Lex answered every address tried
       with a browser challenge, so a fetch ends as `failed` with `bot_challenge` and an
       agent reads no EU act. The Publications Office (`publications.europa.eu`) serves the

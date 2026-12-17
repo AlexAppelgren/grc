@@ -1,6 +1,6 @@
 # Compliance Watch, SEB edition: architecture
 
-The spec is `docs/seb/SPEC.md`. An editable drawing of the deployment is `docs/seb/architecture.excalidraw` (open it at excalidraw.com or in an Excalidraw editor), with a preview in `docs/seb/architecture.png`; it shows the source gateway (D-157). This file shows the parts and how they talk, in four
+The spec is `docs/seb/SPEC.md`. An editable drawing of the deployment is `docs/seb/architecture.excalidraw` (open it at excalidraw.com or in an Excalidraw editor), with a preview in `docs/seb/architecture.png`; it shows the source gateway (D-157) and the decided sign-in through the web server (D-159, ADR 0079, not built), with SEB's token as a placeholder. This file shows the parts and how they talk, in four
 diagrams: the system in its context, the deployment on Google Cloud, the identity
 flows, and the agents' path from a regulator's page to an approved library record.
 
@@ -236,6 +236,42 @@ sequenceDiagram
   A->>D: write change + audit + outbox, one transaction
   A-->>R: 201
 ```
+
+### 3.4 Decided, not built: a person signs in through the web server
+
+D-159 and ADR 0079 move sign-in from the API to the web server. Sections 3.1 and 3.2 show
+the flow the code runs today. SEB's token is a placeholder until SEB names its format and
+claims (O-24).
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant B as Browser
+  participant W as web (Node.js)
+  participant E as Entra ID
+  participant A as api (.NET)
+  participant D as PostgreSQL
+  B->>W: open a page (no session)
+  W-->>B: redirect to Entra ID (code flow, PKCE, nonce)
+  B->>E: sign in with MFA (SEB's Conditional Access)
+  E-->>B: redirect to the web server with a one-time code
+  B->>W: callback with the code
+  W->>E: redeem the code (federated credential, no secret)
+  E-->>W: SEB token for the API (placeholder)
+  W->>D: insert the session (role cw_web)
+  W-->>B: Set-Cookie (HttpOnly), redirect to the page
+  B->>W: a call to /api
+  W->>A: the call with the SEB token as a bearer token
+  A->>E: OpenID metadata and signing keys (cached)
+  A->>A: check signature, issuer, tenant, audience, expiry
+  A->>D: find the person by object id, roles, the call itself
+  A-->>W: answer
+  W-->>B: answer
+```
+
+A step-up works the same way: the web server sends the person to Entra ID for a fresh
+sign-in under the authentication context, and the API checks the context and the sign-in
+time in the token it receives.
 
 ## 4. From a regulator's page to the library
 

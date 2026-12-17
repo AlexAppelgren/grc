@@ -7,13 +7,14 @@
 | 1.3 | 2026-12-15 | The source check. A developer command runs the worker's own fetcher for one address, a fetch that meets a browser challenge ends as `failed` with `bot_challenge`, and the first check of the registered sources is on record (sections 8, 13 and 15; `docs/runbooks/SEB_SOURCE_CHECK.md`). New: question O-23 | The measurement of 2026-12-15. The decision on EU law is Alex's (O-23) |
 | 1.4 | 2026-12-15 | The app checks an agent's writes against its own record, and a second security pass. The log of a model call is idempotent and holds failed calls; the app adds the gateway's risk flags to what an agent files; an agent the organisation runs itself never holds the library team's scopes; a form from a caller nobody knows is refused before it is read; the source gateway has scenarios of its own, AGT-S20 to AGT-S28 (sections 4.2, 6, 7, 8 and 15) | The second review passes of 2026-12-15 (`docs/reviews/SEB_EDITION_REVIEW_2026-12-15.md`) |
 | 1.5 | 2026-12-16 | The edition's use cases in Use-Case 3.0 form, each step naming the requirements it serves (`docs/seb/use-cases/`, ADR 0078, D-158); the browser journeys ported to the .NET stack; section 15 counted again from a run of every gate | Alex, in chat, 2026-12-16 (use cases); the journey port and the gates |
+| 1.6 | 2026-12-17 | Sign-in moves to the web server, decided and not built: the Node.js web server runs the Entra ID code flow and keeps the session, and the API only checks the person's token against Entra ID's signing keys. SEB's token is a placeholder until SEB names its format and claims (sections 4.1 and 13, O-24; D-159, ADR 0079) | Alex, in chat, 2026-12-16 and 2026-12-17 |
 | 1.2 | 2026-12-15 | Corrections after the review of the edition (`docs/reviews/SEB_EDITION_REVIEW_2026-12-15.md`), so that the spec states what the code does. Changed: how sign-in names a person and what happens when Entra ID holds no role for them, the organisation's own session limits, and one session for both kinds of role (4.1); what a person's bearer token may do, the audiences, who registers a principal, the body limit and the forwarded headers (4.2); the migrations and the columns that kept their names (6); the new operations (7); which agents run where, how a run starts, logs its model calls and is limited, and how an agent is released (8); the feedback rows as the PRD now has them (9); alerts, audit logs, probes, mail, the calendar feed and the deploy by digest (10); the registers' own proxy list and the parts not built (11, 12, 13); the counts of section 15, each taken from a tool, and the full list of what is not done. New: the reading rule below and questions O-19 to O-22 | The review of 2026-12-15. The decisions it leaves to Alex and SEB are in `docs/TODO_FOR_alex.md` |
 
 This spec amends `PRD.md` (0.12) for the SEB edition. Where the two disagree on the
 SEB edition, this spec wins; everywhere else the PRD and `docs/DECISIONS.md` stay in
 force. `PRD.md` row 0.13 records the change. The architecture with its diagrams is
-`docs/seb/ARCHITECTURE.md`. The decisions are ADRs 0071 to 0077 and
-`docs/DECISIONS.md` rows D-150 to D-157. Requirement IDs refer to the PRD unless this
+`docs/seb/ARCHITECTURE.md`. The decisions are ADRs 0071 to 0079 and
+`docs/DECISIONS.md` rows D-150 to D-159. Requirement IDs refer to the PRD unless this
 spec defines them (FBK).
 
 The PRD and each `app.md` were written for a product that several banks share, so read
@@ -131,6 +132,13 @@ What changes is who uses it and where it runs:
 ## 4. Identity and access
 
 ### 4.1 People
+
+**Decided, not built (D-159, ADR 0079).** Sign-in moves from the API to the web server.
+The Node.js web server will run the code flow and keep the session, and the API will
+check the person's token on each call against Entra ID's signing keys and keep no session
+for people. The rules below for finding a person, roles and step-up stay. Until that is
+built, this section describes the API as the backend for frontend, as the code does. The
+format and claims of SEB's token are a placeholder (O-24).
 
 - **Sign-in.** `GET /api/v1/auth/sign-in?returnTo=<local path>` starts the Entra ID
   code flow with PKCE. Entra ID returns to `/api/v1/auth/callback`. The API checks
@@ -673,6 +681,7 @@ Everything not listed here is kept as the PRD states it, read with "the bank" as
 | O-21 | Whether the project sits inside a VPC Service Controls perimeter | Not built; the firewall and the proxy are the limits for a host outside Google, and nothing stops a call to a Google API of another project (section 10) |
 | O-22 | Which peer address and which forwarded addresses the API sees behind SEB's load balancer | `FORWARDED_TRUSTED_NETWORKS` unset: one hop believed from any peer (section 10) |
 | O-23 | How the agents read EU law. On 2026-12-15 `eur-lex.europa.eu` answered the fetcher with a browser challenge from the build network, and the Publications Office (`publications.europa.eu`) served the same acts without one (`docs/runbooks/SEB_SOURCE_CHECK.md`). Reading through the Publications Office needs three changes to ADR 0077's rule: a language on the fetch request, an `Accept` header that prefers a document, and a redirect to `http://` on an allowed host followed as https. The first step is to run the check from SEB's network | Nothing is changed: a fetch of EUR-Lex that meets the challenge ends as `failed` with `bot_challenge`, and `publications.europa.eu` is not on `regulator_hosts` |
+| O-24 | What SEB's token for a person looks like: who issues it, its format, its claims (object id, tenant, roles, authentication context, sign-in time, address) and its audience. Alex cannot share a real one (2026-12-17) | A placeholder: the claims of Entra ID's v2.0 tokens that section 4.1 names, read in one place in the API (ADR 0079) |
 
 ## 14. Verified facts this spec relies on
 
