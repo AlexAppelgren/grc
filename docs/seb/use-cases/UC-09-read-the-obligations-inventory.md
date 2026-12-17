@@ -94,4 +94,4 @@ The flow rejoins at step 4.
 | UC-09.6 Our own records | Basic, A5 | INV-S9, INV-S15 | Verified |
 | UC-09.7 Report a problem | Basic, A6 | INV-S7 | Verified |
 | UC-09.8 Library updates | Basic, A7 | PRO-S7 | Verified |
-| UC-09.9 Regulations and their obligations in one view | Basic, A8 | INV-S24 | Implemented |
+| UC-09.9 Regulations and their obligations in one view | Basic, A8 | INV-S24 | Verified |

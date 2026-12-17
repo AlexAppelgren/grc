@@ -38,6 +38,24 @@ function fromOklab(l: number, a: number, b: number, alpha: number): Rgba {
   };
 }
 
+/** CIE Lab (D50, as CSS Color 4 defines it) to sRGB, through XYZ and the Bradford-adapted D50 matrix. */
+function fromLab(l: number, a: number, b: number, alpha: number): Rgba {
+  const epsilon = 216 / 24389;
+  const kappa = 24389 / 27;
+  const fy = (l + 16) / 116;
+  const fx = fy + a / 500;
+  const fz = fy - b / 200;
+  const x = 0.96422 * (fx ** 3 > epsilon ? fx ** 3 : (116 * fx - 16) / kappa);
+  const y = l > kappa * epsilon ? fy ** 3 : l / kappa;
+  const z = 0.82521 * (fz ** 3 > epsilon ? fz ** 3 : (116 * fz - 16) / kappa);
+  return {
+    r: encode(3.1338561 * x - 1.6168667 * y - 0.4906146 * z),
+    g: encode(-0.9787684 * x + 1.9161415 * y + 0.033454 * z),
+    b: encode(0.0719453 * x - 0.2289914 * y + 1.4052427 * z),
+    a: alpha,
+  };
+}
+
 /** A number of a CSS colour function: a percentage of `whole`, or the number as it stands; `none` is 0. */
 function amount(part: string, whole: number): number {
   if (part === 'none') return 0;
@@ -57,17 +75,22 @@ function parseColour(value: string): Rgba {
     const parts = (rgb[1] ?? '').split(',').map((p) => Number(p.trim()));
     return { r: parts[0] ?? 0, g: parts[1] ?? 0, b: parts[2] ?? 0, a: parts[3] ?? 1 };
   }
-  // The theme is written in oklch, which Chromium also computes as oklch, and a
-  // Tailwind opacity modifier mixes in oklab: `oklch(L C H / A)`, `oklab(L a b / A)`.
-  const lab = /^(oklch|oklab)\(\s*([^\s/]+)\s+([^\s/]+)\s+([^\s/]+)\s*(?:\/\s*([^\s)]+)\s*)?\)$/.exec(v);
+  // The theme is written in oklch. Chromium computes a colour as oklch, oklab or CIE lab
+  // depending on how it was mixed: `oklch(L C H / A)`, `oklab(L a b / A)`, `lab(L a b / A)`.
+  const lab = /^(oklch|oklab|lch|lab)\(\s*([^\s/]+)\s+([^\s/]+)\s+([^\s/]+)\s*(?:\/\s*([^\s)]+)\s*)?\)$/.exec(v);
   if (lab) {
     const [, kind, l, x, y, alpha] = lab;
-    const lightness = amount(l ?? '0', 1);
     const opacity = alpha === undefined ? 1 : amount(alpha, 1);
-    if (kind === 'oklab') return fromOklab(lightness, amount(x ?? '0', 0.4), amount(y ?? '0', 0.4), opacity);
-    const chroma = amount(x ?? '0', 0.4);
-    const hue = (amount(y ?? '0', 360) * Math.PI) / 180;
-    return fromOklab(lightness, chroma * Math.cos(hue), chroma * Math.sin(hue), opacity);
+    const ok = kind === 'oklch' || kind === 'oklab';
+    const lightness = amount(l ?? '0', ok ? 1 : 100);
+    // Percentages of a and b, or of chroma, are of 0.4 in OKLab, 125 in Lab and 150 in LCH.
+    const scale = ok ? 0.4 : kind === 'lab' ? 125 : 150;
+    let [p, q] = [amount(x ?? '0', scale), amount(y ?? '0', scale)];
+    if (kind === 'oklch' || kind === 'lch') {
+      const hue = (amount(y ?? '0', 360) * Math.PI) / 180;
+      [p, q] = [p * Math.cos(hue), p * Math.sin(hue)];
+    }
+    return ok ? fromOklab(lightness, p, q, opacity) : fromLab(lightness, p, q, opacity);
   }
   throw new Error(`contrast: cannot parse colour "${value}"`);
 }

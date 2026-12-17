@@ -79,7 +79,7 @@ function ObligationList({ instrument }: { instrument: InstrumentDetail }) {
   if (answer !== null) query.applicability = answer;
   if (q !== '') query.q = q;
   const list = usePagedObligations(query, perPage, page);
-  const inventory = `/inventory?${searchOf('obligations', { instrument: instrument.stableKey, regime: '', service: '', dutyType: '', asOf: '', scope, applicability: answer ?? '' })}`;
+  const inventory = `/inventory?${searchOf('none', { instrument: instrument.stableKey, regime: '', service: '', dutyType: '', asOf: '', scope, applicability: answer ?? '' })}`;
   // A new filter starts again at the first page.
   const refilter = <T,>(set: (value: T) => void) => (value: T) => {
     set(value);

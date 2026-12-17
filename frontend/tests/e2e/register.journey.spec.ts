@@ -40,7 +40,7 @@ const FONDER_NOTE = 'Negative target markets are not yet set for the two newest 
 
 async function openObligation(page: Page, stableKey: string, outside = false): Promise<void> {
   // Outside the scope is the inventory's own "All" scope, kept in the URL (D-104).
-  await page.goto(outside ? '/inventory?regime=ai_ict&scope=all' : '/inventory');
+  await page.goto(outside ? '/inventory?group=none&regime=ai_ict&scope=all' : '/inventory?group=none');
   await expect(page.locator('[data-obligation-rows]').or(page.locator('[data-empty-state]')).first()).toBeVisible();
   await page.locator(`[data-obligation="${stableKey}"]`).click();
   await expect(page.locator(`[data-obligation="${stableKey}"] [data-header-pills]`)).toBeVisible();
@@ -116,7 +116,7 @@ const COSTS_INSTRUMENT = 'fffs-2017-2';
 
 /** The inventory under one instrument, then one card by stable key: the row's link carries the id. */
 async function openGapObligation(page: Page, instrument: string, stableKey: string): Promise<void> {
-  await page.goto(`/inventory?instrument=${instrument}`);
+  await page.goto(`/inventory?group=none&instrument=${instrument}`);
   await expect(page.locator('[data-obligation-rows]').or(page.locator('[data-empty-state]')).first()).toBeVisible();
   await page.locator(`[data-obligation="${stableKey}"]`).click();
   await expect(page.locator('[data-gaps-panel]')).toBeVisible();
@@ -610,7 +610,7 @@ test.describe('register journeys @seb', () => {
     // screen control sends them. The teardown answers the row "Not assessed", as REG-S1 does.
     await signInAs(page, LOGINS.complianceOfficer);
     const open = async (): Promise<void> => {
-      await page.goto(`/inventory?instrument=${SFL}`);
+      await page.goto(`/inventory?group=none&instrument=${SFL}`);
       await page.locator(`[data-obligation="${ISK_STATEMENTS}"]`).click();
       await expect(page.locator(`[data-obligation="${ISK_STATEMENTS}"] [data-header-pills]`)).toBeVisible();
       await expect(page.locator('[data-applicability-panel]')).toBeVisible();

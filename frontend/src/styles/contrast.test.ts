@@ -53,13 +53,19 @@ describe('WCAG AA contrast for every text-on-surface pair (playbook 6.3)', () =>
 
   it('reads the colours a browser computes', () => {
     expect(contrastRatio('rgb(0, 0, 0)', 'rgb(255, 255, 255)')).toBeCloseTo(21, 5);
-    // The theme is written in oklch and Chromium computes it as oklch; an opacity modifier mixes in oklab.
+    // The theme is written in oklch; Chromium computes it as oklch, oklab or lab depending on how it was mixed.
     expect(contrastRatio('oklch(0 0 0)', 'oklch(1 0 0)')).toBeCloseTo(21, 3);
     expect(contrastRatio('oklab(0 0 0)', 'oklch(1 0 0 / 100%)')).toBeCloseTo(21, 3);
     // shadcn's neutral-500 is #737373: 4.74:1 on white.
     expect(contrastRatio('oklch(0.556 0 0)', '#ffffff')).toBeCloseTo(4.74, 1);
     // red-700 is #c10007 in Tailwind 4's palette: about 6.3:1 on white.
     expect(contrastRatio('oklch(0.505 0.213 27.518)', '#ffffff')).toBeGreaterThan(5.5);
+    // Chromium writes some computed colours in CIE lab (D50): white, black, and #737373 at L 48.5.
+    expect(contrastRatio('lab(0 0 0)', 'lab(100 0 0)')).toBeCloseTo(21, 2);
+    expect(contrastRatio('lab(48.4927 0 0)', '#ffffff')).toBeCloseTo(4.74, 1);
+    expect(contrastRatio('lch(0% 0 0)', 'lab(100% 0 0 / 1)')).toBeCloseTo(21, 2);
+    // Pure red is lab(54.29 80.8 69.89) under D50.
+    expect(contrastRatio('lab(54.29 80.8 69.89)', '#ffffff')).toBeCloseTo(contrastRatio('#ff0000', '#ffffff'), 1);
   });
 
   it('flattens translucent backgrounds onto the first opaque one behind them', () => {

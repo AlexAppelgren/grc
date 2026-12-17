@@ -38,8 +38,9 @@ const ESMA = 'obl-esma-warnings';
 const COSTS = 'obl-costs-charges';
 const SUITABILITY = 'obl-suitability';
 
+/** The inventory as one list of obligations (Group by None), read as of the seed's date. */
 async function openInventory(page: Page): Promise<void> {
-  await page.goto(`/inventory?asOf=${AS_OF}`);
+  await page.goto(`/inventory?group=none&asOf=${AS_OF}`);
   await expect(page.locator('[data-obligation-rows]').or(page.locator('[data-empty-state]')).first()).toBeVisible();
 }
 
@@ -50,11 +51,12 @@ async function openObligation(page: Page, stableKey: string): Promise<void> {
   await expect(page.locator(`[data-obligation="${stableKey}"] [data-header-pills]`)).toBeVisible();
 }
 
-/** The Instruments tab, then one card by stable key: the row's link carries the id. */
+/** The inventory grouped by regulation, then one regulation's page by stable key: its name is the link. */
 async function openInstrument(page: Page, stableKey: string): Promise<void> {
-  await page.goto('/inventory?tab=instruments');
+  await page.goto('/inventory');
   await expect(page.locator('[data-instrument-rows]').or(page.locator('[data-empty-state]')).first()).toBeVisible();
-  await page.locator(`[data-instrument="${stableKey}"]`).click();
+  await page.locator(`[data-instrument="${stableKey}"] h3 a`).click();
+  await expect(page).toHaveURL(/\/inventory\/instruments\/[0-9a-f-]{36}$/);
   await expect(page.locator(`[data-instrument="${stableKey}"] [data-header-pills]`)).toBeVisible();
 }
 
@@ -125,10 +127,10 @@ test.describe('library journeys @seb', () => {
     // instrument, and this instrument implements the delegated directive
     // (INV-01, T13's seeded amendment). Both are library facts, so they are
     // found through the group's key rather than quoted copy.
-    // Each related regulation is a link to its own page; Back leads to the Regulations tab.
+    // Each related regulation is a link to its own page; Back leads to the inventory grouped by regulation.
     await expect(page.locator('[data-lineage-group="amends:incoming"] [data-lineage-instrument="fffs-2026-11"] a')).toHaveAttribute('href', /^\/inventory\/instruments\/[0-9a-f-]{36}$/);
     await expect(page.locator('[data-lineage-group="implements:outgoing"] [data-lineage-instrument="celex-32017l0593"] a')).toHaveAttribute('href', /^\/inventory\/instruments\/[0-9a-f-]{36}$/);
-    await expect(page.locator('a[href="/inventory?tab=instruments"]').first()).toBeVisible();
+    await expect(page.locator('a[href="/inventory"]', { hasText: '←' })).toBeVisible();
 
     // The obligations come first, the provisions under them (INV-09).
     const obligations = page.locator('[data-obligations-panel]');
@@ -157,7 +159,7 @@ test.describe('library journeys @seb', () => {
     await expect(obligations.locator(`[data-obligation="${RESEARCH}"]`)).toBeVisible();
     await expect(obligations.locator('[data-obligations-total]')).toHaveText(/^\d+ obligations?$/);
     const inventory = obligations.getByRole('link', { name: 'Open in the inventory' });
-    await expect(inventory).toHaveAttribute('href', '/inventory?instrument=fffs-2017-2');
+    await expect(inventory).toHaveAttribute('href', '/inventory?group=none&instrument=fffs-2017-2');
 
     // The inventory it opens is filtered by this instrument, and a chip beside
     // the Filters button says so.
@@ -230,8 +232,8 @@ test.describe('library journeys @seb', () => {
   test("INV-S16: A regulation says what it is and what applies", async ({ page }) => {
     await signInAs(page, LOGINS.complianceOfficer);
 
-    // The Regulations tab pages: the range of the total, and every row at once on request.
-    await page.goto('/inventory?tab=instruments');
+    // The inventory pages its regulations: the range of the total, and every row at once on request.
+    await page.goto('/inventory');
     const pager = page.locator('[data-list-pager]');
     await expect(pager.locator('[data-pager-range]')).toContainText(' of ');
     await pager.getByRole('combobox').selectOption('all');
@@ -259,10 +261,10 @@ test.describe('library journeys @seb', () => {
   // what they implement (Seed/prototype_data.json).
   test("INV-S21: A directive opens its national laws in place, with their obligations", async ({ page }) => {
     await signInAs(page, LOGINS.complianceOfficer);
-    await page.goto('/inventory?tab=instruments');
+    await page.goto('/inventory');
     const pager = page.locator('[data-list-pager]');
     await pager.getByRole('combobox').selectOption('all');
-    await page.locator('[data-instrument="celex-32014l0065"]').click();
+    await page.locator('[data-instrument="celex-32014l0065"] h3 a').click();
     await expect(page.locator('[data-instrument="celex-32014l0065"] [data-header-pills]')).toBeVisible();
 
     // The directive holds no duties of its own: it says so, then the totals over the laws the
@@ -293,8 +295,83 @@ test.describe('library journeys @seb', () => {
     await expect(page.locator('[data-instrument="sfs-2007-528"] [data-header-pills]')).toBeVisible();
   });
 
-  // The grouped inventory's screen lands in the next commit; the API's half is proved by INV_S24 in LibraryTests.
-  test.fixme('INV-S24: The inventory shows each regulation with its obligations in one view', () => {});
+  test("INV-S24: The inventory shows each regulation with its obligations in one view", async ({ page }) => {
+    // INV-01, INV-03, FP-03, added for the SEB edition (SPEC 3): one view, grouped by regulation
+    // by default, each regulation with its counts from the page's one read, opening in place to
+    // the same rows as the list. Read only, so nothing here needs restoring.
+    await signInAs(page, LOGINS.complianceOfficer);
+    const reads: string[] = [];
+    // The library reads the inventory sends, and only those: the page signing in landed on is not counted.
+    page.on('request', (request) => {
+      const path = new URL(request.url()).pathname;
+      if (new URL(page.url()).pathname === '/inventory' && (path === '/api/v1/instruments' || path === '/api/v1/obligations')) reads.push(path);
+    });
+    const listed = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/v1/instruments');
+    await page.goto('/inventory');
+    const body = (await (await listed).json()) as {
+      total: number;
+      items: { stableKey: string; obligationCount: number; counts: { inLibrary: number; inScope: number; undecided: number | null; openGaps: number | null } }[];
+    };
+    await expect(page.getByRole('group', { name: 'Group by' }).getByRole('button', { name: 'Regulation', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-instrument-rows] [data-instrument]')).toHaveCount(Math.min(body.total, 20));
+
+    // Each regulation says what the library holds, what falls in the scope and, for a reader
+    // of the register, what is still to decide and the open gaps, all from that one read.
+    const fffs = body.items.find((row) => row.stableKey === 'fffs-2017-2');
+    expect(fffs).toBeDefined();
+    const research = page.locator('[data-instrument="fffs-2017-2"]');
+    const counts = research.locator('[data-regulation-counts]');
+    await expect(counts.locator('[data-count="inLibrary"]')).toHaveText(`${fffs?.counts.inLibrary} in the library`);
+    await expect(counts.locator('[data-count="inScope"]')).toHaveText(`${fffs?.counts.inScope} in your scope`);
+    await expect(counts.locator('[data-count="undecided"]')).toHaveText(`${fffs?.counts.undecided} to decide`);
+    await expect(counts.locator('[data-count="openGaps"]')).toHaveText(/^\d+ open gaps?$/);
+    expect(reads).toEqual(['/api/v1/instruments']);
+
+    // A regulation opens in place to the same rows as the list, read for it alone, its name the way to its page.
+    const toggle = research.locator('[data-regulation-toggle]');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    const rows = research.locator('[data-regulation-rows] [data-obligation]');
+    await expect(rows).toHaveCount(Math.min(fffs?.obligationCount ?? 0, 20));
+    await expect(research.locator(`[data-obligation="${RESEARCH}"]`)).toBeVisible();
+    expect(reads).toEqual(['/api/v1/instruments', '/api/v1/obligations']);
+    await expect(research.locator('h3 a')).toHaveAttribute('href', /^\/inventory\/instruments\/[0-9a-f-]{36}$/);
+
+    // Bulk tagging acts on the obligation rows in view here as in the list.
+    await research.locator(`[data-obligation-select="${RESEARCH}"]`).check();
+    await expect(page.locator('[data-bulk-selection]')).toContainText('1 selected');
+    await toggle.click();
+    await expect(page.locator('[data-bulk-selection]')).toHaveCount(0);
+
+    // A directive holds no obligation of its own, and its row says so rather than opening.
+    await page.locator('[data-list-pager]').getByRole('combobox').selectOption('all');
+    const directive = page.locator('[data-instrument="celex-32014l0065"]');
+    await expect(directive.locator('[data-regulation-empty]')).toContainText('A directive binds the member states');
+    await expect(directive.locator('[data-regulation-toggle]')).toHaveCount(0);
+
+    // A filter only an obligation has keeps the regulations with an obligation it lets
+    // through and narrows the rows under each: here, the duties that apply to us.
+    await page.goto('/inventory?applicability=applies&instrument=fffs-2017-2');
+    const applying = page.locator('[data-instrument="fffs-2017-2"] [data-regulation-rows] [data-obligation]');
+    await expect(applying.first()).toBeVisible();
+    await expect(applying).toHaveCount(await applying.filter({ has: page.locator('[data-pill="positive"]', { hasText: /^Applies$/ }) }).count());
+    await expect(page.locator(`[data-instrument="fffs-2017-2"] [data-obligation="${COSTS}"]`)).toBeVisible();
+    await page.goto('/inventory?applicability=applies');
+    await expect(page.locator('[data-instrument-rows] [data-instrument]').first()).toBeVisible();
+    await expect(page.locator('[data-instrument="celex-32014l0065"]')).toHaveCount(0);
+
+    // Group by None is the list of obligations, as before, with the filters kept in the URL.
+    await page.getByRole('group', { name: 'Group by' }).getByRole('button', { name: 'None', exact: true }).click();
+    await expect(page).toHaveURL(/\/inventory\?group=none&applicability=applies$/);
+    await expect(page.locator(`[data-obligation-rows] [data-obligation="${COSTS}"]`)).toBeVisible();
+
+    // A link to the old Regulations tab opens the grouped view.
+    await page.goto('/inventory?tab=instruments');
+    await expect(page).toHaveURL(/\/inventory$/);
+    await expect(page.getByRole('group', { name: 'Group by' }).getByRole('button', { name: 'Regulation', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-instrument-rows] [data-instrument]').first()).toBeVisible();
+  });
 
   test("INV-S17: The inventory narrows to one country or several", async ({ page }) => {
     await signInAs(page, LOGINS.complianceOfficer);
@@ -382,7 +459,7 @@ test.describe('library journeys @seb', () => {
     // c8-ui-inventory-overlay (REG-01, REG-02): on the inventory the row carries the bank's
     // own judgement in the applicability and compliance slots, toned by kind, and its owner
     // ends the meta line. Statuses are the bank's rows, so the filter sends the key.
-    await page.goto(`/inventory?asOf=${AS_OF}&complianceStatus=partly_compliant`);
+    await page.goto(`/inventory?group=none&asOf=${AS_OF}&complianceStatus=partly_compliant`);
     const costs = page.locator(`[data-obligation-rows] [data-obligation="${COSTS}"]`);
     await expect(costs.getByText('Applies', { exact: true })).toHaveAttribute('data-pill', 'positive');
     await expect(costs.locator('[data-pill="warning"]')).toHaveCount(1);
@@ -406,7 +483,7 @@ test.describe('library journeys @seb', () => {
 
     // The owning team's filter, by key: the duty the retail compliance team owns, and not
     // the one its officer owns alone.
-    await page.goto(`/inventory?asOf=${AS_OF}&ownerTeam=retail_compliance`);
+    await page.goto(`/inventory?group=none&asOf=${AS_OF}&ownerTeam=retail_compliance`);
     await expect(page.locator(`[data-obligation-rows] [data-obligation="${SUITABILITY}"]`)).toBeVisible();
     await expect(page.locator(`[data-obligation-rows] [data-obligation="${COSTS}"]`)).toHaveCount(0);
   });
@@ -435,7 +512,7 @@ test.describe('library journeys @seb', () => {
 
     // c8-ui-inventory-overlay: on the inventory "as of" re-reads the wording, never the
     // bank's judgement, and the overlay filters stay in the URL beside the date.
-    await page.goto('/inventory?applicability=applies&complianceStatus=partly_compliant&asOf=2026-06-30');
+    await page.goto('/inventory?group=none&applicability=applies&complianceStatus=partly_compliant&asOf=2026-06-30');
     const costs = page.locator(`[data-obligation-rows] [data-obligation="${COSTS}"]`);
     await expect(costs.getByText('Applies', { exact: true })).toHaveAttribute('data-pill', 'positive');
     await page.getByRole('button', { name: 'Filters', exact: true }).click();
@@ -575,7 +652,7 @@ test.describe('library journeys @seb', () => {
 // (INV-08). The one standard is seeded for E2E only (Seed/E2ESeed.Library.cs,
 // StandardInstrument and StandardObligation) and the organisation does not follow it,
 // so its conformance duty is reached through "Show all items". Its instrument
-// carries only its regime, which the organisation holds, so the Instruments tab lists it.
+// carries only its regime, which the organisation holds, so the inventory lists it among its regulations.
 const STANDARD_INSTRUMENT = 'iso-iec-27001-2022';
 const STANDARD_OBLIGATION = 'iso-iec-27001-2022-conformance';
 
@@ -615,7 +692,7 @@ test.describe('standards in the library @seb', () => {
     // The one conformance duty, through the inventory's outside view: the organisation does
     // not follow the standard, so it is absent until "Show all items", where its
     // row reads "Standard" and never "Guidance".
-    await page.goto(`/inventory?regime=ai_ict&asOf=${AS_OF}`);
+    await page.goto(`/inventory?group=none&regime=ai_ict&asOf=${AS_OF}`);
     const duty = page.locator(`[data-obligation="${STANDARD_OBLIGATION}"]`);
     await expect(page.locator('[data-obligation-rows]').or(page.locator('[data-empty-state]')).first()).toBeVisible();
     await expect(duty).toHaveCount(0);

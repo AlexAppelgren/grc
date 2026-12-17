@@ -7,7 +7,7 @@ import { PermissionsProvider } from '@/shared/navigation/require-permission';
 import { installAdapter, queryWrapper, resetApiForTests, type Answer, type Sent } from '@/shared/testing/api-adapter';
 
 import { InstrumentRow } from './InstrumentRow';
-import { InventoryScreen, filtersFrom, isNarrowed, queryOf, searchOf, searchRequestOf, selectedInView } from './InventoryScreen';
+import { InventoryScreen, filtersFrom, groupFrom, groupedQueryOf, instrumentQueryOf, isNarrowed, queryOf, searchOf, searchRequestOf, selectedInView } from './InventoryScreen';
 import { ObligationRow, factsOf, metaOf, pillsOf } from './ObligationRow';
 import type { Instrument, Obligation } from '@/features/library/types';
 import type { SearchHit } from '@/features/search/types';
@@ -242,11 +242,48 @@ describe('inventory filters in the URL', () => {
     expect(filtersFrom(new URLSearchParams('scope=outside')).scope).toBe('in');
     expect(filtersFrom(new URLSearchParams('scope=watched')).scope).toBe('watched');
     expect(
-      searchOf('obligations', { instrument: 'fffs-2017-2', regime: 'securities', service: 'advice', dutyType: 'conduct', asOf: '2026-09-16', scope: 'all' }),
+      searchOf('regulation', { instrument: 'fffs-2017-2', regime: 'securities', service: 'advice', dutyType: 'conduct', asOf: '2026-09-16', scope: 'all' }),
     ).toBe('instrument=fffs-2017-2&regime=securities&service=advice&dutyType=conduct&asOf=2026-09-16&scope=all');
-    expect(searchOf('obligations', { instrument: '', regime: '', service: '', dutyType: '', asOf: '', scope: 'in' })).toBe('');
-    // The Instruments tab rides in the same URL, as its own key.
-    expect(searchOf('instruments', { instrument: '', regime: '', service: '', dutyType: '', asOf: '', scope: 'in' })).toBe('tab=instruments');
+    expect(searchOf('regulation', { instrument: '', regime: '', service: '', dutyType: '', asOf: '', scope: 'in' })).toBe('');
+    // Group by None rides in the same URL, as its own key; by regulation is the default and writes nothing.
+    expect(searchOf('none', { instrument: '', regime: '', service: '', dutyType: '', asOf: '', scope: 'in' })).toBe('group=none');
+    expect(groupFrom(new URLSearchParams('group=none'))).toBe('none');
+    expect(groupFrom(new URLSearchParams('group=other'))).toBe('regulation');
+    expect(groupFrom(new URLSearchParams('tab=instruments'))).toBe('regulation');
+  });
+
+  it('asks for regulations by their own filters and the obligation filters, and for the rows under one without the regime', () => {
+    const filters = filtersFrom(
+      new URLSearchParams('instrument=fffs-2017-2&regime=securities&service=advice&dutyType=conduct&asOf=2026-09-16&scope=all&jurisdiction=se&tenantTag=custody&applicability=applies&complianceStatus=gap&owner=u-7&ownerTeam=retail'),
+    );
+    expect(instrumentQueryOf(filters, 'FFFS')).toEqual({
+      instrument: 'fffs-2017-2',
+      regime: 'securities',
+      term: ['service_type:advice'],
+      q: 'FFFS',
+      jurisdiction: ['se'],
+      footprint: 'all',
+      dutyType: 'conduct',
+      tenantTag: ['custody'],
+      applicability: 'applies',
+      complianceStatus: 'gap',
+      owner: 'u-7',
+      ownerTeam: 'retail',
+    });
+    // "As of" dates the obligation rows only; the regime chose the regulation, so its rows are the ones its count counted.
+    expect(groupedQueryOf(filters)).toEqual({
+      term: ['service_type:advice'],
+      jurisdiction: ['se'],
+      asOf: '2026-09-16',
+      footprint: 'all',
+      dutyType: 'conduct',
+      tenantTag: ['custody'],
+      applicability: 'applies',
+      complianceStatus: 'gap',
+      owner: 'u-7',
+      ownerTeam: 'retail',
+    });
+    expect(instrumentQueryOf(filtersFrom(new URLSearchParams('')))).toEqual({});
   });
 
   it('turns a scope filter into a dimension:key term and leaves the rest of the query out', () => {
@@ -270,7 +307,7 @@ describe('inventory filters in the URL', () => {
   it('carries any number of countries as repeated keys, into the list, the search and the URL', () => {
     const filters = filtersFrom(new URLSearchParams('jurisdiction=se&jurisdiction=no'));
     expect(filters.jurisdiction).toEqual(['se', 'no']);
-    expect(searchOf('obligations', filters)).toBe('jurisdiction=se&jurisdiction=no');
+    expect(searchOf('regulation', filters)).toBe('jurisdiction=se&jurisdiction=no');
     expect(queryOf(filters)).toEqual({ jurisdiction: ['se', 'no'] });
     expect(isNarrowed(filters)).toBe(true);
     expect(searchRequestOf(filters, 'aml').filters).toEqual({ footprint: 'in', jurisdiction: ['se', 'no'] });
@@ -383,7 +420,7 @@ describe('ObligationRow', () => {
 describe('InventoryScreen', () => {
   beforeEach(() => {
     resetApiForTests();
-    nav.search = '';
+    nav.search = 'group=none';
     nav.replace.mockReset();
   });
 
@@ -425,15 +462,15 @@ describe('InventoryScreen', () => {
   });
 
   it('offers every item when a filter matched nothing', async () => {
-    nav.search = 'service=advice';
+    nav.search = 'group=none&service=advice';
     serve({ items: [], total: 0 });
     renderIn(<InventoryScreen />);
     expect(await screen.findByText('No obligations match')).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Show all items' })).toHaveAttribute('href', '/inventory?service=advice&scope=all');
+    expect(screen.getByRole('link', { name: 'Show all items' })).toHaveAttribute('href', '/inventory?group=none&service=advice&scope=all');
   });
 
   it('drops the offer once the reader is already looking outside the footprint', async () => {
-    nav.search = 'service=advice&scope=all';
+    nav.search = 'group=none&service=advice&scope=all';
     serve({ items: [], total: 0 });
     renderIn(<InventoryScreen />);
     expect(await screen.findByText('No obligations match')).toBeVisible();
@@ -455,13 +492,13 @@ describe('InventoryScreen', () => {
   });
 
   it('reads as of a date, banners it and goes back to today', async () => {
-    nav.search = 'asOf=2026-06-01';
+    nav.search = 'group=none&asOf=2026-06-01';
     const sent = serve({ items: [research], total: 1 });
     renderIn(<InventoryScreen />);
     expect(await screen.findByText('Showing the versions in force on 1 Jun 2026.')).toBeVisible();
     expect(sent.find((s) => s.path === '/api/v1/obligations')?.params).toMatchObject({ asOf: '2026-06-01' });
     fireEvent.click(screen.getByRole('button', { name: 'Back to today' }));
-    expect(nav.replace).toHaveBeenCalledWith('/inventory');
+    expect(nav.replace).toHaveBeenCalledWith('/inventory?group=none');
   });
 
   it('stores a filter chosen in the sheet as a key in the URL, never a label', async () => {
@@ -469,30 +506,30 @@ describe('InventoryScreen', () => {
     renderIn(<InventoryScreen />);
     const sheet = await openFilters();
     fireEvent.click(await within(within(sheet).getByRole('group', { name: 'Regime' })).findByRole('button', { name: 'Securities' }));
-    expect(nav.replace).toHaveBeenCalledWith('/inventory?regime=securities');
+    expect(nav.replace).toHaveBeenCalledWith('/inventory?group=none&regime=securities');
 
     fireEvent.click(await within(within(sheet).getByRole('group', { name: 'Duty type' })).findByRole('button', { name: 'Conduct' }));
-    expect(nav.replace).toHaveBeenCalledWith('/inventory?dutyType=conduct');
+    expect(nav.replace).toHaveBeenCalledWith('/inventory?group=none&dutyType=conduct');
     fireEvent.change(within(sheet).getByLabelText('As of'), { target: { value: '2026-09-16' } });
-    expect(nav.replace).toHaveBeenCalledWith('/inventory?asOf=2026-09-16');
+    expect(nav.replace).toHaveBeenCalledWith('/inventory?group=none&asOf=2026-09-16');
     // Done only closes: every change above applied at once.
     fireEvent.click(within(sheet).getByRole('button', { name: 'Done' }));
     expect(screen.queryByRole('dialog', { name: 'Filters' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Show all items' }));
-    expect(nav.replace).toHaveBeenCalledWith('/inventory?scope=all');
+    expect(nav.replace).toHaveBeenCalledWith('/inventory?group=none&scope=all');
   });
 
   it('clears a pressed value when it is pressed again, and everything with "Clear all"', async () => {
-    nav.search = 'regime=securities&asOf=2026-06-01';
+    nav.search = 'group=none&regime=securities&asOf=2026-06-01';
     serve({ items: [research], total: 1 });
     renderIn(<InventoryScreen />);
     const sheet = await openFilters();
     const securities = await within(within(sheet).getByRole('group', { name: 'Regime' })).findByRole('button', { name: 'Securities' });
     expect(securities).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(securities);
-    expect(nav.replace).toHaveBeenCalledWith('/inventory?asOf=2026-06-01');
+    expect(nav.replace).toHaveBeenCalledWith('/inventory?group=none&asOf=2026-06-01');
     fireEvent.click(within(sheet).getByRole('button', { name: 'Clear all' }));
-    expect(nav.replace).toHaveBeenCalledWith('/inventory');
+    expect(nav.replace).toHaveBeenCalledWith('/inventory?group=none');
   });
 
   it('offers only the regimes inside the scope, and every one under "Show all items"', async () => {
@@ -504,7 +541,7 @@ describe('InventoryScreen', () => {
     await waitFor(() => expect(within(screen.getByRole('group', { name: 'Service' })).getAllByRole('button').map((chip) => chip.textContent)).toEqual(['Advice', 'Custody']));
     unmount();
 
-    nav.search = 'scope=all';
+    nav.search = 'group=none&scope=all';
     renderIn(<InventoryScreen />);
     regime = within(await openFilters()).getByRole('group', { name: 'Regime' });
     await waitFor(() => expect(within(regime).getAllByRole('button').map((chip) => chip.textContent)).toEqual(['Securities', 'Insurance']));
@@ -519,50 +556,50 @@ describe('InventoryScreen', () => {
     // Norway is only watched and Finland not followed; the Union and the standards bodies stay.
     await waitFor(() => expect(within(country).getAllByRole('button').map((chip) => chip.textContent)).toEqual(['European Union', 'Sweden', 'Denmark', 'International']));
     fireEvent.click(within(country).getByRole('button', { name: 'Sweden' }));
-    expect(nav.replace).toHaveBeenLastCalledWith('/inventory?jurisdiction=se');
+    expect(nav.replace).toHaveBeenLastCalledWith('/inventory?group=none&jurisdiction=se');
     unmount();
 
-    nav.search = 'jurisdiction=se';
+    nav.search = 'group=none&jurisdiction=se';
     const second = renderIn(<InventoryScreen />);
     let chips = within(await openFilters()).getByRole('group', { name: 'Country' });
     await waitFor(() => expect(within(chips).getByRole('button', { name: 'Sweden' })).toHaveAttribute('aria-pressed', 'true'));
     fireEvent.click(within(chips).getByRole('button', { name: 'Denmark' }));
-    expect(nav.replace).toHaveBeenLastCalledWith('/inventory?jurisdiction=se&jurisdiction=dk');
+    expect(nav.replace).toHaveBeenLastCalledWith('/inventory?group=none&jurisdiction=se&jurisdiction=dk');
     fireEvent.click(within(chips).getByRole('button', { name: 'Sweden' }));
-    expect(nav.replace).toHaveBeenLastCalledWith('/inventory');
+    expect(nav.replace).toHaveBeenLastCalledWith('/inventory?group=none');
     second.unmount();
 
-    nav.search = 'scope=watched';
+    nav.search = 'group=none&scope=watched';
     const watched = renderIn(<InventoryScreen />);
     chips = within(await openFilters()).getByRole('group', { name: 'Country' });
     await waitFor(() => expect(within(chips).getAllByRole('button').map((chip) => chip.textContent)).toEqual(['Norway']));
     watched.unmount();
 
-    nav.search = 'scope=all';
+    nav.search = 'group=none&scope=all';
     renderIn(<InventoryScreen />);
     chips = within(await openFilters()).getByRole('group', { name: 'Country' });
     await waitFor(() => expect(within(chips).getAllByRole('button')).toHaveLength(jurisdictions.length));
   });
 
   it('asks the list for the chosen countries and shows one removable chip for each', async () => {
-    nav.search = 'jurisdiction=se&jurisdiction=no';
+    nav.search = 'group=none&jurisdiction=se&jurisdiction=no';
     const sent = serve({ items: [research], total: 1 });
     renderIn(<InventoryScreen />);
     await waitFor(() => expect([...document.querySelectorAll('[data-set-filter]')].map((chip) => chip.textContent)).toEqual(['Sweden', 'Norway']));
     expect((sent.find((s) => s.path === '/api/v1/obligations')?.params as { jurisdiction?: string[] }).jurisdiction).toEqual(['se', 'no']);
     fireEvent.click(screen.getByRole('button', { name: 'Remove the Country filter, Norway' }));
-    expect(nav.replace).toHaveBeenCalledWith('/inventory?jurisdiction=se');
+    expect(nav.replace).toHaveBeenCalledWith('/inventory?group=none&jurisdiction=se');
   });
 
   it('shows each set filter as a chip that removes it, then "Clear filters" for all of them', async () => {
-    nav.search = 'regime=securities&dutyType=conduct';
+    nav.search = 'group=none&regime=securities&dutyType=conduct';
     serve({ items: [research], total: 1 });
     renderIn(<InventoryScreen />);
     await waitFor(() => expect([...document.querySelectorAll('[data-set-filter]')].map((chip) => chip.textContent)).toEqual(['Securities', 'Conduct']));
     fireEvent.click(screen.getByRole('button', { name: 'Remove the Regime filter, Securities' }));
-    expect(nav.replace).toHaveBeenCalledWith('/inventory?dutyType=conduct');
+    expect(nav.replace).toHaveBeenCalledWith('/inventory?group=none&dutyType=conduct');
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
-    expect(nav.replace).toHaveBeenCalledWith('/inventory');
+    expect(nav.replace).toHaveBeenCalledWith('/inventory?group=none');
   });
 
   it('offers the scope as one filter of three values, exactly one pressed', async () => {
@@ -575,11 +612,11 @@ describe('InventoryScreen', () => {
       ['Show all items', 'false'],
     ]);
     fireEvent.click(within(scope).getByRole('button', { name: 'Markets we watch' }));
-    expect(nav.replace).toHaveBeenCalledWith('/inventory?scope=watched');
+    expect(nav.replace).toHaveBeenCalledWith('/inventory?group=none&scope=watched');
   });
 
   it('asks for what the watched markets add and names each row\'s market under "Markets we watch"', async () => {
-    nav.search = 'scope=watched';
+    nav.search = 'group=none&scope=watched';
     const danish: Obligation = { ...research, id: 'ob-dk', inFootprint: false, jurisdiction: { key: 'dk', kind: 'country', label: 'Denmark' } };
     const sent = serve({ items: [danish], total: 1 });
     renderIn(<InventoryScreen />);
@@ -590,7 +627,7 @@ describe('InventoryScreen', () => {
   });
 
   it('says the watched markets add nothing, with no offer to look outside, when that view is empty', async () => {
-    nav.search = 'service=advice&scope=watched';
+    nav.search = 'group=none&service=advice&scope=watched';
     serve({ items: [], total: 0 });
     renderIn(<InventoryScreen />);
     expect(await screen.findByText('The markets we watch add nothing here')).toBeVisible();
@@ -599,7 +636,7 @@ describe('InventoryScreen', () => {
   });
 
   it('asks for everything with the reason once "Show all items" is on', async () => {
-    nav.search = 'scope=all';
+    nav.search = 'group=none&scope=all';
     const sent = serve({ items: [adviceOnly], total: 1 });
     renderIn(<InventoryScreen />);
     await waitFor(() => expect(document.querySelector('[data-obligation-rows] [data-outside-footprint]')).not.toBeNull());
@@ -618,7 +655,7 @@ describe('InventoryScreen', () => {
     expect(picker.getByRole('button', { name: 'All regulations' })).toHaveAttribute('aria-pressed', 'true');
     expect(sent.filter((s) => s.path === '/api/v1/instruments').map((s) => s.params)).toEqual([expect.objectContaining({ limit: 100 })]);
     fireEvent.click(option);
-    expect(nav.replace).toHaveBeenCalledWith('/inventory?instrument=fffs-2017-2');
+    expect(nav.replace).toHaveBeenCalledWith('/inventory?group=none&instrument=fffs-2017-2');
   });
 
   it('reads the terms, the scope and the duty types only once the sheet opens, so the rows never wait behind them', async () => {
@@ -663,7 +700,7 @@ describe('InventoryScreen', () => {
     // An instrument outside our scope, reached from its own card: the list is
     // filtered by it, so the chip names it from the instruments outside our
     // scope, read only for this.
-    nav.search = 'instrument=lfd-2005-405';
+    nav.search = 'group=none&instrument=lfd-2005-405';
     const lfd: Instrument = { ...fffs, id: 'in-2', stableKey: 'lfd-2005-405', shortName: 'LFD', inFootprint: false };
     const sent = serve({ items: [], total: 0 }, { items: [fffs], total: 1 }, { items: [fffs, lfd], total: 2 });
     renderIn(<InventoryScreen />);
@@ -671,11 +708,11 @@ describe('InventoryScreen', () => {
     expect(sent.filter((s) => s.path === '/api/v1/instruments').map((s) => s.params)).toContainEqual(expect.objectContaining({ footprint: 'all', limit: 100 }));
     expect(sent.find((s) => s.path === '/api/v1/obligations')?.params).toMatchObject({ instrument: 'lfd-2005-405' });
     fireEvent.click(screen.getByRole('button', { name: 'Remove the Regulation filter, LFD' }));
-    expect(nav.replace).toHaveBeenCalledWith('/inventory');
+    expect(nav.replace).toHaveBeenCalledWith('/inventory?group=none');
   });
 
   it('falls back to the key only for an instrument no read names', async () => {
-    nav.search = 'instrument=sfs-1999-999';
+    nav.search = 'group=none&instrument=sfs-1999-999';
     const sent = serve({ items: [], total: 0 });
     renderIn(<InventoryScreen />);
     // Neither the options in our scope nor the ones outside it name this key.
@@ -684,7 +721,7 @@ describe('InventoryScreen', () => {
   });
 
   it('asks for the instruments outside our scope only when the picked one is not an option', async () => {
-    nav.search = 'instrument=fffs-2017-2';
+    nav.search = 'group=none&instrument=fffs-2017-2';
     const sent = serve({ items: [research], total: 1 });
     renderIn(<InventoryScreen />);
     expect(await screen.findByRole('button', { name: 'Remove the Regulation filter, FFFS 2017:2' })).toBeVisible();
@@ -693,7 +730,7 @@ describe('InventoryScreen', () => {
   });
 
   it('searches inside the scope and every filter that is set, over obligations and provisions, and Clear returns the list', async () => {
-    nav.search = 'instrument=fffs-2017-2&regime=securities&dutyType=conduct&asOf=2026-06-01&scope=watched';
+    nav.search = 'group=none&instrument=fffs-2017-2&regime=securities&dutyType=conduct&asOf=2026-06-01&scope=watched';
     const sent = serve({ items: [research], total: 1 }, undefined, undefined, [obligationHit, provisionHit]);
     renderIn(<InventoryScreen />, ['library.read', 'search.use']);
     fireEvent.change(await screen.findByRole('searchbox', { name: 'Search the inventory' }), { target: { value: ' appropriateness ' } });
@@ -724,83 +761,179 @@ describe('InventoryScreen', () => {
     fireEvent.change(await screen.findByRole('searchbox', { name: 'Search the inventory' }), { target: { value: 'crypto custody' } });
     fireEvent.submit(screen.getByRole('search'));
     expect(await screen.findByText('No match in the inventory')).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Show all items' })).toHaveAttribute('href', '/inventory?scope=all');
+    expect(screen.getByRole('link', { name: 'Show all items' })).toHaveAttribute('href', '/inventory?group=none&scope=all');
   });
 
-  it('shows the obligations search only to a reader who may search, and the instruments search to every reader', async () => {
+  it('shows the obligations search only to a reader who may search, and the regulation finder to every reader', async () => {
     serve({ items: [research], total: 1 });
     const { unmount } = renderIn(<InventoryScreen />, ['library.read']);
     await screen.findByText('1 obligation');
     expect(screen.queryByRole('searchbox', { name: 'Search the inventory' })).toBeNull();
     unmount();
 
-    nav.search = 'tab=instruments';
+    nav.search = '';
     renderIn(<InventoryScreen />, ['library.read']);
     expect(await screen.findByRole('searchbox', { name: 'Search the inventory' })).toBeVisible();
   });
 
-  it('finds instruments by reference or name on the Instruments tab', async () => {
-    nav.search = 'tab=instruments';
-    const sent = serve({ items: [], total: 0 });
+  it('switches the grouping in the URL, carrying the filters, and starts the search again', async () => {
+    nav.search = 'group=none&regime=securities&scope=all';
+    serve({ items: [research], total: 1 });
+    renderIn(<InventoryScreen />, ['library.read', 'search.use']);
+    await screen.findByText('1 obligation');
+    const group = screen.getByRole('group', { name: 'Group by' });
+    expect(within(group).getByRole('button', { name: 'None' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search the inventory' }), { target: { value: 'research' } });
+    fireEvent.click(within(group).getByRole('button', { name: 'Regulation' }));
+    expect(nav.replace).toHaveBeenCalledWith('/inventory?regime=securities&scope=all');
+    expect(screen.getByRole('searchbox', { name: 'Search the inventory' })).toHaveValue('');
+  });
+});
+
+// Group by Regulation, the default (INV-S24): a page of regulations, each with its counts,
+// opening in place to its obligations.
+describe('the inventory grouped by regulation', () => {
+  beforeEach(() => {
+    resetApiForTests();
+    nav.search = '';
+    nav.replace.mockReset();
+  });
+
+  const lvm: Instrument = { ...fffs, id: 'in-2', stableKey: 'sfs-2007-528', shortName: 'LVM', name: null, obligationCount: 0, counts: { inLibrary: 0, inScope: 0, undecided: 0, openGaps: 0 } };
+
+  it('lists regulations with their counts, and one alone on the page starts open with its obligations', async () => {
+    const sent = serve({ items: [research], total: 1 });
+    renderIn(<InventoryScreen />);
+    await waitFor(() => expect(screen.getByText('1 regulation')).toBeVisible());
+    expect(screen.getByRole('group', { name: 'Group by' })).toBeVisible();
+    const row = document.querySelector('[data-instrument="fffs-2017-2"]') as HTMLElement;
+    expect(within(row).getByRole('link', { name: 'FFFS 2017:2 om värdepappersrörelse' })).toHaveAttribute('href', '/inventory/instruments/in-1');
+    expect([...row.querySelectorAll('[data-regulation-counts] li')].map((item) => item.textContent)).toEqual(['3 in the library', '2 in your scope', '1 to decide', '1 open gap']);
+    expect(within(row).getByRole('button', { name: 'Hide the obligations' })).toHaveAttribute('aria-expanded', 'true');
+    expect(await within(row).findByText('Pay for third-party research only under the permitted models')).toBeVisible();
+    // One read for the page of regulations, the lede's total included; the opened one reads its own obligations.
+    expect(sent.filter((s) => s.path === '/api/v1/instruments')).toHaveLength(1);
+    expect(sent.filter((s) => s.path === '/api/v1/obligations').map((s) => s.params)).toEqual([expect.objectContaining({ instrument: 'fffs-2017-2', limit: 20, offset: 0 })]);
+    expect(screen.queryByRole('link', { name: /on the regulation's page/ })).toBeNull();
+  });
+
+  it('starts closed with more than one regulation, opens a regulation in place, and says so of one with nothing in view', async () => {
+    const sent = serve({ items: [research], total: 40 }, { items: [fffs, lvm], total: 2 });
+    renderIn(<InventoryScreen />);
+    await screen.findByText('2 regulations');
+    expect(sent.some((s) => s.path === '/api/v1/obligations')).toBe(false);
+    const empty = document.querySelector('[data-instrument="sfs-2007-528"]') as HTMLElement;
+    expect(within(empty).getByText('The library holds no obligation under it yet.')).toBeVisible();
+    expect(within(empty).queryByRole('button')).toBeNull();
+
+    const row = document.querySelector('[data-instrument="fffs-2017-2"]') as HTMLElement;
+    const toggle = within(row).getByRole('button', { name: 'Show 2 obligations' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(toggle);
+    expect(await within(row).findByText('Pay for third-party research only under the permitted models')).toBeVisible();
+    // More than a page: the first ones here, the rest on the regulation's own page.
+    expect(within(row).getByRole('link', { name: "All 40 on the regulation's page" })).toHaveAttribute('href', '/inventory/instruments/in-1');
+    fireEvent.click(within(row).getByRole('button', { name: 'Hide the obligations' }));
+    expect(within(row).queryByText('Pay for third-party research only under the permitted models')).toBeNull();
+  });
+
+  it('says a directive binds through national law, and a regulation with obligations outside the view says that', async () => {
+    const directive: Instrument = { ...lvm, id: 'in-4', stableKey: 'mifid-ii', level: { key: 'eu_directive', kind: null, label: 'EU directive' } };
+    const outside: Instrument = { ...lvm, id: 'in-5', stableKey: 'lfd', counts: { inLibrary: 2, inScope: 0, undecided: null, openGaps: null } };
+    serve({ items: [], total: 0 }, { items: [directive, outside], total: 2 });
+    renderIn(<InventoryScreen />);
+    await screen.findByText('2 regulations');
+    expect(within(document.querySelector('[data-instrument="mifid-ii"]') as HTMLElement).getByText(/A directive binds the member states/)).toBeVisible();
+    const row = document.querySelector('[data-instrument="lfd"]') as HTMLElement;
+    expect(within(row).getByText('None of its obligations is in this view.')).toBeVisible();
+    // The register's counts go only to a reader of the register, so a row without them names the library's alone.
+    expect([...row.querySelectorAll('[data-regulation-counts] li')].map((item) => item.textContent)).toEqual(['2 in the library', '0 in your scope']);
+  });
+
+  it('asks for regulations with every filter, the obligation filters included, and their rows without the regime', async () => {
+    nav.search = 'regime=securities&service=advice&dutyType=conduct&applicability=applies&asOf=2026-09-16&jurisdiction=se';
+    const sent = serve({ items: [research], total: 1 });
+    renderIn(<InventoryScreen />, ['library.read', 'register.read']);
+    await screen.findByText('1 regulation');
+    expect(sent.find((s) => s.path === '/api/v1/instruments')?.params).toEqual(
+      expect.objectContaining({ regime: 'securities', term: ['service_type:advice'], dutyType: 'conduct', applicability: 'applies', jurisdiction: ['se'] }),
+    );
+    expect(sent.find((s) => s.path === '/api/v1/instruments')?.params).not.toHaveProperty('asOf');
+    await waitFor(() => expect(sent.find((s) => s.path === '/api/v1/obligations')?.params).toBeDefined());
+    const rows = sent.find((s) => s.path === '/api/v1/obligations')?.params as Record<string, unknown>;
+    expect(rows).toMatchObject({ instrument: 'fffs-2017-2', term: ['service_type:advice'], dutyType: 'conduct', applicability: 'applies', asOf: '2026-09-16', jurisdiction: ['se'] });
+    expect(rows.term).not.toContain('regime:securities');
+    expect(screen.getByText(/Showing the versions in force on/)).toBeVisible();
+
+    // The sheet offers the obligations' filters here too.
+    const sheet = await openFilters();
+    expect(within(sheet).getByRole('group', { name: 'Duty type' })).toBeVisible();
+    fireEvent.click(await within(within(sheet).getByRole('group', { name: 'Duty type' })).findByRole('button', { name: 'Conduct' }));
+    expect(nav.replace).toHaveBeenCalledWith('/inventory?regime=securities&service=advice&asOf=2026-09-16&jurisdiction=se&applicability=applies');
+  });
+
+  it('finds regulations by reference or name', async () => {
+    const sent = serve({ items: [], total: 0 }, { items: [], total: 0 });
     renderIn(<InventoryScreen />);
     const box = await screen.findByRole('searchbox', { name: 'Search the inventory' });
     expect(box).toHaveAttribute('placeholder', 'Find a regulation by reference or name');
     fireEvent.change(box, { target: { value: 'FFFS' } });
     fireEvent.submit(screen.getByRole('search'));
     await waitFor(() => expect(sent.filter((s) => s.path === '/api/v1/instruments').map((s) => s.params)).toContainEqual(expect.objectContaining({ q: 'FFFS' })));
+    expect(await screen.findByText('No regulations match')).toBeVisible();
   });
 
-  it('switches to the Instruments tab, carrying the tab and the filters in the URL', async () => {
-    nav.search = 'regime=securities&scope=all';
-    serve({ items: [research], total: 1 });
-    renderIn(<InventoryScreen />);
-    await screen.findByText('1 obligation');
-    fireEvent.click(screen.getByRole('tab', { name: 'Regulations' }));
-    expect(nav.replace).toHaveBeenCalledWith('/inventory?tab=instruments&regime=securities&scope=all');
-  });
+  it('answers an empty page by the scope and the filters', async () => {
+    nav.search = 'regime=securities';
+    serve({ items: [], total: 0 }, { items: [], total: 0 });
+    const narrowed = renderIn(<InventoryScreen />);
+    expect(await screen.findByText('No regulations match')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Show all items' })).toHaveAttribute('href', '/inventory?regime=securities&scope=all');
+    narrowed.unmount();
 
-  it('reads the Instruments tab from the URL directly and shows its own rows and count', async () => {
-    nav.search = 'tab=instruments';
-    serve({ items: [], total: 0 }, { items: [fffs], total: 1 });
-    renderIn(<InventoryScreen />);
-    await waitFor(() => expect(screen.getByText('1 regulation')).toBeVisible());
-    expect(screen.getByRole('tab', { name: 'Regulations' })).toHaveAttribute('aria-selected', 'true');
-    const row = within(document.querySelector('[data-instrument-rows]') as HTMLElement).getByRole('link');
-    expect(row).toHaveAttribute('href', '/inventory/instruments/in-1');
-  });
-
-  it('narrows the Instruments tab by regime from its sheet, and shows every item on request', async () => {
-    nav.search = 'tab=instruments';
+    nav.search = 'scope=watched';
     const sent = serve({ items: [], total: 0 }, { items: [], total: 0 });
-    renderIn(<InventoryScreen />);
-    await screen.findByText('No regulations match');
-    expect(sent.find((s) => s.path === '/api/v1/instruments')?.params).not.toHaveProperty('footprint');
-    const sheet = await openFilters();
-    expect(within(sheet).queryByRole('group', { name: 'Duty type' })).toBeNull();
-    fireEvent.click(await within(within(sheet).getByRole('group', { name: 'Regime' })).findByRole('button', { name: 'Securities' }));
-    expect(nav.replace).toHaveBeenCalledWith('/inventory?tab=instruments&regime=securities');
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Close filters' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Show all items' }));
-    expect(nav.replace).toHaveBeenCalledWith('/inventory?tab=instruments&scope=all');
-  });
-
-  it('asks the Instruments tab for what the watched markets add, and says so when they add nothing', async () => {
-    nav.search = 'tab=instruments&scope=watched';
-    const sent = serve({ items: [], total: 0 }, { items: [], total: 0 });
-    renderIn(<InventoryScreen />);
+    const watched = renderIn(<InventoryScreen />);
     expect(await screen.findByText('The markets we watch add nothing here')).toBeVisible();
     expect(sent.find((s) => s.path === '/api/v1/instruments')?.params).toMatchObject({ footprint: 'watched' });
-    expect(screen.queryByRole('link', { name: 'Show all items' })).toBeNull();
+    watched.unmount();
+
+    nav.search = '';
+    serve({ items: [], total: 0 }, { items: [], total: 0 });
+    renderIn(<InventoryScreen />);
+    expect(await screen.findByText('The library has nothing in our scope yet')).toBeVisible();
   });
 
-  it('asks the Instruments tab for everything once "Show all items" is on', async () => {
-    nav.search = 'tab=instruments&scope=all';
-    const sent = serve({ items: [], total: 0 }, { items: [{ ...fffs, inFootprint: false }], total: 1 });
+  it('asks for everything once "Show all items" is on, and dashes a regulation outside the scope', async () => {
+    nav.search = 'scope=all';
+    const sent = serve({ items: [], total: 0 }, { items: [], total: 0 }, { items: [{ ...fffs, inFootprint: false }, lvm], total: 2 });
     renderIn(<InventoryScreen />);
-    await waitFor(() => expect(document.querySelector('[data-instrument-rows]')).not.toBeNull());
+    await waitFor(() => expect(document.querySelector('[data-instrument-rows] [data-outside-footprint]')).not.toBeNull());
     expect(sent.find((s) => s.path === '/api/v1/instruments')?.params).toMatchObject({ footprint: 'all' });
     expect(screen.getByRole('button', { name: 'Show all items' })).toHaveAttribute('aria-pressed', 'true');
-    expect(document.querySelector('[data-instrument-rows] [data-outside-footprint]')).not.toBeNull();
+  });
+
+  it('opens a link to the old Regulations tab grouped by regulation, its filters kept', async () => {
+    nav.search = 'tab=instruments&regime=securities';
+    serve({ items: [], total: 0 });
+    renderIn(<InventoryScreen />);
+    await waitFor(() => expect(nav.replace).toHaveBeenCalledWith('/inventory?regime=securities'));
+    expect(screen.getByRole('button', { name: 'Regulation' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('tags obligation rows of an opened regulation, and forgets them once it closes', async () => {
+    serve({ items: [research, adviceOnly], total: 2 });
+    renderIn(<InventoryScreen />, ['library.read', 'vocab.manage']);
+    const row = (await screen.findByText('1 regulation')) && (document.querySelector('[data-instrument="fffs-2017-2"]') as HTMLElement);
+    await within(row).findByText('Pay for third-party research only under the permitted models');
+    fireEvent.click(document.querySelector('[data-obligation-select="obl-research-payments"]') as HTMLInputElement);
+    expect(screen.getByRole('region', { name: 'Selection' })).toHaveTextContent('1 selected');
+    expect(screen.getByRole('checkbox', { name: 'Select all 2 on this page' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Tag' }));
+    expect(await screen.findByRole('dialog')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(within(row).getByRole('button', { name: 'Hide the obligations' }));
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Selection' })).toBeNull());
   });
 });
 
@@ -811,14 +944,15 @@ describe('InstrumentRow', () => {
     nav.replace.mockReset();
   });
 
-  it('renders the header pills, the name and the meta line', async () => {
+  const rows = { query: {}, watched: false, selectionFor: () => undefined, onRows: () => undefined };
+
+  it('renders the header pills, the name as a link, the meta line and the counts', async () => {
     serve({ items: [], total: 0 });
-    renderIn(<InstrumentRow instrument={fffs} />);
-    const row = await screen.findByRole('link');
-    expect(row).toHaveAttribute('href', '/inventory/instruments/in-1');
+    renderIn(<InstrumentRow instrument={fffs} open={false} onToggle={() => undefined} rows={rows} />);
+    const row = await screen.findByRole('region', { name: 'FFFS 2017:2 om värdepappersrörelse' });
     expect(row).toHaveAttribute('data-instrument', 'fffs-2017-2');
     expect(row).not.toHaveAttribute('data-outside-footprint');
-    expect(within(row).getByRole('heading', { level: 3 })).toHaveTextContent('FFFS 2017:2 om värdepappersrörelse');
+    expect(within(row).getByRole('link', { name: 'FFFS 2017:2 om värdepappersrörelse' })).toHaveAttribute('href', '/inventory/instruments/in-1');
     expect([...row.querySelectorAll('[data-pill]')].map((pill) => [pill.getAttribute('data-pill'), pill.textContent])).toEqual([
       ['brand', 'FFFS 2017:2'],
       ['information', 'Supervisory regulation'],
@@ -829,13 +963,16 @@ describe('InstrumentRow', () => {
     expect(within(row).getByText('Finansinspektionen')).toBeVisible();
     expect(within(row).getByText('In force from 3 Jan 2018')).toBeVisible();
     expect(within(row).getByText('Implements MiFID II delegated directive (EU) 2017/593')).toBeVisible();
-    expect(within(row).getByText('2 obligations')).toBeVisible();
+    // The count is the toggle's, not the meta line's.
+    expect(within(row).queryByText('2 obligations')).toBeNull();
+    expect(within(row).getByRole('button', { name: 'Show 2 obligations' })).toHaveAttribute('aria-expanded', 'false');
+    expect(within(row).getByRole('list', { name: 'Its obligations' })).toHaveTextContent('3 in the library');
   });
 
   it('renders a row outside the footprint dashed, and falls back to the short name with no name', async () => {
     serve({ items: [], total: 0 });
-    renderIn(<InstrumentRow instrument={{ ...fffs, name: null, inFootprint: false }} />);
-    const row = await screen.findByRole('link');
+    renderIn(<InstrumentRow instrument={{ ...fffs, name: null, inFootprint: false }} open={false} onToggle={() => undefined} rows={rows} />);
+    const row = await screen.findByRole('region', { name: 'FFFS 2017:2' });
     expect(row).toHaveAttribute('data-outside-footprint', '');
     expect(row.className).toContain('border-dashed');
     expect(within(row).getByRole('heading', { level: 3 })).toHaveTextContent('FFFS 2017:2');
@@ -904,7 +1041,7 @@ describe('bulk tagging on the inventory', () => {
 
   beforeEach(() => {
     resetApiForTests();
-    nav.search = '';
+    nav.search = 'group=none';
     nav.replace.mockReset();
   });
 
@@ -977,18 +1114,18 @@ describe('bulk tagging on the inventory', () => {
 
     // A filter that leaves one of the two in view: that one stays selected, and only it counts.
     serveBulk([research]);
-    nav.search = 'regime=securities';
+    nav.search = 'group=none&regime=securities';
     rerender();
     await waitFor(() => expect(box('obl-research-payments')).not.toBeNull());
     expect(document.querySelector('[data-obligation="obl-suitability-statement"]')).toBeNull();
     expect(box('obl-research-payments').checked).toBe(true);
     expect(screen.getByRole('region', { name: 'Selection' })).toHaveTextContent('1 selected');
 
-    // Another page: the Instruments tab and back. Nothing is selected any more.
-    nav.search = 'tab=instruments';
-    rerender();
-    await screen.findByRole('tab', { name: 'Regulations', selected: true });
+    // Another grouping and back. Nothing is selected any more.
     nav.search = 'regime=securities';
+    rerender();
+    await screen.findByRole('button', { name: 'Regulation', pressed: true });
+    nav.search = 'group=none&regime=securities';
     rerender();
     await waitFor(() => expect(box('obl-research-payments')).not.toBeNull());
     expect(box('obl-research-payments').checked).toBe(false);
@@ -1088,14 +1225,14 @@ describe('bulk tagging on the inventory', () => {
     await screen.findByText('1 obligation');
     const tags = within(await openFilters()).getByRole('group', { name: 'Our tags' });
     fireEvent.click(await within(tags).findByRole('button', { name: 'Custody' }));
-    expect(nav.replace).toHaveBeenCalledWith('/inventory?tenantTag=custody');
+    expect(nav.replace).toHaveBeenCalledWith('/inventory?group=none&tenantTag=custody');
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
 
     const sent = serveBulk([]);
-    nav.search = 'tenantTag=custody';
+    nav.search = 'group=none&tenantTag=custody';
     rerender();
     expect(await screen.findByText('No obligations carry this tag')).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Clear our tags' })).toHaveAttribute('href', '/inventory');
+    expect(screen.getByRole('link', { name: 'Clear our tags' })).toHaveAttribute('href', '/inventory?group=none');
     expect(sent.find((s) => s.path === '/api/v1/obligations')?.params).toMatchObject({ tenantTag: ['custody'] });
     expect(queryOf(filtersFrom(new URLSearchParams('tenantTag=custody')))).toEqual({ tenantTag: ['custody'] });
   });
@@ -1119,7 +1256,7 @@ describe('bulk tagging on the inventory', () => {
 describe('the register overlay on the inventory', () => {
   beforeEach(() => {
     resetApiForTests();
-    nav.search = '';
+    nav.search = 'group=none';
     nav.replace.mockReset();
   });
 
@@ -1174,7 +1311,7 @@ describe('the register overlay on the inventory', () => {
     const filters = filtersFrom(new URLSearchParams('applicability=applies&complianceStatus=gap&owner=u-7&ownerTeam=retail_compliance'));
     expect(filters).toMatchObject({ applicability: 'applies', complianceStatus: 'gap', owner: 'u-7', ownerTeam: 'retail_compliance' });
     expect(filtersFrom(new URLSearchParams('applicability=pending')).applicability).toBe('');
-    expect(searchOf('obligations', filters)).toBe('applicability=applies&complianceStatus=gap&owner=u-7&ownerTeam=retail_compliance');
+    expect(searchOf('regulation', filters)).toBe('applicability=applies&complianceStatus=gap&owner=u-7&ownerTeam=retail_compliance');
     expect(queryOf(filters)).toEqual({ applicability: 'applies', complianceStatus: 'gap', owner: 'u-7', ownerTeam: 'retail_compliance' });
     expect(isNarrowed(filtersFrom(new URLSearchParams('ownerTeam=cards')))).toBe(true);
     expect(isNarrowed(filtersFrom(new URLSearchParams('')))).toBe(false);
@@ -1199,7 +1336,7 @@ describe('the register overlay on the inventory', () => {
   const BANK_LISTS = ['/api/v1/vocab/compliance_status', '/api/v1/vocab/team', '/api/v1/reference/people', '/api/v1/vocab/tenant_tag'];
 
   it('offers the bank\'s own statuses, people and teams in the sheet, and stores the key or the member id in the URL', async () => {
-    nav.search = 'asOf=2026-09-16';
+    nav.search = 'group=none&asOf=2026-09-16';
     const sent = serveOverlay();
     renderIn(<InventoryScreen />);
     await screen.findByText('1 obligation');
@@ -1211,20 +1348,20 @@ describe('the register overlay on the inventory', () => {
     const applies = within(sheet).getByRole('group', { name: 'Applies to us' });
     expect(within(applies).getAllByRole('button').map((chip) => chip.textContent)).toEqual(['Applies', 'Does not apply', 'Not assessed']);
     fireEvent.click(within(applies).getByRole('button', { name: 'Does not apply' }));
-    expect(nav.replace).toHaveBeenLastCalledWith('/inventory?asOf=2026-09-16&applicability=not_applicable');
+    expect(nav.replace).toHaveBeenLastCalledWith('/inventory?group=none&asOf=2026-09-16&applicability=not_applicable');
     fireEvent.click(await within(within(sheet).getByRole('group', { name: 'Compliance status' })).findByRole('button', { name: 'Gap' }));
-    expect(nav.replace).toHaveBeenLastCalledWith('/inventory?asOf=2026-09-16&complianceStatus=gap');
+    expect(nav.replace).toHaveBeenLastCalledWith('/inventory?group=none&asOf=2026-09-16&complianceStatus=gap');
     // The owner is a long list, so it has a find field like Instrument.
     const owner = within(sheet).getByRole('group', { name: 'Owner' });
     await within(owner).findByRole('button', { name: 'Johan Berg' });
     fireEvent.change(within(owner).getByRole('searchbox', { name: 'Find a person' }), { target: { value: 'joh' } });
     expect(within(owner).getAllByRole('button').map((row) => row.textContent)).toEqual(['Any owner', 'Johan Berg']);
     fireEvent.click(within(owner).getByRole('button', { name: 'Johan Berg' }));
-    expect(nav.replace).toHaveBeenLastCalledWith('/inventory?asOf=2026-09-16&owner=u-7');
+    expect(nav.replace).toHaveBeenLastCalledWith('/inventory?group=none&asOf=2026-09-16&owner=u-7');
     fireEvent.click(await within(within(sheet).getByRole('group', { name: 'Owning team' })).findByRole('button', { name: 'Retail compliance' }));
-    expect(nav.replace).toHaveBeenLastCalledWith('/inventory?asOf=2026-09-16&ownerTeam=retail_compliance');
+    expect(nav.replace).toHaveBeenLastCalledWith('/inventory?group=none&asOf=2026-09-16&ownerTeam=retail_compliance');
     fireEvent.click(await within(within(sheet).getByRole('group', { name: 'Our tags' })).findByRole('button', { name: 'Custody' }));
-    expect(nav.replace).toHaveBeenLastCalledWith('/inventory?asOf=2026-09-16&tenantTag=custody');
+    expect(nav.replace).toHaveBeenLastCalledWith('/inventory?group=none&asOf=2026-09-16&tenantTag=custody');
     fireEvent.click(within(sheet).getByRole('button', { name: 'Done' }));
 
     // The row itself: the overlay's pills and its owner and team.
@@ -1235,7 +1372,7 @@ describe('the register overlay on the inventory', () => {
   });
 
   it('shows each of the bank\'s set filters as a chip with its label, reading only the lists it names', async () => {
-    nav.search = 'applicability=applies&complianceStatus=gap&owner=u-7&tenantTag=custody';
+    nav.search = 'group=none&applicability=applies&complianceStatus=gap&owner=u-7&tenantTag=custody';
     const sent = serveOverlay();
     renderIn(<InventoryScreen />);
     await waitFor(() =>
@@ -1243,17 +1380,17 @@ describe('the register overlay on the inventory', () => {
     );
     expect(sent.some((request) => request.path === '/api/v1/vocab/team')).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Remove the Compliance status filter, Gap' }));
-    expect(nav.replace).toHaveBeenLastCalledWith('/inventory?tenantTag=custody&applicability=applies&owner=u-7');
+    expect(nav.replace).toHaveBeenLastCalledWith('/inventory?group=none&tenantTag=custody&applicability=applies&owner=u-7');
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
-    expect(nav.replace).toHaveBeenLastCalledWith('/inventory');
+    expect(nav.replace).toHaveBeenLastCalledWith('/inventory?group=none');
   });
 
   it('asks for the filtered view the URL names, and says nothing matches with the offer to show all items', async () => {
-    nav.search = 'applicability=applies&ownerTeam=cards';
+    nav.search = 'group=none&applicability=applies&ownerTeam=cards';
     const sent = serve({ items: [], total: 0 });
     renderIn(<InventoryScreen />);
     expect(await screen.findByText('No obligations match')).toBeVisible();
     expect(sent.find((request) => request.path === '/api/v1/obligations')?.params).toMatchObject({ applicability: 'applies', ownerTeam: 'cards' });
-    expect(screen.getByRole('link', { name: 'Show all items' })).toHaveAttribute('href', '/inventory?scope=all&applicability=applies&ownerTeam=cards');
+    expect(screen.getByRole('link', { name: 'Show all items' })).toHaveAttribute('href', '/inventory?group=none&scope=all&applicability=applies&ownerTeam=cards');
   });
 });

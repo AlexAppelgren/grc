@@ -574,6 +574,9 @@ public sealed class LibraryTests(TestApp app)
         Assert.Equal(1, Row(applying, act).GetProperty("obligationCount").GetInt32());
         Assert.Equal(2, Row(await Get(reader, Url("&dutyType=conduct", "in")), act).GetProperty("obligationCount").GetInt32());
         Assert.Equal(0, (await Get(reader, Url("&jurisdiction=dk"))).GetProperty("total").GetInt32());
+        // A link to one regulation lists that one, with obligations or without.
+        var emptyKey = Row(page, empty).GetProperty("stableKey").GetString();
+        Assert.Equal(empty, Assert.Single((await Get(reader, Url($"&instrument={emptyKey}"))).GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
         Assert.Equal("unknown_key", await Code(await reader.Client.GetAsync(Url("&term=service_type:nothing"), Ct), HttpStatusCode.UnprocessableEntity));
 
         // The register's counts and filters are for a reader of the register only.

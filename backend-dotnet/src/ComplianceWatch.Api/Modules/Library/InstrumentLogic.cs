@@ -23,10 +23,11 @@ public sealed class InstrumentLogic(LibraryCore core, ObligationLogic obligation
 
     // --- GET /instruments ---
 
-    public async Task<InstrumentPage> List(string? regime, string? q, string[]? jurisdiction, ObligationFilters narrow, (int Limit, int Offset) page, CancellationToken ct)
+    public async Task<InstrumentPage> List(string? instrument, string? regime, string? q, string[]? jurisdiction, ObligationFilters narrow, (int Limit, int Offset) page, CancellationToken ct)
     {
         var reader = await core.Reader(ct);
         var footprint = ObligationLogic.Footprint(narrow.Footprint, narrow.OutsideFootprint);
+        ObligationLogic.Key("instrument", instrument);
         ObligationLogic.Key("regime", regime);
         ObligationLogic.Phrase(q);
         var jurisdictions = obligations.Keys("jurisdiction", jurisdiction);
@@ -40,6 +41,7 @@ public sealed class InstrumentLogic(LibraryCore core, ObligationLogic obligation
             : args => Task.FromResult(new List<string> { ObligationView(footprint), LibraryCore.ReachSql(reader, "o", LibraryCore.ObligationScopeSql("o", "i"), args) });
         var args = new SqlArgs();
         var where = new List<string>();
+        if (instrument is not null) where.Add($"i.stable_key = {args.P(instrument)}");
         if (regime is not null) where.Add($"i.regime_id IN (SELECT id FROM taxonomy_term WHERE key = {args.P(regime)})");
         if (jurisdictions.Length > 0) where.Add($"i.jurisdiction_id IN (SELECT id FROM jurisdiction WHERE key = ANY({args.P(jurisdictions)}))");
         if (q is { Length: > 0 }) where.Add(Matching("i", args.P(q)));

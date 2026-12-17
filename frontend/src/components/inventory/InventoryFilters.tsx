@@ -18,7 +18,7 @@ import { usePeople } from '@/features/shared/reference';
 
 // The inventory's filters (design/screens/tenant-inventory.html, D-104): a Filters
 // sheet, the set filters as removable chips beside its button, and the scope as a
-// segmented control on the tab row. Regime and Service are taxonomy terms, Duty type
+// segmented control beside Group by. Regime and Service are taxonomy terms, Duty type
 // is a library vocabulary, Instrument a stable key from GET /instruments; every value
 // carries the row's key and shows the row's label, so a rename never changes what a
 // filter means. The values follow the scope: a filter never offers what the scope
@@ -62,7 +62,7 @@ export interface OverlayFilters {
   ownerTeam: string;
 }
 
-/** The Obligations tab's filters: the library's, the countries, and the bank's own. */
+/** The inventory's filters: the library's, the countries, and the bank's own. */
 export type ObligationFilters = InventoryFilters & OverlayFilters & { tenantTag: string; jurisdiction: string[] };
 
 export const APPLICABILITY_VALUES: readonly Obligation['applicability'][] = ['applies', 'not_applicable', 'under_assessment'];
@@ -73,40 +73,50 @@ const APPLICABILITY_LABEL = {
   under_assessment: 'obligationApplicability.underAssessment',
 } as const;
 
-/** The Instruments tab's own filters: GET /instruments takes only regime, q and footprint (chunk3-rest default). */
-export interface InstrumentFilters {
-  regime: string;
-  scope: ScopeFilter;
-}
-
 export const SCOPE_VALUES: readonly ScopeFilter[] = ['in', 'watched', 'all'];
 
-/**
- * The regulatory scope (FP-03, FP-04): one value of three, so exactly one segment is
- * chosen and no contradictory pair can be sent. The inventory's two tabs and the
- * instrument card's obligations use it alike (foundations.md "Segmented control").
- */
-export function ScopeControl({ value, onChange }: { value: ScopeFilter; onChange: (next: ScopeFilter) => void }) {
-  const t = useT();
-  const label: Record<ScopeFilter, string> = { in: t('library.scope.in'), watched: t('library.scope.watched'), all: t('library.scope.all') };
+/** How the inventory lists its rows: under each regulation (the default), or as one flat list of obligations. */
+export type InventoryGroup = 'regulation' | 'none';
+
+const GROUP_VALUES: readonly InventoryGroup[] = ['regulation', 'none'];
+
+/** One value of a few, as a segmented control (foundations.md "Segmented control"): exactly one segment is chosen. */
+function Segmented<T extends string>({ label, values, value, onChange }: { label: string; values: readonly { key: T; label: string }[]; value: T; onChange: (next: T) => void }) {
   return (
-    <div role="group" aria-label={t('library.scope.label')} className="flex gap-0.5 rounded-card border border-line-control bg-surface p-0.5 max-lg:w-full">
-      {SCOPE_VALUES.map((scope) => (
+    <div role="group" aria-label={label} className="flex gap-0.5 rounded-card border border-line-control bg-surface p-0.5 max-lg:w-full">
+      {values.map((row) => (
         <button
-          key={scope}
+          key={row.key}
           type="button"
-          aria-pressed={value === scope}
-          onClick={() => onChange(scope)}
+          aria-pressed={value === row.key}
+          onClick={() => onChange(row.key)}
           className={cn(
             'h-7 flex-1 rounded-control border px-3 text-meta font-medium whitespace-nowrap lg:flex-none',
-            value === scope ? 'border-line-strong bg-neutral-soft text-fg' : 'border-transparent text-muted hover:text-fg',
+            value === row.key ? 'border-line-strong bg-neutral-soft text-fg' : 'border-transparent text-muted hover:text-fg',
           )}
         >
-          {label[scope]}
+          {row.label}
         </button>
       ))}
     </div>
   );
+}
+
+/**
+ * The regulatory scope (FP-03, FP-04): one value of three, so no contradictory pair can be
+ * sent. The inventory in both groupings and the instrument card's obligations use it alike.
+ */
+export function ScopeControl({ value, onChange }: { value: ScopeFilter; onChange: (next: ScopeFilter) => void }) {
+  const t = useT();
+  const label: Record<ScopeFilter, string> = { in: t('library.scope.in'), watched: t('library.scope.watched'), all: t('library.scope.all') };
+  return <Segmented label={t('library.scope.label')} values={SCOPE_VALUES.map((key) => ({ key, label: label[key] }))} value={value} onChange={onChange} />;
+}
+
+/** Group by: Regulation, each regulation with its obligations under it, or None, the obligations as one list (INV-S24). */
+export function GroupControl({ value, onChange }: { value: InventoryGroup; onChange: (next: InventoryGroup) => void }) {
+  const t = useT();
+  const label: Record<InventoryGroup, string> = { regulation: t('inventory.group.regulation'), none: t('inventory.group.none') };
+  return <Segmented label={t('inventory.group.label')} values={GROUP_VALUES.map((key) => ({ key, label: label[key] }))} value={value} onChange={onChange} />;
 }
 
 /**
@@ -325,7 +335,7 @@ function SetFilters({ chips, onClear }: { chips: { filter: string; value: string
 }
 
 /**
- * The Obligations tab's Filters button, its sheet and the chips of what is set. "As of" keeps its banner rather than a chip.
+ * The inventory's Filters button, its sheet and the chips of what is set, in both groupings. "As of" keeps its banner rather than a chip.
  * The sheet's lists are read only while it is open, and a chip's label only while its
  * filter is set, so the list's first answer never waits behind them (NFR-02).
  */
@@ -435,28 +445,4 @@ function InventoryChips({ filters, onChange, onClear }: { filters: ObligationFil
     ...chip('tenantTag', t('inventory.filter.tenantTag'), labelOf(tags, filters.tenantTag)),
   ];
   return <SetFilters chips={chips} onClear={onClear} />;
-}
-
-/** The Instruments tab's Filters button: Regime, the one filter GET /instruments takes besides the scope. */
-export function InstrumentFilterBar({ filters, onChange }: { filters: InstrumentFilters; onChange: (next: Partial<InstrumentFilters>) => void }) {
-  const t = useT();
-  const regimes = useTerms(REGIME, filters.regime !== '').data ?? [];
-  const chips =
-    filters.regime === ''
-      ? []
-      : [{ filter: t('inventory.filter.regime'), value: regimes.find((row) => row.key === filters.regime)?.label ?? filters.regime, onRemove: () => onChange({ regime: '' }) }];
-  return (
-    <>
-      <FilterSheet onClear={() => onChange({ regime: '' })}>
-        <RegimeToggles scope={filters.scope} value={filters.regime} onChange={(regime) => onChange({ regime })} />
-      </FilterSheet>
-      <SetFilters chips={chips} onClear={() => onChange({ regime: '' })} />
-    </>
-  );
-}
-
-function RegimeToggles({ scope, value, onChange }: { scope: ScopeFilter; value: string; onChange: (next: string) => void }) {
-  const t = useT();
-  const regimes = useScopedTerms(REGIME, scope);
-  return <ToggleGroup label={t('inventory.filter.regime')} values={regimes} value={value} onChange={onChange} />;
 }

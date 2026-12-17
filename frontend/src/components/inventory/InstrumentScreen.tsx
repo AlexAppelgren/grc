@@ -44,8 +44,8 @@ import { problemStatus } from '@/shared/utils/problem';
 /** Reporting a problem with a library record is everyone's, but it is still a permission. */
 const REPORT_PERMISSION = 'problems.report';
 
-/** Where Back and Not found lead: the Inventory's Regulations tab. */
-const REGULATIONS_HREF = '/inventory?tab=instruments';
+/** Where Back and Not found lead: the inventory, grouped by regulation. */
+const REGULATIONS_HREF = '/inventory';
 
 /** One heading of the lineage panel: every link of one relation type in one direction. */
 interface LineageGroupOf {

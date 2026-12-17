@@ -27,7 +27,8 @@ const OR_EMPTY = ', [data-empty-state]';
 export const SCREEN_BUDGETS: Readonly<Record<string, ScreenBudget>> = {
   today: { ready: '[data-lead-card]' },
   watch: { ready: '[data-change-rows] [data-change]' },
-  inventory: { ready: '[data-obligation-rows] [data-obligation]' },
+  // The inventory opens grouped by regulation (INV-S24).
+  inventory: { ready: '[data-instrument-rows] [data-instrument]' },
   roadmap: { ready: '[data-roadmap-card]' },
   // c8-ui-gaps-risk: the organisation's gaps, which another journey may close or accept.
   gaps: { ready: `[data-gap-rows] [data-gap]${OR_EMPTY}` },

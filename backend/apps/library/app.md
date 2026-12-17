@@ -427,6 +427,8 @@ And a regulation without obligations still has a row that says so, and the pages
 And one read gives a page of regulations every count, never a read per row
 When they open a regulation's row
 Then its obligations appear under it as the rows of the obligation list, the first of them with "Show all" leading to the regulation's page when there are more
+And the rows in view can be selected and tagged as in the obligation list
+And a link to one regulation lists that regulation alone, already open
 When they narrow by a filter only an obligation has, such as "Applies"
 Then only the regulations with an obligation that applies stay, and each opens to those obligations only
 When they group by "None"
