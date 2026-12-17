@@ -45,7 +45,8 @@ relevant module before building any feature.
 
 `PRD.md` > `docs/DECISIONS.md` and `docs/adr/` > `docs/inputs/INPUT_DELTAS.md` >
 other files in `docs/inputs/` > playbook conventions. The prototype in `design/`
-decides how things look, read and flow, never what the rules are.
+decides how things read and flow, never what the rules are; on this branch the look is
+shadcn/ui's neutral theme in `frontend/src/styles/theme.css` (ADR 0080).
 
 Session start: this file, `docs/CONVENTIONS.md`, the `app.md` of every app the
 task touches, then `docs/plans/IMPLEMENTATION_STATUS.md`, `docs/TODO_FOR_alex.md`
@@ -72,7 +73,7 @@ Chunks are in `docs/plans/Build_Plan.md`; their state is in
 | Backend dev | ruff 0.16.10, mypy 2.4.0, django-stubs and django-stubs-ext 6.1.1, coverage 7.16.2, pyyaml 6.0.3 |
 | Database | PostgreSQL 16 with pgvector (`pgvector/pgvector:pg16`), extensions `vector`, `citext`, `pg_trgm`. Redis 7 |
 | Frontend | next 16.4.5, react 19.3.0, react-dom 19.3.0, TypeScript 7.0.2 as the compiler with @typescript/typescript6 6.0.3 under the `typescript` name for tools (ADR 0025), tailwindcss 4.3.3, @tailwindcss/postcss 4.3.3, postcss 8.5.28, @tanstack/react-query 5.104.1, axios 1.20.0, next-themes 0.4.6 |
-| Design | @sebgroup/green-tokens 3.1.8, Radix primitives (dialog 1.1.23, dropdown-menu 2.1.24, tooltip 1.2.16, slot 1.3.3, checkbox 1.3.11, collapsible 1.1.20, progress 1.1.16), input-otp 1.5.0, class-variance-authority 0.7.1, clsx 2.1.1, tailwind-merge 3.7.0, @fontsource-variable/hanken-grotesk 5.3.0, @fontsource-variable/noto-sans-mono 5.3.0, @fontsource/libre-caslon-display 5.3.0, @fontsource/libre-caslon-text 5.3.0 and @fontsource/reenie-beanie 5.3.0 (public pages only) |
+| Design | Radix primitives (dialog 1.1.23, dropdown-menu 2.1.24, tooltip 1.2.16, slot 1.3.3, checkbox 1.3.11, collapsible 1.1.20, progress 1.1.16), input-otp 1.5.0, class-variance-authority 0.7.1, clsx 2.1.1, tailwind-merge 3.7.0, lucide-react 1.93.0, @fontsource-variable/geist 5.3.1, @fontsource-variable/geist-mono 5.3.1 (ADR 0080), @fontsource/libre-caslon-display 5.3.0, @fontsource/libre-caslon-text 5.3.0 and @fontsource/reenie-beanie 5.3.0 (public pages only) |
 | Frontend test and lint | vitest 5.0.3, @vitest/coverage-v8 5.0.3, @playwright/test 1.63.0, @testing-library/react 16.3.3, @testing-library/jest-dom 7.0.1, jsdom 30.1.2, eslint 10.12.0, eslint-plugin-react 7.37.5, typescript-eslint 8.71.0, @next/eslint-plugin-next 16.4.5, eslint-plugin-react-hooks 7.1.1, openapi-typescript 7.13.0 |
 
 Frontend pins are exact (no `^`). A pin that fails to install is replaced by
@@ -246,7 +247,7 @@ passwords and extensions, the settings do not change. There is no SQLite path.
 `MIGRATOR_DATABASE_URL=postgres://cw_migrator:cw-migrator-dev-only@localhost:5432/compliance_watch`.
 Every variable: `.env.example`, `docs/runbooks/RAILWAY_VARIABLES.md`.
 
-**Frontend** (from `frontend/`): `npm ci`, `npm run build:tokens`, `npm run dev`;
+**Frontend** (from `frontend/`): `npm ci`, `npm run dev`;
 `npm run build && npm start` for anything measured or tested. **Types:**
 `bash generate-types.sh` at the root. **E2E:** `npm run test:e2e` or
 `npm run test:e2e -- --grep @smoke`; the `webServer` recreates the test
@@ -263,7 +264,7 @@ infra/db/  init.sql (local roles and extensions)
 backend/   apps/<app>/, apps/shared/, agents/ (versioned definitions), config/, scripts/, run.sh, run.ps1   (Django + Ninja, Poetry)
 frontend/  src/app/ ((tenant) and (console) route groups), src/components/ (+ ui/Pill), src/features/<domain>/
            (api.ts, hooks.ts, *-presentation.ts), src/shared/ (api-client, format, logger, navigation, i18n),
-           src/messages/, src/styles/ (tokens.generated.css, brand.css), src/types/api.generated.ts,
+           src/messages/, src/styles/ (theme.css), src/types/api.generated.ts,
            tests/e2e/ (journeys + support/), scripts/
 .github/   workflows/ci.yml, workflows/codeql.yml, scripts/codeql_gate.py, dependabot.yml
 ```
@@ -359,7 +360,7 @@ Full text with the bugs behind each rule: `docs/CONVENTIONS.md`.
 - Every threshold is a setting with an env override; tests use fixtures. UTC
   timestamps; legal dates are plain dates with a precision.
 - Fetch provider docs, never recall them, and log them in
-  `docs/plans/Verification_Log.md`. Use the Green MCP server for tokens.
+  `docs/plans/Verification_Log.md`. Colours come from `src/styles/theme.css` only (ADR 0080).
 - Ask rather than guess on an invariant; take the `docs/DECISIONS.md` default
   everywhere else and say so in the commit body. Anything needing a person
   goes to `docs/TODO_FOR_alex.md`.
