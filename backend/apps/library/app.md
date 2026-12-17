@@ -165,7 +165,7 @@ Given the seeded instrument "FFFS 2017:2" from the Swedish FSA
 Then it holds level, binding force, official reference, ELI, jurisdiction SE, authority, a regime, in-force date with precision and the instrument it amends
 And the API returns the binding level as key, kind and label
 And the instrument screen shows the short name as a brand pill, the regime as information and "Guidance, comply or explain" only when it is not binding and the level kind is not standard
-And the screen lists its obligations first and its provisions under them, each related instrument in its lineage is a link to its own page, and Back leads to the Regulations tab
+And the screen lists its obligations first and its provisions under them, each related instrument in its lineage is a link to its own page, and Back leads to the inventory grouped by regulation
 And the record carries no tenant_id and is readable by every tenant
 ```
 
@@ -415,5 +415,24 @@ Then every version of each section carries its own words in every language it ho
 And the Swedish and the Finnish texts are marked original, the English ones machine, and the authority's own Swedish text neither
 And each version's text is still the one picked for the reader, English here, and a Swedish-speaking reader is picked the Swedish
 And a version holding no text carries an empty list and no text
+```
+
+### INV-S24 — The inventory shows each regulation with its obligations in one view `@integration` `@e2e` (INV-01, INV-03, FP-03)
+Added for the SEB edition (SPEC 3): the Obligations and Regulations tabs became one view, grouped by regulation unless the reader groups by nothing (Alex, 2026-12-17).
+```gherkin
+Given the organisation's inventory
+When a compliance officer opens Inventory
+Then each regulation in the scope is one row that counts its obligations in the library and in the scope, and from the register those not yet decided and the open gaps
+And a regulation without obligations still has a row that says so, and the pages count regulations
+And one read gives a page of regulations every count, never a read per row
+When they open a regulation's row
+Then its obligations appear under it as the rows of the obligation list, the first of them with "Show all" leading to the regulation's page when there are more
+And the rows in view can be selected and tagged as in the obligation list
+And a link to one regulation lists that regulation alone, already open
+When they narrow by a filter only an obligation has, such as "Applies"
+Then only the regulations with an obligation that applies stay, and each opens to those obligations only
+When they group by "None"
+Then the address carries group=none and the list is the obligation list, with bulk tagging as before
+And an old link to the Regulations tab opens the grouped view
 ```
 

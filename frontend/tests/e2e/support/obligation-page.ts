@@ -8,7 +8,7 @@ import { type Person, signInAs } from './sign-in';
 // found by its stable key: the inventory row's link carries the id.
 
 export async function openObligation(page: Page, stableKey: string): Promise<void> {
-  await page.goto('/inventory');
+  await page.goto('/inventory?group=none');
   await expect(page.locator('[data-obligation-rows]').or(page.locator('[data-empty-state]')).first()).toBeVisible();
   await page.locator(`[data-obligation="${stableKey}"]`).click();
   await expect(page.locator(`[data-obligation="${stableKey}"] [data-header-pills]`)).toBeVisible();

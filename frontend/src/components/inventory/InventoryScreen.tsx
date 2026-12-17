@@ -2,23 +2,24 @@
 
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import {
   APPLICABILITY_VALUES,
-  InstrumentFilterBar,
+  GroupControl,
   InventoryFilterBar,
   REGIME,
   SCOPE_VALUES,
   SERVICE,
   ScopeControl,
   TENANT_TAG,
-  type InstrumentFilters,
   type InventoryFilters,
+  type InventoryGroup,
   type OverlayFilters,
 } from '@/components/inventory/InventoryFilters';
-import { InstrumentRow } from '@/components/inventory/InstrumentRow';
-import { ObligationRow } from '@/components/inventory/ObligationRow';
+import { InstrumentRow, type RegulationRows } from '@/components/inventory/InstrumentRow';
+import { ListPager } from '@/components/inventory/ListPager';
+import { ObligationRow, type RowSelection } from '@/components/inventory/ObligationRow';
 import { SearchHitRow } from '@/components/inventory/SearchHitRow';
 import { NavIcon } from '@/components/shell/NavIcon';
 import { Button, ButtonBar } from '@/components/ui/Button';
@@ -28,12 +29,10 @@ import { Notice } from '@/components/ui/Notice';
 import { PageHead } from '@/components/ui/PageHead';
 import { Pill } from '@/components/ui/Pill';
 import { ErrorState, LoadingState, ProblemAlert, StatusLine } from '@/components/ui/States';
-import { TabPanel, Tabs } from '@/components/ui/Tabs';
 import { VocabularyPicker } from '@/components/vocabularies/VocabularyPicker';
 import { useFormatContext } from '@/features/identity/hooks';
 import type { TaggingBatch } from '@/features/library/api';
-import { bulkTaggingCap, usePagedInstruments, usePagedObligations, useInstruments, useObligations, usePreviewObligationTagging, useTagObligations, type PerPage } from '@/features/library/hooks';
-import { ListPager } from '@/components/inventory/ListPager';
+import { bulkTaggingCap, usePagedInstruments, usePagedObligations, usePreviewObligationTagging, useTagObligations, type PerPage } from '@/features/library/hooks';
 import type { InstrumentQuery, Obligation, ObligationQuery, ScopeFilter } from '@/features/library/types';
 import { useSearchResults } from '@/features/search/hooks';
 import type { SearchRequestBody } from '@/features/search/types';
@@ -46,29 +45,33 @@ import { formatDate } from '@/shared/utils/format';
 import { problemFrom } from '@/shared/utils/problem';
 
 // /inventory (design/screens/tenant-inventory.html; INV-01, INV-03, INV-04,
-// FP-03, SRC-01, SRC-02, J-6, D-104). The filters live in the URL as keys and a
-// plain date, so a view is linkable and "as of" is never today by accident.
-// Obligations and Instruments are two tabs of the one screen, switched by the `tab` query parameter so a link to either is
-// bookmarkable; the scope sits at the end of the tab row because it applies to both.
+// FP-03, SRC-01, SRC-02, J-6, D-104, INV-S24). The filters live in the URL as keys and
+// a plain date, so a view is linkable and "as of" is never today by accident.
 //
-// The search bar is the product's search (D-104): on the Obligations tab it runs the
-// hybrid search over obligations and provisions inside the scope and every filter
-// that is set; on the Instruments tab it finds instruments by reference or name.
-// What is typed is the bank's own words, so it lives in component state alone and
-// never reaches the address bar; Enter runs it.
+// One view, grouped by regulation by default: a page of regulations, each with its
+// counts and opening in place to its obligations, or, with Group by None (`group=none`),
+// the obligations as one list a page at a time. Every filter works in both: the
+// regulation's own (scope, country, regime, instrument) choose the regulations, the
+// filters only an obligation has keep the regulations with an obligation they let
+// through and narrow the rows under each, and "as of" dates the obligation rows. A link
+// to the old Regulations tab (`tab=instruments`) opens the grouped view.
+//
+// The search bar is the product's search (D-104): grouped, it finds regulations by
+// reference or name; as one list, it runs the hybrid search over obligations and
+// provisions inside the scope and every filter that is set. What is typed is the bank's
+// own words, so it lives in component state alone and never reaches the address bar;
+// Enter runs it.
 //
 // The one write is bulk tagging (VOC-08, blocks 1 to 12 of the card): a holder
-// of vocab.manage selects rows on the page, picks one of the bank's tags, sees
-// the server's preview and commits the ids that preview showed, as one call the
-// server audits once. The selection holds while a filter changes, but only rows
-// still in view count, and it clears when the page (the tab) changes, so Tag
-// never acts on a row the person is no longer looking at.
+// of vocab.manage selects obligation rows in view, in either grouping, picks one of the
+// bank's tags, sees the server's preview and commits the ids that preview showed, as one
+// call the server audits once. The selection holds while a filter changes, but only rows
+// still in view count, and it clears when the grouping changes, so Tag never acts on a
+// row the person is no longer looking at.
 //
 // The bank's register overlay (REG-01, REG-02) and "Our tags" are filters in the
 // same sheet: whether it applies, how the bank stands, the first-line owner and
 // the owning team, each a key (a member's id for the owner) in the URL like the rest.
-
-export type InventoryTab = 'obligations' | 'instruments';
 
 /**
  * The inventory's filters plus the obligations' own: the countries, any number of
@@ -82,9 +85,9 @@ const OVERLAY_KEYS = ['applicability', 'complianceStatus', 'owner', 'ownerTeam']
 
 const VOCAB_MANAGE = 'vocab.manage';
 
-/** The URL's tab; anything but "instruments" reads as the default. */
-export function tabFrom(params: { get(name: string): string | null }): InventoryTab {
-  return params.get('tab') === 'instruments' ? 'instruments' : 'obligations';
+/** The URL's grouping; anything but "none" reads as the default, by regulation. */
+export function groupFrom(params: { get(name: string): string | null }): InventoryGroup {
+  return params.get('group') === 'none' ? 'none' : 'regulation';
 }
 
 /** The URL's scope; anything but one of the three values reads as the default, "My scope". */
@@ -111,10 +114,10 @@ export function filtersFrom(params: { get(name: string): string | null; getAll(n
   };
 }
 
-/** The filters back into a query string: keys only, and nothing for a filter that is not set. */
-export function searchOf(tab: InventoryTab, filters: ScreenFilters): string {
+/** The grouping and the filters back into a query string: keys only, and nothing for what is the default. */
+export function searchOf(group: InventoryGroup, filters: ScreenFilters): string {
   const search = new URLSearchParams();
-  if (tab === 'instruments') search.set('tab', 'instruments');
+  if (group === 'none') search.set('group', 'none');
   if (filters.instrument !== '') search.set('instrument', filters.instrument);
   if (filters.regime !== '') search.set('regime', filters.regime);
   if (filters.service !== '') search.set('service', filters.service);
@@ -135,22 +138,37 @@ function termsOf(filters: InventoryFilters): string[] {
   return [...(filters.regime === '' ? [] : [`${REGIME}:${filters.regime}`]), ...(filters.service === '' ? [] : [`${SERVICE}:${filters.service}`])];
 }
 
-/** The obligations read's query. */
-export function queryOf(filters: ScreenFilters): ObligationQuery {
-  const term = termsOf(filters);
-  const query: ObligationQuery = {};
-  if (filters.instrument !== '') query.instrument = filters.instrument;
-  if (term.length > 0) query.term = term;
+/** The obligation filters both reads share: duty type, our tags and the register overlay. */
+function obligationOnly(filters: ScreenFilters): ObligationQuery & InstrumentQuery {
+  const query: ObligationQuery & InstrumentQuery = {};
   if (filters.dutyType !== '') query.dutyType = filters.dutyType;
-  if ((filters.jurisdiction ?? []).length > 0) query.jurisdiction = filters.jurisdiction;
-  if (filters.asOf !== '') query.asOf = filters.asOf;
-  if (filters.scope !== 'in') query.footprint = filters.scope;
   if (filters.tenantTag !== undefined && filters.tenantTag !== '') query.tenantTag = [filters.tenantTag];
   if (filters.applicability !== undefined && filters.applicability !== '') query.applicability = filters.applicability;
   if (filters.complianceStatus !== undefined && filters.complianceStatus !== '') query.complianceStatus = filters.complianceStatus;
   if (filters.owner !== undefined && filters.owner !== '') query.owner = filters.owner;
   if (filters.ownerTeam !== undefined && filters.ownerTeam !== '') query.ownerTeam = filters.ownerTeam;
   return query;
+}
+
+/** The obligations read's query. */
+export function queryOf(filters: ScreenFilters): ObligationQuery {
+  const term = termsOf(filters);
+  const query: ObligationQuery = obligationOnly(filters);
+  if (filters.instrument !== '') query.instrument = filters.instrument;
+  if (term.length > 0) query.term = term;
+  if ((filters.jurisdiction ?? []).length > 0) query.jurisdiction = filters.jurisdiction;
+  if (filters.asOf !== '') query.asOf = filters.asOf;
+  if (filters.scope !== 'in') query.footprint = filters.scope;
+  return query;
+}
+
+/**
+ * The obligations under one opened regulation: the list's query without the regime, which
+ * chose the regulation already, so the rows are the ones its count counted. The row adds
+ * its own instrument.
+ */
+export function groupedQueryOf(filters: ScreenFilters): ObligationQuery {
+  return queryOf({ ...filters, regime: '', instrument: '' });
 }
 
 /** The search the bar runs: the list's own filters and scope, over obligations and provisions only. */
@@ -173,11 +191,18 @@ export function searchRequestOf(filters: InventoryFilters & { jurisdiction?: str
   return body;
 }
 
-/** The instruments read's query: regime, q and footprint only (chunk3-rest default). */
-export function instrumentQueryOf(filters: InstrumentFilters, q = ''): InstrumentQuery {
-  const query: InstrumentQuery = {};
+/**
+ * The regulations read's query: the regulation's own filters (instrument, regime, countries,
+ * scope and the phrase) and the filters only an obligation has, which keep the regulations
+ * with an obligation they let through. Service is a term on the obligation.
+ */
+export function instrumentQueryOf(filters: ScreenFilters, q = ''): InstrumentQuery {
+  const query: InstrumentQuery = obligationOnly(filters);
+  if (filters.instrument !== '') query.instrument = filters.instrument;
   if (filters.regime !== '') query.regime = filters.regime;
+  if (filters.service !== '') query.term = [`${SERVICE}:${filters.service}`];
   if (q !== '') query.q = q;
+  if ((filters.jurisdiction ?? []).length > 0) query.jurisdiction = filters.jurisdiction;
   if (filters.scope !== 'in') query.footprint = filters.scope;
   return query;
 }
@@ -378,54 +403,160 @@ function SearchBar({ draft, placeholder, onDraft, onRun, onClear }: { draft: str
   );
 }
 
-function ObligationsTab({ filters, apply, pathname, bar, query }: { filters: ScreenFilters; apply: (patch: Partial<ScreenFilters>) => void; pathname: string; bar: ReactNode; query: string }) {
-  const t = useT();
-  const ctx = useFormatContext();
+/**
+ * The selection of obligation rows and the tagging it leads to, over the rows in view.
+ * Each grouping keeps its own, so changing the grouping starts with nothing selected.
+ */
+function useBulkTagging(items: readonly Obligation[]) {
   const permissions = usePermissions();
-  const [perPage, setPerPage] = useState<PerPage>(20);
-  const [page, setPage] = useState(0);
-  const listQuery = queryOf(filters);
-  const listKey = JSON.stringify(listQuery);
-  const [pagedFor, setPagedFor] = useState(listKey);
-  if (pagedFor !== listKey) {
-    // A new filter starts again at the first page.
-    setPagedFor(listKey);
-    setPage(0);
-  }
-  const obligations = usePagedObligations(listQuery, perPage, page);
-  const results = useSearchResults(query === '' ? null : searchRequestOf(filters, query));
-  const items = obligations.items;
-  const hits = results.data?.items ?? [];
-  const total = obligations.total;
-  const allHref = `${pathname}?${searchOf('obligations', { ...filters, scope: 'all' })}`;
-  const allAction = filters.scope === 'all' ? undefined : { label: t('library.scope.all'), href: allHref };
-  const untagged = searchOf('obligations', { ...filters, tenantTag: '' });
-  const untaggedHref = untagged === '' ? pathname : `${pathname}?${untagged}`;
   const manages = permissions?.includes(VOCAB_MANAGE) === true;
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [tagging, setTagging] = useState(false);
   const [done, setDone] = useState<TaggingBatch | null>(null);
   const inView = selectedInView(selected, items);
-  const cap = bulkTaggingCap();
-  const overCap = inView.length > cap;
-
   const toggle = (id: string, checked: boolean) => {
     const next = new Set(selected);
     if (checked) next.add(id);
     else next.delete(id);
     setSelected(next);
   };
-  const toggleAll = (checked: boolean) => setSelected(checked ? new Set(items.map((obligation) => obligation.id)) : new Set());
+  return {
+    manages,
+    inView,
+    done,
+    tagging,
+    selectionFor: (obligation: Obligation): RowSelection | undefined =>
+      manages ? { checked: selected.has(obligation.id), onChange: (checked) => toggle(obligation.id, checked) } : undefined,
+    selectAll: manages && items.length > 0 ? <SelectAll count={items.length} selectedCount={inView.length} onChange={(checked) => setSelected(checked ? new Set(items.map((row) => row.id)) : new Set())} /> : null,
+    clear: () => setSelected(new Set()),
+    open: () => {
+      setDone(null);
+      setTagging(true);
+    },
+    close: () => setTagging(false),
+    finish: (result: TaggingBatch) => {
+      setTagging(false);
+      setSelected(new Set());
+      setDone(result);
+    },
+  };
+}
+
+/** What was tagged last, the selection's bar with Tag, and the dialog Tag opens. */
+function BulkTagging({ bulk, hidden = false }: { bulk: ReturnType<typeof useBulkTagging>; hidden?: boolean }) {
+  const t = useT();
+  const cap = bulkTaggingCap();
+  const overCap = bulk.inView.length > cap;
   const openTag = () => {
     // Refused here, before any call, above the cap; the server refuses the same.
-    if (overCap || inView.length === 0) return;
-    setDone(null);
-    setTagging(true);
+    if (overCap || bulk.inView.length === 0) return;
+    bulk.open();
   };
-  // The way to the regulatory scope shows only to someone the scope page opens for.
+  return (
+    <>
+      {bulk.done === null ? null : (
+        <div className="mb-3" data-bulk-tag-done="">
+          <StatusLine tone="positive">
+            {bulk.done.alreadyTagged.count > 0
+              ? `${t('inventory.bulk.done', { tag: bulk.done.tag.label, count: bulk.done.gained.count })} ${t('inventory.bulk.doneAlready', { count: bulk.done.alreadyTagged.count })}`
+              : t('inventory.bulk.done', { tag: bulk.done.tag.label, count: bulk.done.gained.count })}
+          </StatusLine>
+        </div>
+      )}
+
+      {bulk.manages && !hidden && bulk.inView.length > 0 ? (
+        <div role="region" aria-label={t('inventory.bulk.selection')} className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-card border border-fg bg-surface px-3.5 py-2.5" data-bulk-selection="">
+          <b>{t('inventory.bulk.selected', { count: bulk.inView.length })}</b>
+          <ButtonBar className="mt-0">
+            <Button variant="ghost" size="small" onClick={bulk.clear}>
+              {t('inventory.bulk.clear')}
+            </Button>
+            <Button size="small" onClick={openTag} disabled={overCap} aria-describedby={overCap ? 'bulk-tag-cap' : undefined}>
+              {t('inventory.bulk.tag')}
+            </Button>
+          </ButtonBar>
+          {overCap ? (
+            <p id="bulk-tag-cap" className="w-full text-meta text-negative">
+              {t('inventory.bulk.overCap', { cap })}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {bulk.tagging ? <BulkTagDialog rows={bulk.inView} onClose={bulk.close} onDone={bulk.finish} /> : null}
+    </>
+  );
+}
+
+/** The page and page size of a list, back to the first page whenever what it lists changes. */
+function usePaging(listKey: string) {
+  const [perPage, setPerPage] = useState<PerPage>(20);
+  const [page, setPage] = useState(0);
+  const [pagedFor, setPagedFor] = useState(listKey);
+  if (pagedFor !== listKey) {
+    // A new filter or search starts again at the first page.
+    setPagedFor(listKey);
+    setPage(0);
+  }
+  return {
+    perPage,
+    page,
+    pager: (total: number, shown: number) => (
+      <ListPager
+        total={total}
+        shown={shown}
+        perPage={perPage}
+        page={page}
+        onPage={setPage}
+        onPerPage={(next) => {
+          setPerPage(next);
+          setPage(0);
+        }}
+      />
+    ),
+  };
+}
+
+/** The empty answer of either grouping: the scope's, our tag's, the filters', or the library's. */
+function emptyOf(filters: ScreenFilters, pathname: string, group: InventoryGroup, scopeAction: { label: string; href: string } | undefined, t: ReturnType<typeof useT>): ReactNode {
+  const allHref = `${pathname}?${searchOf(group, { ...filters, scope: 'all' })}`;
+  const allAction = filters.scope === 'all' ? undefined : { label: t('library.scope.all'), href: allHref };
+  const untagged = searchOf(group, { ...filters, tenantTag: '' });
+  if (filters.scope === 'watched') return <EmptyState title={t('library.empty.watched.title')} body={t(group === 'none' ? 'library.empty.watched.body' : 'library.empty.watchedInstruments.body')} />;
+  if ((filters.tenantTag ?? '') !== '') {
+    return <EmptyState title={t('inventory.empty.noTagMatch.title')} body={t('inventory.empty.noTagMatch.body')} action={{ label: t('inventory.empty.noTagMatch.action'), href: untagged === '' ? pathname : `${pathname}?${untagged}` }} />;
+  }
+  if (isNarrowed(filters)) {
+    return group === 'none' ? (
+      <EmptyState title={t('inventory.empty.noMatch.title')} body={t('inventory.empty.noMatch.body')} action={allAction} />
+    ) : (
+      <EmptyState title={t('inventory.empty.noInstrumentMatch.title')} body={t('inventory.empty.noInstrumentMatch.body')} action={allAction} />
+    );
+  }
+  return <EmptyState title={t('inventory.empty.inScope.title')} body={t('inventory.empty.inScope.body')} action={scopeAction} />;
+}
+
+/** The way to the regulatory scope, only for someone the scope page opens for. */
+function useScopeAction() {
+  const t = useT();
+  const permissions = usePermissions();
   const scopePage = findDestination('admin-footprint');
-  const scopeAction =
-    scopePage !== undefined && unlocks(scopePage.anyOfPermissions, permissions ?? []) ? { label: t('inventory.empty.inScope.action'), href: scopePage.href } : undefined;
+  return scopePage !== undefined && unlocks(scopePage.anyOfPermissions, permissions ?? []) ? { label: t('inventory.empty.inScope.action'), href: scopePage.href } : undefined;
+}
+
+/** Group by None: the obligations as one list a page at a time, or the search's hits while a search is on. */
+function ObligationList({ filters, pathname, query, head }: { filters: ScreenFilters; pathname: string; query: string; head: (lede?: string) => ReactNode }) {
+  const t = useT();
+  const ctx = useFormatContext();
+  const listQuery = queryOf(filters);
+  const paging = usePaging(JSON.stringify(listQuery));
+  const obligations = usePagedObligations(listQuery, paging.perPage, paging.page);
+  const results = useSearchResults(query === '' ? null : searchRequestOf(filters, query));
+  const items = obligations.items;
+  const hits = results.data?.items ?? [];
+  const bulk = useBulkTagging(items);
+  const scopeAction = useScopeAction();
+  const allAction = filters.scope === 'all' ? undefined : { label: t('library.scope.all'), href: `${pathname}?${searchOf('none', { ...filters, scope: 'all' })}` };
 
   let body: ReactNode;
   if (query !== '') {
@@ -452,49 +583,168 @@ function ObligationsTab({ filters, apply, pathname, bar, query }: { filters: Scr
   } else if (obligations.isError) {
     body = <ErrorState title={t('inventory.errorTitle')} onRetry={() => void obligations.refetch()} />;
   } else if (items.length === 0) {
-    body =
-      filters.scope === 'watched' ? (
-        <EmptyState title={t('library.empty.watched.title')} body={t('library.empty.watched.body')} />
-      ) : (filters.tenantTag ?? '') !== '' ? (
-        <EmptyState title={t('inventory.empty.noTagMatch.title')} body={t('inventory.empty.noTagMatch.body')} action={{ label: t('inventory.empty.noTagMatch.action'), href: untaggedHref }} />
-      ) : isNarrowed(filters) ? (
-        <EmptyState title={t('inventory.empty.noMatch.title')} body={t('inventory.empty.noMatch.body')} action={allAction} />
-      ) : (
-        <EmptyState title={t('inventory.empty.inScope.title')} body={t('inventory.empty.inScope.body')} action={scopeAction} />
-      );
+    body = emptyOf(filters, pathname, 'none', scopeAction, t);
   } else {
     body = (
       <>
-        {manages ? <SelectAll count={items.length} selectedCount={inView.length} onChange={toggleAll} /> : null}
+        {bulk.selectAll}
         <div className="grid gap-2" data-obligation-rows="">
           {items.map((obligation) => (
-            <ObligationRow
-              key={obligation.id}
-              obligation={obligation}
-              watched={filters.scope === 'watched'}
-              selection={manages ? { checked: selected.has(obligation.id), onChange: (checked) => toggle(obligation.id, checked) } : undefined}
-            />
+            <ObligationRow key={obligation.id} obligation={obligation} watched={filters.scope === 'watched'} selection={bulk.selectionFor(obligation)} />
           ))}
         </div>
-        <ListPager
-          total={total}
-          shown={items.length}
-          perPage={perPage}
-          page={page}
-          onPage={setPage}
-          onPerPage={(next) => {
-            setPerPage(next);
-            setPage(0);
-          }}
-        />
+        {paging.pager(obligations.total, items.length)}
       </>
     );
   }
 
   return (
     <>
+      {head(obligations.isPending || obligations.isError ? undefined : t('inventory.count', { count: obligations.total }))}
+      <BulkTagging bulk={bulk} hidden={query !== ''} />
+      {body}
+    </>
+  );
+}
+
+const NO_ROWS: readonly Obligation[] = [];
+
+/**
+ * Group by Regulation: a page of regulations, each opening in place to its obligations. A
+ * page of one regulation, which a link to one opens, starts open. The obligation rows in
+ * view are the opened regulations', and only they can be selected.
+ */
+function RegulationList({ filters, pathname, query, head }: { filters: ScreenFilters; pathname: string; query: string; head: (lede?: string) => ReactNode }) {
+  const t = useT();
+  const listQuery = instrumentQueryOf(filters, query);
+  const paging = usePaging(JSON.stringify(listQuery));
+  const instruments = usePagedInstruments(listQuery, paging.perPage, paging.page);
+  const regulations = instruments.items;
+  const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set());
+  const [shown, setShown] = useState<ReadonlyMap<string, readonly Obligation[]>>(new Map());
+  const onRows = useCallback((key: string, rows: readonly Obligation[] | null) => {
+    setShown((previous) => {
+      if ((previous.get(key) ?? null) === rows) return previous;
+      const next = new Map(previous);
+      if (rows === null) next.delete(key);
+      else next.set(key, rows);
+      return next;
+    });
+  }, []);
+  const items = regulations.flatMap((regulation) => shown.get(regulation.stableKey) ?? NO_ROWS);
+  const bulk = useBulkTagging(items);
+  const scopeAction = useScopeAction();
+  const rows: RegulationRows = { query: groupedQueryOf(filters), watched: filters.scope === 'watched', selectionFor: bulk.selectionFor, onRows };
+  const single = regulations.length === 1;
+  const toggle = (key: string) => {
+    const next = new Set(toggled);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    setToggled(next);
+  };
+
+  let body: ReactNode;
+  if (instruments.isPending) {
+    body = <LoadingState rows={3} />;
+  } else if (instruments.isError) {
+    body = <ErrorState title={t('inventory.errorTitle')} onRetry={() => void instruments.refetch()} />;
+  } else if (regulations.length === 0) {
+    body =
+      query === '' ? (
+        emptyOf(filters, pathname, 'regulation', scopeAction, t)
+      ) : (
+        <EmptyState title={t('inventory.empty.noInstrumentMatch.title')} body={t('inventory.empty.noInstrumentMatch.body')} />
+      );
+  } else {
+    body = (
+      <>
+        {bulk.selectAll}
+        <div className="grid gap-2" data-instrument-rows="">
+          {regulations.map((regulation) => (
+            <InstrumentRow
+              key={regulation.id}
+              instrument={regulation}
+              // One regulation on the page starts open; toggling flips whichever it is.
+              open={single !== toggled.has(regulation.stableKey)}
+              onToggle={() => toggle(regulation.stableKey)}
+              rows={rows}
+            />
+          ))}
+        </div>
+        {paging.pager(instruments.total, regulations.length)}
+      </>
+    );
+  }
+
+  return (
+    <>
+      {head(instruments.isPending || instruments.isError ? undefined : t('inventory.instrumentCount', { count: instruments.total }))}
+      <BulkTagging bulk={bulk} />
+      {body}
+    </>
+  );
+}
+
+export function InventoryScreen() {
+  const t = useT();
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const permissions = usePermissions();
+  const ctx = useFormatContext();
+  const group = groupFrom(params);
+  const filters = filtersFrom(params);
+  // What is in the box, and what the last search ran with.
+  const [draft, setDraft] = useState('');
+  const [query, setQuery] = useState('');
+
+  const hrefOf = (search: string) => (search === '' ? pathname : `${pathname}?${search}`);
+  // A link to a tab of the old screen (`tab=instruments`) opens the grouped view, its filters kept.
+  const legacy = params.get('tab') === null ? null : hrefOf(searchOf('regulation', filters));
+  useEffect(() => {
+    if (legacy !== null) router.replace(legacy);
+  }, [legacy, router]);
+
+  const apply = (patch: Partial<ScreenFilters>) => router.replace(hrefOf(searchOf(group, { ...filters, ...patch })));
+  const regroup = (next: InventoryGroup) => {
+    // The search means something else in each grouping, so it starts again.
+    setDraft('');
+    setQuery('');
+    router.replace(hrefOf(searchOf(next, filters)));
+  };
+
+  // The hybrid search needs search.use; finding a regulation by name does not.
+  const searchable = group === 'regulation' || unlocks(['search.use'], permissions ?? []);
+
+  // The head and the controls above the list. The lede is the list's own total, so it costs no read of its own (NFR-02).
+  const head = (lede?: string) => (
+    <>
+      <PageHead
+        title={t('inventory.title')}
+        lede={lede}
+        actions={
+          <Link href="/inventory/updates" className="font-medium underline" data-library-updates-link="">
+            {t('inventory.libraryUpdatesLink')}
+          </Link>
+        }
+      />
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2" data-inventory-view="">
+        <GroupControl value={group} onChange={regroup} />
+        <ScopeControl value={filters.scope} onChange={(scope) => apply({ scope })} />
+      </div>
       <div className="mb-4 flex flex-wrap items-center gap-2" data-inventory-filters="">
-        {unlocks(['search.use'], permissions ?? []) ? bar : null}
+        {searchable ? (
+          <SearchBar
+            draft={draft}
+            placeholder={t(group === 'regulation' ? 'inventory.search.instrumentsPlaceholder' : 'inventory.search.placeholder')}
+            onDraft={setDraft}
+            onRun={() => setQuery(draft.trim())}
+            onClear={() => {
+              setDraft('');
+              setQuery('');
+            }}
+          />
+        ) : null}
         <InventoryFilterBar
           filters={{
             ...filters,
@@ -517,187 +767,12 @@ function ObligationsTab({ filters, apply, pathname, bar, query }: { filters: Scr
           </Button>
         </Notice>
       )}
-
-      {done === null ? null : (
-        <div className="mb-3" data-bulk-tag-done="">
-          <StatusLine tone="positive">
-            {done.alreadyTagged.count > 0
-              ? `${t('inventory.bulk.done', { tag: done.tag.label, count: done.gained.count })} ${t('inventory.bulk.doneAlready', { count: done.alreadyTagged.count })}`
-              : t('inventory.bulk.done', { tag: done.tag.label, count: done.gained.count })}
-          </StatusLine>
-        </div>
-      )}
-
-      {manages && query === '' && inView.length > 0 ? (
-        <div role="region" aria-label={t('inventory.bulk.selection')} className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-card border border-fg bg-surface px-3.5 py-2.5" data-bulk-selection="">
-          <b>{t('inventory.bulk.selected', { count: inView.length })}</b>
-          <ButtonBar className="mt-0">
-            <Button variant="ghost" size="small" onClick={() => setSelected(new Set())}>
-              {t('inventory.bulk.clear')}
-            </Button>
-            <Button size="small" onClick={openTag} disabled={overCap} aria-describedby={overCap ? 'bulk-tag-cap' : undefined}>
-              {t('inventory.bulk.tag')}
-            </Button>
-          </ButtonBar>
-          {overCap ? (
-            <p id="bulk-tag-cap" className="w-full text-meta text-negative">
-              {t('inventory.bulk.overCap', { cap })}
-            </p>
-          ) : null}
-        </div>
-      ) : null}
-
-      {body}
-
-      {tagging ? (
-        <BulkTagDialog
-          rows={inView}
-          onClose={() => setTagging(false)}
-          onDone={(result) => {
-            setTagging(false);
-            setSelected(new Set());
-            setDone(result);
-          }}
-        />
-      ) : null}
     </>
   );
-}
 
-function InstrumentsTab({ filters, apply, pathname, bar, query }: { filters: ScreenFilters; apply: (patch: Partial<ScreenFilters>) => void; pathname: string; bar: ReactNode; query: string }) {
-  const t = useT();
-  const [perPage, setPerPage] = useState<PerPage>(20);
-  const [page, setPage] = useState(0);
-  const listQuery = instrumentQueryOf(filters, query);
-  const listKey = JSON.stringify(listQuery);
-  const [pagedFor, setPagedFor] = useState(listKey);
-  if (pagedFor !== listKey) {
-    // A new filter or search starts again at the first page.
-    setPagedFor(listKey);
-    setPage(0);
-  }
-  const instruments = usePagedInstruments(listQuery, perPage, page);
-  const items = instruments.items;
-  const total = instruments.total;
-  const narrowed = filters.regime !== '' || query !== '';
-  const allHref = `${pathname}?${searchOf('instruments', { ...filters, scope: 'all' })}`;
-
-  return (
-    <>
-      <div className="mb-4 flex flex-wrap items-center gap-2" data-instrument-filters="">
-        {bar}
-        <InstrumentFilterBar filters={filters} onChange={apply} />
-      </div>
-
-      {instruments.isPending ? (
-        <LoadingState rows={3} />
-      ) : instruments.isError ? (
-        <ErrorState title={t('inventory.errorTitle')} onRetry={() => void instruments.refetch()} />
-      ) : items.length === 0 ? (
-        filters.scope === 'watched' ? (
-          <EmptyState title={t('library.empty.watched.title')} body={t('library.empty.watchedInstruments.body')} />
-        ) : (
-          <EmptyState
-            title={t('inventory.empty.noInstrumentMatch.title')}
-            body={t('inventory.empty.noInstrumentMatch.body')}
-            action={narrowed || filters.scope === 'all' ? undefined : { label: t('library.scope.all'), href: allHref }}
-          />
-        )
-      ) : (
-        <div className="grid gap-2" data-instrument-rows="">
-          {items.map((instrument) => (
-            <InstrumentRow key={instrument.id} instrument={instrument} />
-          ))}
-        </div>
-      )}
-      <ListPager
-        total={total}
-        shown={items.length}
-        perPage={perPage}
-        page={page}
-        onPage={setPage}
-        onPerPage={(next) => {
-          setPerPage(next);
-          setPage(0);
-        }}
-      />
-    </>
-  );
-}
-
-export function InventoryScreen() {
-  const t = useT();
-  const router = useRouter();
-  const pathname = usePathname();
-  const params = useSearchParams();
-  const tab = tabFrom(params);
-  const filters = filtersFrom(params);
-  // What is in the box, and what the last search ran with.
-  const [draft, setDraft] = useState('');
-  const [query, setQuery] = useState('');
-  const obligationCount = useObligations(queryOf(filters));
-  // The instruments' count is the instruments tab's lede and nothing else, so the
-  // obligations tab never asks for it beside its own rows (NFR-02).
-  const instrumentCount = useInstruments(instrumentQueryOf(filters, query), undefined, tab === 'instruments');
-
-  const apply = (patch: Partial<ScreenFilters>) => {
-    const search = searchOf(tab, { ...filters, ...patch });
-    router.replace(search === '' ? pathname : `${pathname}?${search}`);
-  };
-  const selectTab = (next: string) => {
-    const search = searchOf(next === 'instruments' ? 'instruments' : 'obligations', filters);
-    router.replace(search === '' ? pathname : `${pathname}?${search}`);
-  };
-
-  let lede: string | undefined;
-  if (tab === 'instruments') {
-    if (instrumentCount.data !== undefined) lede = t('inventory.instrumentCount', { count: instrumentCount.data.total });
-  } else if (obligationCount.data !== undefined) {
-    lede = t('inventory.count', { count: obligationCount.data.total });
-  }
-
-  const bar = (
-    <SearchBar
-      draft={draft}
-      placeholder={t(tab === 'instruments' ? 'inventory.search.instrumentsPlaceholder' : 'inventory.search.placeholder')}
-      onDraft={setDraft}
-      onRun={() => setQuery(draft.trim())}
-      onClear={() => {
-        setDraft('');
-        setQuery('');
-      }}
-    />
-  );
-
-  return (
-    <>
-      <PageHead
-        title={t('inventory.title')}
-        lede={lede}
-        actions={
-          <Link href="/inventory/updates" className="font-medium underline" data-library-updates-link="">
-            {t('inventory.libraryUpdatesLink')}
-          </Link>
-        }
-      />
-      <Tabs
-        tabs={[
-          { id: 'obligations', label: t('inventory.tabs.obligations') },
-          { id: 'instruments', label: t('inventory.tabs.instruments') },
-        ]}
-        current={tab}
-        onSelect={selectTab}
-        end={<ScopeControl value={filters.scope} onChange={(scope) => apply({ scope })} />}
-      />
-      {tab === 'obligations' ? (
-        <TabPanel id="obligations">
-          <ObligationsTab filters={filters} apply={apply} pathname={pathname} bar={bar} query={query} />
-        </TabPanel>
-      ) : (
-        <TabPanel id="instruments">
-          <InstrumentsTab filters={filters} apply={apply} pathname={pathname} bar={bar} query={query} />
-        </TabPanel>
-      )}
-    </>
+  return group === 'regulation' ? (
+    <RegulationList key="regulation" filters={filters} pathname={pathname} query={query} head={head} />
+  ) : (
+    <ObligationList key="none" filters={filters} pathname={pathname} query={query} head={head} />
   );
 }

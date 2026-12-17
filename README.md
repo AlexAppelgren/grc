@@ -21,7 +21,6 @@ cp ../.env.example .env                       # local defaults work as they are
 
 cd ../frontend
 npm ci
-npm run build:tokens                          # Green tokens -> src/styles/tokens.generated.css
 npm run dev                                   # http://localhost:3000
 
 bash generate-types.sh                        # openapi.json -> frontend/src/types/api.generated.ts

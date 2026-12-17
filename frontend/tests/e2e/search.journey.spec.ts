@@ -33,7 +33,7 @@ function rows(page: Page) {
 
 /** Search lives in the inventory's search bar (D-104); Enter runs it. */
 async function runSearch(page: Page, query: string): Promise<void> {
-  if (!new URL(page.url()).pathname.startsWith('/inventory')) await page.goto('/inventory');
+  if (!new URL(page.url()).pathname.startsWith('/inventory')) await page.goto('/inventory?group=none');
   const box = page.getByRole('searchbox', { name: 'Search the inventory' });
   await box.fill(query);
   await box.press('Enter');
@@ -107,7 +107,7 @@ test.describe('search journeys @seb', () => {
     // back from the URL before the next one is set: the sheet is controlled by the
     // URL, and a second change fired before the first one lands would otherwise
     // overwrite it.
-    await page.goto('/inventory');
+    await page.goto('/inventory?group=none');
     await page.getByRole('button', { name: 'Filters', exact: true }).click();
     const sheet = page.getByRole('dialog', { name: 'Filters' });
     await sheet.getByRole('group', { name: 'Duty type' }).getByRole('button', { name: 'Reporting', exact: true }).click();
@@ -169,10 +169,10 @@ test.describe('search journeys @seb', () => {
     await expect(page.locator('[data-ask-statement]')).toHaveCount(0);
     await expect(page.getByRole('list', { name: 'Sources' })).toHaveCount(0);
 
-    // "Search the inventory" opens the inventory's search bar, and the question never
-    // reaches the address bar.
+    // "Search the inventory" opens the inventory's search bar over its one list of obligations,
+    // and the question never reaches the address bar.
     await none.getByRole('button', { name: 'Search the inventory' }).click();
-    await expect(page).toHaveURL(/\/inventory$/);
+    await expect(page).toHaveURL(/\/inventory\?group=none$/);
     await expect(page.getByRole('searchbox', { name: 'Search the inventory' })).toBeVisible();
     expect(page.url()).not.toContain('crypto');
   });

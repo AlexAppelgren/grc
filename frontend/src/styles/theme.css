@@ -1,100 +1,232 @@
 /*
- * Tailwind 4 theme (CSS-first). Playbook 6.3 and 6.4.
+ * Tailwind 4 theme (CSS-first) on shadcn/ui's default neutral theme
+ * (ui.shadcn.com/docs/theming, registry colours/neutral.json, read 2026-12-17).
+ * Alex, 2026-12-17: the app drops SEB's Green look for shadcn/ui's.
  *
- * Colours: semantic names only, every one mapped to a Green token variable
- * from tokens.generated.css (overridden by brand.css). The default Tailwind
- * palette is removed (--color-*: initial) so text-white, bg-gray-100 or any
- * hex value cannot appear in a component. Light and dark switch through the
- * token variables, so screens never need the dark: variant.
+ * Colours: two layers. The first block below holds shadcn's own variables
+ * (--background, --foreground, --primary, --muted, --border, --ring and the
+ * rest) for light under :root and .light, and for dark under .dark, next to
+ * the few this product needs that shadcn has no name for: the four status
+ * colours and their soft fills, and the six pill tones. The @theme block then
+ * maps the product's semantic utility names (bg-page, text-fg, text-muted,
+ * border-line, bg-surface ...) onto those variables, so every screen takes the
+ * new look without a rename, and adds shadcn's own names for the components
+ * copied from its registry. Where the two disagree the product's name wins:
+ * `text-muted` is shadcn's muted-foreground and `bg-subtle` its muted fill;
+ * `accent` is the product's accent text, so shadcn's hover fill is `bg-hover`.
+ *
+ * Four values move off shadcn's defaults, each only far enough to pass WCAG AA
+ * (contrast.test.ts pins every pair, NFR-S9 measures them in a browser):
+ * muted-foreground in light (0.556 reads 4.3:1 on the muted fill), the ring
+ * (0.708 is 2.6:1 against white, under 3:1 for a focus indicator), and the
+ * input boundary, which shadcn draws with --input at 1.2:1 and WCAG 1.4.11
+ * wants at 3:1 (--line-strong). Dark keeps shadcn's values but the ring.
+ *
+ * The default Tailwind palette is removed (--color-*: initial) so text-white,
+ * bg-gray-100 or any literal colour cannot appear in a component. Light and
+ * dark switch through the variables, so screens never need the dark: variant.
  *
  * Type: the NAMED scale replaces the numbered one. --text-*: initial deletes
  * Tailwind's text-sm, text-lg and the rest so they generate nothing, and
- * eslint.config.js fails the build on any of them in a string literal. Values
- * are design/system/foundations.md (ADR 0020 amendment "Foundations",
- * 2026-09-19): shadcn/ui's proportions on Green's colours. display 24/32,
- * title 16/24, body 14/20, meta 13/18, microlabel 11/16 uppercase; weights
- * 400, 500, 600. Five roles, no sixth.
+ * eslint.config.js fails the build on any of them in a string literal. The five
+ * roles keep their names and take shadcn's proportions: display 24/32, title
+ * 16/24, body 14/20, meta 13/18 and the microlabel 11/16, in Geist.
  */
 @import 'tailwindcss';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+:root,
+.light {
+  --radius: 0.625rem;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  /* shadcn: 0.556, 4.3:1 on --muted. */
+  --muted-foreground: oklch(0.5 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  /* shadcn: 0.708, 2.6:1 against white. */
+  --ring: oklch(0.556 0 0);
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.556 0 0);
+
+  /* What shadcn has no name for. */
+  --sidebar-muted-foreground: oklch(0.5 0 0);
+  --line-strong: oklch(0.64 0 0);
+  --hover: oklch(0 0 0 / 4%);
+  --scrim: oklch(0 0 0 / 50%);
+  --negative: oklch(0.505 0.213 27.518);
+  --negative-soft: oklch(0.971 0.013 17.38);
+  --negative-hover: oklch(0.936 0.032 17.717);
+  --warning: oklch(0.473 0.137 46.201);
+  --warning-soft: oklch(0.987 0.022 95.277);
+  --positive: oklch(0.448 0.119 151.328);
+  --positive-soft: oklch(0.982 0.018 155.826);
+  --notice: oklch(0.488 0.243 264.376);
+  --notice-soft: oklch(0.97 0.014 254.604);
+
+  /* The six pill tones (pill-tones.ts), each a fill and its text. */
+  --pill-information: oklch(0.97 0 0);
+  --pill-information-foreground: oklch(0.205 0 0);
+  --pill-notice: oklch(0.932 0.032 255.585);
+  --pill-notice-foreground: oklch(0.424 0.199 265.638);
+  --pill-positive: oklch(0.962 0.044 156.743);
+  --pill-positive-foreground: oklch(0.448 0.119 151.328);
+  --pill-warning: oklch(0.962 0.059 95.617);
+  --pill-warning-foreground: oklch(0.473 0.137 46.201);
+  --pill-negative: oklch(0.936 0.032 17.717);
+  --pill-negative-foreground: oklch(0.505 0.213 27.518);
+  --pill-brand: oklch(0.943 0.029 294.588);
+  --pill-brand-foreground: oklch(0.491 0.27 292.581);
+  color-scheme: light;
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  /* shadcn: 0.556, 2.4:1 on the card. */
+  --ring: oklch(0.708 0 0);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.708 0 0);
+
+  --sidebar-muted-foreground: oklch(0.708 0 0);
+  --line-strong: oklch(0.556 0 0);
+  --hover: oklch(1 0 0 / 6%);
+  --scrim: oklch(0 0 0 / 70%);
+  --negative: oklch(0.704 0.191 22.216);
+  --negative-soft: oklch(0.258 0.092 26.042);
+  --negative-hover: oklch(0.258 0.092 26.042);
+  --warning: oklch(0.828 0.189 84.429);
+  --warning-soft: oklch(0.279 0.077 45.635);
+  --positive: oklch(0.792 0.209 151.711);
+  --positive-soft: oklch(0.266 0.065 152.934);
+  --notice: oklch(0.707 0.165 254.624);
+  --notice-soft: oklch(0.282 0.091 267.935);
+
+  --pill-information: oklch(0.269 0 0);
+  --pill-information-foreground: oklch(0.985 0 0);
+  --pill-notice: oklch(0.282 0.091 267.935);
+  --pill-notice-foreground: oklch(0.809 0.105 251.813);
+  --pill-positive: oklch(0.266 0.065 152.934);
+  --pill-positive-foreground: oklch(0.871 0.15 154.449);
+  --pill-warning: oklch(0.279 0.077 45.635);
+  --pill-warning-foreground: oklch(0.879 0.169 91.605);
+  --pill-negative: oklch(0.258 0.092 26.042);
+  --pill-negative-foreground: oklch(0.808 0.114 19.571);
+  --pill-brand: oklch(0.283 0.141 291.089);
+  --pill-brand-foreground: oklch(0.811 0.111 293.571);
+  color-scheme: dark;
+}
+
 /* `inline` matters: without it a utility such as bg-page compiles to
-   var(--color-page), which :root resolves once against the light tokens and
+   var(--color-page), which :root resolves once against the light values and
    descendants inherit as a computed colour, so a .dark or .light wrapper
    (the /dev/pills gallery, any nested theme) cannot re-theme it. With inline
-   the utility references the token variable itself. */
+   the utility references the variable itself. */
 @theme inline {
   /* --- colour: replace, do not extend --- */
   --color-*: initial;
 
-  /* foundations.md "Colour": the page is white in light, so cards are drawn
-     by their hairline; subtle is the muted fill (banner, code block). */
-  --color-page: var(--gds-sys-color-l1-neutral-01);
-  --color-subtle: var(--subtle);
-  --color-surface: var(--gds-sys-color-l2-neutral-02);
-  --color-surface-2: var(--gds-sys-color-l2-neutral-02-2);
-  /* The floating tab bar, one level above the cards it floats over: white in
-     light, as the surface is, and #313533 in dark, where a shadow cannot lift
-     it and the surface it used to share with every card (#191a1a) made it
-     disappear into them (Alex, 2026-11-11). */
-  --color-float: var(--gds-sys-color-l3-neutral-01);
-  --color-sand: var(--gds-sys-color-l2-brand-02);
-  --color-sand-2: var(--gds-sys-color-l3-brand-02);
-  --color-sand-3: var(--gds-sys-color-l3-brand-02-2);
-  --color-brand: var(--gds-sys-color-l2-brand-01);
-  /* Behind a dialog or sheet: always a dimming black, never the text colour,
-     which is near-white in dark and washed the page out. */
+  /* The product's names. */
+  --color-page: var(--background);
+  --color-subtle: var(--muted);
+  --color-surface: var(--card);
+  --color-surface-2: var(--secondary);
+  --color-float: var(--popover);
+  --color-sand: var(--muted);
+  --color-sand-2: var(--border);
+  --color-sand-3: var(--secondary);
+  --color-brand: var(--primary);
   --color-scrim: var(--scrim);
-
-  --color-fg: var(--gds-sys-color-content-neutral-01);
-  --color-muted: var(--gds-sys-color-content-neutral-02);
-  --color-brass: var(--gds-sys-color-content-brand-02);
-  --color-accent: var(--bleqq-accent);
-  --color-on-brand: var(--bleqq-on-brand);
-  --color-on-brand-muted: var(--bleqq-on-brand-muted);
-  --color-on-brand-line: var(--bleqq-on-brand-line);
-  --color-on-brand-hover: var(--bleqq-on-brand-hover);
-
-  /* hairline: cards and dividers (quieter in dark, see --hairline below);
-     line-control: outline button, toggle, empty state; line-strong: the
-     input boundary, 3:1 against the surface (WCAG 1.4.11). */
-  --color-line: var(--hairline);
-  --color-line-control: var(--gds-sys-color-border-neutral-02);
-  --color-line-strong: var(--gds-sys-color-border-neutral-01);
-  --color-focus: var(--gds-sys-color-content-notice-01);
-  --color-hover: var(--gds-sys-color-state-neutral-05);
-
-  --color-negative: var(--gds-sys-color-content-negative-01);
-  --color-warning: var(--gds-sys-color-content-warning-01);
-  --color-positive: var(--gds-sys-color-content-positive-03);
-  --color-notice: var(--gds-sys-color-content-notice-01);
-  --color-negative-soft: var(--gds-sys-color-l3-negative-02);
-  /* The danger button's hover fill. It has to differ by theme: in dark,
-     negative text on l3-negative-02 is 4.47:1 and fails AA, so dark goes one
-     step deeper to -03 (5.40:1). Pinned by contrast.test.ts. */
+  --color-fg: var(--foreground);
+  --color-muted: var(--muted-foreground);
+  --color-brass: var(--muted-foreground);
+  --color-accent: var(--foreground);
+  --color-on-brand: var(--primary-foreground);
+  --color-line: var(--border);
+  --color-line-control: var(--input);
+  --color-line-strong: var(--line-strong);
+  --color-focus: var(--ring);
+  --color-hover: var(--hover);
+  --color-negative: var(--negative);
+  --color-warning: var(--warning);
+  --color-positive: var(--positive);
+  --color-notice: var(--notice);
+  --color-negative-soft: var(--negative-soft);
   --color-negative-hover: var(--negative-hover);
-  --color-warning-soft: var(--gds-sys-color-l3-warning-02);
-  --color-positive-soft: var(--gds-sys-color-l3-positive-02);
-  --color-notice-soft: var(--gds-sys-color-l3-notice-02);
-  --color-neutral-soft: var(--gds-sys-color-l3-neutral-02);
+  --color-warning-soft: var(--warning-soft);
+  --color-positive-soft: var(--positive-soft);
+  --color-notice-soft: var(--notice-soft);
+  --color-neutral-soft: var(--secondary);
+  --color-button: var(--primary);
+  --color-on-button: var(--primary-foreground);
 
-  --color-button: var(--gds-sys-color-l3-neutral-03);
-  --color-on-button: var(--gds-sys-color-content-neutral-03);
-
-  /* The rail (shadcn Sidebar API, ADR 0020 amendment 2026-09-19). Every one
-     of these points at a --sidebar-* alias defined at the bottom of this
-     file, which in turn points at a Green token. No brand value is involved:
-     the rail is a neutral surface, so brand.css still owns the brand pair and
-     a rebrand stays one file. */
+  /* shadcn's names for the components copied from its registry. */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-muted-foreground: var(--sidebar-muted-foreground);
-  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
   --color-sidebar-accent: var(--sidebar-accent);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-hover: var(--sidebar-hover);
+  --color-sidebar-hover: var(--hover);
 
   /* --- type: the named scale, replacing the numbered one --- */
   --text-*: initial;
@@ -102,7 +234,7 @@
   --text-display: 1.5rem;
   --text-display--line-height: 2rem;
   --text-display--font-weight: 600;
-  --text-display--letter-spacing: -0.02em;
+  --text-display--letter-spacing: -0.025em;
 
   --text-title: 1rem;
   --text-title--line-height: 1.5rem;
@@ -115,32 +247,31 @@
   --text-meta: 0.8125rem;
   --text-meta--line-height: 1.125rem;
 
-  --font-sans: 'Hanken Grotesk Variable', system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
-  --font-mono: 'Noto Sans Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, monospace;
-  /* Radius by use (foundations.md "Radius"), each a Green step: controls
-     (button, input, toggle, nav row, banner) 6px, cards and list rows 8px,
-     dialogs and the sheet 12px, the pill fully rounded. The floating tab bar
-     alone takes 20px and its current tab 16px (Alex, 2026-10-03: modern, but
-     not a capsule), concentric over the bar's 4px padding. The other larger
-     Green steps are left out so a 16px card cannot come back. shadcn's rail
-     uses `rounded-md`, remapped onto the same 6px step. */
-  --radius-control: var(--gds-sys-radius-2xs);
-  --radius-card: var(--gds-sys-radius-xs);
-  --radius-overlay: var(--gds-sys-radius-s);
-  --radius-tabbar: var(--gds-sys-radius-l);
-  --radius-tab: var(--gds-sys-radius-m);
-  --radius-md: var(--gds-sys-radius-2xs);
-  --radius-max: var(--gds-sys-radius-max);
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, monospace;
 
-  /* One shadow, for the one layer that floats over scrolling content: the tab
-     bar below 1024 px (design/system/navigation.md 4). Cards stay flat.
-     Green's shadows come in pairs, so `float` is its large pair. */
-  --shadow-float: var(--gds-sys-shadow-l-01), var(--gds-sys-shadow-l-02);
+  /* Radius by use, on shadcn's scale from --radius (10px): controls (button,
+     input, toggle, nav row, banner) md, 8px; cards and list rows xl, 14px;
+     dialogs and the sheet xl too. The floating tab bar and its current tab keep
+     their own two steps, concentric over the bar's 4px padding. */
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-control: var(--radius-md);
+  --radius-card: var(--radius-xl);
+  --radius-overlay: var(--radius-xl);
+  --radius-tabbar: 1.25rem;
+  --radius-tab: 1rem;
+  --radius-max: 9999px;
+
+  /* One shadow for the one layer that floats over scrolling content: the tab
+     bar below 1024 px. Cards take shadcn's shadow-xs. */
+  --shadow-float: 0 10px 15px -3px oklch(0 0 0 / 10%), 0 4px 6px -4px oklch(0 0 0 / 10%);
 }
 
 /* Eyebrows, column heads, the "Drafted by AI" line: 11/16, uppercase,
-   tracked, 500 (foundations.md). Button labels are `body` at 500, sentence
-   case, as the ADR amendment records. */
+   tracked, 500. Button labels are `body` at 500, sentence case. */
 @utility microlabel {
   font-size: 0.6875rem;
   line-height: 1rem;
@@ -149,73 +280,8 @@
   letter-spacing: 0.06em;
 }
 
-/* Hover on any surface (foundations.md "hover"): Green's state-neutral-05
-   overlay painted as an image, so the surface underneath still shows. Used
-   as `hover:hover-fill`. */
+/* Hover on any surface: a translucent overlay painted as an image, so the
+   surface underneath still shows. Used as `hover:hover-fill`. */
 @utility hover-fill {
   background-image: linear-gradient(var(--color-hover), var(--color-hover));
-}
-
-/*
- * The rail's own tokens (ADR 0020 amendment 2026-09-19). Alex asked for the
- * shadcn Sidebar structure in SEB's design language, taking seb.io's own left
- * rail as the reference: a quiet neutral surface barely distinct from the
- * page, a hairline separator, compact rows, no loud brand colour. None of
- * shadcn's colour variables are used; each name below resolves to a Green
- * token, so brand.css keeps every brand value.
- *
- * Light and dark pick a different surface on purpose. On light, the rail sits
- * one step below the white page (l2-neutral-01 #f7f8f7 against l1-neutral-01
- * #ffffff, foundations.md) because a rail flush with it reads as unfinished. On
- * dark, it sits flush with the page (l1-neutral-02 #0a0b0b), because a
- * lighter rail there reads as a raised panel and loses the restraint; that is
- * what seb.io's own dark rail does. In both themes the hairline does the
- * separating.
- *
- * The active row's accent is a solid L3 neutral, not a --gds-sys-color-state-*
- * overlay: the state tokens are rgba, and a translucent background cannot be
- * pinned by contrast.test.ts, which composites one pair of real colours.
- * l3-neutral-02 lands on #eaebeb light and #313533 dark, the latter the same
- * value seb.io uses for its own current item. Hover is Green's state-neutral-05 overlay,
- * and every text pair on it is pinned on the accent, which is darker.
- */
-:root,
-.light {
-  --sidebar: var(--gds-sys-color-l2-neutral-01);
-  --sidebar-foreground: var(--gds-sys-color-content-neutral-01);
-  --sidebar-muted-foreground: var(--gds-sys-color-content-neutral-02);
-  --sidebar-border: var(--gds-sys-color-border-neutral-02);
-  --sidebar-accent: var(--gds-sys-color-l3-neutral-02);
-  --sidebar-accent-foreground: var(--gds-sys-color-content-neutral-01);
-  --sidebar-ring: var(--gds-sys-color-content-notice-01);
-  --sidebar-hover: var(--gds-sys-color-state-neutral-05);
-  --hairline: var(--gds-sys-color-border-neutral-02);
-  --subtle: var(--gds-sys-color-l1-neutral-02);
-  --negative-hover: var(--gds-sys-color-l3-negative-02);
-  --scrim: rgb(0 0 0 / 0.6);
-  color-scheme: light;
-}
-
-.dark {
-  --sidebar: var(--gds-sys-color-l1-neutral-02);
-  --sidebar-foreground: var(--gds-sys-color-content-neutral-01);
-  --sidebar-muted-foreground: var(--gds-sys-color-content-neutral-02);
-  --sidebar-border: var(--gds-sys-color-border-neutral-03);
-  --sidebar-accent: var(--gds-sys-color-l3-neutral-02);
-  --sidebar-accent-foreground: var(--gds-sys-color-content-neutral-01);
-  --sidebar-ring: var(--gds-sys-color-content-notice-01);
-  --sidebar-hover: var(--gds-sys-color-state-neutral-05);
-  /* One step quieter than light's hairline: -02 drew every dark card as a
-     box. Controls keep border-neutral-02 (line-control). */
-  --hairline: var(--gds-sys-color-border-neutral-03);
-  /* Dark l1-neutral-02 is the page itself, so the muted fill is l2-neutral-01. */
-  --subtle: var(--gds-sys-color-l2-neutral-01);
-  /* One step deeper than light's hover fill: negative text on l3-negative-02
-     measures 4.47:1 in dark (foundations.md "Restricted setting"). */
-  --negative-hover: var(--gds-sys-color-l3-negative-03);
-  /* Darker in dark, so the dialog still lifts off an already dark page. */
-  --scrim: rgb(0 0 0 / 0.7);
-  /* color-scheme follows the nearest theme class, so native controls and the
-     pill's light-dark() background (Pill.tsx) switch with a .dark wrapper. */
-  color-scheme: dark;
 }

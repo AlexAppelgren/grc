@@ -38,10 +38,11 @@ export const libraryKeys = {
 /** Playbook 10: the list default. The head states the total, so a longer library is visibly longer than the page. */
 export const OBLIGATION_PAGE = 20;
 
-export function useObligations(query: ObligationQuery): UseQueryResult<Page<Obligation>> {
+export function useObligations(query: ObligationQuery, enabled = true): UseQueryResult<Page<Obligation>> {
   return useQuery({
     queryKey: libraryKeys.obligations(query, OBLIGATION_PAGE),
     queryFn: () => library.listObligations({ ...query, limit: OBLIGATION_PAGE, offset: 0 }),
+    enabled,
   });
 }
 
@@ -146,14 +147,14 @@ export function useTagObligations(): UseMutationResult<library.TaggingBatch, unk
   });
 }
 
-/** Playbook 10: the Instruments tab's own page size, like the obligations list. */
+/** Playbook 10: the inventory's page of regulations, like the obligations list. */
 export const INSTRUMENT_PAGE = 20;
 
-/** The route's maximum page: the instrument filter's options, so a picker is not cut at the tab's first page. */
+/** The route's maximum page: the instrument filter's options, so a picker is not cut at the list's first page. */
 export const INSTRUMENT_OPTIONS = 100;
 
 /**
- * The Instruments tab (a page of 20) and the instrument filter's options (the route's
+ * A page of regulations (20) and the instrument filter's options (the route's
  * maximum of 100). `enabled` holds back a read only some states need.
  */
 export function useInstruments(query: InstrumentQuery, limit: number = INSTRUMENT_PAGE, enabled = true): UseQueryResult<Page<Instrument>> {

@@ -74,7 +74,7 @@ async function openReportedProblems(page: Page): Promise<void> {
 
 /** The research payment obligation's card, reached from the inventory filtered to its instrument. */
 async function openResearchObligation(page: Page): Promise<void> {
-  await page.goto('/inventory?instrument=fffs-2017-2');
+  await page.goto('/inventory?group=none&instrument=fffs-2017-2');
   await expect(page.locator('[data-obligation-rows]').or(page.locator('[data-empty-state]')).first()).toBeVisible();
   await page.locator('[data-obligation="obl-research-payments"]').click();
   await expect(page.locator('[data-obligation="obl-research-payments"] [data-header-pills]')).toBeVisible();

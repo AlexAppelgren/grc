@@ -14,7 +14,7 @@ import { formatDate } from '@/shared/utils/format';
 // /ask (design/screens/tenant-ask.html; SRC-03, AC-SRC2, J-7, D-104). Ask has
 // its own page since search moved into the inventory's search bar. The "as of"
 // date travels in the URL; the question is the bank's own words and never
-// does, so "Search the inventory" opens the inventory without it.
+// does, so "Search the inventory" opens the inventory's one list, where the search runs, without it.
 
 export function AskScreen() {
   const t = useT();
@@ -41,7 +41,7 @@ export function AskScreen() {
           </Link>
         </Notice>
       )}
-      <AskPanel asOf={asOf} onSearchInstead={() => router.push('/inventory')} />
+      <AskPanel asOf={asOf} onSearchInstead={() => router.push('/inventory?group=none')} />
     </>
   );
 }

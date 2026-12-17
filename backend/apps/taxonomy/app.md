@@ -383,12 +383,14 @@ Reports are the note below.
 > read as outside on the roadmap while the feed shows its change inside, and it fails when
 > a seeded proposal or a named seed record comes to use the outside obligation.
 
-> **Note — the Instruments tab.** Chunk3-rest (T17) split the inventory into an
-> Obligations tab and an Instruments tab. Both filter through the same footprint rule
-> (`reading.obligation_scopes()` and `reading.instrument_scopes()`, one rule for both kinds,
-> INV-01) and both carry their own Scope filter with the same three values (FP-S13), so the scenario above
-> holds unchanged for the new tab: an instrument outside the regulatory scope is absent by
-> default and appears marked as outside it when a reader asks to see past the scope.
+> **Note — the regulations in the inventory.** Chunk3-rest (T17) split the inventory into an
+> Obligations tab and an Instruments tab; the SEB edition joins them again into one view,
+> grouped by regulation unless the reader groups by nothing (INV-S24). Regulations and
+> obligations filter through the same footprint rule (`reading.obligation_scopes()` and
+> `reading.instrument_scopes()`, one rule for both kinds, INV-01) and share one Scope filter
+> with the same three values (FP-S13), so the scenario above holds unchanged for the grouped
+> view: a regulation outside the regulatory scope is absent by default and appears marked as
+> outside it when a reader asks to see past the scope.
 
 ### FP-S5 — J-6: regulatory scope change with preview and second-person approval `@e2e` (FP-01, FP-02, FP-03, AC-FP1, J-6)
 SEB edition reads: The approver approves with a fresh Entra ID step-up. The rest of the journey is unchanged.

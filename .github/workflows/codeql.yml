@@ -164,7 +164,6 @@ jobs:
               - .github/scripts
             paths-ignore:
               - frontend/src/types/api.generated.ts
-              - frontend/src/styles/tokens.generated.css
               - "**/node_modules"
               - "**/.next"
               - "**/test-results"

@@ -132,12 +132,12 @@ export async function tagObligations(tagKey: string, obligationIds: readonly str
   return (await api.post<TaggingBatch>(`${TAGGINGS}/batch`, body)).data;
 }
 
-// Instruments (INV-01, INV-06): the Instruments tab, the instrument filter and the
+// Instruments (INV-01, INV-06): the inventory grouped by regulation, the instrument filter and the
 // instrument card. Reads only, like every obligation read above; "This looks wrong" is
 // the one write, and it stays inside the reader's own bank.
 
 export async function listInstruments(query: InstrumentQuery & PageQuery = {}): Promise<Page<Instrument>> {
-  return (await api.get<Page<Instrument>>(INSTRUMENTS, { params: query })).data;
+  return (await api.get<Page<Instrument>>(INSTRUMENTS, { params: query, paramsSerializer: { serialize: serializeQuery } })).data;
 }
 
 export async function getInstrument(instrumentId: string): Promise<InstrumentDetail> {

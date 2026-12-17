@@ -39,7 +39,7 @@ ENV APP_VERSION=$APP_VERSION
 ENV API_INTERNAL_URL=$API_INTERNAL_URL API_INTERNAL_MAX_BODY_BYTES=$API_INTERNAL_MAX_BODY_BYTES API_INTERNAL_TIMEOUT_MS=$API_INTERNAL_TIMEOUT_MS
 # next.config.ts switches to `output: 'standalone'` on this flag.
 ENV NEXT_OUTPUT_STANDALONE=1
-RUN npm run build:tokens && npm run build
+RUN npm run build
 
 FROM node:22.23.2-alpine@sha256:b6f26b36c8ff49624cfdac716b8ea1138d606df02586a77d364bb5536a634f85 AS runner
 WORKDIR /app

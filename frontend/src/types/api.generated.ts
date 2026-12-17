@@ -2120,7 +2120,7 @@ export interface paths {
         };
         /**
          * Browse the laws and rules behind the duties
-         * @description The instruments inside the organisation's footprint unless footprint is all or watched, narrowed by regime term key or a phrase matching the official reference, short name or a title, in stable key order, each with how many of its duties the same footprint value shows. A read: it changes nothing and writes no audit row. It takes a person holding `library.read` or a machine credential holding the scope `library:read`; otherwise 401 `unauthenticated` or 403 `permission_denied`. An agent access credential reads inside the footprint only (422 `unknown_filter`). Errors: `validation_error` (422) for a malformed value, `retired` (422) for outsideFootprint.
+         * @description The instruments inside the organisation's footprint unless footprint is all or watched, narrowed by one instrument's stable key (instrument), by regime term key, by any number of jurisdiction keys or by a phrase of at most 200 characters matching the official reference, short name or a title, in stable key order. The obligation filters of GET /obligations (dutyType, term, tenantTag, applicability, complianceStatus, owner and ownerTeam, each read and refused exactly as there) keep only the instruments with at least one obligation they let through; without any of them an instrument is listed whether it has obligations or not. Each row says how many of its obligations GET /obligations lists for the same footprint value and filters (obligationCount), and counts its obligations in the library and in the scope, and, for a reader of the register, those in the scope not yet decided and the open gaps on them (counts), all in a fixed number of queries for the page. A read: it changes nothing and writes no audit row. It takes a person holding `library.read` or a machine credential holding the scope `library:read`; otherwise 401 `unauthenticated` or 403 `permission_denied`. An agent access credential reads inside the footprint only (422 `unknown_filter`). Errors: `validation_error` (422) for a malformed value, `retired` (422) for outsideFootprint, `unknown_key` (422) for a term or tag that is not one, `permission_denied` (403) for a register filter without register.read.
          */
         get: operations["listInstruments"];
         put?: never;
@@ -7332,6 +7332,8 @@ export interface components {
             authority: null | components["schemas"]["InstrumentAuthorityRef"];
             /** @description False for guidance a bank complies with or explains. */
             binding: boolean;
+            /** @description Its obligations counted for the grouped inventory, whatever the footprint value and filters of this read. */
+            counts: components["schemas"]["InstrumentRowCounts"];
             /**
              * Format: uuid
              * @description The instrument's id.
@@ -7355,7 +7357,7 @@ export interface components {
             name: null | components["schemas"]["LocalizedText"];
             /**
              * Format: int32
-             * @description How many of its obligations this read would list under the same footprint value.
+             * @description How many of its obligations GET /obligations would list for the same footprint value and obligation filters: what the inventory shows under it.
              */
             obligationCount: number;
             /** @description Its official reference. */
@@ -7370,6 +7372,29 @@ export interface components {
             sourceUrl: string;
             /** @description Its stable key. */
             stableKey: string;
+        };
+        /** @description The obligations under one instrument, counted for its row in the grouped inventory. */
+        InstrumentRowCounts: {
+            /**
+             * Format: int32
+             * @description Every obligation under it the caller may read, as GET /obligations with footprint all counts.
+             */
+            inLibrary: number;
+            /**
+             * Format: int32
+             * @description Those inside the organisation's regulatory scope, as GET /obligations with footprint in counts.
+             */
+            inScope: number;
+            /**
+             * Format: int32
+             * @description How many gaps are open or being remediated on the obligations inside the scope. Null when the caller may not read the register (register.read).
+             */
+            openGaps: null | number;
+            /**
+             * Format: int32
+             * @description Of those inside the scope, how many the organisation's register has not decided yet (applicability under_assessment). Null when the caller may not read the register (register.read).
+             */
+            undecided: null | number;
         };
         JsonObject: Record<string, never>;
         JsonValue: unknown;
@@ -16357,10 +16382,19 @@ export interface operations {
     listInstruments: {
         parameters: {
             query?: {
+                instrument?: null | string;
                 regime?: null | string;
                 q?: null | string;
+                jurisdiction?: string[];
                 footprint?: "in" | "all" | "watched";
                 outsideFootprint?: null | string;
+                dutyType?: null | string;
+                term?: string[];
+                tenantTag?: string[];
+                applicability?: "applies" | "not_applicable" | "under_assessment" | null;
+                complianceStatus?: null | string;
+                owner?: null | string;
+                ownerTeam?: null | string;
                 limit?: number;
                 offset?: number;
             };

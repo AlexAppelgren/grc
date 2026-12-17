@@ -65,8 +65,9 @@ async function measurePills(page: Page): Promise<{ name: string; fg: string; lay
       for (let node: Element | null = pill; node !== null; node = node.parentElement) {
         const background = getComputedStyle(node).backgroundColor;
         layers.push(background);
-        // Chromium writes an opaque colour as rgb() and a translucent one as rgba().
-        if (background.startsWith('rgb(')) break;
+        // Chromium writes an opaque colour as rgb() or oklch(l c h), and a translucent one
+        // as rgba() or with an alpha after a slash.
+        if (!background.startsWith('rgba(') && !background.includes(' / ')) break;
       }
       return { name: `${pill.getAttribute('data-pill') ?? ''} pill "${pill.textContent ?? ''}"`, fg: getComputedStyle(pill).color, layers };
     }),
@@ -81,7 +82,7 @@ function shortfall(where: string, name: string, fg: string, bg: string, floor: n
 /**
  * The named pairs that fall short of AA under the page's theme: 4.5:1 for
  * text, 3:1 for non-text. Every pair's tokens are set once on the theme class
- * (theme.css, tokens.generated.css) and no screen overrides one, so one page
+ * (theme.css) and no screen overrides one, so one page
  * per theme measures them for every screen.
  */
 async function pairFailures(page: Page, where: string): Promise<string[]> {
@@ -132,15 +133,24 @@ const TENANT_SCREENS: readonly Screen[] = [
   {
     name: 'Inventory',
     open: async (page) => {
-      await page.goto('/inventory');
+      // Grouped by regulation, the default, with one regulation opened to its obligation rows (INV-S24).
+      await page.goto('/inventory?instrument=fffs-2017-2');
+      await expect(page.locator('[data-instrument="fffs-2017-2"] [data-regulation-rows] [data-pill]').first()).toBeVisible();
+    },
+  },
+  {
+    name: 'Inventory as one list',
+    open: async (page) => {
+      await page.goto('/inventory?group=none');
       await expect(page.locator('[data-obligation-rows] [data-pill]').first()).toBeVisible();
     },
   },
   {
     name: 'an instrument',
     open: async (page) => {
-      await page.goto('/inventory?tab=instruments');
-      await page.locator('[data-instrument="fffs-2017-2"]').click();
+      await page.goto('/inventory');
+      await page.locator('[data-instrument="fffs-2017-2"] h3 a').click();
+      await expect(page).toHaveURL(/\/inventory\/instruments\/[0-9a-f-]{36}$/);
       await expect(page.locator('[data-instrument="fffs-2017-2"] [data-header-pills] [data-pill]').first()).toBeVisible();
       // The obligations panel loads on its own query; the research payment
       // duty is one of this instrument's.
@@ -159,8 +169,8 @@ const TENANT_SCREENS: readonly Screen[] = [
   {
     name: 'Search',
     open: async (page) => {
-      // Search lives in the inventory's search bar (D-104); Enter runs it.
-      await page.goto('/inventory');
+      // Search lives in the inventory's search bar (D-104), over obligations in the one list; Enter runs it.
+      await page.goto('/inventory?group=none');
       await page.getByRole('searchbox', { name: 'Search the inventory' }).fill('FFFS 2017:2');
       await page.getByRole('searchbox', { name: 'Search the inventory' }).press('Enter');
       await expect(page.locator('[data-search-rows] [data-pill]').first()).toBeVisible();

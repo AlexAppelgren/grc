@@ -40,7 +40,7 @@ const WATCHED_MARKET_OBLIGATION = 'obl-dk-csd-registration';
 const WATCHED_MARKET_INSTRUMENT = 'dk-lov-2017-650';
 
 async function openInventory(page: Page): Promise<void> {
-  await page.goto(`/inventory?asOf=${INVENTORY_AS_OF}`);
+  await page.goto(`/inventory?group=none&asOf=${INVENTORY_AS_OF}`);
   await expect(page.locator('[data-obligation-rows]').or(page.locator('[data-empty-state]')).first()).toBeVisible();
 }
 
@@ -368,7 +368,7 @@ test.describe('taxonomy journeys @seb', () => {
     // obligation page it opens reads the register entry, whose read is still pending.
     allowRegisterEntryPending(apiGuard);
     await signInAs(page, LOGINS.complianceOfficer);
-    await page.goto(`/inventory?asOf=${INVENTORY_AS_OF}&scope=all`);
+    await page.goto(`/inventory?group=none&asOf=${INVENTORY_AS_OF}&scope=all`);
     await expect(page.locator('[data-obligation-rows]')).toBeVisible();
 
     const ids = new Map<string, string>();
@@ -733,7 +733,7 @@ test.describe('taxonomy journeys @seb', () => {
       // The inventory, narrowed to the obligation's regime so a growing library never pages
       // it out of sight: absent by default while the rest reads, then marked once the Scope
       // filter is set to "Show all items".
-      await page.goto(`/inventory?regime=insurance&asOf=${INVENTORY_AS_OF}`);
+      await page.goto(`/inventory?group=none&regime=insurance&asOf=${INVENTORY_AS_OF}`);
       const outsideObligation = page.locator(`[data-obligation="${OUTSIDE_SCOPE_OBLIGATION}"]`);
       await expect(page.locator('[data-obligation]').first()).toBeVisible();
       await expect(outsideObligation).toHaveCount(0);
@@ -853,7 +853,7 @@ test.describe('taxonomy journeys @seb', () => {
 
     /** The duty in the organisation's inventory, narrowed to its regime so a growing library never pages it out. */
     async function openStandardDuty(page: Page) {
-      await page.goto(`/inventory?regime=ai_ict&asOf=${INVENTORY_AS_OF}`);
+      await page.goto(`/inventory?group=none&regime=ai_ict&asOf=${INVENTORY_AS_OF}`);
       await expect(page.locator('[data-obligation-rows]').or(page.locator('[data-empty-state]')).first()).toBeVisible();
       return page.locator(`[data-obligation="${STANDARD_OBLIGATION}"]`);
     }
@@ -1299,7 +1299,7 @@ test.describe('regulatory scope, markets and standards @seb', () => {
       const danish = page.locator(`[data-obligation="${WATCHED_MARKET_OBLIGATION}"]`);
 
       // In our scope, the default, the Danish duty is hidden while the rest reads.
-      await page.goto(`/inventory?regime=securities&asOf=${INVENTORY_AS_OF}`);
+      await page.goto(`/inventory?group=none&regime=securities&asOf=${INVENTORY_AS_OF}`);
       await expect(page.locator('[data-obligation]').first()).toBeVisible();
       await expect(danish).toHaveCount(0);
 
@@ -1319,9 +1319,10 @@ test.describe('regulatory scope, markets and standards @seb', () => {
       await expect(danish).not.toHaveAttribute('data-outside-footprint');
       await expect(page.locator('[data-obligation-rows] [data-obligation]:not([data-watched-market="dk"])')).toHaveCount(0);
 
-      // The Instruments tab keeps the value and lists the Danish act alone.
-      await page.getByRole('tab', { name: 'Regulations' }).click();
-      await expect(page).toHaveURL(/tab=instruments.*scope=watched/);
+      // Grouped by regulation, the value holds and the Danish act is listed alone.
+      await page.getByRole('group', { name: 'Group by' }).getByRole('button', { name: 'Regulation', exact: true }).click();
+      await expect(page).not.toHaveURL(/group=none/);
+      await expect(page).toHaveURL(/scope=watched/);
       await expect(page.locator(`[data-instrument-rows] [data-instrument="${WATCHED_MARKET_INSTRUMENT}"]`)).toBeVisible();
       await expect(page.locator('[data-instrument="fffs-2017-2"]')).toHaveCount(0);
     }

@@ -1,5 +1,6 @@
 'use client';
 
+import { Square, SquareCheck } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
 import { BackLink } from '@/components/admin/AdminGate';
@@ -151,10 +152,7 @@ export function movesNothing(side: FootprintPreview['hidden'] | undefined): bool
 /** A 16px checkbox-shaped glyph: ticked when held. Not a control, so nothing greys out and nothing takes focus. */
 function TermGlyph({ held }: { held: boolean }) {
   return (
-    <svg viewBox="0 0 16 16" aria-hidden="true" className="mt-0.5 size-4 flex-none">
-      <rect x="1.5" y="1.5" width="13" height="13" rx="3" className="fill-none stroke-line-strong" />
-      {held ? <path d="M4.5 8.2l2.4 2.4 4.6-5" className="fill-none stroke-fg" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" /> : null}
-    </svg>
+    held ? <SquareCheck aria-hidden="true" data-held="" className="mt-0.5 size-4 flex-none text-fg" /> : <Square aria-hidden="true" className="mt-0.5 size-4 flex-none text-line-strong" />
   );
 }
 

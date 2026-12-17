@@ -3,22 +3,22 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react';
 
 import { cn } from '@/shared/utils/cn';
 
-// foundations.md "Button" (shadcn's Button on Green's colours): 36px, 16px
-// sides, 6px radius, `body` at 500 in sentence case, 8px icon gap. Primary is
-// neutral, never brand green. Hover on outline and ghost is Green's
-// state-neutral-05 overlay (`hover-fill`, theme.css); danger hovers on
-// `negative-hover`, a fill that goes one step deeper in dark so the label
-// keeps AA on it (theme.css).
+// shadcn/ui's Button (registry new-york-v4, read 2026-12-17) under the
+// product's variant names: 36px, 16px sides, the md radius, `body` at 500 in
+// sentence case, 8px icon gap, a lucide icon at 16px. Primary is shadcn's
+// default, outline carries shadcn's shadow-xs, and hover on outline and ghost
+// is the translucent `hover-fill` overlay (theme.css); danger hovers on
+// `negative-hover`, a fill on which the label keeps AA in both themes.
 // Exported for links that look like buttons (the sign-in screen's Entra ID link).
 export const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 rounded-control border text-body font-medium whitespace-nowrap disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:size-4',
+  'inline-flex shrink-0 items-center justify-center gap-2 rounded-control border text-body font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
   {
     variants: {
       variant: {
-        primary: 'border-button bg-button text-on-button enabled:hover:bg-[color-mix(in_srgb,var(--color-button)_88%,var(--color-page))]',
-        outline: 'border-line-control bg-surface text-fg enabled:hover:hover-fill',
+        primary: 'border-button bg-button text-on-button shadow-xs enabled:hover:bg-button/90',
+        outline: 'border-line-control bg-surface text-fg shadow-xs enabled:hover:hover-fill',
         ghost: 'border-transparent bg-transparent text-fg enabled:hover:hover-fill',
-        danger: 'border-line-control bg-surface text-negative enabled:hover:bg-negative-hover',
+        danger: 'border-line-control bg-surface text-negative shadow-xs enabled:hover:bg-negative-hover',
       },
       size: {
         default: 'h-9 px-4',

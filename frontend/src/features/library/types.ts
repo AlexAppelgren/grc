@@ -93,9 +93,22 @@ export interface ObligationQuery {
   ownerTeam?: string;
 }
 
-/** The filters of GET /instruments. Jurisdiction, level, authority and asOf are deferred; "as of" applies to obligations only. */
+/**
+ * The filters of GET /instruments: one instrument's key, the instrument's regime, a phrase,
+ * its countries and the scope, and the obligation filters of GET /obligations, which keep the
+ * instruments with an obligation they let through. "As of" applies to obligations only.
+ */
 export interface InstrumentQuery {
+  instrument?: string;
   regime?: string;
   q?: string;
+  jurisdiction?: string[];
   footprint?: ScopeFilter;
+  dutyType?: string;
+  term?: string[];
+  tenantTag?: string[];
+  applicability?: Obligation['applicability'];
+  complianceStatus?: string;
+  owner?: string;
+  ownerTeam?: string;
 }

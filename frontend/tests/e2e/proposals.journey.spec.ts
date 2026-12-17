@@ -148,7 +148,7 @@ async function approveAndApply(page: Page, approver: Person): Promise<void> {
  * the approval wrote in its version list, which holds every version whatever today's date.
  */
 async function expectVersionOnCard(page: Page, stableKey: string, versionNumber: number): Promise<void> {
-  await page.goto('/inventory');
+  await page.goto('/inventory?group=none');
   await expect(page.locator('[data-obligation-rows]').or(page.locator('[data-empty-state]')).first()).toBeVisible();
   await page.locator(`[data-obligation="${stableKey}"]`).click();
   await expect(page.locator(`[data-versions-panel] [data-version-row="${versionNumber}"]`)).toBeVisible();

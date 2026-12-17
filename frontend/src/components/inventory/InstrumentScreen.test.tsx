@@ -279,11 +279,11 @@ describe('InstrumentScreen', () => {
     expect(document.querySelector('[data-provision-tree]')).toBeNull();
   });
 
-  it('goes back to the Regulations tab of the inventory', async () => {
+  it('goes back to the inventory, grouped by regulation', async () => {
     serve(fffs);
     renderIn(<InstrumentScreen instrumentId="in-1" />);
     await screen.findByRole('heading', { level: 1 });
-    expect(screen.getByRole('link', { name: '← Regulations' })).toHaveAttribute('href', '/inventory?tab=instruments');
+    expect(screen.getByRole('link', { name: '← Inventory' })).toHaveAttribute('href', '/inventory');
   });
 
   it('puts the obligations first and the provisions under them, with what it is, its identity and lineage beside them', async () => {
@@ -514,7 +514,7 @@ describe('InstrumentScreen', () => {
     expect(within(panel()).getByRole('button', { name: 'My scope' })).toHaveAttribute('aria-pressed', 'true');
     expect(within(panel()).getByRole('button', { name: 'Show all items' })).toHaveAttribute('aria-pressed', 'false');
     expect(panel().querySelector('[data-obligations-total]')).toHaveTextContent('34 obligations');
-    expect(within(panel()).getByRole('link', { name: 'Open in the inventory' })).toHaveAttribute('href', '/inventory?instrument=fffs-2017-2');
+    expect(within(panel()).getByRole('link', { name: 'Open in the inventory' })).toHaveAttribute('href', '/inventory?group=none&instrument=fffs-2017-2');
   });
 
   it('pages the list 20 at a time with the inventory\'s pager', async () => {
@@ -554,7 +554,7 @@ describe('InstrumentScreen', () => {
     fireEvent.click(within(panel()).getByRole('button', { name: 'Show all items' }));
     await waitFor(() => expect(lastList(sent)).toMatchObject({ instrument: 'fffs-2017-2', footprint: 'all' }));
     expect(within(panel()).getByRole('button', { name: 'Show all items' })).toHaveAttribute('aria-pressed', 'true');
-    expect(await within(panel()).findByRole('link', { name: 'Open in the inventory' })).toHaveAttribute('href', '/inventory?instrument=fffs-2017-2&scope=all');
+    expect(await within(panel()).findByRole('link', { name: 'Open in the inventory' })).toHaveAttribute('href', '/inventory?group=none&instrument=fffs-2017-2&scope=all');
   });
 
   it('asks for what the watched markets add, names each row\'s market, and the link follows', async () => {
@@ -565,7 +565,7 @@ describe('InstrumentScreen', () => {
     await waitFor(() => expect(lastList(sent)).toMatchObject({ instrument: 'fffs-2017-2', footprint: 'watched' }));
     expect(await within(panel()).findByText('Market we watch: Denmark')).toBeVisible();
     expect(panel().querySelector('[data-outside-footprint]')).toBeNull();
-    expect(within(panel()).getByRole('link', { name: 'Open in the inventory' })).toHaveAttribute('href', '/inventory?instrument=fffs-2017-2&scope=watched');
+    expect(within(panel()).getByRole('link', { name: 'Open in the inventory' })).toHaveAttribute('href', '/inventory?group=none&instrument=fffs-2017-2&scope=watched');
   });
 
   describe('what applies, for a reader of the register', () => {
@@ -608,14 +608,14 @@ describe('InstrumentScreen', () => {
       fireEvent.click(chip('To decide 5'));
       await waitFor(() => expect(lastList(sent)).toEqual({ instrument: 'fffs-2017-2', applicability: 'under_assessment', limit: 20, offset: 0 }));
       expect(chip('To decide 5')).toHaveAttribute('aria-pressed', 'true');
-      await waitFor(() => expect(inventory()).toHaveAttribute('href', '/inventory?instrument=fffs-2017-2&applicability=under_assessment'));
+      await waitFor(() => expect(inventory()).toHaveAttribute('href', '/inventory?group=none&instrument=fffs-2017-2&applicability=under_assessment'));
       fireEvent.click(chip('Applies 8'));
       await waitFor(() => expect(lastList(sent)).toMatchObject({ applicability: 'applies' }));
       fireEvent.click(chip('Does not apply 1'));
       await waitFor(() => expect(lastList(sent)).toMatchObject({ applicability: 'not_applicable' }));
       fireEvent.click(chip('All 14'));
       await waitFor(() => expect(lastList(sent)).toEqual({ instrument: 'fffs-2017-2', limit: 20, offset: 0 }));
-      await waitFor(() => expect(inventory()).toHaveAttribute('href', '/inventory?instrument=fffs-2017-2'));
+      await waitFor(() => expect(inventory()).toHaveAttribute('href', '/inventory?group=none&instrument=fffs-2017-2'));
     });
 
     it('counts what is in scope only, so it leaves with the scope and takes its answer filter along', async () => {
@@ -696,7 +696,7 @@ describe('InstrumentScreen', () => {
     serve(404);
     renderIn(<InstrumentScreen instrumentId="in-1" />);
     expect(await screen.findByRole('heading', { name: 'Not found' })).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Regulations' })).toHaveAttribute('href', '/inventory?tab=instruments');
+    expect(screen.getByRole('link', { name: 'Inventory' })).toHaveAttribute('href', '/inventory');
   });
 
   it('files a report through "This looks wrong", and hides the button without the permission', async () => {

@@ -19,17 +19,14 @@ import { cn } from '@/shared/utils/cn';
 
 // The parts of shadcn/ui's Sidebar (ui.shadcn.com/docs/components/base/sidebar)
 // that the shell renders, written by hand with shadcn's names so the API is
-// familiar (ADR 0004: our own components on Green tokens; the shadcn CLI
-// would rewrite the Tailwind and CSS-variable setup). A part nothing renders
-// is left out and added the day a screen needs it.
+// familiar; the shadcn CLI would rewrite the Tailwind and CSS-variable setup.
+// A part nothing renders is left out and added the day a screen needs it.
 //
-// The look follows seb.io's own rail: a quiet neutral surface, a hairline
-// border, compact rows of a small icon and a label, groups separated by
-// space. Colour comes only from the --sidebar-* tokens in theme.css, which
-// resolve to Green tokens. The current row is shadcn's treatment, not
-// seb.io's fully rounded pill: a small radius, a subtle neutral accent and
-// medium weight on data-[active=true], so the fully rounded shape stays
-// <Pill>'s alone (playbook 6.7).
+// shadcn's look: a quiet neutral surface, a hairline border, compact rows of a
+// small lucide icon and a label, groups separated by space. Colour comes only
+// from shadcn's --sidebar-* variables in theme.css. The current row is
+// shadcn's treatment: a small radius, the neutral accent and medium weight on
+// data-[active=true].
 
 // foundations.md "Sidebar row": 240px, 48px collapsed (shadcn's 3rem).
 const WIDTH = '15rem';
@@ -42,7 +39,7 @@ const WIDTH_ICON = '3rem';
 export const SIDEBAR_STORAGE_KEY = 'bleqq.sidebar.open';
 
 /**
- * Below 1024 px (Tailwind's `lg`, Green's viewport-m) the tab bar replaces the
+ * Below 1024 px (Tailwind's `lg`) the tab bar replaces the
  * rail (design/system/navigation.md 1). CSS decides what is visible with
  * `lg:` and `max-lg:`; JS reads this only for ctrl/cmd+b, closing overlays
  * when the width crosses it, and hiding tooltips.

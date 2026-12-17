@@ -1,5 +1,6 @@
 'use client';
 
+import { ChevronDown } from 'lucide-react';
 import * as Collapsible from '@radix-ui/react-collapsible';
 import { useState, type HTMLAttributes, type ReactNode } from 'react';
 
@@ -64,13 +65,7 @@ export function Fold({ title, count, defaultOpen = false, open: controlled, onOp
               </>
             )}
           </span>
-          <svg
-            viewBox="0 0 24 24"
-            aria-hidden="true"
-            className={cn('mt-0.5 size-4 shrink-0 fill-none stroke-current stroke-[1.75] text-muted [stroke-linecap:round] [stroke-linejoin:round] motion-safe:transition-transform', open && 'rotate-180')}
-          >
-            <path d="m6 9 6 6 6-6" />
-          </svg>
+          <ChevronDown aria-hidden="true" className={cn('mt-0.5 size-4 shrink-0 text-muted motion-safe:transition-transform', open && 'rotate-180')} />
         </Collapsible.Trigger>
       </Heading>
       <Collapsible.Content data-slot="fold-content" forceMount={keepMounted || undefined} hidden={!open} className="pb-3">

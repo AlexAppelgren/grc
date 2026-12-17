@@ -83,6 +83,6 @@ describe('AskScreen', () => {
     fireEvent.change(screen.getByRole('searchbox', { name: 'Question' }), { target: { value: 'crypto custody' } });
     fireEvent.click(screen.getByRole('button', { name: 'Ask' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Search the inventory' }));
-    expect(nav.push).toHaveBeenCalledWith('/inventory');
+    expect(nav.push).toHaveBeenCalledWith('/inventory?group=none');
   });
 });

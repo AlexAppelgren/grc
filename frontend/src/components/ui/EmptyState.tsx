@@ -5,7 +5,7 @@ import Link from 'next/link';
 // A title that says it all takes no body.
 export function EmptyState({ title, body, action }: { title: string; body?: string; action?: { label: string; href: string; onClick?: () => void } }) {
   return (
-    <div className="rounded-card border border-dashed border-line-control p-6 text-center text-muted" data-empty-state="">
+    <div className="rounded-card border border-dashed border-line p-8 text-center text-muted" data-empty-state="">
       <h2 className="text-fg">{title}</h2>
       {body === undefined ? null : <p className="mx-auto mt-2 max-w-[60ch]">{body}</p>}
       {action !== undefined ? (

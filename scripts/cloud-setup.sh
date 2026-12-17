@@ -56,7 +56,7 @@ say "installing backend dependencies"
 node -e 'const [a,b]=process.versions.node.split(".").map(Number); process.exit(a===22&&b>=19?0:1)' \
   || { echo "cloud-setup: Node $(node --version) is below 22.19 (CLAUDE.md section 4)" >&2; exit 1; }
 say "installing frontend dependencies"
-(cd frontend && npm ci --no-audit --no-fund >/dev/null && npm run -s build:tokens)
+(cd frontend && npm ci --no-audit --no-fund >/dev/null)
 if [ "$e2e" = 1 ]; then
   say "installing Playwright's Chromium"
   (cd frontend && npx playwright install --with-deps chromium >/dev/null)
