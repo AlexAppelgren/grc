@@ -65,8 +65,9 @@ async function measurePills(page: Page): Promise<{ name: string; fg: string; lay
       for (let node: Element | null = pill; node !== null; node = node.parentElement) {
         const background = getComputedStyle(node).backgroundColor;
         layers.push(background);
-        // Chromium writes an opaque colour as rgb() and a translucent one as rgba().
-        if (background.startsWith('rgb(')) break;
+        // Chromium writes an opaque colour as rgb() or oklch(l c h), and a translucent one
+        // as rgba() or with an alpha after a slash.
+        if (!background.startsWith('rgba(') && !background.includes(' / ')) break;
       }
       return { name: `${pill.getAttribute('data-pill') ?? ''} pill "${pill.textContent ?? ''}"`, fg: getComputedStyle(pill).color, layers };
     }),
@@ -81,7 +82,7 @@ function shortfall(where: string, name: string, fg: string, bg: string, floor: n
 /**
  * The named pairs that fall short of AA under the page's theme: 4.5:1 for
  * text, 3:1 for non-text. Every pair's tokens are set once on the theme class
- * (theme.css, tokens.generated.css) and no screen overrides one, so one page
+ * (theme.css) and no screen overrides one, so one page
  * per theme measures them for every screen.
  */
 async function pairFailures(page: Page, where: string): Promise<string[]> {

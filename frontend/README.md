@@ -1,13 +1,12 @@
 # Compliance Watch frontend
 
-Next.js 16 (App Router), React 19, TypeScript strict, Tailwind 4 on Green
-tokens with our brand layer, Radix primitives, TanStack Query, Vitest,
+Next.js 16 (App Router), React 19, TypeScript strict, Tailwind 4 on the
+shadcn/ui neutral theme, Radix primitives, lucide icons, TanStack Query, Vitest,
 Playwright. Conventions live in `docs/PLAYBOOK.md` Section 6; this file is
 the quick start only.
 
 ```
 npm ci
-npm run build:tokens     # scripts/build-tokens.mjs -> src/styles/tokens.generated.css
 npm run lint
 npm run typecheck
 npm run test:coverage
@@ -30,9 +29,7 @@ Where things are:
 
 | Path | What |
 |---|---|
-| `src/styles/tokens.generated.css` | Green 2023 tokens, generated, never edited |
-| `src/styles/brand.css` | Our brand values (D-05). The only file with our own colours |
-| `src/styles/theme.css` | Tailwind theme: semantic colours, the named type scale |
+| `src/styles/theme.css` | The colours in light and dark, the Tailwind theme, the named type scale. The only file with colours |
 | `src/components/ui/Pill.tsx` | The one pill component; tones in `pill-tones.ts` |
 | `src/features/**/*-presentation.ts` | Label, tone and order from keys and kinds |
 | `src/shared/navigation/registry.ts` | Every destination, permission-gated |

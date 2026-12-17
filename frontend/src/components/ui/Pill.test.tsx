@@ -6,29 +6,24 @@ import { pillTones } from './pill-tones';
 import { PillRow } from './PillRow';
 
 describe('Pill (playbook 6.7)', () => {
-  it('lists exactly six tones, named as Green names them', () => {
+  it('lists exactly six tones', () => {
     expect([...pillToneNames]).toEqual(['information', 'notice', 'positive', 'warning', 'negative', 'brand']);
   });
 
-  it.each(pillToneNames)('%s renders the token pair from the card as background and text', (tone) => {
+  it.each(pillToneNames)('%s renders its pair of theme variables as background and text', (tone) => {
     render(<Pill tone={tone}>label</Pill>);
     const pill = screen.getByText('label');
     expect(pill).toHaveAttribute('data-pill', tone);
-    expect(pill.style.background).toBe(`light-dark(var(${pillTones[tone].background}), var(${pillTones[tone].darkBackground}))`);
+    expect(pill.style.background).toBe(`var(${pillTones[tone].background})`);
     expect(pill.style.color).toBe(`var(${pillTones[tone].text})`);
     expect(pill).not.toHaveAttribute('data-outlined');
   });
 
-  it('uses the card token names exactly, with the -03 dark step for the four status tones', () => {
-    expect(pillTones.information).toEqual({ background: '--gds-sys-color-l3-neutral-02', darkBackground: '--gds-sys-color-l3-neutral-02', text: '--gds-sys-color-content-neutral-01' });
-    expect(pillTones.notice).toEqual({ background: '--gds-sys-color-l3-notice-02', darkBackground: '--gds-sys-color-l3-notice-03', text: '--gds-sys-color-content-notice-01' });
-    expect(pillTones.positive).toEqual({ background: '--gds-sys-color-l3-positive-02', darkBackground: '--gds-sys-color-l3-positive-03', text: '--gds-sys-color-content-positive-03' });
-    expect(pillTones.warning).toEqual({ background: '--gds-sys-color-l3-warning-02', darkBackground: '--gds-sys-color-l3-warning-03', text: '--gds-sys-color-content-warning-01' });
-    expect(pillTones.negative).toEqual({ background: '--gds-sys-color-l3-negative-02', darkBackground: '--gds-sys-color-l3-negative-03', text: '--gds-sys-color-content-negative-01' });
-    expect(pillTones.brand).toEqual({ background: '--gds-sys-color-l3-brand-02', darkBackground: '--gds-sys-color-l3-brand-02', text: '--gds-sys-color-content-brand-02' });
+  it('names one fill and one text variable per tone, after the tone', () => {
+    for (const tone of pillToneNames) expect(pillTones[tone]).toEqual({ background: `--pill-${tone}`, text: `--pill-${tone}-foreground` });
   });
 
-  it('renders a tenant tag outlined: transparent with the text colour as a ring', () => {
+  it('renders a tenant tag outlined: transparent with the text colour as its border', () => {
     render(
       <Pill tone="information" outlined>
         tag
@@ -37,14 +32,14 @@ describe('Pill (playbook 6.7)', () => {
     const pill = screen.getByText('tag');
     expect(pill).toHaveAttribute('data-outlined', '');
     expect(pill.style.background).toBe('transparent');
-    expect(pill.style.boxShadow).toContain(`var(${pillTones.information.text})`);
+    expect(pill.style.borderColor).toBe(`var(${pillTones.information.text})`);
   });
 
-  it('has the foundations shape: fully rounded at 20px on one line, 8px sides, meta at 500', () => {
+  it("has shadcn's Badge shape: 6px corners, a 1px border, 8px sides, meta at 500", () => {
     render(<Pill tone="brand">LVM</Pill>);
     const pill = screen.getByText('LVM');
-    // 18px line plus 1px above and below is 20px; a 10px radius is fully rounded at that height.
-    expect(pill.className).toContain('rounded-[10px]');
+    expect(pill.className).toContain('rounded-md');
+    expect(pill.className).toContain('border');
     expect(pill.className).toContain('py-px');
     expect(pill.className).toContain('px-2');
     expect(pill.className).toContain('font-medium');

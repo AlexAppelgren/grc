@@ -169,15 +169,14 @@ fi
 
 export API_INTERNAL_URL="${API_INTERNAL_URL:-http://localhost:8000}"
 if [ "$fe" = 1 ]; then  # ci.yml `frontend`
-  steps="build:tokens lint typecheck test:coverage check:messages check:copy-drift build"
-  [ "$quick" = 1 ] && steps="build:tokens lint typecheck check:messages check:copy-drift"
+  steps="lint typecheck test:coverage check:messages check:copy-drift build"
+  [ "$quick" = 1 ] && steps="lint typecheck check:messages check:copy-drift"
   for step in $steps; do
     gate "Frontend: $step" frontend npm run "$step"
   done
 fi
 
 if [ "$quick" = 0 ] && { [ "$be" = 1 ] || [ "$fe" = 1 ]; }; then  # ci.yml `e2e`: @smoke, the full suite when everything runs
-  gate "E2E: design tokens" frontend npm run build:tokens
   if [ "$full" = 1 ]; then gate "E2E: full suite" frontend env CI=true E2E_MODE=true npm run test:e2e
   else gate "E2E: @smoke" frontend env CI=true E2E_MODE=true npm run test:e2e -- --grep @smoke; fi
   # ci.yml `coldstart`: the same tier, because a deploy that cannot be set up is worth

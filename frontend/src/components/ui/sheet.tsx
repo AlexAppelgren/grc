@@ -43,7 +43,7 @@ export function SheetContent({ className, children, side = 'bottom', ...props }:
         aria-modal="true"
         aria-describedby={undefined}
         className={cn(
-          'fixed z-50 flex flex-col border-line bg-surface pb-[max(16px,env(safe-area-inset-bottom))] text-fg',
+          'fixed z-50 flex flex-col border-line bg-surface pb-[max(16px,env(safe-area-inset-bottom))] text-fg shadow-lg',
           SIDE[side],
           className,
         )}

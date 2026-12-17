@@ -7,27 +7,23 @@ import { computeVars, readStyle, resolveName, type Theme, type VarMap } from './
 
 // Playbook 6.3: contrast is pinned by a unit test against WCAG AA for every
 // text-on-surface pair the design uses, in both themes, including all six
-// pill tones. Values are resolved from tokens.generated.css + brand.css, then
-// theme.css for the rail's --sidebar-* aliases (ADR 0020 amendment 2026-09-19).
-// The pairs live in contrast.ts, which the NFR-S9 journey measures in a
-// browser too; the pill pairs are added here.
+// pill tones. Values are resolved from theme.css, shadcn/ui's variables and the
+// product's own. The pairs live in contrast.ts, which the NFR-S9 journey
+// measures in a browser too; the pill pairs are added here.
 
-const tokens = readStyle('tokens.generated.css');
-const brand = readStyle('brand.css');
 const themeCss = readStyle('theme.css');
 
-// Each tone on the background it takes in that theme (light-dark() in
-// Pill.tsx), and the tenant tag's outlined pill on the two surfaces it sits on.
+// Each tone on its own fill, and outlined (a tenant tag) on the surfaces it sits on.
 function pillPairs(theme: Theme): Pair[] {
   return [
-    ...Object.entries(pillTones).map(([tone, { background, darkBackground, text }]) => ({ name: `pill ${tone}`, fg: text, bg: theme === 'dark' ? darkBackground : background })),
-    { name: 'outlined information pill on surface', fg: pillTones.information.text, bg: '--gds-sys-color-l2-neutral-02' },
-    { name: 'outlined information pill on sand', fg: pillTones.information.text, bg: '--gds-sys-color-l2-brand-02' },
+    ...Object.entries(pillTones).map(([tone, { background, text }]) => ({ name: `pill ${tone} (${theme})`, fg: text, bg: background })),
+    ...Object.entries(pillTones).map(([tone, { text }]) => ({ name: `outlined ${tone} pill on surface`, fg: text, bg: '--card' })),
+    { name: 'outlined information pill on subtle', fg: pillTones.information.text, bg: '--muted' },
   ];
 }
 
 function varsFor(theme: Theme): VarMap {
-  return computeVars([tokens, brand, themeCss], theme);
+  return computeVars([themeCss], theme);
 }
 
 describe('WCAG AA contrast for every text-on-surface pair (playbook 6.3)', () => {
@@ -57,6 +53,13 @@ describe('WCAG AA contrast for every text-on-surface pair (playbook 6.3)', () =>
 
   it('reads the colours a browser computes', () => {
     expect(contrastRatio('rgb(0, 0, 0)', 'rgb(255, 255, 255)')).toBeCloseTo(21, 5);
+    // The theme is written in oklch and Chromium computes it as oklch; an opacity modifier mixes in oklab.
+    expect(contrastRatio('oklch(0 0 0)', 'oklch(1 0 0)')).toBeCloseTo(21, 3);
+    expect(contrastRatio('oklab(0 0 0)', 'oklch(1 0 0 / 100%)')).toBeCloseTo(21, 3);
+    // shadcn's neutral-500 is #737373: 4.74:1 on white.
+    expect(contrastRatio('oklch(0.556 0 0)', '#ffffff')).toBeCloseTo(4.74, 1);
+    // red-700 is #c10007 in Tailwind 4's palette: about 6.3:1 on white.
+    expect(contrastRatio('oklch(0.505 0.213 27.518)', '#ffffff')).toBeGreaterThan(5.5);
   });
 
   it('flattens translucent backgrounds onto the first opaque one behind them', () => {
@@ -67,6 +70,6 @@ describe('WCAG AA contrast for every text-on-surface pair (playbook 6.3)', () =>
 
   it('refuses to measure against a background it cannot see', () => {
     expect(() => flatten(['rgba(0, 0, 0, 0)'])).toThrow('no opaque background');
-    expect(() => contrastRatio('oklch(0.5 0.1 120)', '#ffffff')).toThrow('cannot parse colour');
+    expect(() => contrastRatio('hsl(120 50% 50%)', '#ffffff')).toThrow('cannot parse colour');
   });
 });

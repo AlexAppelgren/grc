@@ -1,21 +1,22 @@
 // The ONLY place the pill tones are listed (playbook 6.7,
-// design/system/pills-and-labels.md). Six tones, named as Green names them:
-// `information` is the grey one and `notice` is blue. There is no seventh,
-// and no component accepts a colour. Token pairs are copied from the card's
-// table exactly; `brand` is overridden in brand.css. In dark the four status
-// tones take Green's `-03` background step: at `-02` dark `negative` is
-// 4.47:1 and fails AA (pills-and-labels.md, 2026-09-19). Light is unchanged.
+// design/system/pills-and-labels.md). Six tones: `information` is the neutral
+// one, `notice` blue, `positive` green, `warning` amber, `negative` red and
+// `brand` violet, the shared library's own. There is no seventh, and no
+// component accepts a colour. Each tone is a fill and its text, two variables
+// of theme.css that switch with the theme class, so a .dark swatch inside a
+// light page takes the dark pair. Every pair passes WCAG AA in both themes
+// (contrast.test.ts).
 //
 // ESLint forbids importing this file outside components/ui, features/shared
 // and features/**/*-presentation.ts, so a screen can never pick a tone.
 
 export const pillTones = {
-  information: { background: '--gds-sys-color-l3-neutral-02', darkBackground: '--gds-sys-color-l3-neutral-02', text: '--gds-sys-color-content-neutral-01' },
-  notice: { background: '--gds-sys-color-l3-notice-02', darkBackground: '--gds-sys-color-l3-notice-03', text: '--gds-sys-color-content-notice-01' },
-  positive: { background: '--gds-sys-color-l3-positive-02', darkBackground: '--gds-sys-color-l3-positive-03', text: '--gds-sys-color-content-positive-03' },
-  warning: { background: '--gds-sys-color-l3-warning-02', darkBackground: '--gds-sys-color-l3-warning-03', text: '--gds-sys-color-content-warning-01' },
-  negative: { background: '--gds-sys-color-l3-negative-02', darkBackground: '--gds-sys-color-l3-negative-03', text: '--gds-sys-color-content-negative-01' },
-  brand: { background: '--gds-sys-color-l3-brand-02', darkBackground: '--gds-sys-color-l3-brand-02', text: '--gds-sys-color-content-brand-02' },
+  information: { background: '--pill-information', text: '--pill-information-foreground' },
+  notice: { background: '--pill-notice', text: '--pill-notice-foreground' },
+  positive: { background: '--pill-positive', text: '--pill-positive-foreground' },
+  warning: { background: '--pill-warning', text: '--pill-warning-foreground' },
+  negative: { background: '--pill-negative', text: '--pill-negative-foreground' },
+  brand: { background: '--pill-brand', text: '--pill-brand-foreground' },
 } as const;
 
 export type PillTone = keyof typeof pillTones;

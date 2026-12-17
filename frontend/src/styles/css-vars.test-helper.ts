@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 // Test helper: reads the stylesheets as text and resolves custom properties
-// per theme, so brand.test.ts and contrast.test.ts assert against the values
+// per theme, so contrast.test.ts asserts against the values
 // the browser would compute. No CSS engine involved: the files are flat
 // declaration blocks.
 
@@ -77,12 +77,4 @@ export function resolveVar(vars: VarMap, value: string, depth = 0): string {
 
 export function resolveName(vars: VarMap, name: string): string {
   return resolveVar(vars, `var(${name})`);
-}
-
-export function brandVariableNames(vars: VarMap): string[] {
-  return [...vars.keys()].filter((k) => k.startsWith('--gds-sys-color-') && k.includes('brand'));
-}
-
-export function normaliseColour(value: string): string {
-  return value.toLowerCase().replace(/\s+/g, '');
 }

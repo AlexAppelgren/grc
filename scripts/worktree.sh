@@ -115,7 +115,6 @@ cmd_init() {
     link_dir "$root/frontend/node_modules" frontend/node_modules
     say "sharing backend/.venv and frontend/node_modules with the main checkout"
   fi
-  [ -f frontend/src/styles/tokens.generated.css ] || (cd frontend && npm run -s build:tokens)
 
   load_env
   say "creating and migrating ${DATABASE_URL##*/} from zero"

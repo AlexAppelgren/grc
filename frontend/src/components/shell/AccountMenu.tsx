@@ -1,5 +1,6 @@
 'use client';
 
+import { Circle } from 'lucide-react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import Link from 'next/link';
 import { useId, useState } from 'react';
@@ -185,9 +186,7 @@ export function AccountMenu() {
                     >
                       {row.label}
                       <DropdownMenu.ItemIndicator>
-                        <svg viewBox="0 0 24 24" aria-hidden="true" className="size-4 fill-current">
-                          <circle cx="12" cy="12" r="4" />
-                        </svg>
+                        <Circle aria-hidden="true" className="size-2 fill-current" />
                       </DropdownMenu.ItemIndicator>
                     </DropdownMenu.RadioItem>
                   ))}

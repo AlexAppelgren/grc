@@ -1,8 +1,6 @@
-/* Order matters: fonts, tokens, brand overrides, then the Tailwind theme. */
-@import '@fontsource-variable/hanken-grotesk';
-@import '@fontsource-variable/noto-sans-mono';
-@import './tokens.generated.css';
-@import './brand.css';
+/* Order matters: fonts, then the theme (shadcn/ui's variables and the Tailwind theme). */
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
 @import './theme.css';
 
 /*

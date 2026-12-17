@@ -522,9 +522,6 @@ jobs:
         with:
           node-version: ${{ env.NODE_VERSION }}
 
-      - name: Build design tokens
-        run: npm run build:tokens
-
       - name: Lint
         run: npm run lint
 
@@ -621,9 +618,6 @@ jobs:
       - name: Install Chromium (in the background)
         run: |
           (npx playwright install --with-deps chromium > "$RUNNER_TEMP/chromium.log" 2>&1; echo $? > "$RUNNER_TEMP/chromium.exit") &
-
-      - name: Build design tokens
-        run: npm run build:tokens
 
       # The production build, the one Playwright would otherwise run first, starts here
       # so it overlaps the database and backend setup (D-90). It bakes in the job's
@@ -779,9 +773,6 @@ jobs:
           python-version: ${{ env.PYTHON_VERSION }}
           poetry-version: ${{ env.POETRY_VERSION }}
 
-      - name: Build design tokens
-        run: npm run build:tokens
-
       # The install runs in the background and ends within a minute or two. A wait with no
       # end held nine jobs for half an hour with nothing to read (2026-11-11), so this one
       # gives up after five minutes and prints what the install wrote and what it is doing.
@@ -890,9 +881,6 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
           poetry-version: ${{ env.POETRY_VERSION }}
-
-      - name: Build design tokens
-        run: npm run build:tokens
 
       # The install runs in the background and ends within a minute or two. A wait with no
       # end held nine jobs for half an hour with nothing to read (2026-11-11), so this one

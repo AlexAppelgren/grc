@@ -13,10 +13,11 @@ afterEach(() => {
 
 const box = () => screen.getByRole('checkbox');
 /** The mark drawn in the box: the tick, the bar, or nothing. */
-const mark = () => box().querySelector('path')?.getAttribute('d') ?? null;
+// lucide names its drawing in a class: lucide-check, lucide-minus.
+const mark = () => [...(box().querySelector('svg')?.classList ?? [])].find((name) => name.startsWith('lucide-')) ?? null;
 
-const TICK = 'M4.5 8.2l2.4 2.4 4.6-5';
-const BAR = 'M4.5 8h7';
+const TICK = 'lucide-check';
+const BAR = 'lucide-minus';
 
 describe('Checkbox', () => {
   it('is empty when unchecked, and a press asks to tick it', () => {

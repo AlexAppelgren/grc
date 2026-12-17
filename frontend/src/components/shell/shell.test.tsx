@@ -740,14 +740,14 @@ describe('the console surface and the helpers', () => {
   it('gives a destination without its own icon a quiet dot, so the rail never shows a gap', () => {
     renderShell({ permissions: [...PERMISSIONS, 'roadmap.read', 'search.use'] });
     for (const link of within(mainNav()).getAllByRole('link')) {
-      expect(link.querySelectorAll('svg path').length).toBeGreaterThan(0);
+      expect(link.querySelectorAll('svg :is(path, circle, rect, line, polyline)').length).toBeGreaterThan(0);
     }
   });
 
   it('fills the current tab with the neutral primary and gives it the solid icon, and only it', () => {
     nav.pathname = '/watch/change-12';
     renderShell({ permissions: EVERYONE_AND_ADMIN });
-    const filled = (name: string) => within(tabBar()).getByRole('link', { name }).querySelectorAll('path[fill="currentColor"]').length;
+    const filled = (name: string) => within(tabBar()).getByRole('link', { name }).querySelectorAll('svg[fill="currentColor"]').length;
     const watch = within(tabBar()).getByRole('link', { name: 'Watch' });
     expect(watch).toHaveClass('data-[active=true]:bg-button', 'data-[active=true]:text-on-button');
     expect(filled('Watch')).toBeGreaterThan(0);
@@ -757,9 +757,10 @@ describe('the console surface and the helpers', () => {
   it('draws its own icon for a console destination, and none for a problem-report surface', () => {
     const paths = (id: string) => {
       const { container, unmount } = render(<NavIcon id={id} />);
-      const d = [...container.querySelectorAll('path')].map((p) => p.getAttribute('d'));
+      // lucide names each icon in a class, lucide-<name>.
+      const drawing = container.querySelector('svg')?.getAttribute('class');
       unmount();
-      return d;
+      return drawing;
     };
     const dot = paths('no-such-destination');
     expect(paths('console-queue')).not.toEqual(dot);

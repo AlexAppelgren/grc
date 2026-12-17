@@ -7,11 +7,12 @@ import { cn } from '@/shared/utils/cn';
 
 // Prototype `.field`: label, control, hint, error. Placeholders render as
 // dim hints (playbook 6.5) through the base styles below; the copy comes in
-// from the catalog through props. foundations.md "Input": 36px, 10px sides,
-// 6px radius, `body`, a border-neutral-01 boundary (3:1, WCAG 1.4.11).
+// from the catalog through props. shadcn/ui's Input: 36px, 12px sides, the md
+// radius, `body`, shadow-xs, and a boundary at 3:1 against the card (WCAG
+// 1.4.11, --line-strong in theme.css).
 
 export const controlClass =
-  'h-9 w-full rounded-control border border-line-strong bg-surface px-2.5 text-body placeholder:italic placeholder:text-muted aria-invalid:border-negative';
+  'h-9 w-full min-w-0 rounded-control border border-line-strong bg-surface px-3 text-body shadow-xs placeholder:text-muted disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-negative';
 
 /**
  * What a field tells the control inside it: which texts describe it, whether
