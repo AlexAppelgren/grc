@@ -442,12 +442,15 @@ Added for the SEB edition (SPEC 3): one search box finds both, so a phrase about
 Given a regulation of hundreds of obligations, twelve of them about default nudges
 When a compliance officer searches "default nudges" in the inventory grouped by regulation
 Then every regulation whose reference or name matches is listed, and every regulation with an obligation the hybrid search finds
+And the phrase travels in the request's body, never in an address or a request log
 And the regulation of the best match comes first, opened in place to its matching obligations only, best first
-And it says how many of its obligations in view match, "12 of 340 match" when the search found every match and "At least 12 of 340 match" when it stopped at its depth
-And the same text finds the same obligations as the search of the list grouped by "None"
-And every filter still narrows the regulations and their matches, a register filter included
+And a regulation found only by its reference or name starts closed and says so, its matching obligations one click away
+And it says how many of its obligations in view match, "12 of its 340 obligations match" when the search found every match, and "At least 12 of its 340 obligations match" with a line saying a more specific phrase or a filter finds the rest when it may have left some out
+And the search is the same hybrid search over obligations as the list grouped by "None" runs
+And every filter still narrows the regulations and their matches, a register filter included, and a filter it refuses spends no search
 And one read gives the page every regulation and every match, with one search and one model call, never one per regulation
-And a link under the matches opens the regulation's page with its own obligation search filled in from the address
+And a link under the matches opens the regulation's page, whose own obligation search runs the same hybrid search for that regulation with the phrase, the scope and the date carried after the address's # and then cleared from it
+And going back to the inventory shows the same search again
 When an obligation matching the phrase lies outside the scope in view, or a filter leaves it out
 Then it is neither listed nor counted, and its regulation is not listed for it
 And a person without search.use is refused the obligation search, and finds regulations by name as before

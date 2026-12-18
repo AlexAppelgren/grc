@@ -17,7 +17,7 @@ public sealed record SearchSettings(
     int QueryMaxChars, int SimilarMaxChars, int QuestionMaxChars, int FeedbackNoteMaxChars, int EmbedBatchSize, int EmbedSweepSeconds,
     int RrfK, int RetrievalDepth, double ConceptScoreFloor, int SnippetChars, int SearchRatePerMinute, int AskRatePerMinute,
     int AskStreamsPerUser, int AskRetrievalDepth, int AskMaxTokens, int RerankerTopK, int OutputMaxChars, string? EvalDir,
-    int EmbedDeadlineMs, int VectorScanWidth, int EmbedSweepMaxSeconds)
+    int EmbedDeadlineMs, int VectorScanWidth, int EmbedSweepMaxSeconds, int ExactMaxChunks)
 {
     public static SearchSettings Load(IConfiguration c) => new(
         CollabEnv.Int(c, "SEARCH_QUERY_MAX_CHARS", 500, 1, 10_000),
@@ -43,13 +43,16 @@ public sealed record SearchSettings(
         // How many nearest chunks the vector index hands over before the filters are applied (pgvector's hnsw.ef_search).
         CollabEnv.Int(c, "SEARCH_VECTOR_SCAN_WIDTH", 400, 10, 1000),
         // How long one run of the embedding sweep may go on asking: the worker's other jobs wait while it runs.
-        CollabEnv.Int(c, "SEARCH_EMBED_SWEEP_MAX_S", 120, 1, 86_400));
+        CollabEnv.Int(c, "SEARCH_EMBED_SWEEP_MAX_S", 120, 1, 86_400),
+        // The most chunks the inventory's obligation search ranks by their true distance when no filter narrows it
+        // (INV-S25): at or below it every match is found; above it the vector index answers, faster and perhaps not whole.
+        CollabEnv.Int(c, "SEARCH_EXACT_MAX_CHUNKS", SearchLogic.ExactMaxChunksDefault, 0, 1_000_000));
 }
 
 /// <summary>
 /// Hybrid search (search/hybrid.py; SRC-01, SRC-02): one SQL statement over the chunk table.
-/// Each leg takes its own best SEARCH_RETRIEVAL_DEPTH chunks and the two are fused by reciprocal
-/// rank. The keyword leg reads the text index and ranks the chunks whose words match. The vector
+/// Each leg takes its own best SEARCH_RETRIEVAL_DEPTH records, a record's best chunk standing for
+/// all of its versions and languages, and the two are fused by reciprocal rank per record. The keyword leg reads the text index and ranks the chunks whose words match. The vector
 /// leg reads the nearest chunks from the vector index; when the caller narrows by a filter of its
 /// own it ranks every chunk the filter picks instead, because the index hands over the nearest
 /// chunks before any filter and a narrow filter could leave none. The regulatory scope is checked
@@ -80,12 +83,32 @@ public sealed partial class SearchLogic(AppDb db, IEmbedder embedder, RateLimite
         string Heading, int? VersionNo, string? InstrumentShortName, string? InstrumentOfficialRef, bool ByKeyword, bool ByConcept, double Fused,
         long KeywordFound, long ConceptFound);
 
-    /// <summary>The obligations a search found, best first, and whether they are every match there is (neither leg stopped at its depth).</summary>
+    /// <summary>The obligations a search found, best first, and whether they are every match there is.</summary>
     public sealed record ObligationMatches(IReadOnlyList<Guid> Obligations, bool Complete);
 
-    /// <summary>Exact: the vector leg ranks every chunk the filters pick by its true distance, never the index's nearest few.</summary>
+    /// <summary>
+    /// ExactWhenSmall: with no filter of the caller's own, the vector leg still ranks every chunk by its true distance
+    /// when there are at most SEARCH_EXACT_MAX_CHUNKS of them, so a search over few chunks misses none.
+    /// </summary>
     private sealed record Options(string[] Configurations, IReadOnlyList<string> Types, SearchFilters Filters, bool Scoped, DateOnly AsOf, int Limit,
-        bool Models, bool Standards = true, Guid? EntryId = null, bool Exact = false);
+        bool Models, bool Standards = true, Guid? EntryId = null, bool ExactWhenSmall = false);
+
+    /// <summary>
+    /// What a search found, and how: Exact when the vector leg ranked every chunk the filters pick rather than read the
+    /// index's nearest; VectorMissing when the model was asked for the query's vector and gave none in time.
+    /// </summary>
+    private sealed record Found(List<Row> Rows, bool Exact, bool VectorMissing);
+
+    /// <summary>The most obligations the inventory's search answers with, the routes' page maximum.</summary>
+    public const int MatchesMax = 100;
+
+    /// <summary>
+    /// The default of SEARCH_EXACT_MAX_CHUNKS. Measured on 2026-12-18 on the development container's PostgreSQL 16 with
+    /// pgvector and 1024-dimension vectors, ranking every chunk exactly took 80 ms over 10,664 chunks, 114 ms over 15,664
+    /// and 150 ms over 20,664 (7.4 ms a thousand), and 900 ms over 100,664. At 15,000 the exact leg stays near 115 ms,
+    /// which leaves the 800 ms of a search room for the query's embedding (SEARCH_EMBED_DEADLINE_MS, 400) and the page.
+    /// </summary>
+    public const int ExactMaxChunksDefault = 15_000;
 
     private void Spend(Caller caller) =>
         limiter.Enforce("search", (caller.UserId ?? caller.AgentAccessId ?? caller.AgentId ?? caller.MachineId)?.ToString() ?? "", settings.SearchRatePerMinute, 60,
@@ -142,8 +165,8 @@ public sealed partial class SearchLogic(AppDb db, IEmbedder embedder, RateLimite
             throw Problems.Of("unknown_filter", "An agent access credential searches inside the regulatory scope only, so footprint is in.");
         var org = await db.Organisations.Select(o => new { o.AiEnabled }).SingleAsync(ct);
         var asOf = body.AsOf ?? await Org.Today(db, clock, ct);
-        var rows = await Candidates(body.Q, new Options([await Configuration(body.Lang, ct)], CheckTypes(body.Types), filters, true, asOf, body.Limit,
-            org.AiEnabled, EntryId: caller.AgentAccessId), ct);
+        var rows = (await Candidates(body.Q, new Options([await Configuration(body.Lang, ct)], CheckTypes(body.Types), filters, true, asOf, body.Limit,
+            org.AiEnabled, EntryId: caller.AgentAccessId), ct)).Rows;
         return new SearchResponse(Best(rows).Take(body.Limit).Select(r => Hit(r, body.Q)).ToList(), asOf);
     }
 
@@ -156,16 +179,18 @@ public sealed partial class SearchLogic(AppDb db, IEmbedder embedder, RateLimite
         Spend(caller);
         var asOf = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
         var models = await db.Organisations.Select(o => o.AiEnabled).SingleAsync(ct);
-        var rows = await Candidates(body.Text, new Options(Configs.Values.Distinct().ToArray(), CheckTypes(body.Types), new SearchFilters(Footprint: "all"), false,
-            asOf, body.Limit, models), ct);
+        var rows = (await Candidates(body.Text, new Options(Configs.Values.Distinct().ToArray(), CheckTypes(body.Types), new SearchFilters(Footprint: "all"), false,
+            asOf, body.Limit, models), ct)).Rows;
         return new SearchResponse(Best(rows).Take(body.Limit).Select(r => Hit(r, body.Text)).ToList(), asOf);
     }
 
     /// <summary>
-    /// The obligations behind the grouped inventory's search (INV-S25): POST /search over obligations
-    /// alone, with the same gate, rate, scope and filters, read as of the date in the organisation's
-    /// language. The vector leg ranks exactly, so when neither leg reached SEARCH_RETRIEVAL_DEPTH the
-    /// obligations are every match there is, and Complete says so; otherwise there may be more.
+    /// The obligations behind the inventory's search (INV-S25): POST /search over obligations alone, with the same
+    /// gate, rate, scope and filters, read as of the date in the organisation's language, at most MatchesMax, best
+    /// first. Complete only when nothing can have been left out: the query's vector was there whenever models are on,
+    /// the vector leg ranked exactly, neither leg reached SEARCH_RETRIEVAL_DEPTH records, the statement's own row cap
+    /// was not reached, and no more than MatchesMax obligations were found. The caller checks its filters first, so a
+    /// refused request spends no search and no model call.
     /// </summary>
     public async Task<ObligationMatches> Obligations(Caller caller, string? q, SearchFilters filters, DateOnly asOf, CancellationToken ct)
     {
@@ -173,15 +198,18 @@ public sealed partial class SearchLogic(AppDb db, IEmbedder embedder, RateLimite
         CheckQuery(q);
         Spend(caller);
         var models = await db.Organisations.Select(o => o.AiEnabled).SingleAsync(ct);
-        var rows = await Candidates(q!, new Options([await Configuration(null, ct)], ["obligation"], filters, true, asOf, 100, models,
-            EntryId: caller.AgentAccessId, Exact: true), ct);
-        var complete = rows.Count == 0 || (rows[0].KeywordFound < settings.RetrievalDepth && rows[0].ConceptFound < settings.RetrievalDepth);
-        return new ObligationMatches(Best(rows).Select(r => r.RecordId).ToList(), complete);
+        var found = await Candidates(q!, new Options([await Configuration(null, ct)], ["obligation"], filters, true, asOf, MatchesMax, models,
+            EntryId: caller.AgentAccessId, ExactWhenSmall: true), ct);
+        var best = Best(found.Rows);
+        var depth = settings.RetrievalDepth;
+        var legsShort = found.Rows.Count == 0 || (found.Rows[0].KeywordFound < depth && found.Rows[0].ConceptFound < depth);
+        var complete = !found.VectorMissing && (!models || found.Exact) && legsShort && found.Rows.Count < Wanted(MatchesMax) && best.Count <= MatchesMax;
+        return new ObligationMatches(best.Take(MatchesMax).Select(r => r.RecordId).ToList(), complete);
     }
 
     /// <summary>What Ask may ground an answer in: obligations only, never under a standard (D-81), the reader's own scope, one row each.</summary>
     public async Task<List<Row>> Passages(string question, string configuration, DateOnly asOf, CancellationToken ct) =>
-        Best(await Candidates(question, new Options([configuration], ["obligation"], new SearchFilters(), true, asOf, settings.AskRetrievalDepth, true, Standards: false), ct))
+        Best((await Candidates(question, new Options([configuration], ["obligation"], new SearchFilters(), true, asOf, settings.AskRetrievalDepth, true, Standards: false), ct)).Rows)
             .Take(settings.AskRetrievalDepth).ToList();
 
     private static List<Row> Best(List<Row> rows) => rows.DistinctBy(r => r.RecordId).ToList();
@@ -195,7 +223,10 @@ public sealed partial class SearchLogic(AppDb db, IEmbedder embedder, RateLimite
 
     private sealed record TermKey(Guid Id, string Ref);
 
-    private async Task<List<Row>> Candidates(string text, Options o, CancellationToken ct)
+    /// <summary>The statement's row cap: every language's chunk of the most hits a reranker or the caller could want.</summary>
+    private long Wanted(int limit) => (long)Math.Max(settings.RerankerTopK, limit) * Configs.Count;
+
+    private async Task<Found> Candidates(string text, Options o, CancellationToken ct)
     {
         var args = new List<(string, object?)> { ("q", text), ("asof", o.AsOf), ("depth", (long)settings.RetrievalDepth), ("floor", settings.ConceptScoreFloor), ("k", (double)settings.RrfK) };
         var where = new List<string> { "NOT c.private", "(c.valid_from IS NULL OR c.valid_from <= @asof)", "(c.valid_to IS NULL OR c.valid_to >= @asof)" };
@@ -253,14 +284,22 @@ public sealed partial class SearchLogic(AppDb db, IEmbedder embedder, RateLimite
                 """);
         var filtered = string.Join(" AND ", where);
         var scoped = string.Join(" AND ", scope);
-        // A leg's best @depth chunks, ranked. The plain filters pick the chunks and order all of them by `value`.
+        // A leg's best @depth records, ranked. The plain filters pick the chunks and order all of them by `value`; a
+        // record's best chunk stands for its other versions and languages, so the depth counts records, not chunks. A
+        // record's chunks share its scope, so the scope is still checked last, down the order, one record at a time.
         string Leg(string value, string from, string order) => $"""
-            SELECT s.id, s.value, row_number() OVER (ORDER BY {order}) AS rank
+            SELECT s.id, s.record_key, s.source_type, s.value, row_number() OVER (ORDER BY {order}) AS rank
             FROM (
               SELECT c.id, c.value, c.record_key, c.source_type, c.lang, c.valid_from
               FROM (
-                SELECT c.id, c.source_id, c.metadata, {value} AS value, {RecordKey} AS record_key, c.source_type, c.lang, c.valid_from
-                FROM {from}
+                SELECT d.* FROM (
+                  SELECT d.*, row_number() OVER (PARTITION BY COALESCE(d.record_key, d.id::text), d.source_type ORDER BY {order}) AS nth
+                  FROM (
+                    SELECT c.id, c.source_id, c.metadata, {value} AS value, {RecordKey} AS record_key, c.source_type, c.lang, c.valid_from
+                    FROM {from}
+                  ) d
+                ) d
+                WHERE d.nth = 1
                 ORDER BY {order}
                 OFFSET 0
               ) c
@@ -274,36 +313,47 @@ public sealed partial class SearchLogic(AppDb db, IEmbedder embedder, RateLimite
         // rank: `ts_rank` is above nothing for a miss too.
         var query = string.Join(" || ", o.Configurations.Select(cfg => $"websearch_to_tsquery('{cfg}', @q)"));
         var keyword = Leg("ts_rank(c.tsv, q.query)", $"search_chunk c, (SELECT {query} AS query) q WHERE {filtered} AND c.tsv @@ q.query", $"value DESC, {ties}");
-        var concept = "SELECT NULL::uuid AS id, NULL::bigint AS rank WHERE FALSE";
-        if (o.Models && await QueryVector(text, ct) is { } vector)
+        var concept = "SELECT NULL::uuid AS id, NULL::text AS record_key, NULL::text AS source_type, NULL::bigint AS rank WHERE FALSE";
+        var exact = false;
+        var vector = o.Models ? await QueryVector(text, ct) : null;
+        if (vector is not null)
         {
             args.Add(("vec", vector));
             // Ordered by distance alone, the nearest chunks come from the vector index, and every filter is applied
-            // to what it hands over. A caller's own filter may leave none of those, so then every chunk it picks is ranked.
-            var narrowed = o.Exact || f.Instrument is not null || f.Jurisdiction is { ValueKind: not (JsonValueKind.Null or JsonValueKind.Undefined) } || f.DutyType is not null
-                           || f.Binding is not null || f.Term is { Count: > 0 };
-            var nearest = narrowed
+            // to what it hands over. A caller's own filter may leave none of those, so then every chunk it picks is ranked,
+            // and so are all of them when there are few enough and the caller asked for that.
+            exact = f.Instrument is not null || f.Jurisdiction is { ValueKind: not (JsonValueKind.Null or JsonValueKind.Undefined) } || f.DutyType is not null
+                    || f.Binding is not null || f.Term is { Count: > 0 }
+                    || (o.ExactWhenSmall && await db.Query<long>(
+                        $"SELECT count(*) AS \"Value\" FROM (SELECT 1 FROM search_chunk c WHERE {filtered} AND c.embedding IS NOT NULL LIMIT @exactmax + 1) n",
+                        [.. args, ("exactmax", (long)settings.ExactMaxChunks)]).SingleAsync(ct) <= settings.ExactMaxChunks);
+            var nearest = exact
                 ? Leg("c.embedding <=> @vec", $"search_chunk c WHERE {filtered} AND c.embedding IS NOT NULL", $"value, {ties}")
                 : $"""
-                   SELECT s.id, s.value, row_number() OVER (ORDER BY s.value, {ties}) AS rank
+                   SELECT s.id, s.record_key, s.source_type, s.value, row_number() OVER (ORDER BY s.value, {ties}) AS rank
                    FROM (
-                     SELECT c.id, c.embedding <=> @vec AS value, {RecordKey} AS record_key, c.source_type, c.lang, c.valid_from
-                     FROM search_chunk c
-                     WHERE {filtered} AND {scoped} AND c.embedding IS NOT NULL
-                     ORDER BY c.embedding <=> @vec
-                     LIMIT @depth
+                     SELECT DISTINCT ON (COALESCE(n.record_key, n.id::text), n.source_type) n.*
+                     FROM (
+                       SELECT c.id, c.embedding <=> @vec AS value, {RecordKey} AS record_key, c.source_type, c.lang, c.valid_from
+                       FROM search_chunk c
+                       WHERE {filtered} AND {scoped} AND c.embedding IS NOT NULL
+                       ORDER BY c.embedding <=> @vec
+                       LIMIT @depth
+                     ) n
+                     ORDER BY COALESCE(n.record_key, n.id::text), n.source_type, n.value, n.lang, n.valid_from
                    ) s
                    """;
-            concept = $"SELECT v.id, v.rank FROM ({nearest}) v WHERE 1 - v.value >= @floor";
+            concept = $"SELECT v.id, v.record_key, v.source_type, v.rank FROM ({nearest}) v WHERE 1 - v.value >= @floor";
         }
-        args.Add(("wanted", (long)Math.Max(settings.RerankerTopK, o.Limit) * Configs.Count));
+        args.Add(("wanted", Wanted(o.Limit)));
         var sql = $"""
             WITH keyword AS (
               {keyword}
             ), concept AS (
               {concept}
             ), found AS (
-              SELECT COALESCE(k.id, v.id) AS id, k.rank AS keyword_rank, v.rank AS concept_rank FROM keyword k FULL JOIN concept v ON v.id = k.id
+              SELECT COALESCE(k.id, v.id) AS id, k.rank AS keyword_rank, v.rank AS concept_rank
+              FROM keyword k FULL JOIN concept v ON v.record_key = k.record_key AND v.source_type = k.source_type
             )
             SELECT c.id AS "Id", c.source_type AS "SourceType", c.body AS "Body", c.valid_from AS "ValidFrom", c.valid_to AS "ValidTo", c.metadata::text AS "Metadata",
                    CASE c.source_type WHEN 'obligation_version' THEN (c.metadata->>'obligation_id')::uuid
@@ -323,11 +373,12 @@ public sealed partial class SearchLogic(AppDb db, IEmbedder embedder, RateLimite
             LIMIT @wanted
             """;
         // The index's scan width is set for this statement's transaction only.
-        return await db.InTransaction(async () =>
+        var rows = await db.InTransaction(async () =>
         {
             await db.Execute("SELECT set_config('hnsw.ef_search', @width, true)", ct, ("width", Math.Max(settings.VectorScanWidth, settings.RetrievalDepth).ToString(CultureInfo.InvariantCulture)));
             return await db.Query<Row>(sql, args.ToArray()).ToListAsync(ct);
         }, ct);
+        return new Found(rows, exact, o.Models && vector is null);
     }
 
     /// <summary>The record's stable key, the first tie-break (SRC-05).</summary>

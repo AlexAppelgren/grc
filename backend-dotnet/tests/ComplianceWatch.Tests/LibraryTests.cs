@@ -606,13 +606,6 @@ public sealed class LibraryTests(TestApp app)
         var token = "w" + Guid.NewGuid().ToString("N")[..10];
         var only = "w" + Guid.NewGuid().ToString("N")[..10];
         var phrase = $"nudging {token}";
-        async Task<Guid> Duty(Guid instrument, string summary, params string[] terms)
-        {
-            var id = await Obligation(instrument, Key("ob"), title: "Treat customers fairly", terms: terms);
-            await Version(id, 1, new DateOnly(2020, 1, 1), ("en", summary, true, false));
-            await app.Index(id);
-            return id;
-        }
         var large = await Instrument(Key("duty"), shortName: $"Consumer duty {token[..4]}");
         var matching = new List<Guid>();
         for (var n = 0; n < 3; n++) matching.Add(await Duty(large, $"No {phrase} pattern number {n} may steer a customer during onboarding."));
@@ -622,26 +615,30 @@ public sealed class LibraryTests(TestApp app)
         var best = await Duty(other, $"{phrase} {only}");
         var named = await Instrument(Key("named"), shortName: $"Rules on {phrase}");
         var hidden = await Instrument(Key("hidden"), shortName: $"Standard {token[..4]}");
-        var outside = await Duty(hidden, $"No {phrase} outside the scope.", "standard:iso_iec_27001");
-        string Url(string query) => $"/api/v1/instruments?q={Uri.EscapeDataString(phrase)}&searchObligations=true{query}";
-        static List<Guid> Ids(JsonElement rows) => rows.EnumerateArray().Select(r => r.GetProperty("id").GetGuid()).ToList();
-        static JsonElement Row(JsonElement page, Guid id) => page.GetProperty("items").EnumerateArray().Single(r => r.GetProperty("id").GetGuid() == id);
+        var outside = await Duty(hidden, $"No {phrase} outside the scope.", terms: "standard:iso_iec_27001");
+        object Body(string q, object? more = null) => Merge(new { q }, more);
 
         // The same text finds the same obligations as the list's search, inside the same scope.
         var listed = Ids((await (await reader.Client.PostAsJsonAsync("/api/v1/search", new { q = phrase, types = new[] { "obligation" }, limit = 100 }, Ct)).Json()).GetProperty("items"));
         Assert.Equal(matching.Append(best).Order(), listed.Order());
 
         // One box finds both: the regulations of the obligations found, the best match's first, then the one found by name.
-        var page = await Get(reader, Url(""));
+        var page = await SearchInstruments(reader, Body(phrase));
         Assert.Equal([.. listed.Select(id => id == best ? other : large).Distinct(), named], Ids(page.GetProperty("items")));
         Assert.True(page.GetProperty("matchesComplete").GetBoolean());
         Assert.Equal([best], Ids(Row(page, other).GetProperty("matches")));
         Assert.Equal(listed.Where(matching.Contains), Ids(Row(page, large).GetProperty("matches")));
         Assert.Equal(5, Row(page, large).GetProperty("obligationCount").GetInt32());
         Assert.Empty(Row(page, named).GetProperty("matches").EnumerateArray());
+        Assert.Equal((false, false, true), (Row(page, large).GetProperty("foundByName").GetBoolean(), Row(page, other).GetProperty("foundByName").GetBoolean(),
+            Row(page, named).GetProperty("foundByName").GetBoolean()));
+        // Paging keeps the ranked order: the second page of one row is the second regulation.
+        Assert.Equal([Ids(page.GetProperty("items"))[1]], Ids((await SearchInstruments(reader, Body(phrase, new { limit = 1, offset = 1 }))).GetProperty("items")));
         // An obligation outside the scope in view is neither listed nor counted; lifting the scope finds it.
         Assert.DoesNotContain(hidden, Ids(page.GetProperty("items")));
-        Assert.Equal([outside], Ids(Row(await Get(reader, Url("&footprint=all")), hidden).GetProperty("matches")));
+        Assert.Equal([outside], Ids(Row(await SearchInstruments(reader, Body(phrase, new { footprint = "all" })), hidden).GetProperty("matches")));
+        // GET /instruments no longer searches obligations, and the phrase never has to travel in its address to do so.
+        Assert.Equal([named], Ids((await Get(reader, $"/api/v1/instruments?q={Uri.EscapeDataString(phrase)}")).GetProperty("items")));
 
         // One read gives the page every row and every match: the same queries and one model call for one regulation or four.
         var commands = new CommandCount();
@@ -652,7 +649,7 @@ public sealed class LibraryTests(TestApp app)
         async Task<(int Rows, int Queries, int Calls)> Read(string q)
         {
             var (queries, calls) = (commands.Count, embedder.Calls);
-            var read = await Json(await client.GetAsync($"/api/v1/instruments?q={Uri.EscapeDataString(q)}&searchObligations=true&footprint=all", Ct), HttpStatusCode.OK);
+            var read = await Json(await client.PostAsJsonAsync("/api/v1/instruments/search", new { q, footprint = "all" }, Ct), HttpStatusCode.OK);
             return (read.GetProperty("items").GetArrayLength(), commands.Count - queries, embedder.Calls - calls);
         }
         await Read(only);
@@ -668,28 +665,142 @@ public sealed class LibraryTests(TestApp app)
                 compliance_status_id, first_line_owner_id, obligation_id, owner_team_id)
             VALUES ({0}, 'applies', '', '', '', '', '', 1, now(), (SELECT id FROM compliance_status WHERE key = 'gap'), {1}, {2}, NULL)
             """, [Guid.CreateVersion7(), reader.Id, matching[1]], Ct));
-        var applying = await Get(reader, Url("&applicability=applies"));
+        var applying = await SearchInstruments(reader, Body(phrase, new { applicability = "applies" }));
         Assert.Equal([large], Ids(applying.GetProperty("items")));
         Assert.Equal([matching[1]], Ids(Row(applying, large).GetProperty("matches")));
         Assert.Equal(1, Row(applying, large).GetProperty("obligationCount").GetInt32());
 
         // Without search.use the obligation search is refused, so nothing about an obligation is learned; the name search answers as before.
         var libraryOnly = await app.Person(await app.Role("library.read"));
-        var refused = await Json(await libraryOnly.Client.GetAsync(Url(""), Ct), HttpStatusCode.Forbidden);
+        var refused = await Json(await libraryOnly.Client.PostAsJsonAsync("/api/v1/instruments/search", Body(phrase), Ct), HttpStatusCode.Forbidden);
         Assert.Equal("search.use", refused.GetProperty("requiredPermission").GetString());
         var byName = await Get(libraryOnly, $"/api/v1/instruments?q={Uri.EscapeDataString(phrase)}");
         Assert.Equal([named], Ids(byName.GetProperty("items")));
         Assert.Equal(JsonValueKind.Null, byName.GetProperty("matchesComplete").ValueKind);
         Assert.Equal(JsonValueKind.Null, Row(byName, named).GetProperty("matches").ValueKind);
-        Assert.Equal("validation_error", await Code(await reader.Client.GetAsync("/api/v1/instruments?searchObligations=true", Ct), HttpStatusCode.UnprocessableEntity));
-
-        // A search that stopped at its depth says so: the count is then "at least", never exact.
-        await using var shallow = app.WithWebHostBuilder(b => b.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection([new("SEARCH_RETRIEVAL_DEPTH", "2")])));
-        var shallowClient = shallow.CreateClient();
-        shallowClient.DefaultRequestHeaders.Add(TestSignIn.UserHeader, reader.Id.ToString());
-        var cut = await Json(await shallowClient.GetAsync(Url(""), Ct), HttpStatusCode.OK);
-        Assert.False(cut.GetProperty("matchesComplete").GetBoolean());
+        Assert.Equal(JsonValueKind.Null, Row(byName, named).GetProperty("foundByName").ValueKind);
+        Assert.Equal("validation_error", await Code(await reader.Client.PostAsJsonAsync("/api/v1/instruments/search", new { footprint = "all" }, Ct), HttpStatusCode.UnprocessableEntity));
     }
+
+    [Fact]
+    public async Task INV_S25_the_inventory_search_reads_every_filter_and_says_when_it_may_have_left_a_match_out()
+    {
+        var reader = await app.Person("reader");
+        var token = "w" + Guid.NewGuid().ToString("N")[..10];
+        var phrase = $"steering {token}";
+        var act = await Instrument(Key("act"), shortName: $"Act {token[..4]}");
+        var actKey = await app.Db(db => db.Instruments.Where(i => i.Id == act).Select(i => i.StableKey).SingleAsync(Ct));
+        var plain = await Duty(act, $"No {phrase} at onboarding.");
+        var reporting = await Duty(act, $"Report any {phrase} to the board.", dutyType: "reporting");
+        var advice = await Duty(act, $"No {phrase} in advice.", terms: "service_type:advice");
+        var later = await Duty(act, $"No {phrase} from 2031.", from: new DateOnly(2031, 1, 1));
+        var own = await Obligation(act, Key("own"), isPrivate: true, title: $"Our {phrase}");
+        await Version(own, 1, new DateOnly(2020, 1, 1), ("en", $"Our own rule on {phrase}.", true, false));
+        await app.Index(own);
+        object Body(object? more = null) => Merge(new { q = phrase, footprint = "all" }, more);
+        async Task<List<Guid>> Matches(object body) =>
+            (await SearchInstruments(reader, body)).GetProperty("items").EnumerateArray().SelectMany(r => Ids(r.GetProperty("matches"))).ToList();
+
+        // As of today the duty whose only version starts in 2031 matches nothing; as of 2031 it does. A private obligation is never indexed.
+        Assert.Equal(new[] { plain, reporting, advice }.Order(), (await Matches(Body())).Order());
+        Assert.Contains(later, await Matches(Body(new { asOf = "2031-06-30" })));
+        Assert.DoesNotContain(own, await Matches(Body(new { asOf = "2031-06-30" })));
+        // A duty type and a term narrow the matches as they narrow the list.
+        Assert.Equal([reporting], await Matches(Body(new { dutyType = "reporting" })));
+        Assert.Equal([advice], await Matches(Body(new { term = new[] { "service_type:advice" } })));
+
+        // Every filter is read before the search spends anything: a register filter without register.read is the same 403
+        // with or without the search, and no model is asked.
+        var searcher = await app.Person(await app.Role("library.read", "search.use"));
+        var embedder = new CountingEmbedder(new MockEmbedder(app.Services.GetRequiredService<Settings>()));
+        await using var counted = Counted(new CommandCount(), embedder);
+        var client = counted.CreateClient();
+        client.DefaultRequestHeaders.Add(TestSignIn.UserHeader, searcher.Id.ToString());
+        var listRefusal = await Json(await client.GetAsync($"/api/v1/instruments?q={token}&applicability=applies", Ct), HttpStatusCode.Forbidden);
+        var searchRefusal = await Json(await client.PostAsJsonAsync("/api/v1/instruments/search", Body(new { applicability = "applies" }), Ct), HttpStatusCode.Forbidden);
+        Assert.Equal(("register.read", "register.read"), (listRefusal.GetProperty("requiredPermission").GetString(), searchRefusal.GetProperty("requiredPermission").GetString()));
+        foreach (var bad in new object[] { new { dutyType = new string('x', 81) }, new { term = Enumerable.Repeat("service_type:advice", 21).ToArray() }, new { term = new[] { "service_type:nothing" } } })
+            Assert.Equal(await Code(await client.GetAsync($"/api/v1/instruments?{Query(bad)}", Ct), HttpStatusCode.UnprocessableEntity),
+                await Code(await client.PostAsJsonAsync("/api/v1/instruments/search", Body(bad), Ct), HttpStatusCode.UnprocessableEntity));
+        Assert.Equal(0, embedder.Calls);
+
+        // An agent access entry searches inside the regulatory scope only, refused before any search.
+        var entry = await AgentAccess(reader.Id);
+        await using (var scope = app.Services.CreateAsyncScope())
+        {
+            var machine = Machine(entry, Permissions.Scopes.SearchRead);
+            var core = ActivatorUtilities.CreateInstance<LibraryCore>(scope.ServiceProvider, machine);
+            var logic = ActivatorUtilities.CreateInstance<InstrumentLogic>(scope.ServiceProvider, core, machine,
+                ActivatorUtilities.CreateInstance<ObligationLogic>(scope.ServiceProvider, core, machine));
+            Assert.Equal("unknown_filter", (await Assert.ThrowsAsync<ProblemException>(() => logic.Search(new InstrumentSearchRequest(phrase, "all"), (20, 0), Ct))).Code);
+            var confined = await logic.Search(new InstrumentSearchRequest(phrase), (20, 0), Ct);
+            Assert.DoesNotContain(own, confined.Items.SelectMany(i => i.Matches ?? []).Select(m => m.Id));
+        }
+
+        // Complete only when nothing can have been left out. Over the whole inventory the vector index answers once there
+        // are more chunks than SEARCH_EXACT_MAX_CHUNKS, so the count is "at least"; one regulation is still ranked exactly.
+        async Task<bool> Complete(Dictionary<string, string?> settings, object body, IEmbedder? use = null)
+        {
+            await using var host = app.WithWebHostBuilder(b =>
+            {
+                b.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(settings));
+                if (use is not null) b.ConfigureTestServices(s => s.AddSingleton(use));
+            });
+            var c = host.CreateClient();
+            c.DefaultRequestHeaders.Add(TestSignIn.UserHeader, reader.Id.ToString());
+            return (await Json(await c.PostAsJsonAsync("/api/v1/instruments/search", body, Ct), HttpStatusCode.OK)).GetProperty("matchesComplete").GetBoolean();
+        }
+        Assert.True((await SearchInstruments(reader, Body())).GetProperty("matchesComplete").GetBoolean());
+        Assert.False(await Complete(new() { ["SEARCH_EXACT_MAX_CHUNKS"] = "0" }, Body()));
+        Assert.True(await Complete(new() { ["SEARCH_EXACT_MAX_CHUNKS"] = "0" }, Body(new { instrument = actKey })));
+        // A leg that stopped at its depth.
+        Assert.False(await Complete(new() { ["SEARCH_RETRIEVAL_DEPTH"] = "2" }, Body()));
+        // The query's vector was wanted and the model gave none: the search answers by keyword, and says it may be short.
+        Assert.False(await Complete([], Body(), new TestEmbedder(new MockEmbedder(app.Services.GetRequiredService<Settings>())) { Down = true }));
+        // More obligations matched than the 100 the search answers with: the 100 best, and not every one. (The statement's
+        // own row cap is ten rows a hit for 100 hits or more, so it is reached only past this cap.)
+        var many = "w" + Guid.NewGuid().ToString("N")[..10];
+        for (var n = 0; n < 101; n++) await Duty(act, $"Rule {n} on {many}.");
+        await using (var deep = app.WithWebHostBuilder(b => b.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection([new("SEARCH_RETRIEVAL_DEPTH", "200")]))))
+        {
+            var c = deep.CreateClient();
+            c.DefaultRequestHeaders.Add(TestSignIn.UserHeader, reader.Id.ToString());
+            var capped = await Json(await c.PostAsJsonAsync("/api/v1/instruments/search", new { q = many, footprint = "all" }, Ct), HttpStatusCode.OK);
+            Assert.False(capped.GetProperty("matchesComplete").GetBoolean());
+            Assert.Equal(100, Row(capped, act).GetProperty("matches").GetArrayLength());
+        }
+    }
+
+    /// <summary>An obligation with one version in English from the date given, indexed for the search.</summary>
+    private async Task<Guid> Duty(Guid instrument, string summary, string dutyType = "conduct", DateOnly? from = null, params string[] terms)
+    {
+        var id = await Obligation(instrument, Key("ob"), title: "Treat customers fairly", terms: terms);
+        if (dutyType != "conduct") await Seed("UPDATE obligation SET duty_type_id = (SELECT id FROM duty_type WHERE key = {0}) WHERE id = {1}", dutyType, id);
+        await Version(id, 1, from ?? new DateOnly(2020, 1, 1), ("en", summary, true, false));
+        await app.Index(id);
+        return id;
+    }
+
+    private static async Task<JsonElement> SearchInstruments(Person p, object body) =>
+        await Json(await p.Client.PostAsJsonAsync("/api/v1/instruments/search", body, Ct), HttpStatusCode.OK);
+
+    private static List<Guid> Ids(JsonElement rows) => rows.EnumerateArray().Select(r => r.GetProperty("id").GetGuid()).ToList();
+
+    private static JsonElement Row(JsonElement page, Guid id) => page.GetProperty("items").EnumerateArray().Single(r => r.GetProperty("id").GetGuid() == id);
+
+    /// <summary>Two anonymous objects as one JSON object, the second's properties winning.</summary>
+    private static Dictionary<string, object?> Merge(object first, object? more)
+    {
+        var merged = new Dictionary<string, object?>();
+        foreach (var part in new[] { first, more })
+            if (part is not null)
+                foreach (var p in part.GetType().GetProperties()) merged[p.Name] = p.GetValue(part);
+        return merged;
+    }
+
+    /// <summary>An anonymous object's properties as a query string, a list as repeated parameters.</summary>
+    private static string Query(object values) => string.Join("&", values.GetType().GetProperties().SelectMany(p =>
+        p.GetValue(values) is string[] list ? list.Select(v => $"{p.Name}={Uri.EscapeDataString(v)}") : [$"{p.Name}={Uri.EscapeDataString($"{p.GetValue(values)}")}"]));
 
     /// <summary>A host on the shared database whose every SQL command is counted and whose embedder counts its calls.</summary>
     private WebApplicationFactory<Program> Counted(CommandCount commands, IEmbedder embedder) => app.WithWebHostBuilder(b => b.ConfigureTestServices(services =>
@@ -796,10 +907,10 @@ public sealed class LibraryTests(TestApp app)
         return id;
     }
 
-    private static Caller Machine(Guid entry) => new()
+    private static Caller Machine(Guid entry, params string[] more) => new()
     {
         Kind = CallerKind.Machine, MachineId = Guid.CreateVersion7(), AgentAccessId = entry, Label = "Policy assistant",
-        Scopes = new HashSet<string> { Permissions.Scopes.LibraryRead },
+        Scopes = new HashSet<string>([Permissions.Scopes.LibraryRead, .. more]),
     };
 
     private static LibraryCore ConfinedCore(AsyncServiceScope scope, Guid entry) =>

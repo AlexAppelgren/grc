@@ -210,7 +210,8 @@ public sealed record InstrumentRow(
     [property: Description("When a person last re-verified it, or null.")] DateTime? LastVerifiedAt,
     [property: Description("The public page it was taken from.")] string SourceUrl,
     [property: Description("Its obligations counted for the grouped inventory, whatever the footprint value and filters of this read.")] InstrumentRowCounts Counts,
-    [property: Description("With searchObligations: the obligations under it that the search found for q and every filter lets through, best first, as GET /obligations lists them; empty when it was found by name alone. Null without searchObligations.")] IReadOnlyList<ObligationRow>? Matches = null);
+    [property: Description("From POST /instruments/search: the obligations under it that the search found for q and every filter lets through, best first, as GET /obligations lists them; empty when it was found by its name alone. Null from GET /instruments.")] IReadOnlyList<ObligationRow>? Matches = null,
+    [property: Description("From POST /instruments/search: true when q is part of its official reference, short name or a title, false when it is listed only for its matches. Null from GET /instruments.")] bool? FoundByName = null);
 
 [Description("The obligations under one instrument, counted for its row in the grouped inventory.")]
 public sealed record InstrumentRowCounts(
@@ -221,9 +222,27 @@ public sealed record InstrumentRowCounts(
 
 [Description("One page of the instruments inventory.")]
 public sealed record InstrumentPage(
-    [property: Description("The rows, at most limit of them, ordered by stable key; with searchObligations, the instruments of the obligations found come first, the one of the best match first.")] IReadOnlyList<InstrumentRow> Items,
+    [property: Description("The rows, at most limit of them, ordered by stable key; from POST /instruments/search, the instruments of the obligations found come first, the one of the best match first.")] IReadOnlyList<InstrumentRow> Items,
     [property: Description("How many rows match in all.")] int Total,
-    [property: Description("With searchObligations: true when the search found every obligation that matches, so each row's matches are all of its own; false when the search stopped at its depth (SEARCH_RETRIEVAL_DEPTH) and a row may hold more matches than it lists. Null without searchObligations.")] bool? MatchesComplete = null);
+    [property: Description("From POST /instruments/search: true when the search found every obligation that matches, so each row's matches are all of its own; false when it may have left some out, because the query's vector was missing, the vector index answered, a leg stopped at SEARCH_RETRIEVAL_DEPTH (50) records or more than 100 obligations matched. Null from GET /instruments.")] bool? MatchesComplete = null);
+
+[Description("A search of the instruments inventory and their obligations, sent in the body so the phrase never travels in an address or a request log. The filters are those of GET /instruments, each read and refused exactly as there.")]
+public sealed record InstrumentSearchRequest(
+    [property: Description("What to look for, 1 to 200 characters: matched against each instrument's official reference, short name and titles, and searched for among the obligations by the hybrid search of POST /search.")] string Q,
+    [property: Description("in (the regulatory scope, the default), all (lift it) or watched (only what the watched markets add)."), AllowedValues("in", "all", "watched")] string Footprint = "in",
+    [property: Description("One instrument's stable key, or null for every instrument.")] string? Instrument = null,
+    [property: Description("A regime term key, or null.")] string? Regime = null,
+    [property: Description("Jurisdiction keys, at most LIBRARY_TERM_FILTER_MAX (20); an instrument of any of them, or every jurisdiction when empty or null.")] IReadOnlyList<string>? Jurisdiction = null,
+    [property: Description("A duty type key the obligations must have, or null.")] string? DutyType = null,
+    [property: Description("Taxonomy terms as dimension:key, at most LIBRARY_TERM_FILTER_MAX (20); an obligation must carry every one.")] IReadOnlyList<string>? Term = null,
+    [property: Description("The organisation's tag keys, at most LIBRARY_TERM_FILTER_MAX (20); an obligation must carry every one.")] IReadOnlyList<string>? TenantTag = null,
+    [property: Description("The register's answer the obligations must have: applies, not_applicable or under_assessment, or null. Needs register.read."), AllowedValues("applies", "not_applicable", "under_assessment")] string? Applicability = null,
+    [property: Description("A compliance status key the obligations must have, or null. Needs register.read.")] string? ComplianceStatus = null,
+    [property: Description("The id of the person who must own the obligations, or null. Needs register.read.")] string? Owner = null,
+    [property: Description("The key of the team that must own the obligations, or null. Needs register.read.")] string? OwnerTeam = null,
+    [property: Description("The date the obligations are read and searched as of, such as 2026-06-30; the organisation's today when null.")] string? AsOf = null,
+    [property: Description("How many instruments on the page, 1 to 100, 20 by default.")] int? Limit = null,
+    [property: Description("How many instruments to skip, 0 or more, 0 by default.")] int? Offset = null);
 
 [Description("A relation of an instrument to another, from either side.")]
 public sealed record InstrumentLineageRef(

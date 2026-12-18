@@ -85,9 +85,10 @@ The flow rejoins at step 4.
 ### A9 — Search the grouped inventory (at step 2)
 
 1. The reader searches a phrase in the inventory grouped by regulation. [SRC-01, INV-01]
-2. The system lists every regulation whose reference or name matches and every regulation with an obligation the hybrid search finds, inside the scope and every filter set, the regulation of the best match first. [SRC-01, SRC-02, FP-03]
-3. The system opens each regulation with a match in place to its matching obligations only, best first, and says how many of its obligations in view match, or at least how many when the search stopped at its depth. [INV-03, SRC-01]
-4. The reader follows the link under the matches to the regulation's page, whose own obligation search starts with the phrase. [INV-01, INV-03]
+2. The system lists every regulation whose reference or name matches and every regulation with an obligation the hybrid search finds, inside the scope and every filter set, the regulation of the best match first, and says how many regulations it found. [SRC-01, SRC-02, FP-03]
+3. The system opens each regulation found through its obligations in place to its matching obligations only, best first, and says how many of its obligations in view match, or at least how many when the search may have left some out; a regulation found only by its name stays closed and says so. [INV-03, SRC-01]
+4. The reader follows the link under the matches to the regulation's page, whose own obligation search runs the same hybrid search for that regulation, starting with the phrase, the scope and the date. [INV-01, INV-03, SRC-01]
+5. The reader goes back and finds the inventory with the same search. [INV-01]
 
 The flow rejoins at step 4.
 
