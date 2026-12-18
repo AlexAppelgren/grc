@@ -48,6 +48,8 @@ export type ProblemReportBody = Omit<Schemas['ProblemReportBody'], 'subjectType'
 export type ProblemReportCreated = Schemas['ProblemReportCreated'];
 /** One row of GET /instruments (INV-01). `obligationCount` follows the same footprint filter the row itself does. */
 export type Instrument = Schemas['InstrumentRow'];
+/** A page of the grouped inventory: with the obligation search, whether its matches are every match there is. */
+export type InstrumentPage = Schemas['InstrumentPage'];
 /** One instrument-to-instrument relation, from either side (INV-01). */
 export type InstrumentLineageRef = Schemas['InstrumentLineageRef'];
 /** One node of the provision tree (INV-02): a chapter, a section, a paragraph or whatever `kind` names. */
@@ -96,7 +98,8 @@ export interface ObligationQuery {
 /**
  * The filters of GET /instruments: one instrument's key, the instrument's regime, a phrase,
  * its countries and the scope, and the obligation filters of GET /obligations, which keep the
- * instruments with an obligation they let through. "As of" applies to obligations only.
+ * instruments with an obligation they let through. With searchObligations the phrase also runs
+ * the hybrid search over obligations, as of asOf, and each row carries its matches (INV-S25).
  */
 export interface InstrumentQuery {
   instrument?: string;
@@ -111,4 +114,6 @@ export interface InstrumentQuery {
   complianceStatus?: string;
   owner?: string;
   ownerTeam?: string;
+  searchObligations?: boolean;
+  asOf?: string;
 }

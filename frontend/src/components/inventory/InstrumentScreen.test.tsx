@@ -547,6 +547,25 @@ describe('InstrumentScreen', () => {
     await waitFor(() => expect(lastList(sent)).toEqual({ instrument: 'fffs-2017-2', limit: 20, offset: 0 }));
   });
 
+  it('starts the search and the scope from the link the grouped inventory gave, and follows a new one', async () => {
+    window.location.hash = '#q=nudging+in+onboarding&scope=all';
+    try {
+      const sent = serve(fffs);
+      renderIn(<InstrumentScreen instrumentId="in-1" />);
+      await screen.findByText('Pay for third-party research only under the permitted models');
+      expect(within(panel()).getByLabelText('Find an obligation')).toHaveValue('nudging in onboarding');
+      expect(within(panel()).getByRole('button', { name: 'Show all items' })).toHaveAttribute('aria-pressed', 'true');
+      expect(listReads(sent).map((s) => s.params)).toEqual([{ instrument: 'fffs-2017-2', q: 'nudging in onboarding', footprint: 'all', limit: 20, offset: 0 }]);
+      // An unknown scope reads as the bank's own.
+      window.location.hash = '#q=research&scope=other';
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+      await waitFor(() => expect(lastList(sent)).toEqual({ instrument: 'fffs-2017-2', q: 'research', limit: 20, offset: 0 }));
+      expect(within(panel()).getByLabelText('Find an obligation')).toHaveValue('research');
+    } finally {
+      window.location.hash = '';
+    }
+  });
+
   it('asks for the obligations outside our scope on request, and the link follows', async () => {
     const sent = serve(fffs);
     renderIn(<InstrumentScreen instrumentId="in-1" />);

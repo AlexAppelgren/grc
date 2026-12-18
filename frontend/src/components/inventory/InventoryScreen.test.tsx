@@ -284,6 +284,9 @@ describe('inventory filters in the URL', () => {
       ownerTeam: 'retail',
     });
     expect(instrumentQueryOf(filtersFrom(new URLSearchParams('')))).toEqual({});
+    // A holder of search.use searches the obligations too, as of the date in view; without a phrase there is nothing to search.
+    expect(instrumentQueryOf(filters, 'nudging', true)).toMatchObject({ q: 'nudging', searchObligations: true, asOf: '2026-09-16' });
+    expect(instrumentQueryOf(filters, '', true)).not.toHaveProperty('searchObligations');
   });
 
   it('turns a scope filter into a dimension:key term and leaves the rest of the query out', () => {
@@ -883,6 +886,37 @@ describe('the inventory grouped by regulation', () => {
     expect(await screen.findByText('No regulations match')).toBeVisible();
   });
 
+  it('finds regulations by their obligations for a holder of search.use, opens each to its matches, and says how many of those in view match', async () => {
+    const found: Instrument = { ...fffs, matches: [research] };
+    const sent = serve({ items: [], total: 0 }, { items: [found, lvm], total: 2, matchesComplete: true } as { items: Instrument[]; total: number });
+    const view = renderIn(<InventoryScreen />, ['library.read', 'search.use']);
+    const box = await screen.findByRole('searchbox', { name: 'Search the inventory' });
+    expect(box).toHaveAttribute('placeholder', 'Search regulations and their obligations, like PRIN 2A or nudging in onboarding');
+    fireEvent.change(box, { target: { value: ' research ' } });
+    fireEvent.submit(screen.getByRole('search'));
+    await waitFor(() => expect(sent.filter((s) => s.path === '/api/v1/instruments').map((s) => s.params)).toContainEqual(expect.objectContaining({ q: 'research', searchObligations: true })));
+    const row = document.querySelector('[data-instrument="fffs-2017-2"]') as HTMLElement;
+    expect(await within(row).findByText('1 of 2 matches')).toHaveAttribute('data-regulation-matches', 'every');
+    expect(within(row).getByText('Pay for third-party research only under the permitted models')).toBeVisible();
+    expect(within(row).getByRole('link', { name: 'Search “research” on the regulation’s page' })).toHaveAttribute('href', '/inventory/instruments/in-1#q=research');
+    // The matches came with the page: no regulation reads its obligations of its own.
+    expect(sent.some((s) => s.path === '/api/v1/obligations')).toBe(false);
+    // Closed, the toggle names the matches; reopened, the same rows.
+    fireEvent.click(within(row).getByRole('button', { name: 'Hide the obligations' }));
+    fireEvent.click(within(row).getByRole('button', { name: 'Show 1 match' }));
+    expect(within(row).getByText('1 of 2 matches')).toBeVisible();
+    view.unmount();
+
+    // When the search stopped at its depth, the count says "at least", and the link keeps the scope.
+    nav.search = 'scope=all';
+    serve({ items: [], total: 0 }, { items: [{ ...found, matches: [research, adviceOnly] }], total: 1, matchesComplete: false } as { items: Instrument[]; total: number });
+    renderIn(<InventoryScreen />, ['library.read', 'search.use']);
+    fireEvent.change(await screen.findByRole('searchbox', { name: 'Search the inventory' }), { target: { value: 'research' } });
+    fireEvent.submit(screen.getByRole('search'));
+    expect(await screen.findByText('At least 2 of 2 match')).toHaveAttribute('data-regulation-matches', 'at-least');
+    expect(screen.getByRole('link', { name: 'Search “research” on the regulation’s page' })).toHaveAttribute('href', '/inventory/instruments/in-1#q=research&scope=all');
+  });
+
   it('answers an empty page by the scope and the filters', async () => {
     nav.search = 'regime=securities';
     serve({ items: [], total: 0 }, { items: [], total: 0 });
@@ -944,7 +978,7 @@ describe('InstrumentRow', () => {
     nav.replace.mockReset();
   });
 
-  const rows = { query: {}, watched: false, selectionFor: () => undefined, onRows: () => undefined };
+  const rows = { query: {}, watched: false, selectionFor: () => undefined, onRows: () => undefined, search: null };
 
   it('renders the header pills, the name as a link, the meta line and the counts', async () => {
     serve({ items: [], total: 0 });

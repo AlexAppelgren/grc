@@ -8,6 +8,7 @@ import * as library from './api';
 import type {
   Instrument,
   InstrumentDetail,
+  InstrumentPage,
   InstrumentQuery,
   LibraryRef,
   Obligation,
@@ -216,7 +217,7 @@ export interface PagedList<T> {
   refetch: () => void;
 }
 
-function usePagedList<T>(key: readonly unknown[], read: (limit: number, offset: number) => Promise<Page<T>>, perPage: PerPage, page: number): PagedList<T> {
+function usePagedList<T, P extends Page<T> = Page<T>>(key: readonly unknown[], read: (limit: number, offset: number) => Promise<P>, perPage: PerPage, page: number): PagedList<T> & { head: P | undefined } {
   const size = perPage === 'all' ? LIST_ROUTE_MAX : perPage;
   const offset = perPage === 'all' ? 0 : page * size;
   // The page in view stays on screen while the next one loads, so paging never flashes empty.
@@ -233,6 +234,7 @@ function usePagedList<T>(key: readonly unknown[], read: (limit: number, offset: 
   return {
     items: [...(first.data?.items ?? []), ...rest.flatMap((answer) => answer.data?.items ?? [])],
     total,
+    head: first.data,
     isPending: first.isPending || rest.some((answer) => answer.isPending),
     isError: first.isError || rest.some((answer) => answer.isError),
     refetch: () => {
@@ -246,6 +248,8 @@ export function usePagedObligations(query: ObligationQuery, perPage: PerPage, pa
   return usePagedList(['library', 'obligations', 'paged', query], (limit, offset) => library.listObligations({ ...query, limit, offset }), perPage, page);
 }
 
-export function usePagedInstruments(query: InstrumentQuery, perPage: PerPage, page: number): PagedList<Instrument> {
-  return usePagedList(['library', 'instruments', 'paged', query], (limit, offset) => library.listInstruments({ ...query, limit, offset }), perPage, page);
+/** The grouped inventory a page at a time; with the obligation search, whether its matches are every match there is (null without it). */
+export function usePagedInstruments(query: InstrumentQuery, perPage: PerPage, page: number): PagedList<Instrument> & { matchesComplete: boolean | null } {
+  const list = usePagedList<Instrument, InstrumentPage>(['library', 'instruments', 'paged', query], (limit, offset) => library.listInstruments({ ...query, limit, offset }), perPage, page);
+  return { ...list, matchesComplete: list.head?.matchesComplete ?? null };
 }

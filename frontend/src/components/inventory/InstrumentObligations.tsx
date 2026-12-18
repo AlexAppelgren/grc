@@ -1,10 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 
 import { ScopeControl } from '@/components/inventory/InventoryFilters';
-import { searchOf } from '@/components/inventory/InventoryScreen';
+import { filtersFrom, searchOf } from '@/components/inventory/InventoryScreen';
 import { ListPager } from '@/components/inventory/ListPager';
 import { ObligationRow } from '@/components/inventory/ObligationRow';
 import { Chip, ChipRow } from '@/components/ui/Chip';
@@ -26,22 +26,38 @@ import { usePermissions } from '@/shared/navigation/require-permission';
 // tenant-instrument.html): what applies said first, then for a regulation holding duties the
 // bank's answers rolled up, the answer filter, a search, the scope and the list a page at a
 // time; for a directive, which holds none of its own, each national law that implements it,
-// opened in place.
+// opened in place. The grouped inventory's search links here with `#q=...&scope=...`, a
+// fragment no server or log ever receives, and the search box starts filled in from it.
 
 /** The bank's answers and compliance statuses are register facts, read with this permission only. */
 const REGISTER_READ = 'register.read';
 
 type Answer = Obligation['applicability'] | null;
 
+/** What the URL's fragment asks of the list: a search, and a scope other than the bank's. */
+export function searchFromHash(hash: string): { q: string; scope: ScopeFilter } {
+  const params = new URLSearchParams(hash.replace(/^#/, ''));
+  return { q: (params.get('q') ?? '').trim(), scope: filtersFrom(params).scope };
+}
+
+function subscribeHash(onChange: () => void) {
+  window.addEventListener('hashchange', onChange);
+  return () => window.removeEventListener('hashchange', onChange);
+}
+const readHash = () => window.location.hash;
+const noHash = () => '';
+
 export function ObligationsPanel({ instrument }: { instrument: InstrumentDetail }) {
   const t = useT();
+  // A new fragment starts the list again from what it asks.
+  const hash = useSyncExternalStore(subscribeHash, readHash, noHash);
   const counts = instrument.obligationCounts;
   return (
     <Panel title={obligationsTitleOf(instrument.level.key, t)} data-obligations-panel="">
       {instrument.level.key === DIRECTIVE_LEVEL && counts.inLibrary === 0 ? (
         <NationalLaws instrument={instrument} />
       ) : counts.inLibrary > 0 ? (
-        <ObligationList instrument={instrument} />
+        <ObligationList key={hash} instrument={instrument} asked={searchFromHash(hash)} />
       ) : counts.waitingForReview === 0 ? (
         <p className="text-meta text-muted">{t('inventory.instrument.applies.none')}</p>
       ) : (
@@ -63,15 +79,15 @@ function Waiting({ count }: { count: number }) {
 }
 
 /** A regulation holding duties: the counts, the roll-up for a reader of the register, then the list. */
-function ObligationList({ instrument }: { instrument: InstrumentDetail }) {
+function ObligationList({ instrument, asked }: { instrument: InstrumentDetail; asked: { q: string; scope: ScopeFilter } }) {
   const t = useT();
   const permissions = usePermissions() ?? [];
   const rollup = useInstrumentApplicability(instrument.id, permissions.includes(REGISTER_READ));
-  const [scope, setScope] = useState<ScopeFilter>('in');
+  const [scope, setScope] = useState<ScopeFilter>(asked.scope);
   const [answer, setAnswer] = useState<Answer>(null);
   // The search runs on Enter, as the Inventory's does, never on each key; emptied, it clears at once.
-  const [draft, setDraft] = useState('');
-  const [q, setQ] = useState('');
+  const [draft, setDraft] = useState(asked.q);
+  const [q, setQ] = useState(asked.q);
   const [perPage, setPerPage] = useState<PerPage>(OBLIGATION_PAGE);
   const [page, setPage] = useState(0);
   const query: ObligationQuery = { instrument: instrument.stableKey };

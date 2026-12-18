@@ -56,11 +56,14 @@ import { problemFrom } from '@/shared/utils/problem';
 // through and narrow the rows under each, and "as of" dates the obligation rows. A link
 // to the old Regulations tab (`tab=instruments`) opens the grouped view.
 //
-// The search bar is the product's search (D-104): grouped, it finds regulations by
-// reference or name; as one list, it runs the hybrid search over obligations and
-// provisions inside the scope and every filter that is set. What is typed is the bank's
-// own words, so it lives in component state alone and never reaches the address bar;
-// Enter runs it.
+// The search bar is the product's search (D-104): as one list, it runs the hybrid search
+// over obligations and provisions inside the scope and every filter that is set; grouped,
+// it finds regulations by reference or name and, for a holder of search.use, by the same
+// hybrid search over their obligations, in the page's one read (INV-S25). A regulation with
+// a match then opens to its matches alone, with how many of its obligations in view match,
+// said as "at least" when the search stopped at its depth. What is typed is the bank's own
+// words, so it lives in component state alone and never reaches the address bar; Enter runs
+// it. The link to a regulation's page carries it after #, which no server receives.
 //
 // The one write is bulk tagging (VOC-08, blocks 1 to 12 of the card): a holder
 // of vocab.manage selects obligation rows in view, in either grouping, picks one of the
@@ -194,14 +197,19 @@ export function searchRequestOf(filters: InventoryFilters & { jurisdiction?: str
 /**
  * The regulations read's query: the regulation's own filters (instrument, regime, countries,
  * scope and the phrase) and the filters only an obligation has, which keep the regulations
- * with an obligation they let through. Service is a term on the obligation.
+ * with an obligation they let through. Service is a term on the obligation. With
+ * `searchObligations` the phrase also finds the regulations' obligations, as of the date in view.
  */
-export function instrumentQueryOf(filters: ScreenFilters, q = ''): InstrumentQuery {
+export function instrumentQueryOf(filters: ScreenFilters, q = '', searchObligations = false): InstrumentQuery {
   const query: InstrumentQuery = obligationOnly(filters);
   if (filters.instrument !== '') query.instrument = filters.instrument;
   if (filters.regime !== '') query.regime = filters.regime;
   if (filters.service !== '') query.term = [`${SERVICE}:${filters.service}`];
   if (q !== '') query.q = q;
+  if (q !== '' && searchObligations) {
+    query.searchObligations = true;
+    if (filters.asOf !== '') query.asOf = filters.asOf;
+  }
   if ((filters.jurisdiction ?? []).length > 0) query.jurisdiction = filters.jurisdiction;
   if (filters.scope !== 'in') query.footprint = filters.scope;
   return query;
@@ -614,13 +622,19 @@ const NO_ROWS: readonly Obligation[] = [];
  * page of one regulation, which a link to one opens, starts open. The obligation rows in
  * view are the opened regulations', and only they can be selected.
  */
-function RegulationList({ filters, pathname, query, head }: { filters: ScreenFilters; pathname: string; query: string; head: (lede?: string) => ReactNode }) {
+function RegulationList({ filters, pathname, query, searches, head }: { filters: ScreenFilters; pathname: string; query: string; searches: boolean; head: (lede?: string) => ReactNode }) {
   const t = useT();
-  const listQuery = instrumentQueryOf(filters, query);
+  const listQuery = instrumentQueryOf(filters, query, searches);
   const paging = usePaging(JSON.stringify(listQuery));
   const instruments = usePagedInstruments(listQuery, paging.perPage, paging.page);
   const regulations = instruments.items;
   const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set());
+  const [toggledFor, setToggledFor] = useState(query);
+  if (toggledFor !== query) {
+    // A new search opens the regulations it found afresh.
+    setToggledFor(query);
+    setToggled(new Set());
+  }
   const [shown, setShown] = useState<ReadonlyMap<string, readonly Obligation[]>>(new Map());
   const onRows = useCallback((key: string, rows: readonly Obligation[] | null) => {
     setShown((previous) => {
@@ -634,7 +648,8 @@ function RegulationList({ filters, pathname, query, head }: { filters: ScreenFil
   const items = regulations.flatMap((regulation) => shown.get(regulation.stableKey) ?? NO_ROWS);
   const bulk = useBulkTagging(items);
   const scopeAction = useScopeAction();
-  const rows: RegulationRows = { query: groupedQueryOf(filters), watched: filters.scope === 'watched', selectionFor: bulk.selectionFor, onRows };
+  const search = query !== '' && searches ? { query, scope: filters.scope, complete: instruments.matchesComplete === true } : null;
+  const rows: RegulationRows = { query: groupedQueryOf(filters), watched: filters.scope === 'watched', selectionFor: bulk.selectionFor, onRows, search };
   const single = regulations.length === 1;
   const toggle = (key: string) => {
     const next = new Set(toggled);
@@ -664,8 +679,8 @@ function RegulationList({ filters, pathname, query, head }: { filters: ScreenFil
             <InstrumentRow
               key={regulation.id}
               instrument={regulation}
-              // One regulation on the page starts open; toggling flips whichever it is.
-              open={single !== toggled.has(regulation.stableKey)}
+              // One regulation on the page, or one with a match, starts open; toggling flips whichever it is.
+              open={(single || (search !== null && (regulation.matches?.length ?? 0) > 0)) !== toggled.has(regulation.stableKey)}
               onToggle={() => toggle(regulation.stableKey)}
               rows={rows}
             />
@@ -714,7 +729,8 @@ export function InventoryScreen() {
   };
 
   // The hybrid search needs search.use; finding a regulation by name does not.
-  const searchable = group === 'regulation' || unlocks(['search.use'], permissions ?? []);
+  const searches = unlocks(['search.use'], permissions ?? []);
+  const searchable = group === 'regulation' || searches;
 
   // The head and the controls above the list. The lede is the list's own total, so it costs no read of its own (NFR-02).
   const head = (lede?: string) => (
@@ -736,7 +752,7 @@ export function InventoryScreen() {
         {searchable ? (
           <SearchBar
             draft={draft}
-            placeholder={t(group === 'regulation' ? 'inventory.search.instrumentsPlaceholder' : 'inventory.search.placeholder')}
+            placeholder={t(group === 'none' ? 'inventory.search.placeholder' : searches ? 'inventory.search.groupedPlaceholder' : 'inventory.search.instrumentsPlaceholder')}
             onDraft={setDraft}
             onRun={() => setQuery(draft.trim())}
             onClear={() => {
@@ -771,7 +787,7 @@ export function InventoryScreen() {
   );
 
   return group === 'regulation' ? (
-    <RegulationList key="regulation" filters={filters} pathname={pathname} query={query} head={head} />
+    <RegulationList key="regulation" filters={filters} pathname={pathname} query={query} searches={searches} head={head} />
   ) : (
     <ObligationList key="none" filters={filters} pathname={pathname} query={query} head={head} />
   );

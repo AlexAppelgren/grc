@@ -10,7 +10,7 @@ import { ErrorState, LoadingState } from '@/components/ui/States';
 import { useFormatContext } from '@/features/identity/hooks';
 import { useObligations } from '@/features/library/hooks';
 import { DIRECTIVE_LEVEL, presentInstrument, type InstrumentFacts } from '@/features/library/instrument-presentation';
-import type { Instrument, Obligation, ObligationQuery } from '@/features/library/types';
+import type { Instrument, Obligation, ObligationQuery, ScopeFilter } from '@/features/library/types';
 import { inForceLabel } from '@/features/library/version-presentation';
 import type { Translate } from '@/shared/i18n';
 import { useT } from '@/shared/i18n/LocaleProvider';
@@ -24,7 +24,10 @@ import type { FormatContext } from '@/shared/utils/format';
 // fall in the scope and, for a reader of the register, how many are still to decide and
 // how many open gaps they carry, all from the page's one read. It opens in place to its
 // obligations, the same rows as the flat list, read only when opened and a page at most,
-// with the rest on the regulation's own page.
+// with the rest on the regulation's own page. While the inventory's search finds some of
+// them (INV-S25), it opens to those alone, from the page's one read, says how many of its
+// obligations in view match ("at least" when the search stopped at its depth), and leads to
+// the regulation's page with the phrase after #, so no server ever receives it.
 
 /** The facts the pill contract reads, from the row the API sent. */
 export function factsOf(instrument: Instrument): InstrumentFacts {
@@ -72,12 +75,28 @@ export interface RegulationRows {
   selectionFor: (obligation: Obligation) => RowSelection | undefined;
   /** The rows on screen under this regulation, or null once they are not, so a selection names only what is in view. */
   onRows: (key: string, rows: readonly Obligation[] | null) => void;
+  /** The search that found the rows' matches, and whether they are every match there is; null without one. */
+  search: RegulationSearch | null;
+}
+
+export interface RegulationSearch {
+  query: string;
+  scope: ScopeFilter;
+  complete: boolean;
+}
+
+/** The regulation's page with its own obligation search filled in, after #, which no server receives. */
+export function searchOnPageHref(instrument: Instrument, search: RegulationSearch): string {
+  const asked = new URLSearchParams({ q: search.query });
+  if (search.scope !== 'in') asked.set('scope', search.scope);
+  return `/inventory/instruments/${instrument.id}#${asked.toString()}`;
 }
 
 export function InstrumentRow({ instrument, open, onToggle, rows }: { instrument: Instrument; open: boolean; onToggle: () => void; rows: RegulationRows }) {
   const t = useT();
   const ctx = useFormatContext();
   const panel = `regulation-${instrument.id}`;
+  const matches = rows.search === null ? [] : (instrument.matches ?? []);
   let fold: ReactNode;
   if (instrument.obligationCount === 0) {
     fold = (
@@ -89,7 +108,7 @@ export function InstrumentRow({ instrument, open, onToggle, rows }: { instrument
     fold = (
       <button type="button" aria-expanded={open} aria-controls={panel} onClick={onToggle} className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-control text-meta font-medium hover:underline" data-regulation-toggle="">
         <ChevronDown aria-hidden className={cn('size-4 transition-transform', open && 'rotate-180')} />
-        {open ? t('inventory.regulation.hide') : t('inventory.regulation.show', { count: instrument.obligationCount })}
+        {open ? t('inventory.regulation.hide') : matches.length > 0 ? t('inventory.regulation.showMatches', { count: matches.length }) : t('inventory.regulation.show', { count: instrument.obligationCount })}
       </button>
     );
   }
@@ -124,7 +143,11 @@ export function InstrumentRow({ instrument, open, onToggle, rows }: { instrument
       </div>
       {open && instrument.obligationCount > 0 ? (
         <div id={panel} className="border-t border-line bg-subtle px-3 py-3">
-          <RegulationObligations instrument={instrument} rows={rows} />
+          {rows.search !== null && matches.length > 0 ? (
+            <RegulationMatches instrument={instrument} matches={matches} search={rows.search} rows={rows} />
+          ) : (
+            <RegulationObligations instrument={instrument} rows={rows} />
+          )}
         </div>
       ) : null}
     </section>
@@ -158,6 +181,33 @@ function RegulationObligations({ instrument, rows }: { instrument: Instrument; r
           {t('inventory.regulation.showAll', { count: list.data.total })}
         </Link>
       ) : null}
+    </>
+  );
+}
+
+/** The obligations of one opened regulation the search found, best first, how many of those in view they are, and the way to search them all on its page. */
+function RegulationMatches({ instrument, matches, search, rows }: { instrument: Instrument; matches: readonly Obligation[]; search: RegulationSearch; rows: RegulationRows }) {
+  const t = useT();
+  const { watched, selectionFor, onRows } = rows;
+  const key = instrument.stableKey;
+  useEffect(() => {
+    onRows(key, matches);
+  }, [key, matches, onRows]);
+  useEffect(() => () => onRows(key, null), [key, onRows]);
+  const counted = { count: matches.length, total: instrument.obligationCount };
+  return (
+    <>
+      <p className="mb-2.5 px-1 text-meta text-muted" data-regulation-matches={search.complete ? 'every' : 'at-least'}>
+        {search.complete ? t('inventory.regulation.matchCount', counted) : t('inventory.regulation.matchCountAtLeast', counted)}
+      </p>
+      <div className="grid gap-2" data-regulation-rows="">
+        {matches.map((obligation) => (
+          <ObligationRow key={obligation.id} obligation={obligation} watched={watched} selection={selectionFor(obligation)} />
+        ))}
+      </div>
+      <Link href={searchOnPageHref(instrument, search)} prefetch={false} className="mt-2.5 inline-block px-1 text-meta font-medium underline underline-offset-[3px]" data-regulation-search-link="">
+        {t('inventory.regulation.searchOnPage', { query: search.query })}
+      </Link>
     </>
   );
 }
