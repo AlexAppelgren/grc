@@ -439,8 +439,8 @@ And an old link to the Regulations tab opens the grouped view
 ### INV-S25 — One search in the grouped inventory finds regulations and their obligations `@integration` `@e2e` (INV-01, INV-03, SRC-01, SRC-02, FP-03)
 Added for the SEB edition (SPEC 3): one search box finds both, so a phrase about a duty finds it inside a regulation of hundreds (Alex, 2026-12-18).
 ```gherkin
-Given a regulation of hundreds of obligations, some of them about nudging in onboarding
-When a compliance officer searches "nudging in onboarding" in the inventory grouped by regulation
+Given a regulation of hundreds of obligations, twelve of them about default nudges
+When a compliance officer searches "default nudges" in the inventory grouped by regulation
 Then every regulation whose reference or name matches is listed, and every regulation with an obligation the hybrid search finds
 And the regulation of the best match comes first, opened in place to its matching obligations only, best first
 And it says how many of its obligations in view match, "12 of 340 match" when the search found every match and "At least 12 of 340 match" when it stopped at its depth
