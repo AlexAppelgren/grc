@@ -500,7 +500,7 @@ The app spec with the scenarios in full is `backend/apps/feedback/app.md`.
 | ID | SEB edition |
 |---|---|
 | NFR-01 | Replaced: one organisation; every route has a permission, scope or named reason to be open, proven by a test over all routes; the database role separation stays |
-| NFR-02 | Kept: API under 250 ms server time (`Server-Timing: app`, a warning above `API_BUDGET_MS`), screens under 500 ms, hybrid search under 800 ms, Ask's first token under 2 s |
+| NFR-02 | Kept: API under 250 ms server time (`Server-Timing: app`, a warning above `API_BUDGET_MS`), screens under 500 ms, hybrid search under 800 ms (also `POST /instruments/search`, whose vector leg ranks exactly only up to `SEARCH_EXACT_MAX_CHUNKS`, default 15,000, measured at about 115 ms), Ask's first token under 2 s |
 | NFR-03 | Kept |
 | NFR-04 | Changed: SEB's own Google Cloud project in an EU region (europe-north1 by default, europe-north2 possible), internal ingress only, CMEK on the database, the files, the image registry, the secrets, the audit log bucket and the key ring, Vertex AI through the EU endpoint. The assurance pack becomes SEB's internal security review (O-07) |
 | NFR-05 | Removed: no billing |
@@ -816,7 +816,10 @@ Not yet done or not yet proven:
   (`docs/reviews/SEB_EDITION_REVIEW_2026-12-15.md`) gives each one with its evidence.
   - Logs: the load balancer's request logs keep the query string of a request, a search
     text included, which goes against the rule that tenant content never reaches a log
-    (the calendar feed's requests are left out of that log). The database library's own
+    (the calendar feed's requests are left out of that log). The inventory's obligation
+    search sends its phrase in the body of `POST /instruments/search` (INV-S25), and so
+    does a regulation page's search for a person who may search; the name search of
+    `GET /instruments?q=` and `GET /obligations?q=` still carry it in the address. The database library's own
     lines no longer carry the database's error text: the three events that embedded it
     are switched off, and the error is logged once, by its type and frames.
   - API: a body that cannot be bound answers 400 `bad_request` with no list of fields.
