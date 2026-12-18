@@ -17,7 +17,7 @@ import {
   type InventoryGroup,
   type OverlayFilters,
 } from '@/components/inventory/InventoryFilters';
-import { InstrumentRow, type RegulationRows } from '@/components/inventory/InstrumentRow';
+import { InstrumentRow, type RegulationRows, type RegulationSearch } from '@/components/inventory/InstrumentRow';
 import { ListPager } from '@/components/inventory/ListPager';
 import { ObligationRow, type RowSelection } from '@/components/inventory/ObligationRow';
 import { SearchHitRow } from '@/components/inventory/SearchHitRow';
@@ -32,8 +32,8 @@ import { ErrorState, LoadingState, ProblemAlert, StatusLine } from '@/components
 import { VocabularyPicker } from '@/components/vocabularies/VocabularyPicker';
 import { useFormatContext } from '@/features/identity/hooks';
 import type { TaggingBatch } from '@/features/library/api';
-import { bulkTaggingCap, usePagedInstruments, usePagedObligations, usePreviewObligationTagging, useTagObligations, type PerPage } from '@/features/library/hooks';
-import type { InstrumentQuery, Obligation, ObligationQuery, ScopeFilter } from '@/features/library/types';
+import { bulkTaggingCap, LIST_ROUTE_MAX, usePagedObligations, usePagedRegulations, usePreviewObligationTagging, useTagObligations, type PerPage } from '@/features/library/hooks';
+import type { Instrument, InstrumentQuery, InstrumentSearch, Obligation, ObligationQuery, ScopeFilter } from '@/features/library/types';
 import { useSearchResults } from '@/features/search/hooks';
 import type { SearchRequestBody } from '@/features/search/types';
 import { useVocabularyValues } from '@/features/vocabularies/hooks';
@@ -59,11 +59,14 @@ import { problemFrom } from '@/shared/utils/problem';
 // The search bar is the product's search (D-104): as one list, it runs the hybrid search
 // over obligations and provisions inside the scope and every filter that is set; grouped,
 // it finds regulations by reference or name and, for a holder of search.use, by the same
-// hybrid search over their obligations, in the page's one read (INV-S25). A regulation with
-// a match then opens to its matches alone, with how many of its obligations in view match,
-// said as "at least" when the search stopped at its depth. What is typed is the bank's own
-// words, so it lives in component state alone and never reaches the address bar; Enter runs
-// it. The link to a regulation's page carries it after #, which no server receives.
+// hybrid search over their obligations, in one read of POST /instruments/search (INV-S25),
+// whose body keeps the phrase out of every address and so out of the request logs. A
+// regulation found only through its obligations opens to its matches, best first; one found
+// by its name starts closed, its matches one click away; a count says "at least" when the
+// search may have left a match out. What is typed is the bank's own words, so it never
+// reaches the address bar: it lives in component state and in this tab's history entry,
+// where Back from a regulation's page finds it again; Enter runs it. The link to a
+// regulation's page carries it after #, which that page reads once and clears.
 //
 // The one write is bulk tagging (VOC-08, blocks 1 to 12 of the card): a holder
 // of vocab.manage selects obligation rows in view, in either grouping, picks one of the
@@ -196,23 +199,43 @@ export function searchRequestOf(filters: InventoryFilters & { jurisdiction?: str
 
 /**
  * The regulations read's query: the regulation's own filters (instrument, regime, countries,
- * scope and the phrase) and the filters only an obligation has, which keep the regulations
- * with an obligation they let through. Service is a term on the obligation. With
- * `searchObligations` the phrase also finds the regulations' obligations, as of the date in view.
+ * scope and the phrase, matched against names) and the filters only an obligation has, which
+ * keep the regulations with an obligation they let through. Service is a term on the obligation.
  */
-export function instrumentQueryOf(filters: ScreenFilters, q = '', searchObligations = false): InstrumentQuery {
+export function instrumentQueryOf(filters: ScreenFilters, q = ''): InstrumentQuery {
   const query: InstrumentQuery = obligationOnly(filters);
   if (filters.instrument !== '') query.instrument = filters.instrument;
   if (filters.regime !== '') query.regime = filters.regime;
   if (filters.service !== '') query.term = [`${SERVICE}:${filters.service}`];
   if (q !== '') query.q = q;
-  if (q !== '' && searchObligations) {
-    query.searchObligations = true;
-    if (filters.asOf !== '') query.asOf = filters.asOf;
-  }
   if ((filters.jurisdiction ?? []).length > 0) query.jurisdiction = filters.jurisdiction;
   if (filters.scope !== 'in') query.footprint = filters.scope;
   return query;
+}
+
+/** The same read with the phrase also searched among the obligations, as of the date in view: the body of POST /instruments/search. */
+export function instrumentSearchOf(filters: ScreenFilters, q: string): InstrumentSearch {
+  const { footprint, ...query } = instrumentQueryOf(filters, q);
+  return { ...query, q, footprint: footprint ?? 'in', ...(filters.asOf === '' ? {} : { asOf: filters.asOf }) };
+}
+
+/** The longest phrase the inventory's search takes, as POST /instruments/search reads it. */
+export const SEARCH_MAX_CHARS = 200;
+
+/**
+ * Whether a filter is set that a regulation's page cannot keep: the obligations' own, but for
+ * the answer, which it keeps in the bank's scope. The regulation's own filters chose it already.
+ */
+export function beyondThePage(filters: ScreenFilters): boolean {
+  return (
+    filters.dutyType !== '' ||
+    filters.service !== '' ||
+    (filters.tenantTag ?? '') !== '' ||
+    (filters.complianceStatus ?? '') !== '' ||
+    (filters.owner ?? '') !== '' ||
+    (filters.ownerTeam ?? '') !== '' ||
+    (filters.scope !== 'in' && (filters.applicability ?? '') !== '')
+  );
 }
 
 /** Whether the reader narrowed the list, which decides which empty state answers them. */
@@ -496,9 +519,14 @@ function BulkTagging({ bulk, hidden = false }: { bulk: ReturnType<typeof useBulk
   );
 }
 
-/** The page and page size of a list, back to the first page whenever what it lists changes. */
-function usePaging(listKey: string) {
-  const [perPage, setPerPage] = useState<PerPage>(20);
+/**
+ * The page and page size of a list, back to the first page whenever what it lists changes.
+ * Without `everyRow` (a search, one read per action) every row at once is not offered, and a
+ * choice of it reads as the route's largest page.
+ */
+function usePaging(listKey: string, everyRow = true) {
+  const [chosen, setPerPage] = useState<PerPage>(20);
+  const perPage = everyRow || chosen !== 'all' ? chosen : LIST_ROUTE_MAX;
   const [page, setPage] = useState(0);
   const [pagedFor, setPagedFor] = useState(listKey);
   if (pagedFor !== listKey) {
@@ -515,6 +543,7 @@ function usePaging(listKey: string) {
         shown={shown}
         perPage={perPage}
         page={page}
+        everyRow={everyRow}
         onPage={setPage}
         onPerPage={(next) => {
           setPerPage(next);
@@ -617,16 +646,26 @@ function ObligationList({ filters, pathname, query, head }: { filters: ScreenFil
 
 const NO_ROWS: readonly Obligation[] = [];
 
+/** The search's own errors, said as the search's: too many searches in a minute, or a phrase or filter it refused; undefined for any other. */
+export function searchErrorOf(error: unknown): 'inventory.search.rateLimited' | 'inventory.search.invalid' | undefined {
+  const code = problemFrom(error)?.code;
+  return code === 'rate_limited' ? 'inventory.search.rateLimited' : code === 'validation_error' ? 'inventory.search.invalid' : undefined;
+}
+
 /**
  * Group by Regulation: a page of regulations, each opening in place to its obligations. A
- * page of one regulation, which a link to one opens, starts open. The obligation rows in
- * view are the opened regulations', and only they can be selected.
+ * page of one regulation, which a link to one opens, starts open; during a search, a
+ * regulation found through its obligations starts open to its matches and one found by its
+ * name starts closed. The obligation rows in view are the opened regulations', and only they
+ * can be selected.
  */
 function RegulationList({ filters, pathname, query, searches, head }: { filters: ScreenFilters; pathname: string; query: string; searches: boolean; head: (lede?: string) => ReactNode }) {
   const t = useT();
-  const listQuery = instrumentQueryOf(filters, query, searches);
-  const paging = usePaging(JSON.stringify(listQuery));
-  const instruments = usePagedInstruments(listQuery, paging.perPage, paging.page);
+  const listQuery = instrumentQueryOf(filters, query);
+  // A holder of search.use searches the obligations too; anyone else finds regulations by name.
+  const searchBody = query !== '' && searches ? instrumentSearchOf(filters, query) : null;
+  const paging = usePaging(JSON.stringify(searchBody ?? listQuery), searchBody === null);
+  const instruments = usePagedRegulations(listQuery, searchBody, paging.perPage, paging.page);
   const regulations = instruments.items;
   const [toggled, setToggled] = useState<ReadonlySet<string>>(new Set());
   const [toggledFor, setToggledFor] = useState(query);
@@ -648,39 +687,60 @@ function RegulationList({ filters, pathname, query, searches, head }: { filters:
   const items = regulations.flatMap((regulation) => shown.get(regulation.stableKey) ?? NO_ROWS);
   const bulk = useBulkTagging(items);
   const scopeAction = useScopeAction();
-  const search = query !== '' && searches ? { query, scope: filters.scope, complete: instruments.matchesComplete === true } : null;
+  const search: RegulationSearch | null =
+    searchBody === null
+      ? null
+      : { query, scope: filters.scope, asOf: filters.asOf, applicability: filters.applicability ?? '', complete: instruments.matchesComplete === true, beyondThePage: beyondThePage(filters) };
   const rows: RegulationRows = { query: groupedQueryOf(filters), watched: filters.scope === 'watched', selectionFor: bulk.selectionFor, onRows, search };
   const single = regulations.length === 1;
+  const startsOpen = (regulation: Instrument) => (search === null ? single : (regulation.matches?.length ?? 0) > 0 && regulation.foundByName !== true);
   const toggle = (key: string) => {
     const next = new Set(toggled);
     if (next.has(key)) next.delete(key);
     else next.add(key);
     setToggled(next);
   };
+  const searchError = query === '' ? undefined : searchErrorOf(instruments.error);
+  const allAction = filters.scope === 'all' ? undefined : { label: t('library.scope.all'), href: `${pathname}?${searchOf('regulation', { ...filters, scope: 'all' })}` };
 
   let body: ReactNode;
   if (instruments.isPending) {
     body = <LoadingState rows={3} />;
   } else if (instruments.isError) {
-    body = <ErrorState title={t('inventory.errorTitle')} onRetry={() => void instruments.refetch()} />;
+    body =
+      searchError === undefined ? (
+        <ErrorState title={t('inventory.errorTitle')} onRetry={() => void instruments.refetch()} />
+      ) : (
+        <ErrorState title={t('inventory.search.errorTitle')} body={t(searchError)} />
+      );
   } else if (regulations.length === 0) {
     body =
       query === '' ? (
         emptyOf(filters, pathname, 'regulation', scopeAction, t)
       ) : (
-        <EmptyState title={t('inventory.empty.noInstrumentMatch.title')} body={t('inventory.empty.noInstrumentMatch.body')} />
+        <EmptyState title={t('inventory.search.noMatch.title')} body={t('inventory.search.noMatch.body')} action={allAction} />
       );
   } else {
     body = (
       <>
+        {query === '' ? null : (
+          <p className="mb-2.5 text-meta text-muted" role="status" data-regulation-search-count="">
+            {t(search === null ? 'inventory.search.regulationCountByName' : 'inventory.search.regulationCount', { count: instruments.total })}
+          </p>
+        )}
+        {search === null || search.complete ? null : (
+          <p className="mb-2.5 text-meta text-muted" data-search-partial="">
+            {t('inventory.search.partial')}
+          </p>
+        )}
         {bulk.selectAll}
         <div className="grid gap-2" data-instrument-rows="">
           {regulations.map((regulation) => (
             <InstrumentRow
               key={regulation.id}
               instrument={regulation}
-              // One regulation on the page, or one with a match, starts open; toggling flips whichever it is.
-              open={(single || (search !== null && (regulation.matches?.length ?? 0) > 0)) !== toggled.has(regulation.stableKey)}
+              // Toggling flips whichever way the row started.
+              open={startsOpen(regulation) !== toggled.has(regulation.stableKey)}
               onToggle={() => toggle(regulation.stableKey)}
               rows={rows}
             />
@@ -700,6 +760,16 @@ function RegulationList({ filters, pathname, query, searches, head }: { filters:
   );
 }
 
+/** This tab's history entry keeps the last search (never the address bar), so Back from a regulation's page finds it again. */
+const KEPT_SEARCH = 'cwInventorySearch';
+
+function keptSearch(): string {
+  if (typeof window === 'undefined') return '';
+  const state: unknown = window.history.state;
+  const kept = typeof state === 'object' && state !== null ? (state as Record<string, unknown>)[KEPT_SEARCH] : undefined;
+  return typeof kept === 'string' ? kept : '';
+}
+
 export function InventoryScreen() {
   const t = useT();
   const router = useRouter();
@@ -709,9 +779,14 @@ export function InventoryScreen() {
   const ctx = useFormatContext();
   const group = groupFrom(params);
   const filters = filtersFrom(params);
-  // What is in the box, and what the last search ran with.
-  const [draft, setDraft] = useState('');
-  const [query, setQuery] = useState('');
+  // What is in the box, and what the last search ran with, kept in this tab's history entry.
+  const [draft, setDraft] = useState(keptSearch);
+  const [query, setQuery] = useState(keptSearch);
+  const address = params.toString();
+  useEffect(() => {
+    // The router writes its own state on each filter change, so the search is written again after it.
+    window.history.replaceState({ ...(window.history.state as object | null), [KEPT_SEARCH]: query }, '');
+  }, [query, address]);
 
   const hrefOf = (search: string) => (search === '' ? pathname : `${pathname}?${search}`);
   // A link to a tab of the old screen (`tab=instruments`) opens the grouped view, its filters kept.

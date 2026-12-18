@@ -1,63 +1,83 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useState } from 'react';
 
 import { ScopeControl } from '@/components/inventory/InventoryFilters';
-import { filtersFrom, searchOf } from '@/components/inventory/InventoryScreen';
+import { filtersFrom, SEARCH_MAX_CHARS, searchErrorOf, searchOf } from '@/components/inventory/InventoryScreen';
 import { ListPager } from '@/components/inventory/ListPager';
 import { ObligationRow } from '@/components/inventory/ObligationRow';
+import { Button } from '@/components/ui/Button';
 import { Chip, ChipRow } from '@/components/ui/Chip';
 import { Field, TextInput } from '@/components/ui/Field';
 import { Fold } from '@/components/ui/fold';
+import { Notice } from '@/components/ui/Notice';
 import { Meta, Panel } from '@/components/ui/Panel';
 import { ErrorState, LoadingState, ProblemAlert, QueryState } from '@/components/ui/States';
 import { ToneDot } from '@/components/ui/ToneDot';
-import { OBLIGATION_PAGE, useObligations, usePagedObligations, type PerPage } from '@/features/library/hooks';
+import { useFormatContext } from '@/features/identity/hooks';
+import { OBLIGATION_PAGE, useObligations, usePagedObligations, useRegulationMatches, type PerPage } from '@/features/library/hooks';
 import { answerFiltersOf, DIRECTIVE_LEVEL, nationalLawsOf, obligationsTitleOf } from '@/features/library/instrument-presentation';
-import type { InstrumentDetail, InstrumentLinkRef, Obligation, ObligationQuery, ScopeFilter } from '@/features/library/types';
+import type { InstrumentDetail, InstrumentLinkRef, InstrumentSearch, Obligation, ObligationQuery, ScopeFilter } from '@/features/library/types';
 import type { RegisterInstrumentApplicability } from '@/features/register/api';
 import { useInstrumentApplicability } from '@/features/register/hooks';
 import { presentCompliance } from '@/features/register/register-presentation';
 import { useT } from '@/shared/i18n/LocaleProvider';
+import { unlocks } from '@/shared/navigation/registry';
 import { usePermissions } from '@/shared/navigation/require-permission';
+import { formatDate } from '@/shared/utils/format';
 
 // The obligations card of a regulation's page (INV-09, FP-03, FP-04; design/screens/
 // tenant-instrument.html): what applies said first, then for a regulation holding duties the
 // bank's answers rolled up, the answer filter, a search, the scope and the list a page at a
 // time; for a directive, which holds none of its own, each national law that implements it,
-// opened in place. The grouped inventory's search links here with `#q=...&scope=...`, a
-// fragment no server or log ever receives, and the search box starts filled in from it.
+// opened in place. The grouped inventory's search links here with `#q=...&scope=...` (and the
+// date and the answer it ran with): the list reads that fragment once, when it mounts, and
+// clears it from the address bar, so the phrase stays in no address. For a holder of
+// search.use, the list's search is the inventory's hybrid search over this regulation's
+// obligations (INV-S25), the phrase in a body; anyone else finds them by reference or title.
 
 /** The bank's answers and compliance statuses are register facts, read with this permission only. */
 const REGISTER_READ = 'register.read';
 
 type Answer = Obligation['applicability'] | null;
 
-/** What the URL's fragment asks of the list: a search, and a scope other than the bank's. */
-export function searchFromHash(hash: string): { q: string; scope: ScopeFilter } {
-  const params = new URLSearchParams(hash.replace(/^#/, ''));
-  return { q: (params.get('q') ?? '').trim(), scope: filtersFrom(params).scope };
+/** The hybrid search over obligations needs this permission; without it the list finds by reference or title. */
+const SEARCH_USE = 'search.use';
+
+interface Asked {
+  q: string;
+  scope: ScopeFilter;
+  answer: Answer;
+  asOf: string;
 }
 
-function subscribeHash(onChange: () => void) {
-  window.addEventListener('hashchange', onChange);
-  return () => window.removeEventListener('hashchange', onChange);
+const NOTHING_ASKED: Asked = { q: '', scope: 'in', answer: null, asOf: '' };
+
+/** What a fragment asks of the list: a search, cut to the search's length, with the scope, the answer (in the bank's scope) and the date it ran with. */
+export function searchFromHash(hash: string): Asked {
+  const params = new URLSearchParams(hash.replace(/^#/, ''));
+  const filters = filtersFrom(params);
+  const answer = filters.scope === 'in' && filters.applicability !== undefined && filters.applicability !== '' ? filters.applicability : null;
+  return { q: (params.get('q') ?? '').trim().slice(0, SEARCH_MAX_CHARS), scope: filters.scope, answer, asOf: filters.asOf };
 }
-const readHash = () => window.location.hash;
-const noHash = () => '';
+
+/** The fragment as the list mounts; one without a search, such as the skip link's #main, asks nothing. */
+function askedOnArrival(): Asked {
+  if (typeof window === 'undefined') return NOTHING_ASKED;
+  const asked = searchFromHash(window.location.hash);
+  return asked.q === '' ? NOTHING_ASKED : asked;
+}
 
 export function ObligationsPanel({ instrument }: { instrument: InstrumentDetail }) {
   const t = useT();
-  // A new fragment starts the list again from what it asks.
-  const hash = useSyncExternalStore(subscribeHash, readHash, noHash);
   const counts = instrument.obligationCounts;
   return (
     <Panel title={obligationsTitleOf(instrument.level.key, t)} data-obligations-panel="">
       {instrument.level.key === DIRECTIVE_LEVEL && counts.inLibrary === 0 ? (
         <NationalLaws instrument={instrument} />
       ) : counts.inLibrary > 0 ? (
-        <ObligationList key={hash} instrument={instrument} asked={searchFromHash(hash)} />
+        <ObligationList instrument={instrument} />
       ) : counts.waitingForReview === 0 ? (
         <p className="text-meta text-muted">{t('inventory.instrument.applies.none')}</p>
       ) : (
@@ -79,23 +99,51 @@ function Waiting({ count }: { count: number }) {
 }
 
 /** A regulation holding duties: the counts, the roll-up for a reader of the register, then the list. */
-function ObligationList({ instrument, asked }: { instrument: InstrumentDetail; asked: { q: string; scope: ScopeFilter } }) {
+function ObligationList({ instrument }: { instrument: InstrumentDetail }) {
   const t = useT();
+  const ctx = useFormatContext();
   const permissions = usePermissions() ?? [];
   const rollup = useInstrumentApplicability(instrument.id, permissions.includes(REGISTER_READ));
+  const [asked] = useState(askedOnArrival);
+  useEffect(() => {
+    // Read once, the phrase leaves the address bar, so it stays in no bookmark, history entry or shared link.
+    if (asked.q !== '') window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+  }, [asked]);
   const [scope, setScope] = useState<ScopeFilter>(asked.scope);
-  const [answer, setAnswer] = useState<Answer>(null);
+  const [answer, setAnswer] = useState<Answer>(asked.answer);
+  const [asOf, setAsOf] = useState(asked.asOf);
   // The search runs on Enter, as the Inventory's does, never on each key; emptied, it clears at once.
   const [draft, setDraft] = useState(asked.q);
   const [q, setQ] = useState(asked.q);
   const [perPage, setPerPage] = useState<PerPage>(OBLIGATION_PAGE);
   const [page, setPage] = useState(0);
+  const searches = unlocks([SEARCH_USE], permissions);
   const query: ObligationQuery = { instrument: instrument.stableKey };
   if (scope !== 'in') query.footprint = scope;
   if (answer !== null) query.applicability = answer;
-  if (q !== '') query.q = q;
+  if (asOf !== '') query.asOf = asOf;
+  if (q !== '' && !searches) query.q = q;
   const list = usePagedObligations(query, perPage, page);
-  const inventory = `/inventory?${searchOf('none', { instrument: instrument.stableKey, regime: '', service: '', dutyType: '', asOf: '', scope, applicability: answer ?? '' })}`;
+  // The inventory's hybrid search with this regulation as its filter: one read, its matches paged here.
+  const searchBody: InstrumentSearch | null =
+    q !== '' && searches ? { q, instrument: instrument.stableKey, footprint: scope, ...(answer === null ? {} : { applicability: answer }), ...(asOf === '' ? {} : { asOf }) } : null;
+  const found = useRegulationMatches(searchBody);
+  const matches = found.data?.items[0]?.matches ?? [];
+  const size = perPage === 'all' ? matches.length : perPage;
+  const view =
+    searchBody === null
+      ? { items: list.items, total: list.total, isPending: list.isPending && list.items.length === 0, isError: list.isError, error: list.error, refetch: list.refetch, complete: true }
+      : {
+          items: perPage === 'all' ? matches : matches.slice(page * size, (page + 1) * size),
+          total: matches.length,
+          isPending: found.isPending,
+          isError: found.isError,
+          error: found.error,
+          refetch: () => void found.refetch(),
+          complete: found.data?.matchesComplete !== false,
+        };
+  const searchError = searchBody === null ? undefined : searchErrorOf(view.error);
+  const inventory = `/inventory?${searchOf('none', { instrument: instrument.stableKey, regime: '', service: '', dutyType: '', asOf, scope, applicability: answer ?? '' })}`;
   // A new filter starts again at the first page.
   const refilter = <T,>(set: (value: T) => void) => (value: T) => {
     set(value);
@@ -115,6 +163,14 @@ function ObligationList({ instrument, asked }: { instrument: InstrumentDetail; a
         {t('inventory.instrument.applies.counts', { inLibrary: counts.inLibrary, inScope: counts.inScope })}
       </p>
       <Waiting count={counts.waitingForReview} />
+      {asOf === '' ? null : (
+        <Notice className="mb-3 flex flex-wrap items-center gap-2" data-as-of={asOf}>
+          <span>{t('inventory.asOfBanner', { date: formatDate(asOf, ctx) })}</span>
+          <Button variant="ghost" size="small" onClick={() => refilter(setAsOf)('')}>
+            {t('inventory.backToToday')}
+          </Button>
+        </Notice>
+      )}
       {rollup.isError ? <ProblemAlert error={rollup.error} className="mb-3" /> : null}
       {scope === 'in' && rollup.data !== undefined && rollup.data.inScope > 0 ? (
         <Rollup rollup={rollup.data} answer={answer} onAnswer={refilter(setAnswer)} stableKey={instrument.stableKey} />
@@ -144,14 +200,18 @@ function ObligationList({ instrument, asked }: { instrument: InstrumentDetail; a
           <ScopeControl value={scope} onChange={onScope} />
         </div>
       </div>
-      {list.isPending && list.items.length === 0 ? (
+      {view.isPending ? (
         <LoadingState rows={2} />
-      ) : list.isError ? (
-        <ErrorState title={t('inventory.instrument.obligationsErrorTitle')} onRetry={list.refetch} />
-      ) : list.items.length === 0 ? (
+      ) : view.isError ? (
+        searchError === undefined ? (
+          <ErrorState title={t('inventory.instrument.obligationsErrorTitle')} onRetry={view.refetch} />
+        ) : (
+          <ErrorState title={t('inventory.search.errorTitle')} body={t(searchError)} />
+        )
+      ) : view.items.length === 0 ? (
         <p className="text-meta text-muted">
           {t(
-            answer !== null || query.q !== undefined
+            answer !== null || q !== ''
               ? 'inventory.instrument.obligationsNoMatch'
               : scope === 'all'
                 ? 'inventory.instrument.obligationsEmpty'
@@ -162,14 +222,19 @@ function ObligationList({ instrument, asked }: { instrument: InstrumentDetail; a
         </p>
       ) : (
         <>
+          {view.complete ? null : (
+            <p className="mb-2.5 text-meta text-muted" data-search-partial="">
+              {t('inventory.search.partial')}
+            </p>
+          )}
           <div className="grid gap-2">
-            {list.items.map((obligation) => (
+            {view.items.map((obligation) => (
               <ObligationRow key={obligation.id} obligation={obligation} watched={scope === 'watched'} />
             ))}
           </div>
-          <ListPager total={list.total} shown={list.items.length} perPage={perPage} page={page} onPage={setPage} onPerPage={refilter(setPerPage)} />
+          <ListPager total={view.total} shown={view.items.length} perPage={perPage} page={page} onPage={setPage} onPerPage={refilter(setPerPage)} />
           <Meta className="mt-3 justify-end">
-            <span data-obligations-total="">{t('inventory.count', { count: list.total })}</span>
+            <span data-obligations-total="">{t(view.complete ? 'inventory.count' : 'inventory.countAtLeast', { count: view.total })}</span>
             <Link href={inventory} prefetch={false} className="underline">
               {t('inventory.instrument.obligationsInInventory')}
             </Link>

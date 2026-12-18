@@ -9,6 +9,7 @@ import type {
   InstrumentLineageRef,
   InstrumentPage,
   InstrumentQuery,
+  InstrumentSearch,
   LibraryRef,
   Obligation,
   ObligationDetail,
@@ -138,6 +139,11 @@ export async function tagObligations(tagKey: string, obligationIds: readonly str
 
 export async function listInstruments(query: InstrumentQuery & PageQuery = {}): Promise<InstrumentPage> {
   return (await api.get<InstrumentPage>(INSTRUMENTS, { params: query, paramsSerializer: { serialize: serializeQuery } })).data;
+}
+
+/** The same page with the phrase also searched among the obligations (INV-S25), the phrase in the body and never in an address. */
+export async function searchInstruments(body: InstrumentSearch): Promise<InstrumentPage> {
+  return (await api.post<InstrumentPage>(`${INSTRUMENTS}/search`, body)).data;
 }
 
 export async function getInstrument(instrumentId: string): Promise<InstrumentDetail> {

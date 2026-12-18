@@ -6,14 +6,16 @@ import { PER_PAGE_CHOICES, type PerPage } from '@/features/library/hooks';
 import { useT } from '@/shared/i18n/LocaleProvider';
 
 // The inventory lists' pager (INV-01): which rows of the total are shown, the page before
-// and after, and how many rows a page holds, every row included. The list owns the state;
-// a new filter or page size starts again at the first page.
+// and after, and how many rows a page holds, every row included unless the list is a search,
+// which reads one page per action. The list owns the state; a new filter or page size starts
+// again at the first page.
 
 export function ListPager({
   total,
   shown,
   perPage,
   page,
+  everyRow = true,
   onPage,
   onPerPage,
 }: {
@@ -21,6 +23,7 @@ export function ListPager({
   shown: number;
   perPage: PerPage;
   page: number;
+  everyRow?: boolean;
   onPage: (page: number) => void;
   onPerPage: (perPage: PerPage) => void;
 }) {
@@ -57,7 +60,7 @@ export function ListPager({
               {choice}
             </option>
           ))}
-          <option value="all">{t('inventory.pager.all')}</option>
+          {everyRow ? <option value="all">{t('inventory.pager.all')}</option> : null}
         </Select>
       </label>
     </div>

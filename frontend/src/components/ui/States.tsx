@@ -27,12 +27,12 @@ export function LoadingState({ rows = 2 }: { rows?: number }) {
   );
 }
 
-export function ErrorState({ title, onRetry }: { title: string; onRetry?: () => void }) {
+export function ErrorState({ title, body, onRetry }: { title: string; body?: string; onRetry?: () => void }) {
   const t = useT();
   return (
     <div role="alert" className="rounded-card border border-dashed border-line-control p-6 text-center text-muted" data-error-state="">
       <h2 className="text-fg">{title}</h2>
-      <p className="mx-auto mt-2 max-w-[60ch]">{t('common.errorBody')}</p>
+      <p className="mx-auto mt-2 max-w-[60ch]">{body ?? t('common.errorBody')}</p>
       {onRetry !== undefined ? (
         <Button variant="outline" size="small" className="mt-4" onClick={onRetry}>
           {t('common.tryAgain')}

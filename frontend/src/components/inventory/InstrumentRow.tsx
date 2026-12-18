@@ -25,9 +25,10 @@ import type { FormatContext } from '@/shared/utils/format';
 // how many open gaps they carry, all from the page's one read. It opens in place to its
 // obligations, the same rows as the flat list, read only when opened and a page at most,
 // with the rest on the regulation's own page. While the inventory's search finds some of
-// them (INV-S25), it opens to those alone, from the page's one read, says how many of its
-// obligations in view match ("at least" when the search stopped at its depth), and leads to
-// the regulation's page with the phrase after #, so no server ever receives it.
+// them (INV-S25), it opens to those alone, best first, from the page's one read, says how many
+// of its obligations match ("at least" when the search may have left one out), and leads to
+// the regulation's page with the phrase after #, which that page reads once and clears, so
+// the phrase never stays in an address. A regulation the search found by its name says so.
 
 /** The facts the pill contract reads, from the row the API sent. */
 export function factsOf(instrument: Instrument): InstrumentFacts {
@@ -82,13 +83,25 @@ export interface RegulationRows {
 export interface RegulationSearch {
   query: string;
   scope: ScopeFilter;
+  /** The date in view, or '' for today. */
+  asOf: string;
+  /** The bank's answer the obligations must have, or ''. */
+  applicability: string;
   complete: boolean;
+  /** Whether a filter is set that the regulation's page cannot keep, so its count may differ. */
+  beyondThePage: boolean;
 }
 
-/** The regulation's page with its own obligation search filled in, after #, which no server receives. */
+/**
+ * The regulation's page running the same search, after #, which the browser leaves out of the
+ * page's request and the page clears once read: the phrase, the scope, the date and, in the
+ * bank's scope, the answer, the filters the page keeps.
+ */
 export function searchOnPageHref(instrument: Instrument, search: RegulationSearch): string {
   const asked = new URLSearchParams({ q: search.query });
   if (search.scope !== 'in') asked.set('scope', search.scope);
+  if (search.asOf !== '') asked.set('asOf', search.asOf);
+  if (search.scope === 'in' && search.applicability !== '') asked.set('applicability', search.applicability);
   return `/inventory/instruments/${instrument.id}#${asked.toString()}`;
 }
 
@@ -96,7 +109,10 @@ export function InstrumentRow({ instrument, open, onToggle, rows }: { instrument
   const t = useT();
   const ctx = useFormatContext();
   const panel = `regulation-${instrument.id}`;
+  // The toggle and the links name the regulation to a screen reader by its short name.
+  const named = `${panel}-short`;
   const matches = rows.search === null ? [] : (instrument.matches ?? []);
+  const showsMatches = open && matches.length > 0;
   let fold: ReactNode;
   if (instrument.obligationCount === 0) {
     fold = (
@@ -106,9 +122,9 @@ export function InstrumentRow({ instrument, open, onToggle, rows }: { instrument
     );
   } else {
     fold = (
-      <button type="button" aria-expanded={open} aria-controls={panel} onClick={onToggle} className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-control text-meta font-medium hover:underline" data-regulation-toggle="">
+      <button type="button" aria-expanded={open} aria-controls={panel} aria-describedby={named} onClick={onToggle} className="mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-control text-meta font-medium hover:underline" data-regulation-toggle="">
         <ChevronDown aria-hidden className={cn('size-4 transition-transform', open && 'rotate-180')} />
-        {open ? t('inventory.regulation.hide') : matches.length > 0 ? t('inventory.regulation.showMatches', { count: matches.length }) : t('inventory.regulation.show', { count: instrument.obligationCount })}
+        {showsMatches ? t('inventory.regulation.hideMatches') : open ? t('inventory.regulation.hide') : matches.length > 0 ? t('inventory.regulation.showMatches', { count: matches.length }) : t('inventory.regulation.show', { count: instrument.obligationCount })}
       </button>
     );
   }
@@ -121,6 +137,9 @@ export function InstrumentRow({ instrument, open, onToggle, rows }: { instrument
     >
       <div className="px-4 pt-3.5 pb-1.5">
         <PillRow pills={presentInstrument(factsOf(instrument), t)} />
+        <span id={named} hidden>
+          {instrument.shortName}
+        </span>
         <h3 id={`${panel}-name`} className="my-1.5 font-semibold">
           <Link href={`/inventory/instruments/${instrument.id}`} prefetch={false} className="hover:underline">
             {instrument.name === null ? instrument.shortName : instrument.name.text}
@@ -131,6 +150,7 @@ export function InstrumentRow({ instrument, open, onToggle, rows }: { instrument
             // Two facts can read the same, so the position is the key.
             <span key={index}>{line}</span>
           ))}
+          {rows.search !== null && instrument.foundByName === true ? <span data-found-by-name="">{t('inventory.regulation.foundByName')}</span> : null}
         </p>
         <ul aria-label={t('inventory.regulation.countsLabel')} className="m-0 mt-1.5 flex list-none flex-wrap gap-x-3 gap-y-1 p-0 text-meta" data-regulation-counts="">
           {countsOf(instrument.counts, t).map((row) => (
@@ -144,7 +164,7 @@ export function InstrumentRow({ instrument, open, onToggle, rows }: { instrument
       {open && instrument.obligationCount > 0 ? (
         <div id={panel} className="border-t border-line bg-subtle px-3 py-3">
           {rows.search !== null && matches.length > 0 ? (
-            <RegulationMatches instrument={instrument} matches={matches} search={rows.search} rows={rows} />
+            <RegulationMatches instrument={instrument} matches={matches} search={rows.search} rows={rows} named={named} />
           ) : (
             <RegulationObligations instrument={instrument} rows={rows} />
           )}
@@ -177,7 +197,13 @@ function RegulationObligations({ instrument, rows }: { instrument: Instrument; r
         ))}
       </div>
       {list.data.total > list.data.items.length ? (
-        <Link href={`/inventory/instruments/${instrument.id}`} prefetch={false} className="mt-2.5 inline-block px-1 text-meta font-medium underline underline-offset-[3px]" data-regulation-show-all="">
+        <Link
+          href={`/inventory/instruments/${instrument.id}`}
+          prefetch={false}
+          aria-describedby={`regulation-${instrument.id}-short`}
+          className="mt-2.5 inline-block px-1 text-meta font-medium underline underline-offset-[3px]"
+          data-regulation-show-all=""
+        >
           {t('inventory.regulation.showAll', { count: list.data.total })}
         </Link>
       ) : null}
@@ -185,8 +211,8 @@ function RegulationObligations({ instrument, rows }: { instrument: Instrument; r
   );
 }
 
-/** The obligations of one opened regulation the search found, best first, how many of those in view they are, and the way to search them all on its page. */
-function RegulationMatches({ instrument, matches, search, rows }: { instrument: Instrument; matches: readonly Obligation[]; search: RegulationSearch; rows: RegulationRows }) {
+/** The obligations of one opened regulation the search found, best first, how many of its obligations they are, and the way to the same search on its page. */
+function RegulationMatches({ instrument, matches, search, rows, named }: { instrument: Instrument; matches: readonly Obligation[]; search: RegulationSearch; rows: RegulationRows; named: string }) {
   const t = useT();
   const { watched, selectionFor, onRows } = rows;
   const key = instrument.stableKey;
@@ -195,18 +221,25 @@ function RegulationMatches({ instrument, matches, search, rows }: { instrument: 
   }, [key, matches, onRows]);
   useEffect(() => () => onRows(key, null), [key, onRows]);
   const counted = { count: matches.length, total: instrument.obligationCount };
+  const counting = `regulation-${instrument.id}-matches`;
   return (
     <>
-      <p className="mb-2.5 px-1 text-meta text-muted" data-regulation-matches={search.complete ? 'every' : 'at-least'}>
+      <p id={counting} className="mb-2.5 px-1 text-meta text-muted" data-regulation-matches={search.complete ? 'every' : 'at-least'}>
         {search.complete ? t('inventory.regulation.matchCount', counted) : t('inventory.regulation.matchCountAtLeast', counted)}
       </p>
-      <div className="grid gap-2" data-regulation-rows="">
+      <div role="group" aria-labelledby={counting} className="grid gap-2" data-regulation-rows="">
         {matches.map((obligation) => (
           <ObligationRow key={obligation.id} obligation={obligation} watched={watched} selection={selectionFor(obligation)} />
         ))}
       </div>
-      <Link href={searchOnPageHref(instrument, search)} prefetch={false} className="mt-2.5 inline-block px-1 text-meta font-medium underline underline-offset-[3px]" data-regulation-search-link="">
-        {t('inventory.regulation.searchOnPage', { query: search.query })}
+      <Link
+        href={searchOnPageHref(instrument, search)}
+        prefetch={false}
+        aria-describedby={named}
+        className="mt-2.5 inline-block px-1 text-meta font-medium underline underline-offset-[3px]"
+        data-regulation-search-link=""
+      >
+        {t(search.beyondThePage ? 'inventory.regulation.searchOnPageWithout' : 'inventory.regulation.searchOnPage', { query: search.query })}
       </Link>
     </>
   );

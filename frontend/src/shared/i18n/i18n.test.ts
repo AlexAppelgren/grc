@@ -31,6 +31,13 @@ describe('formatMessage (ICU-lite)', () => {
     expect(formatMessage(msg, { count: 1234, who: 'Sara' }, 'sv-SE')).toBe('1 234 items for Sara');
   });
 
+  it('formats a number argument in the locale, also inside a plural branch', () => {
+    const msg = '{count, plural, one {# of its {total, number} matches} other {# of its {total, number} match}}';
+    expect(formatMessage(msg, { count: 12, total: 1340 }, 'sv-SE')).toBe('12 of its 1\u00a0340 match');
+    expect(formatMessage('{total, number}', { total: 1340 }, 'en-GB')).toBe('1,340');
+    expect(formatMessage('{total, number}', { total: 'x' }, 'en-GB')).toBe('x');
+  });
+
   it('falls back to other when a category is missing', () => {
     expect(formatMessage('{n, plural, other {# things}}', { n: 1 }, 'en-GB')).toBe('1 things');
   });

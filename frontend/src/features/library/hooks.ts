@@ -10,6 +10,7 @@ import type {
   InstrumentDetail,
   InstrumentPage,
   InstrumentQuery,
+  InstrumentSearch,
   LibraryRef,
   Obligation,
   ObligationDetail,
@@ -214,6 +215,8 @@ export interface PagedList<T> {
   total: number;
   isPending: boolean;
   isError: boolean;
+  /** What failed, for a screen that answers by the problem's code; null when nothing did. */
+  error: unknown;
   refetch: () => void;
 }
 
@@ -237,6 +240,7 @@ function usePagedList<T, P extends Page<T> = Page<T>>(key: readonly unknown[], r
     head: first.data,
     isPending: first.isPending || rest.some((answer) => answer.isPending),
     isError: first.isError || rest.some((answer) => answer.isError),
+    error: first.error ?? rest.find((answer) => answer.isError)?.error ?? null,
     refetch: () => {
       void first.refetch();
       rest.forEach((answer) => void answer.refetch());
@@ -248,8 +252,26 @@ export function usePagedObligations(query: ObligationQuery, perPage: PerPage, pa
   return usePagedList(['library', 'obligations', 'paged', query], (limit, offset) => library.listObligations({ ...query, limit, offset }), perPage, page);
 }
 
-/** The grouped inventory a page at a time; with the obligation search, whether its matches are every match there is (null without it). */
-export function usePagedInstruments(query: InstrumentQuery, perPage: PerPage, page: number): PagedList<Instrument> & { matchesComplete: boolean | null } {
-  const list = usePagedList<Instrument, InstrumentPage>(['library', 'instruments', 'paged', query], (limit, offset) => library.listInstruments({ ...query, limit, offset }), perPage, page);
+/**
+ * The grouped inventory a page at a time: GET /instruments, or with `search` POST /instruments/search, whose
+ * rows carry their matches (INV-S25). A search is never fanned out: every row at once is its one page of 100,
+ * so one action runs one search. matchesComplete is null without a search.
+ */
+export function usePagedRegulations(query: InstrumentQuery, search: InstrumentSearch | null, perPage: PerPage, page: number): PagedList<Instrument> & { matchesComplete: boolean | null } {
+  const list = usePagedList<Instrument, InstrumentPage>(
+    search === null ? ['library', 'instruments', 'paged', query] : ['library', 'instruments', 'search', search],
+    search === null ? (limit, offset) => library.listInstruments({ ...query, limit, offset }) : (limit, offset) => library.searchInstruments({ ...search, limit, offset }),
+    search !== null && perPage === 'all' ? LIST_ROUTE_MAX : perPage,
+    page,
+  );
   return { ...list, matchesComplete: list.head?.matchesComplete ?? null };
+}
+
+/** One regulation's obligations the hybrid search finds (INV-S25): its row of POST /instruments/search, read once for the search. */
+export function useRegulationMatches(search: InstrumentSearch | null): UseQueryResult<InstrumentPage> {
+  return useQuery({
+    queryKey: ['library', 'instruments', 'search', search],
+    queryFn: () => library.searchInstruments({ ...(search as InstrumentSearch), limit: 1 }),
+    enabled: search !== null,
+  });
 }

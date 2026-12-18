@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { LocaleProvider } from '@/shared/i18n/LocaleProvider';
 import { PermissionsProvider } from '@/shared/navigation/require-permission';
-import { installAdapter, queryWrapper, resetApiForTests, type Sent } from '@/shared/testing/api-adapter';
+import { installAdapter, queryWrapper, resetApiForTests, type Answer, type Sent } from '@/shared/testing/api-adapter';
 
 import { InstrumentScreen } from './InstrumentScreen';
 import type { RegisterInstrumentApplicability } from '@/features/register/api';
@@ -150,6 +150,8 @@ interface Serving {
   totalByInstrument?: Record<string, number>;
   provisions?: ProvisionNode[];
   reports?: unknown[];
+  /** The inventory's search over this regulation's obligations (POST /instruments/search). */
+  searched?: Answer;
 }
 
 /** The server: /me, the card, its obligations (`total` beyond the page when given), the roll-up and the report. */
@@ -160,6 +162,7 @@ function serve(answer: InstrumentDetail | number, obligations: Obligation[] = [r
       const items = serving.byInstrument?.[key] ?? obligations;
       return { status: 200, data: { items, total: serving.byInstrument === undefined ? total : (serving.totalByInstrument?.[key] ?? items.length) } };
     }
+    if (sent.path === '/api/v1/instruments/search') return serving.searched ?? { status: 500 };
     if (sent.path.endsWith('/provisions')) return { status: 200, data: serving.provisions ?? [] };
     if (sent.path.endsWith('/applicability')) return { status: 200, data: rollup };
     // The record's "Reported problems" (AUD-03): none unless the test files some.
@@ -547,7 +550,7 @@ describe('InstrumentScreen', () => {
     await waitFor(() => expect(lastList(sent)).toEqual({ instrument: 'fffs-2017-2', limit: 20, offset: 0 }));
   });
 
-  it('starts the search and the scope from the link the grouped inventory gave, and follows a new one', async () => {
+  it('starts the search and the scope from the link the grouped inventory gave, reads it once and clears it from the address', async () => {
     window.location.hash = '#q=nudging+in+onboarding&scope=all';
     try {
       const sent = serve(fffs);
@@ -555,12 +558,68 @@ describe('InstrumentScreen', () => {
       await screen.findByText('Pay for third-party research only under the permitted models');
       expect(within(panel()).getByLabelText('Find an obligation')).toHaveValue('nudging in onboarding');
       expect(within(panel()).getByRole('button', { name: 'Show all items' })).toHaveAttribute('aria-pressed', 'true');
+      // Without search.use the page finds by reference or title, as it always has, and never runs the inventory's search.
       expect(listReads(sent).map((s) => s.params)).toEqual([{ instrument: 'fffs-2017-2', q: 'nudging in onboarding', footprint: 'all', limit: 20, offset: 0 }]);
+      expect(sent.some((s) => s.path === '/api/v1/instruments/search')).toBe(false);
+      // Read once, the phrase leaves the address bar.
+      expect(window.location.hash).toBe('');
+    } finally {
+      window.location.hash = '';
+    }
+  });
+
+  it('cuts a phrase longer than the search takes, and leaves a fragment without one, such as the skip link, alone', async () => {
+    window.location.hash = `#q=${'a'.repeat(250)}&scope=other`;
+    try {
+      const sent = serve(fffs);
+      const view = renderIn(<InstrumentScreen instrumentId="in-1" />);
+      await screen.findByText('Pay for third-party research only under the permitted models');
       // An unknown scope reads as the bank's own.
-      window.location.hash = '#q=research&scope=other';
-      window.dispatchEvent(new HashChangeEvent('hashchange'));
-      await waitFor(() => expect(lastList(sent)).toEqual({ instrument: 'fffs-2017-2', q: 'research', limit: 20, offset: 0 }));
-      expect(within(panel()).getByLabelText('Find an obligation')).toHaveValue('research');
+      expect(listReads(sent).map((s) => s.params)).toEqual([{ instrument: 'fffs-2017-2', q: 'a'.repeat(200), limit: 20, offset: 0 }]);
+      view.unmount();
+
+      window.location.hash = '#main';
+      const plain = serve(fffs);
+      renderIn(<InstrumentScreen instrumentId="in-1" />);
+      await screen.findByText('Pay for third-party research only under the permitted models');
+      expect(listReads(plain).map((s) => s.params)).toEqual([{ instrument: 'fffs-2017-2', limit: 20, offset: 0 }]);
+      expect(window.location.hash).toBe('#main');
+    } finally {
+      window.location.hash = '';
+    }
+  });
+
+  it('runs the inventory\'s hybrid search over this regulation for a holder of search.use, with the scope, the answer and the date the link carried', async () => {
+    window.location.hash = '#q=nudges+default&applicability=applies&asOf=2026-06-30';
+    const adviceObligation: Obligation = { ...researchObligation, id: 'obl-advice', stableKey: 'fffs-2017-2-advice', title: { ...researchObligation.title!, text: 'Recommend only suitable products' } };
+    try {
+      const sent = serve(fffs, [researchObligation], 1, {
+        searched: { status: 200, data: { items: [{ ...fffs, matches: [adviceObligation, researchObligation], foundByName: false }], total: 1, matchesComplete: false } },
+      });
+      renderIn(<InstrumentScreen instrumentId="in-1" />, [...REGISTER_READER, 'search.use']);
+      expect(await screen.findByText('Recommend only suitable products')).toBeVisible();
+      expect(sent.filter((s) => s.path === '/api/v1/instruments/search').map((s) => [s.method, s.params, s.body])).toEqual([
+        ['post', null, { q: 'nudges default', instrument: 'fffs-2017-2', footprint: 'in', applicability: 'applies', asOf: '2026-06-30', limit: 1 }],
+      ]);
+      // The plain list is read without the phrase: the phrase never reaches an address.
+      expect(listReads(sent).every((s) => !('q' in (s.params as object)))).toBe(true);
+      expect(within(panel()).getByText(/Showing the versions in force on/)).toBeVisible();
+      // The search may have left a match out, so the count says "at least" and the line says how to find the rest.
+      expect(panel().querySelector('[data-obligations-total]')).toHaveTextContent('At least 2 obligations');
+      expect(within(panel()).getByText('The search shows its best matches. A more specific phrase or a filter finds the rest.')).toBeVisible();
+      expect(window.location.hash).toBe('');
+    } finally {
+      window.location.hash = '';
+    }
+  });
+
+  it('says the search refused, not that the list failed, when the search is rate limited', async () => {
+    window.location.hash = '#q=research';
+    try {
+      serve(fffs, [researchObligation], 1, { searched: { status: 429, data: { code: 'rate_limited', detail: 'Too many searches.' } } });
+      renderIn(<InstrumentScreen instrumentId="in-1" />, ['library.read', 'search.use']);
+      expect(await within(await loaded()).findByText('You have searched a lot in a short time. Wait a minute, then try again.')).toBeVisible();
+      expect(within(panel()).getByText('Search is not answering')).toBeVisible();
     } finally {
       window.location.hash = '';
     }

@@ -1,4 +1,5 @@
-// ICU-lite message formatting. Supports `{name}` substitution and
+// ICU-lite message formatting. Supports `{name}` substitution, `{name, number}` in the
+// locale's digits (1 340 in Swedish), and
 // `{name, plural, =0 {…} one {…} other {…}}` with `#` for the number, using
 // Intl.PluralRules for the category. Branches may nest. next-intl is not in the
 // Phase 0 pins, and this is all the catalogs need (playbook 6.5, 6.7:
@@ -73,6 +74,8 @@ export function formatMessage(message: string, vars: MessageVars, localeTag: str
         const branch = selectBranch(parseBranches(rest.slice(secondComma + 1)), raw, localeTag);
         const number = new Intl.NumberFormat(localeTag).format(raw);
         out += formatMessage(branch.replaceAll('#', number), vars, localeTag);
+      } else if (kind === 'number' && typeof raw === 'number') {
+        out += new Intl.NumberFormat(localeTag).format(raw);
       } else {
         out += raw === undefined ? `{${name}}` : String(raw);
       }

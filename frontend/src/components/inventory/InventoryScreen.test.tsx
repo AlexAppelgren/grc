@@ -7,7 +7,7 @@ import { PermissionsProvider } from '@/shared/navigation/require-permission';
 import { installAdapter, queryWrapper, resetApiForTests, type Answer, type Sent } from '@/shared/testing/api-adapter';
 
 import { InstrumentRow } from './InstrumentRow';
-import { InventoryScreen, filtersFrom, groupFrom, groupedQueryOf, instrumentQueryOf, isNarrowed, queryOf, searchOf, searchRequestOf, selectedInView } from './InventoryScreen';
+import { InventoryScreen, beyondThePage, filtersFrom, groupFrom, groupedQueryOf, instrumentQueryOf, instrumentSearchOf, isNarrowed, queryOf, searchOf, searchRequestOf, selectedInView } from './InventoryScreen';
 import { ObligationRow, factsOf, metaOf, pillsOf } from './ObligationRow';
 import type { Instrument, Obligation } from '@/features/library/types';
 import type { SearchHit } from '@/features/search/types';
@@ -189,9 +189,11 @@ function serve(
   instrumentPage: { items: Instrument[]; total: number } = { items: [fffs], total: 1 },
   outsidePage: { items: Instrument[]; total: number } = instrumentPage,
   hits: SearchHit[] = [],
+  searched: Answer = { status: 200, data: instrumentPage },
 ) {
   return installAdapter((sent) => {
     if (sent.path === '/api/v1/search') return { status: 200, data: { items: hits, asOf: '2026-09-25' } };
+    if (sent.path === '/api/v1/instruments/search') return searched;
     if (sent.path === '/api/v1/tenant/footprint') return { status: 200, data: footprint };
     if (sent.path === '/api/v1/reference/jurisdictions') return { status: 200, data: jurisdictions };
     if (sent.path === '/api/v1/obligations') return page === 'error' ? { status: 500 } : { status: 200, data: page };
@@ -284,9 +286,14 @@ describe('inventory filters in the URL', () => {
       ownerTeam: 'retail',
     });
     expect(instrumentQueryOf(filtersFrom(new URLSearchParams('')))).toEqual({});
-    // A holder of search.use searches the obligations too, as of the date in view; without a phrase there is nothing to search.
-    expect(instrumentQueryOf(filters, 'nudging', true)).toMatchObject({ q: 'nudging', searchObligations: true, asOf: '2026-09-16' });
-    expect(instrumentQueryOf(filters, '', true)).not.toHaveProperty('searchObligations');
+    // A holder of search.use searches the obligations too, in a body, as of the date in view.
+    expect(instrumentSearchOf(filters, 'nudging')).toEqual({ ...instrumentQueryOf(filters, 'nudging'), footprint: 'all', asOf: '2026-09-16' });
+    expect(instrumentSearchOf(filtersFrom(new URLSearchParams('')), 'nudging')).toEqual({ q: 'nudging', footprint: 'in' });
+    // The regulation's page keeps the scope, the date and, in the bank's scope, the answer; nothing else an obligation has.
+    expect(beyondThePage(filtersFrom(new URLSearchParams('regime=securities&jurisdiction=se&asOf=2026-09-16&applicability=applies')))).toBe(false);
+    expect(beyondThePage(filtersFrom(new URLSearchParams('scope=all&applicability=applies')))).toBe(true);
+    expect(beyondThePage(filtersFrom(new URLSearchParams('dutyType=conduct')))).toBe(true);
+    expect(beyondThePage(filtersFrom(new URLSearchParams('ownerTeam=retail')))).toBe(true);
   });
 
   it('turns a scope filter into a dimension:key term and leaves the rest of the query out', () => {
@@ -425,6 +432,7 @@ describe('InventoryScreen', () => {
     resetApiForTests();
     nav.search = 'group=none';
     nav.replace.mockReset();
+    window.history.replaceState(null, '');
   });
 
   it('shows the loading state, then the rows and the total', async () => {
@@ -800,6 +808,8 @@ describe('the inventory grouped by regulation', () => {
     resetApiForTests();
     nav.search = '';
     nav.replace.mockReset();
+    // The kept search lives in the tab's history entry, which outlives a test.
+    window.history.replaceState(null, '');
   });
 
   const lvm: Instrument = { ...fffs, id: 'in-2', stableKey: 'sfs-2007-528', shortName: 'LVM', name: null, obligationCount: 0, counts: { inLibrary: 0, inScope: 0, undecided: 0, openGaps: 0 } };
@@ -875,46 +885,165 @@ describe('the inventory grouped by regulation', () => {
     expect(nav.replace).toHaveBeenCalledWith('/inventory?regime=securities&service=advice&asOf=2026-09-16&jurisdiction=se&applicability=applies');
   });
 
-  it('finds regulations by reference or name', async () => {
+  it('finds regulations by reference or name, and only that, for a reader without search.use', async () => {
     const sent = serve({ items: [], total: 0 }, { items: [], total: 0 });
     renderIn(<InventoryScreen />);
     const box = await screen.findByRole('searchbox', { name: 'Search the inventory' });
     expect(box).toHaveAttribute('placeholder', 'Find a regulation by reference or name');
     fireEvent.change(box, { target: { value: 'FFFS' } });
     fireEvent.submit(screen.getByRole('search'));
-    await waitFor(() => expect(sent.filter((s) => s.path === '/api/v1/instruments').map((s) => s.params)).toContainEqual(expect.objectContaining({ q: 'FFFS' })));
-    expect(await screen.findByText('No regulations match')).toBeVisible();
+    expect(await screen.findByText('No match in the inventory')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Show all items' })).toHaveAttribute('href', '/inventory?scope=all');
+    // Exactly two reads of the regulations, the list and the name search, and never the obligation search.
+    expect(sent.filter((s) => s.path.startsWith('/api/v1/instruments')).map((s) => [s.method, s.path, s.params, s.body])).toEqual([
+      ['get', '/api/v1/instruments', { limit: 20, offset: 0 }, null],
+      ['get', '/api/v1/instruments', { q: 'FFFS', limit: 20, offset: 0 }, null],
+    ]);
   });
 
-  it('finds regulations by their obligations for a holder of search.use, opens each to its matches, and says how many of those in view match', async () => {
-    const found: Instrument = { ...fffs, matches: [research] };
+  it('says how many regulations a name search found, by name', async () => {
+    serve({ items: [], total: 0 }, { items: [fffs, lvm], total: 2 });
+    renderIn(<InventoryScreen />);
+    fireEvent.change(await screen.findByRole('searchbox', { name: 'Search the inventory' }), { target: { value: 'FFFS' } });
+    fireEvent.submit(screen.getByRole('search'));
+    expect(await screen.findByText('2 regulations match by reference or name')).toHaveAttribute('role', 'status');
+  });
+
+  /** A regulation's row once it is on screen. */
+  const findRow = (key: string) =>
+    waitFor(() => {
+      const row = document.querySelector(`[data-instrument="${key}"]`);
+      expect(row).not.toBeNull();
+      return row as HTMLElement;
+    });
+
+  /** Runs a search in the box. */
+  async function search(phrase: string) {
+    fireEvent.change(await screen.findByRole('searchbox', { name: 'Search the inventory' }), { target: { value: phrase } });
+    fireEvent.submit(screen.getByRole('search'));
+  }
+
+  it('finds regulations by their obligations for a holder of search.use, in a body, opens each to its matches and says how many of its obligations match', async () => {
+    const found: Instrument = { ...fffs, matches: [research], foundByName: false };
     const sent = serve({ items: [], total: 0 }, { items: [found, lvm], total: 2, matchesComplete: true } as { items: Instrument[]; total: number });
     const view = renderIn(<InventoryScreen />, ['library.read', 'search.use']);
-    const box = await screen.findByRole('searchbox', { name: 'Search the inventory' });
-    expect(box).toHaveAttribute('placeholder', 'Search regulations and their obligations, like PRIN 2A or nudging in onboarding');
-    fireEvent.change(box, { target: { value: ' research ' } });
-    fireEvent.submit(screen.getByRole('search'));
-    await waitFor(() => expect(sent.filter((s) => s.path === '/api/v1/instruments').map((s) => s.params)).toContainEqual(expect.objectContaining({ q: 'research', searchObligations: true })));
-    const row = document.querySelector('[data-instrument="fffs-2017-2"]') as HTMLElement;
-    expect(await within(row).findByText('1 of 2 matches')).toHaveAttribute('data-regulation-matches', 'every');
-    expect(within(row).getByText('Pay for third-party research only under the permitted models')).toBeVisible();
-    expect(within(row).getByRole('link', { name: 'Search “research” on the regulation’s page' })).toHaveAttribute('href', '/inventory/instruments/in-1#q=research');
+    expect(await screen.findByRole('searchbox', { name: 'Search the inventory' })).toHaveAttribute('placeholder', 'Search regulations and their obligations, like PRIN 2A or nudging in onboarding');
+    await search(' research ');
+    await screen.findByText('2 regulations match by name or in their obligations');
+    const row = await findRow('fffs-2017-2');
+    expect(await within(row).findByText('1 of its 2 obligations matches, best first')).toHaveAttribute('data-regulation-matches', 'every');
+    // The phrase travels in the body, never in an address.
+    expect(sent.filter((s) => s.path === '/api/v1/instruments/search').map((s) => [s.method, s.params, s.body])).toEqual([['post', null, { q: 'research', footprint: 'in', limit: 20, offset: 0 }]]);
+    expect(sent.filter((s) => s.path === '/api/v1/instruments').map((s) => s.params)).toEqual([{ limit: 20, offset: 0 }]);
+    expect(screen.getByText('2 regulations match by name or in their obligations')).toHaveAttribute('role', 'status');
+    expect(document.querySelector('[data-search-partial]')).toBeNull();
+    expect(within(row).getByRole('group', { name: '1 of its 2 obligations matches, best first' })).toHaveTextContent('Pay for third-party research only under the permitted models');
+    const link = within(row).getByRole('link', { name: 'Search “research” on the regulation’s page' });
+    expect(link).toHaveAttribute('href', '/inventory/instruments/in-1#q=research');
+    expect(link).toHaveAccessibleDescription('FFFS 2017:2');
     // The matches came with the page: no regulation reads its obligations of its own.
     expect(sent.some((s) => s.path === '/api/v1/obligations')).toBe(false);
-    // Closed, the toggle names the matches; reopened, the same rows.
-    fireEvent.click(within(row).getByRole('button', { name: 'Hide the obligations' }));
+    // Open, the toggle hides the matches; closed, it names them; reopened, the same rows.
+    const toggle = within(row).getByRole('button', { name: 'Hide the matches' });
+    expect(toggle).toHaveAccessibleDescription('FFFS 2017:2');
+    fireEvent.click(toggle);
     fireEvent.click(within(row).getByRole('button', { name: 'Show 1 match' }));
-    expect(within(row).getByText('1 of 2 matches')).toBeVisible();
+    expect(within(row).getByText('1 of its 2 obligations matches, best first')).toBeVisible();
+    // The search stays in this tab's history entry, never the address, so coming back finds it again.
+    expect((window.history.state as Record<string, unknown>).cwInventorySearch).toBe('research');
+    view.unmount();
+    renderIn(<InventoryScreen />, ['library.read', 'search.use']);
+    expect(await screen.findByRole('searchbox', { name: 'Search the inventory' })).toHaveValue('research');
+    expect(await screen.findByText('1 of its 2 obligations matches, best first')).toBeVisible();
+  });
+
+  it('says "at least" when the search may have left a match out, with the line that says how to find the rest, and the link keeps what the page keeps', async () => {
+    nav.search = 'scope=all&asOf=2026-09-16&applicability=applies';
+    const found: Instrument = { ...fffs, obligationCount: 1340, matches: [research, adviceOnly] };
+    serve({ items: [], total: 0 }, { items: [found], total: 1, matchesComplete: false } as { items: Instrument[]; total: number });
+    renderIn(<InventoryScreen />, ['library.read', 'search.use', 'register.read']);
+    await search('research');
+    expect(await screen.findByText('At least 2 of its 1,340 obligations match, best first')).toHaveAttribute('data-regulation-matches', 'at-least');
+    expect(screen.getByText('The search shows its best matches. A more specific phrase or a filter finds the rest.')).toBeVisible();
+    // Outside the bank's scope the page cannot keep the answer, so the link does not promise the same count.
+    expect(screen.getByRole('link', { name: 'Search “research” on the regulation’s page, without the other filters' })).toHaveAttribute(
+      'href',
+      '/inventory/instruments/in-1#q=research&scope=all&asOf=2026-09-16',
+    );
+  });
+
+  it('keeps a regulation found by its name closed during a search, says so, and leaves its matches one click away', async () => {
+    const named: Instrument = { ...fffs, matches: [research], foundByName: true };
+    const through: Instrument = { ...lvm, id: 'in-3', stableKey: 'lvm', obligationCount: 1, matches: [adviceOnly], foundByName: false };
+    serve({ items: [], total: 0 }, { items: [named], total: 1, matchesComplete: true } as { items: Instrument[]; total: number });
+    const view = renderIn(<InventoryScreen />, ['library.read', 'search.use']);
+    await search('FFFS');
+    await screen.findByText('1 regulation matches by name or in its obligations');
+    const row = await findRow('fffs-2017-2');
+    // Alone on the page and still closed: it was its name that matched.
+    expect(await within(row).findByText('Found by its name')).toBeVisible();
+    expect(within(row).getByRole('button', { name: 'Show 1 match' })).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(within(row).getByRole('button', { name: 'Show 1 match' }));
+    expect(within(row).getByText('Pay for third-party research only under the permitted models')).toBeVisible();
     view.unmount();
 
-    // When the search stopped at its depth, the count says "at least", and the link keeps the scope.
-    nav.search = 'scope=all';
-    serve({ items: [], total: 0 }, { items: [{ ...found, matches: [research, adviceOnly] }], total: 1, matchesComplete: false } as { items: Instrument[]; total: number });
+    serve({ items: [], total: 0 }, { items: [named, through], total: 2, matchesComplete: true } as { items: Instrument[]; total: number });
+    window.history.replaceState(null, '');
     renderIn(<InventoryScreen />, ['library.read', 'search.use']);
-    fireEvent.change(await screen.findByRole('searchbox', { name: 'Search the inventory' }), { target: { value: 'research' } });
-    fireEvent.submit(screen.getByRole('search'));
-    expect(await screen.findByText('At least 2 of 2 match')).toHaveAttribute('data-regulation-matches', 'at-least');
-    expect(screen.getByRole('link', { name: 'Search “research” on the regulation’s page' })).toHaveAttribute('href', '/inventory/instruments/in-1#q=research&scope=all');
+    await search('advice');
+    await screen.findByText('2 regulations match by name or in their obligations');
+    const other = await findRow('lvm');
+    expect(await within(other).findByRole('button', { name: 'Hide the matches' })).toHaveAttribute('aria-expanded', 'true');
+    expect(within(other).queryByText('Found by its name')).toBeNull();
+  });
+
+  it('opens the regulations a new search found afresh, whatever was toggled before', async () => {
+    const found: Instrument = { ...fffs, matches: [research], foundByName: false };
+    serve({ items: [], total: 0 }, { items: [found, lvm], total: 2, matchesComplete: true } as { items: Instrument[]; total: number });
+    renderIn(<InventoryScreen />, ['library.read', 'search.use']);
+    await search('research');
+    await screen.findByText('2 regulations match by name or in their obligations');
+    const row = () => document.querySelector('[data-instrument="fffs-2017-2"]') as HTMLElement;
+    fireEvent.click(await within(row()).findByRole('button', { name: 'Hide the matches' }));
+    expect(within(row()).getByRole('button', { name: 'Show 1 match' })).toHaveAttribute('aria-expanded', 'false');
+    await search('payments');
+    expect(await within(await findRow('fffs-2017-2')).findByRole('button', { name: 'Hide the matches' })).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('says the search refused, not that the inventory failed, when it is rate limited or the phrase is refused', async () => {
+    serve({ items: [], total: 0 }, { items: [fffs], total: 1 }, undefined, [], { status: 429, data: { code: 'rate_limited', detail: 'Too many searches.' } });
+    const limited = renderIn(<InventoryScreen />, ['library.read', 'search.use']);
+    await search('research');
+    expect(await screen.findByText('Search is not answering')).toBeVisible();
+    expect(screen.getByText('You have searched a lot in a short time. Wait a minute, then try again.')).toBeVisible();
+    expect(screen.queryByText('Could not load the inventory')).toBeNull();
+    limited.unmount();
+
+    window.history.replaceState(null, '');
+    serve({ items: [], total: 0 }, { items: [fffs], total: 1 }, undefined, [], { status: 422, data: { code: 'validation_error', detail: 'At most 20 terms.' } });
+    const refused = renderIn(<InventoryScreen />, ['library.read', 'search.use']);
+    await search('research');
+    expect(await screen.findByText('The search could not run with this phrase. Try a shorter phrase, or clear a filter.')).toBeVisible();
+    refused.unmount();
+
+    window.history.replaceState(null, '');
+    serve({ items: [], total: 0 }, { items: [fffs], total: 1 }, undefined, [], { status: 500 });
+    renderIn(<InventoryScreen />, ['library.read', 'search.use']);
+    await search('research');
+    expect(await screen.findByText('Could not load the inventory')).toBeVisible();
+  });
+
+  it('reads at most one search per action: every row at once is not offered while searching', async () => {
+    const found: Instrument = { ...fffs, matches: [research] };
+    const sent = serve({ items: [], total: 0 }, { items: [found], total: 1, matchesComplete: true } as { items: Instrument[]; total: number });
+    renderIn(<InventoryScreen />, ['library.read', 'search.use']);
+    await screen.findByText('1 regulation');
+    const perPage = () => screen.getByRole('combobox', { name: 'Per page' });
+    fireEvent.change(perPage(), { target: { value: 'all' } });
+    await search('research');
+    await screen.findByText('1 of its 2 obligations matches, best first');
+    expect([...perPage().querySelectorAll('option')].map((option) => option.getAttribute('value'))).toEqual(['20', '50', '100']);
+    expect(sent.filter((s) => s.path === '/api/v1/instruments/search').map((s) => s.body)).toEqual([{ q: 'research', footprint: 'in', limit: 100, offset: 0 }]);
   });
 
   it('answers an empty page by the scope and the filters', async () => {
@@ -1077,6 +1206,7 @@ describe('bulk tagging on the inventory', () => {
     resetApiForTests();
     nav.search = 'group=none';
     nav.replace.mockReset();
+    window.history.replaceState(null, '');
   });
 
   afterEach(() => {
@@ -1292,6 +1422,7 @@ describe('the register overlay on the inventory', () => {
     resetApiForTests();
     nav.search = 'group=none';
     nav.replace.mockReset();
+    window.history.replaceState(null, '');
   });
 
   const owned: Obligation = {
