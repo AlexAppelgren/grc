@@ -446,10 +446,10 @@ And the phrase travels in the request's body, never in an address or a request l
 And the regulation of the best match comes first, opened in place to its matching obligations only, best first
 And a regulation found only by its reference or name starts closed and says so, its matching obligations one click away
 And it says how many of its obligations in view match, "12 of its 340 obligations match" when the search found every match, and "At least 12 of its 340 obligations match" with a line saying a more specific phrase or a filter finds the rest when it may have left some out
-And the search is the same hybrid search over obligations as the list grouped by "None" runs
+And the search is the same hybrid search over obligations as the list grouped by "None" runs, so "nudges default", in no title, finds the same twelve
 And every filter still narrows the regulations and their matches, a register filter included, and a filter it refuses spends no search
 And one read gives the page every regulation and every match, with one search and one model call, never one per regulation
-And a link under the matches opens the regulation's page, whose own obligation search runs the same hybrid search for that regulation with the phrase, the scope and the date carried after the address's # and then cleared from it
+And a link under the matches opens the regulation's page, whose own obligation search runs the same hybrid search for that regulation with the phrase, the scope, the answer and the date carried after the address's # and then cleared from it, and the link says so when the inventory has a filter the page cannot keep
 And going back to the inventory shows the same search again
 When an obligation matching the phrase lies outside the scope in view, or a filter leaves it out
 Then it is neither listed nor counted, and its regulation is not listed for it

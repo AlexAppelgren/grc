@@ -376,44 +376,66 @@ test.describe('library journeys @seb', () => {
   test("INV-S25: One search in the grouped inventory finds regulations and their obligations", async ({ page }) => {
     // INV-01, INV-03, SRC-01, SRC-02, FP-03, added for the SEB edition (SPEC 3): the grouped
     // view's one search finds a regulation of hundreds of obligations by a few of them, opens it
-    // to those alone with a true count, and leads to its page with that page's own search filled
-    // in. The seed's Consumer Duty holds 340 duties, twelve of them about default nudges, in the
-    // United Kingdom, outside the scope, so the view asks for every item. Read only.
-    const phrase = 'default nudges';
+    // to those alone with a true count, and leads to its page running the same hybrid search. The
+    // seed's Consumer Duty holds 340 duties, twelve of them about default nudges, in the United
+    // Kingdom, outside the scope, so the view asks for every item. The phrase puts the words in
+    // another order, so it is in no title: only the hybrid search finds it. Read only.
+    const phrase = 'nudges default';
     await signInAs(page, LOGINS.complianceOfficer);
     await page.goto('/inventory?scope=all');
     const box = page.getByRole('searchbox', { name: 'Search the inventory' });
     await expect(box).toHaveAttribute('placeholder', 'Search regulations and their obligations, like PRIN 2A or nudging in onboarding');
-    const searched = page.waitForResponse((response) => {
-      const url = new URL(response.url());
-      return url.pathname === '/api/v1/instruments' && url.searchParams.get('searchObligations') === 'true';
-    });
+    const searched = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/v1/instruments/search' && response.request().method() === 'POST');
     await box.fill(phrase);
     await box.press('Enter');
-    const body = (await (await searched).json()) as { matchesComplete: boolean | null; items: { stableKey: string; obligationCount: number; matches: { stableKey: string }[] | null }[] };
+    const answer = await searched;
+    // The phrase travels in the body, never in an address the request logs keep.
+    expect(new URL(answer.url()).search).toBe('');
+    expect(answer.request().postDataJSON()).toMatchObject({ q: phrase, footprint: 'all' });
+    const body = (await answer.json()) as { matchesComplete: boolean | null; items: { stableKey: string; obligationCount: number; foundByName: boolean | null; matches: { stableKey: string }[] | null }[] };
+    await expect(page.locator('[data-regulation-search-count]')).toHaveText(/^\d+ regulations? match(es)? by name or in (its|their) obligations$/);
+    await expect(page.locator('[data-regulation-search-count]')).toHaveAttribute('role', 'status');
 
-    // The regulation of the best match comes first, open to its twelve matches and no other.
+    // The regulation of the best match comes first, found through its obligations, open to its twelve matches and no other.
     const prin = page.locator('[data-instrument="uk-fca-prin-2a"]');
     await expect(page.locator('[data-instrument-rows] [data-instrument]').first()).toHaveAttribute('data-instrument', 'uk-fca-prin-2a');
-    expect(body.items[0]?.stableKey).toBe('uk-fca-prin-2a');
-    expect(body.items[0]?.obligationCount).toBe(340);
-    await expect(prin.locator('[data-regulation-toggle]')).toHaveAttribute('aria-expanded', 'true');
+    expect(body.items[0]).toMatchObject({ stableKey: 'uk-fca-prin-2a', obligationCount: 340, foundByName: false });
+    const toggle = prin.locator('[data-regulation-toggle]');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(toggle).toHaveText('Hide the matches');
     const matched = prin.locator('[data-regulation-rows] [data-obligation]');
     await expect(matched).toHaveCount(12);
-    for (const title of await matched.locator('h3').allTextContents()) expect(title).toContain('Default nudges');
-    // Twelve is every match: the search stopped short of its depth, so the count says so exactly.
+    for (const title of await matched.locator('h3').allTextContents()) {
+      expect(title).toContain('Default nudges');
+      expect(title.toLowerCase()).not.toContain(phrase);
+    }
+    // Twelve is every match: the search ranked a small set exactly and stopped short of its depth, so the count says so exactly.
     expect(body.matchesComplete).toBe(true);
-    await expect(prin.locator('[data-regulation-matches="every"]')).toHaveText('12 of 340 match');
+    await expect(page.locator('[data-search-partial]')).toHaveCount(0);
+    await expect(prin.locator('[data-regulation-matches="every"]')).toHaveText('12 of its 340 obligations match, best first');
+    await expect(prin.getByRole('group', { name: '12 of its 340 obligations match, best first' })).toBeVisible();
 
-    // The link leads to the regulation's page with its own search filled in, outside the scope as here.
+    // The link leads to the regulation's page running the same search, outside the scope as here;
+    // the page reads the phrase after # once and clears it from the address.
     const link = prin.locator('[data-regulation-search-link]');
     await expect(link).toHaveText(`Search “${phrase}” on the regulation’s page`);
+    const onPage = page.waitForResponse((response) => new URL(response.url()).pathname === '/api/v1/instruments/search' && response.request().postDataJSON()?.instrument === 'uk-fca-prin-2a');
     await link.click();
-    await expect(page).toHaveURL(/\/inventory\/instruments\/[0-9a-f-]{36}#q=default\+nudges&scope=all$/);
+    expect((await onPage).request().postDataJSON()).toMatchObject({ q: phrase, instrument: 'uk-fca-prin-2a', footprint: 'all', limit: 1 });
+    await expect(page).toHaveURL(/\/inventory\/instruments\/[0-9a-f-]{36}$/);
     const panel = page.locator('[data-obligations-panel]');
     await expect(panel.getByLabel('Find an obligation')).toHaveValue(phrase);
     await expect(panel.getByRole('button', { name: 'Show all items' })).toHaveAttribute('aria-pressed', 'true');
     await expect(panel.locator('[data-obligations-total]')).toHaveText('12 obligations');
+    const onPageRows = panel.locator('[data-obligation]');
+    await expect(onPageRows).toHaveCount(12);
+    for (const title of await onPageRows.locator('h3').allTextContents()) expect(title).toContain('Default nudges');
+
+    // Back on the inventory, the search is there again, from this tab's history and never the address.
+    await page.goBack();
+    await expect(page).toHaveURL(/\/inventory\?scope=all$/);
+    await expect(box).toHaveValue(phrase);
+    await expect(prin.locator('[data-regulation-matches="every"]')).toHaveText('12 of its 340 obligations match, best first');
   });
 
   test("INV-S17: The inventory narrows to one country or several", async ({ page }) => {
