@@ -1,4 +1,7 @@
+using System.Text.Json;
 using ComplianceWatch.Data;
+using ComplianceWatch.Modules.Search;
+using ComplianceWatch.Platform.Auth;
 using ComplianceWatch.Platform.Http;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,7 +15,7 @@ public sealed record ProvisionVersionData(Guid Id, Guid ProvisionId, int Version
 /// authorities and the content languages (INV-01, INV-02, INV-04, INV-05, INV-09, FP-03, FP-04).
 /// Nothing here writes. What a caller may not read is the same 404 as an id that names nothing.
 /// </summary>
-public sealed class InstrumentLogic(LibraryCore core, ObligationLogic obligations)
+public sealed class InstrumentLogic(LibraryCore core, ObligationLogic obligations, SearchLogic search, Caller caller)
 {
     private AppDb Db => core.Db;
 
@@ -23,13 +26,15 @@ public sealed class InstrumentLogic(LibraryCore core, ObligationLogic obligation
 
     // --- GET /instruments ---
 
-    public async Task<InstrumentPage> List(string? instrument, string? regime, string? q, string[]? jurisdiction, ObligationFilters narrow, (int Limit, int Offset) page, CancellationToken ct)
+    public async Task<InstrumentPage> List(string? instrument, string? regime, string? q, string[]? jurisdiction, ObligationFilters narrow, bool searchObligations, string? asOfText,
+        (int Limit, int Offset) page, CancellationToken ct)
     {
         var reader = await core.Reader(ct);
         var footprint = ObligationLogic.Footprint(narrow.Footprint, narrow.OutsideFootprint);
         ObligationLogic.Key("instrument", instrument);
         ObligationLogic.Key("regime", regime);
         ObligationLogic.Phrase(q);
+        var asOf = ObligationLogic.AsOf(asOfText) ?? reader.Today;
         var jurisdictions = obligations.Keys("jurisdiction", jurisdiction);
         ObligationLogic.RefuseBeyond(reader, footprint, bankFilters: false);
         // A filter only an obligation has keeps the instruments with at least one obligation it lets through,
@@ -39,12 +44,30 @@ public sealed class InstrumentLogic(LibraryCore core, ObligationLogic obligation
         Func<SqlArgs, Task<List<string>>> duties = narrowed
             ? args => obligations.Where(narrow, reader, footprint, args, ct)
             : args => Task.FromResult(new List<string> { ObligationView(footprint), LibraryCore.ReachSql(reader, "o", LibraryCore.ObligationScopeSql("o", "i"), args) });
+        // The obligations the search finds for q (INV-S25), best first, kept only where every filter lets them through.
+        SearchLogic.ObligationMatches? matches = null;
+        var found = new List<(Guid Obligation, Guid Instrument)>();
+        if (searchObligations)
+        {
+            var filters = new SearchFilters(footprint, instrument, jurisdictions.Length == 0 ? null : JsonSerializer.SerializeToElement(jurisdictions), narrow.DutyType, null, narrow.Term ?? []);
+            matches = await search.Obligations(caller, q, filters, asOf, ct);
+            if (matches.Obligations.Count > 0)
+            {
+                var foundArgs = new SqlArgs();
+                var rank = matches.Obligations.Select((id, n) => (id, n)).ToDictionary(x => x.id, x => x.n);
+                found = (await Db.Rows($"""
+                    SELECT o.id, o.instrument_id FROM obligation o JOIN instrument i ON i.id = o.instrument_id
+                    WHERE o.id = ANY({foundArgs.P(matches.Obligations.ToArray())}) AND {string.Join(" AND ", await duties(foundArgs))}
+                    """, foundArgs.Values, r => (r.GetGuid(0), r.GetGuid(1)), ct)).OrderBy(f => rank[f.Item1]).ToList();
+            }
+        }
+        var ranked = found.Select(f => f.Instrument).Distinct().ToArray();
         var args = new SqlArgs();
         var where = new List<string>();
         if (instrument is not null) where.Add($"i.stable_key = {args.P(instrument)}");
         if (regime is not null) where.Add($"i.regime_id IN (SELECT id FROM taxonomy_term WHERE key = {args.P(regime)})");
         if (jurisdictions.Length > 0) where.Add($"i.jurisdiction_id IN (SELECT id FROM jurisdiction WHERE key = ANY({args.P(jurisdictions)}))");
-        if (q is { Length: > 0 }) where.Add(Matching("i", args.P(q)));
+        if (q is { Length: > 0 }) where.Add(ranked.Length == 0 ? Matching("i", args.P(q)) : $"({Matching("i", args.P(q))} OR i.id = ANY({args.P(ranked)}))");
         where.Add(LibraryCore.ViewSql(footprint, reach => LibraryCore.InstrumentScopeSql("i", reach), "i"));
         where.Add(LibraryCore.ReachSql(reader, "i", LibraryCore.InstrumentScopeSql("i"), args));
         if (narrowed) where.Add($"EXISTS (SELECT 1 FROM obligation o WHERE o.instrument_id = i.id AND {string.Join(" AND ", await duties(args))})");
@@ -52,7 +75,8 @@ public sealed class InstrumentLogic(LibraryCore core, ObligationLogic obligation
         var total = (await Db.Rows($"SELECT count(*)::int {from}", args.Values, r => r.GetInt32(0), ct))[0];
         var limit = args.P(page.Limit);
         var offset = args.P(page.Offset);
-        var ids = (await Db.Rows($"SELECT i.id {from} ORDER BY i.stable_key LIMIT {limit} OFFSET {offset}", args.Values, r => r.GetGuid(0), ct)).ToArray();
+        var first = ranked.Length == 0 ? "" : $"array_position({args.P(ranked)}, i.id) NULLS LAST, ";
+        var ids = (await Db.Rows($"SELECT i.id {from} ORDER BY {first}i.stable_key LIMIT {limit} OFFSET {offset}", args.Values, r => r.GetGuid(0), ct)).ToArray();
 
         var instruments = await Load(ids, ct);
         var order = reader.Order;
@@ -65,6 +89,8 @@ public sealed class InstrumentLogic(LibraryCore core, ObligationLogic obligation
         var held = await ObligationCounts(ids, "all", reader, ct);
         var inScope = await ObligationCounts(ids, "in", reader, ct);
         (Dictionary<Guid, int> Undecided, Dictionary<Guid, int> OpenGaps)? register = reader.OverlayShown ? await RegisterCounts(ids, reader, ct) : null;
+        var matched = matches is null ? null
+            : await obligations.Rows(found.Where(f => ids.Contains(f.Instrument)).Select(f => f.Obligation).ToArray(), reader, asOf, ct);
         var rows = new List<InstrumentRow>();
         foreach (var i in ids.Select(id => instruments.Single(x => x.Id == id)))
         {
@@ -74,9 +100,10 @@ public sealed class InstrumentLogic(LibraryCore core, ObligationLogic obligation
                 LibraryCore.Date(i.InForceFrom, i.InForceFromPrecision), LibraryCore.Date(i.InForceTo, i.InForceToPrecision), i.ImplementsNote,
                 counts.GetValueOrDefault(i.Id), outside.Count == 0, i.Private, i.LastVerifiedAt, i.SourceUrl,
                 new InstrumentRowCounts(held.GetValueOrDefault(i.Id), inScope.GetValueOrDefault(i.Id),
-                    register?.Undecided.GetValueOrDefault(i.Id), register?.OpenGaps.GetValueOrDefault(i.Id))));
+                    register?.Undecided.GetValueOrDefault(i.Id), register?.OpenGaps.GetValueOrDefault(i.Id)),
+                matched?.Where(m => m.Instrument.Id == i.Id).ToList()));
         }
-        return new InstrumentPage(rows, total);
+        return new InstrumentPage(rows, total, matches?.Complete);
     }
 
     /// <summary>The footprint view of an obligation <c>o</c> under its instrument <c>i</c>.</summary>

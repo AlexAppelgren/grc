@@ -121,7 +121,8 @@ public sealed class ObligationLogic(LibraryCore core, Caller caller, Auditor aud
         return where;
     }
 
-    private async Task<List<ObligationRow>> Rows(Guid[] ids, LibraryReader reader, DateOnly asOf, CancellationToken ct)
+    /// <summary>The rows of GET /obligations for these ids, in their order, in a fixed number of queries.</summary>
+    public async Task<List<ObligationRow>> Rows(Guid[] ids, LibraryReader reader, DateOnly asOf, CancellationToken ct)
     {
         var obligations = await Load(ids, ct);
         var versions = await Versions(ids, ct);

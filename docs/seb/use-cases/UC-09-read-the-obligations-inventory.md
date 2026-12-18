@@ -82,6 +82,15 @@ The flow rejoins at step 4.
 
 The flow rejoins at step 4.
 
+### A9 — Search the grouped inventory (at step 2)
+
+1. The reader searches a phrase in the inventory grouped by regulation. [SRC-01, INV-01]
+2. The system lists every regulation whose reference or name matches and every regulation with an obligation the hybrid search finds, inside the scope and every filter set, the regulation of the best match first. [SRC-01, SRC-02, FP-03]
+3. The system opens each regulation with a match in place to its matching obligations only, best first, and says how many of its obligations in view match, or at least how many when the search stopped at its depth. [INV-03, SRC-01]
+4. The reader follows the link under the matches to the regulation's page, whose own obligation search starts with the phrase. [INV-01, INV-03]
+
+The flow rejoins at step 4.
+
 ## Slices
 
 | Slice | Flows | Test cases | State |
@@ -95,3 +104,4 @@ The flow rejoins at step 4.
 | UC-09.7 Report a problem | Basic, A6 | INV-S7 | Verified |
 | UC-09.8 Library updates | Basic, A7 | PRO-S7 | Verified |
 | UC-09.9 Regulations and their obligations in one view | Basic, A8 | INV-S24 | Verified |
+| UC-09.10 One search finds regulations and their obligations | Basic, A9 | INV-S25 | Verified |

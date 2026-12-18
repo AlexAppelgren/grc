@@ -1187,6 +1187,13 @@ class LibraryScenarioTests(ScenarioTestCase):
         The inventory shows each regulation with its obligations in one view (INV-01, INV-03, FP-03).
         """
 
+    @skip("pending: INV-S25 (SEB edition, not built in Django; an xUnit test of the same ID in backend-dotnet proves it)")
+    def test_inv_s25(self) -> None:
+        """INV-S25
+
+        One search in the grouped inventory finds regulations and their obligations (INV-01, INV-03, SRC-01, SRC-02, FP-03).
+        """
+
     def _found_and_approved(self, filing: dict[str, Any], approver: User) -> Any:
         """`filing` found by the bank's own agent in the worker, then approved in the bank's
         own queue by `approver` with a passkey."""

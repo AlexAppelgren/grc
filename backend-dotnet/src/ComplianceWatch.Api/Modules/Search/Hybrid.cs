@@ -77,10 +77,15 @@ public sealed partial class SearchLogic(AppDb db, IEmbedder embedder, RateLimite
     private static partial Regex Words();
 
     public sealed record Row(Guid Id, string SourceType, string Body, DateOnly? ValidFrom, DateOnly? ValidTo, string Metadata, Guid RecordId,
-        string Heading, int? VersionNo, string? InstrumentShortName, string? InstrumentOfficialRef, bool ByKeyword, bool ByConcept, double Fused);
+        string Heading, int? VersionNo, string? InstrumentShortName, string? InstrumentOfficialRef, bool ByKeyword, bool ByConcept, double Fused,
+        long KeywordFound, long ConceptFound);
 
+    /// <summary>The obligations a search found, best first, and whether they are every match there is (neither leg stopped at its depth).</summary>
+    public sealed record ObligationMatches(IReadOnlyList<Guid> Obligations, bool Complete);
+
+    /// <summary>Exact: the vector leg ranks every chunk the filters pick by its true distance, never the index's nearest few.</summary>
     private sealed record Options(string[] Configurations, IReadOnlyList<string> Types, SearchFilters Filters, bool Scoped, DateOnly AsOf, int Limit,
-        bool Models, bool Standards = true, Guid? EntryId = null);
+        bool Models, bool Standards = true, Guid? EntryId = null, bool Exact = false);
 
     private void Spend(Caller caller) =>
         limiter.Enforce("search", (caller.UserId ?? caller.AgentAccessId ?? caller.AgentId ?? caller.MachineId)?.ToString() ?? "", settings.SearchRatePerMinute, 60,
@@ -106,8 +111,8 @@ public sealed partial class SearchLogic(AppDb db, IEmbedder embedder, RateLimite
         return Configs.GetValueOrDefault(lang ?? "", "english");
     }
 
-    /// <summary>POST /search: a person with search.use or a machine with search:read; an agent access entry stays inside the footprint and its entry's scope.</summary>
-    public async Task<SearchResponse> Search(Caller caller, SearchRequest body, CancellationToken ct)
+    /// <summary>Who may search: a person with search.use or a machine with search:read.</summary>
+    private static void Authorize(Caller caller)
     {
         if (caller.Kind == CallerKind.Machine)
         {
@@ -115,8 +120,19 @@ public sealed partial class SearchLogic(AppDb db, IEmbedder embedder, RateLimite
                 throw new ProblemException(403, "scope_missing", "This credential does not hold the scope search:read.") { RequiredPermission = Permissions.Scopes.SearchRead };
         }
         else Refuse.Unless(caller, Permissions.SearchUse);
-        if (string.IsNullOrWhiteSpace(body.Q) || body.Q.Length > settings.QueryMaxChars)
+    }
+
+    private void CheckQuery(string? q)
+    {
+        if (string.IsNullOrWhiteSpace(q) || q.Length > settings.QueryMaxChars)
             throw Problems.Invalid("q", "validation_error", $"The query is 1 to {settings.QueryMaxChars} characters.");
+    }
+
+    /// <summary>POST /search: a person with search.use or a machine with search:read; an agent access entry stays inside the footprint and its entry's scope.</summary>
+    public async Task<SearchResponse> Search(Caller caller, SearchRequest body, CancellationToken ct)
+    {
+        Authorize(caller);
+        CheckQuery(body.Q);
         CheckLimit(body.Limit);
         var filters = body.Filters ?? new SearchFilters();
         if (filters.Footprint is not ("in" or "all" or "watched")) throw Problems.Invalid("filters.footprint", "validation_error", "footprint is in, all or watched.");
@@ -143,6 +159,24 @@ public sealed partial class SearchLogic(AppDb db, IEmbedder embedder, RateLimite
         var rows = await Candidates(body.Text, new Options(Configs.Values.Distinct().ToArray(), CheckTypes(body.Types), new SearchFilters(Footprint: "all"), false,
             asOf, body.Limit, models), ct);
         return new SearchResponse(Best(rows).Take(body.Limit).Select(r => Hit(r, body.Text)).ToList(), asOf);
+    }
+
+    /// <summary>
+    /// The obligations behind the grouped inventory's search (INV-S25): POST /search over obligations
+    /// alone, with the same gate, rate, scope and filters, read as of the date in the organisation's
+    /// language. The vector leg ranks exactly, so when neither leg reached SEARCH_RETRIEVAL_DEPTH the
+    /// obligations are every match there is, and Complete says so; otherwise there may be more.
+    /// </summary>
+    public async Task<ObligationMatches> Obligations(Caller caller, string? q, SearchFilters filters, DateOnly asOf, CancellationToken ct)
+    {
+        Authorize(caller);
+        CheckQuery(q);
+        Spend(caller);
+        var models = await db.Organisations.Select(o => o.AiEnabled).SingleAsync(ct);
+        var rows = await Candidates(q!, new Options([await Configuration(null, ct)], ["obligation"], filters, true, asOf, 100, models,
+            EntryId: caller.AgentAccessId, Exact: true), ct);
+        var complete = rows.Count == 0 || (rows[0].KeywordFound < settings.RetrievalDepth && rows[0].ConceptFound < settings.RetrievalDepth);
+        return new ObligationMatches(Best(rows).Select(r => r.RecordId).ToList(), complete);
     }
 
     /// <summary>What Ask may ground an answer in: obligations only, never under a standard (D-81), the reader's own scope, one row each.</summary>
@@ -246,7 +280,7 @@ public sealed partial class SearchLogic(AppDb db, IEmbedder embedder, RateLimite
             args.Add(("vec", vector));
             // Ordered by distance alone, the nearest chunks come from the vector index, and every filter is applied
             // to what it hands over. A caller's own filter may leave none of those, so then every chunk it picks is ranked.
-            var narrowed = f.Instrument is not null || f.Jurisdiction is { ValueKind: not (JsonValueKind.Null or JsonValueKind.Undefined) } || f.DutyType is not null
+            var narrowed = o.Exact || f.Instrument is not null || f.Jurisdiction is { ValueKind: not (JsonValueKind.Null or JsonValueKind.Undefined) } || f.DutyType is not null
                            || f.Binding is not null || f.Term is { Count: > 0 };
             var nearest = narrowed
                 ? Leg("c.embedding <=> @vec", $"search_chunk c WHERE {filtered} AND c.embedding IS NOT NULL", $"value, {ties}")
@@ -282,7 +316,8 @@ public sealed partial class SearchLogic(AppDb db, IEmbedder embedder, RateLimite
                    (SELECT i.short_name FROM instrument i WHERE i.id = (c.metadata->>'instrument_id')::uuid) AS "InstrumentShortName",
                    (SELECT i.official_ref FROM instrument i WHERE i.id = (c.metadata->>'instrument_id')::uuid) AS "InstrumentOfficialRef",
                    f.keyword_rank IS NOT NULL AS "ByKeyword", f.concept_rank IS NOT NULL AS "ByConcept",
-                   (COALESCE(1.0 / (@k + f.keyword_rank), 0) + COALESCE(1.0 / (@k + f.concept_rank), 0))::float8 AS "Fused"
+                   (COALESCE(1.0 / (@k + f.keyword_rank), 0) + COALESCE(1.0 / (@k + f.concept_rank), 0))::float8 AS "Fused",
+                   (SELECT count(*) FROM keyword) AS "KeywordFound", (SELECT count(*) FROM concept) AS "ConceptFound"
             FROM found f JOIN search_chunk c ON c.id = f.id
             ORDER BY "Fused" DESC, {RecordKey}, c.source_type, c.lang, c.valid_from
             LIMIT @wanted

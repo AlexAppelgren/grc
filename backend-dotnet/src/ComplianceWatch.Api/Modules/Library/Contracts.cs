@@ -209,7 +209,8 @@ public sealed record InstrumentRow(
     [property: Description("True for the organisation's own record.")] bool PrivateToUs,
     [property: Description("When a person last re-verified it, or null.")] DateTime? LastVerifiedAt,
     [property: Description("The public page it was taken from.")] string SourceUrl,
-    [property: Description("Its obligations counted for the grouped inventory, whatever the footprint value and filters of this read.")] InstrumentRowCounts Counts);
+    [property: Description("Its obligations counted for the grouped inventory, whatever the footprint value and filters of this read.")] InstrumentRowCounts Counts,
+    [property: Description("With searchObligations: the obligations under it that the search found for q and every filter lets through, best first, as GET /obligations lists them; empty when it was found by name alone. Null without searchObligations.")] IReadOnlyList<ObligationRow>? Matches = null);
 
 [Description("The obligations under one instrument, counted for its row in the grouped inventory.")]
 public sealed record InstrumentRowCounts(
@@ -220,8 +221,9 @@ public sealed record InstrumentRowCounts(
 
 [Description("One page of the instruments inventory.")]
 public sealed record InstrumentPage(
-    [property: Description("The rows, at most limit of them, ordered by stable key.")] IReadOnlyList<InstrumentRow> Items,
-    [property: Description("How many rows match in all.")] int Total);
+    [property: Description("The rows, at most limit of them, ordered by stable key; with searchObligations, the instruments of the obligations found come first, the one of the best match first.")] IReadOnlyList<InstrumentRow> Items,
+    [property: Description("How many rows match in all.")] int Total,
+    [property: Description("With searchObligations: true when the search found every obligation that matches, so each row's matches are all of its own; false when the search stopped at its depth (SEARCH_RETRIEVAL_DEPTH) and a row may hold more matches than it lists. Null without searchObligations.")] bool? MatchesComplete = null);
 
 [Description("A relation of an instrument to another, from either side.")]
 public sealed record InstrumentLineageRef(

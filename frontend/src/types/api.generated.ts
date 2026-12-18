@@ -2120,7 +2120,7 @@ export interface paths {
         };
         /**
          * Browse the laws and rules behind the duties
-         * @description The instruments inside the organisation's footprint unless footprint is all or watched, narrowed by one instrument's stable key (instrument), by regime term key, by any number of jurisdiction keys or by a phrase of at most 200 characters matching the official reference, short name or a title, in stable key order. The obligation filters of GET /obligations (dutyType, term, tenantTag, applicability, complianceStatus, owner and ownerTeam, each read and refused exactly as there) keep only the instruments with at least one obligation they let through; without any of them an instrument is listed whether it has obligations or not. Each row says how many of its obligations GET /obligations lists for the same footprint value and filters (obligationCount), and counts its obligations in the library and in the scope, and, for a reader of the register, those in the scope not yet decided and the open gaps on them (counts), all in a fixed number of queries for the page. A read: it changes nothing and writes no audit row. It takes a person holding `library.read` or a machine credential holding the scope `library:read`; otherwise 401 `unauthenticated` or 403 `permission_denied`. An agent access credential reads inside the footprint only (422 `unknown_filter`). Errors: `validation_error` (422) for a malformed value, `retired` (422) for outsideFootprint, `unknown_key` (422) for a term or tag that is not one, `permission_denied` (403) for a register filter without register.read.
+         * @description The instruments inside the organisation's footprint unless footprint is all or watched, narrowed by one instrument's stable key (instrument), by regime term key, by any number of jurisdiction keys or by a phrase of at most 200 characters matching the official reference, short name or a title, in stable key order. The obligation filters of GET /obligations (dutyType, term, tenantTag, applicability, complianceStatus, owner and ownerTeam, each read and refused exactly as there) keep only the instruments with at least one obligation they let through; without any of them an instrument is listed whether it has obligations or not. Each row says how many of its obligations GET /obligations lists for the same footprint value and filters (obligationCount), and counts its obligations in the library and in the scope, and, for a reader of the register, those in the scope not yet decided and the open gaps on them (counts), all in a fixed number of queries for the page. With searchObligations=true, q also runs the hybrid search of POST /search over obligations, under the same permission (search.use, or the scope search:read), rate, scope and filters, as of asOf (a date such as 2026-06-30, today when absent): an instrument is listed when its name matches q or the search found one of its obligations that every filter lets through, the instruments of the obligations found first, the one of the best match first, each with those obligations best first (matches), and the page says whether they are every match (matchesComplete). One search and one model call for the page, never one per row. A read: it changes nothing and writes no audit row. It takes a person holding `library.read` or a machine credential holding the scope `library:read`; otherwise 401 `unauthenticated` or 403 `permission_denied`. An agent access credential reads inside the footprint only (422 `unknown_filter`). Errors: `validation_error` (422) for a malformed value, `retired` (422) for outsideFootprint, `unknown_key` (422) for a term or tag that is not one, `permission_denied` (403) for a register filter without register.read or for searchObligations without search.use, `scope_missing` (403) for searchObligations without search:read, `rate_limited` (429) past SEARCH_RATE_PER_USER_PER_MINUTE (60) searches a minute.
          */
         get: operations["listInstruments"];
         put?: never;
@@ -7319,8 +7319,10 @@ export interface components {
         };
         /** @description One page of the instruments inventory. */
         InstrumentPage: {
-            /** @description The rows, at most limit of them, ordered by stable key. */
+            /** @description The rows, at most limit of them, ordered by stable key; with searchObligations, the instruments of the obligations found come first, the one of the best match first. */
             items: components["schemas"]["InstrumentRow"][];
+            /** @description With searchObligations: true when the search found every obligation that matches, so each row's matches are all of its own; false when the search stopped at its depth (SEARCH_RETRIEVAL_DEPTH) and a row may hold more matches than it lists. Null without searchObligations. */
+            matchesComplete?: null | boolean;
             /**
              * Format: int32
              * @description How many rows match in all.
@@ -7354,6 +7356,8 @@ export interface components {
             lastVerifiedAt: null | string;
             /** @description Its level. */
             level: components["schemas"]["VocabRef"];
+            /** @description With searchObligations: the obligations under it that the search found for q and every filter lets through, best first, as GET /obligations lists them; empty when it was found by name alone. Null without searchObligations. */
+            matches?: null | components["schemas"]["ObligationRow"][];
             name: null | components["schemas"]["LocalizedText"];
             /**
              * Format: int32
@@ -16395,6 +16399,8 @@ export interface operations {
                 complianceStatus?: null | string;
                 owner?: null | string;
                 ownerTeam?: null | string;
+                searchObligations?: boolean;
+                asOf?: null | string;
                 limit?: number;
                 offset?: number;
             };

@@ -86,10 +86,10 @@ public sealed class LibraryModule : IModule
 
         group.MapGet("/instruments", (string? instrument, string? regime, string? q, string[]? jurisdiction, [AllowedValues("in", "all", "watched"), DefaultValue("in")] string? footprint, string? outsideFootprint,
                     string? dutyType, string[]? term, string[]? tenantTag, [AllowedValues("applies", "not_applicable", "under_assessment")] string? applicability, string? complianceStatus, string? owner, string? ownerTeam,
-                    int? limit, int? offset, InstrumentLogic logic, Settings settings, CancellationToken ct) =>
+                    bool? searchObligations, string? asOf, int? limit, int? offset, InstrumentLogic logic, Settings settings, CancellationToken ct) =>
                 logic.List(instrument, regime, q, jurisdiction,
                     new ObligationFilters(null, dutyType, term, null, tenantTag, null, null, null, footprint, applicability, complianceStatus, owner, ownerTeam, outsideFootprint),
-                    Paging.Validate(settings, limit, offset), ct))
+                    searchObligations == true, asOf, Paging.Validate(settings, limit, offset), ct))
             .Ungated(UngatedReason.InLogic)
             .WithName("listInstruments")
             .WithSummary("Browse the laws and rules behind the duties")
@@ -99,8 +99,12 @@ public sealed class LibraryModule : IModule
                 + "keep only the instruments with at least one obligation they let through; without any of them an instrument is listed whether it has obligations or not. "
                 + "Each row says how many of its obligations GET /obligations lists for the same footprint value and filters (obligationCount), and counts its obligations in the library and in the scope, "
                 + "and, for a reader of the register, those in the scope not yet decided and the open gaps on them (counts), all in a fixed number of queries for the page. "
+                + "With searchObligations=true, q also runs the hybrid search of POST /search over obligations, under the same permission (search.use, or the scope search:read), rate, scope and filters, "
+                + "as of asOf (a date such as 2026-06-30, today when absent): an instrument is listed when its name matches q or the search found one of its obligations that every filter lets through, "
+                + "the instruments of the obligations found first, the one of the best match first, each with those obligations best first (matches), and the page says whether they are every match (matchesComplete). "
+                + "One search and one model call for the page, never one per row. "
                 + ReadGate + " An agent access credential reads inside the footprint only (422 `unknown_filter`). Errors: `validation_error` (422) for a malformed value, `retired` (422) for outsideFootprint, "
-                + "`unknown_key` (422) for a term or tag that is not one, `permission_denied` (403) for a register filter without register.read.");
+                + "`unknown_key` (422) for a term or tag that is not one, `permission_denied` (403) for a register filter without register.read or for searchObligations without search.use, `scope_missing` (403) for searchObligations without search:read, `rate_limited` (429) past SEARCH_RATE_PER_USER_PER_MINUTE (60) searches a minute.");
 
         group.MapGet("/instruments/{instrument_id}", ([FromRoute(Name = "instrument_id")] string instrumentId, InstrumentLogic logic, CancellationToken ct) =>
                 logic.Get(instrumentId, ct))

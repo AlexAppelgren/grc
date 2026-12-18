@@ -1,11 +1,18 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using ComplianceWatch.Data;
 using ComplianceWatch.Modules.Library;
+using ComplianceWatch.Platform;
+using ComplianceWatch.Platform.Adapters;
 using ComplianceWatch.Platform.Auth;
 using ComplianceWatch.Platform.Http;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 
 namespace ComplianceWatch.Tests;
@@ -592,6 +599,110 @@ public sealed class LibraryTests(TestApp app)
         Assert.Equal("register.read", (await Json(await libraryOnly.Client.GetAsync(Url("&applicability=applies"), Ct), HttpStatusCode.Forbidden)).GetProperty("requiredPermission").GetString());
     }
 
+    [Fact]
+    public async Task INV_S25_one_search_in_the_grouped_inventory_finds_regulations_and_their_matching_obligations()
+    {
+        var reader = await app.Person("reader");
+        var token = "w" + Guid.NewGuid().ToString("N")[..10];
+        var only = "w" + Guid.NewGuid().ToString("N")[..10];
+        var phrase = $"nudging {token}";
+        async Task<Guid> Duty(Guid instrument, string summary, params string[] terms)
+        {
+            var id = await Obligation(instrument, Key("ob"), title: "Treat customers fairly", terms: terms);
+            await Version(id, 1, new DateOnly(2020, 1, 1), ("en", summary, true, false));
+            await app.Index(id);
+            return id;
+        }
+        var large = await Instrument(Key("duty"), shortName: $"Consumer duty {token[..4]}");
+        var matching = new List<Guid>();
+        for (var n = 0; n < 3; n++) matching.Add(await Duty(large, $"No {phrase} pattern number {n} may steer a customer during onboarding."));
+        await Duty(large, "Explain the price of every product before the sale.");
+        await Duty(large, "Keep the record of each complaint for five years.");
+        var other = await Instrument(Key("guide"), shortName: $"Guidance {token[..4]}");
+        var best = await Duty(other, $"{phrase} {only}");
+        var named = await Instrument(Key("named"), shortName: $"Rules on {phrase}");
+        var hidden = await Instrument(Key("hidden"), shortName: $"Standard {token[..4]}");
+        var outside = await Duty(hidden, $"No {phrase} outside the scope.", "standard:iso_iec_27001");
+        string Url(string query) => $"/api/v1/instruments?q={Uri.EscapeDataString(phrase)}&searchObligations=true{query}";
+        static List<Guid> Ids(JsonElement rows) => rows.EnumerateArray().Select(r => r.GetProperty("id").GetGuid()).ToList();
+        static JsonElement Row(JsonElement page, Guid id) => page.GetProperty("items").EnumerateArray().Single(r => r.GetProperty("id").GetGuid() == id);
+
+        // The same text finds the same obligations as the list's search, inside the same scope.
+        var listed = Ids((await (await reader.Client.PostAsJsonAsync("/api/v1/search", new { q = phrase, types = new[] { "obligation" }, limit = 100 }, Ct)).Json()).GetProperty("items"));
+        Assert.Equal(matching.Append(best).Order(), listed.Order());
+
+        // One box finds both: the regulations of the obligations found, the best match's first, then the one found by name.
+        var page = await Get(reader, Url(""));
+        Assert.Equal([.. listed.Select(id => id == best ? other : large).Distinct(), named], Ids(page.GetProperty("items")));
+        Assert.True(page.GetProperty("matchesComplete").GetBoolean());
+        Assert.Equal([best], Ids(Row(page, other).GetProperty("matches")));
+        Assert.Equal(listed.Where(matching.Contains), Ids(Row(page, large).GetProperty("matches")));
+        Assert.Equal(5, Row(page, large).GetProperty("obligationCount").GetInt32());
+        Assert.Empty(Row(page, named).GetProperty("matches").EnumerateArray());
+        // An obligation outside the scope in view is neither listed nor counted; lifting the scope finds it.
+        Assert.DoesNotContain(hidden, Ids(page.GetProperty("items")));
+        Assert.Equal([outside], Ids(Row(await Get(reader, Url("&footprint=all")), hidden).GetProperty("matches")));
+
+        // One read gives the page every row and every match: the same queries and one model call for one regulation or four.
+        var commands = new CommandCount();
+        var embedder = new CountingEmbedder(new MockEmbedder(app.Services.GetRequiredService<Settings>()));
+        await using var counted = Counted(commands, embedder);
+        var client = counted.CreateClient();
+        client.DefaultRequestHeaders.Add(TestSignIn.UserHeader, reader.Id.ToString());
+        async Task<(int Rows, int Queries, int Calls)> Read(string q)
+        {
+            var (queries, calls) = (commands.Count, embedder.Calls);
+            var read = await Json(await client.GetAsync($"/api/v1/instruments?q={Uri.EscapeDataString(q)}&searchObligations=true&footprint=all", Ct), HttpStatusCode.OK);
+            return (read.GetProperty("items").GetArrayLength(), commands.Count - queries, embedder.Calls - calls);
+        }
+        await Read(only);
+        var one = await Read(only);
+        var four = await Read(phrase);
+        Assert.Equal((1, 4), (one.Rows, four.Rows));
+        Assert.Equal((one.Queries, 1), (four.Queries, four.Calls));
+        Assert.Equal(1, one.Calls);
+
+        // Every filter narrows the matches, a register filter included: only the matching duty that applies stays, and only its regulation.
+        await app.Db(db => db.Database.ExecuteSqlRawAsync("""
+            INSERT INTO tenant_obligation (id, applicability, applicability_reason, status_note, process, system, evidence_location, version, updated_at,
+                compliance_status_id, first_line_owner_id, obligation_id, owner_team_id)
+            VALUES ({0}, 'applies', '', '', '', '', '', 1, now(), (SELECT id FROM compliance_status WHERE key = 'gap'), {1}, {2}, NULL)
+            """, [Guid.CreateVersion7(), reader.Id, matching[1]], Ct));
+        var applying = await Get(reader, Url("&applicability=applies"));
+        Assert.Equal([large], Ids(applying.GetProperty("items")));
+        Assert.Equal([matching[1]], Ids(Row(applying, large).GetProperty("matches")));
+        Assert.Equal(1, Row(applying, large).GetProperty("obligationCount").GetInt32());
+
+        // Without search.use the obligation search is refused, so nothing about an obligation is learned; the name search answers as before.
+        var libraryOnly = await app.Person(await app.Role("library.read"));
+        var refused = await Json(await libraryOnly.Client.GetAsync(Url(""), Ct), HttpStatusCode.Forbidden);
+        Assert.Equal("search.use", refused.GetProperty("requiredPermission").GetString());
+        var byName = await Get(libraryOnly, $"/api/v1/instruments?q={Uri.EscapeDataString(phrase)}");
+        Assert.Equal([named], Ids(byName.GetProperty("items")));
+        Assert.Equal(JsonValueKind.Null, byName.GetProperty("matchesComplete").ValueKind);
+        Assert.Equal(JsonValueKind.Null, Row(byName, named).GetProperty("matches").ValueKind);
+        Assert.Equal("validation_error", await Code(await reader.Client.GetAsync("/api/v1/instruments?searchObligations=true", Ct), HttpStatusCode.UnprocessableEntity));
+
+        // A search that stopped at its depth says so: the count is then "at least", never exact.
+        await using var shallow = app.WithWebHostBuilder(b => b.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection([new("SEARCH_RETRIEVAL_DEPTH", "2")])));
+        var shallowClient = shallow.CreateClient();
+        shallowClient.DefaultRequestHeaders.Add(TestSignIn.UserHeader, reader.Id.ToString());
+        var cut = await Json(await shallowClient.GetAsync(Url(""), Ct), HttpStatusCode.OK);
+        Assert.False(cut.GetProperty("matchesComplete").GetBoolean());
+    }
+
+    /// <summary>A host on the shared database whose every SQL command is counted and whose embedder counts its calls.</summary>
+    private WebApplicationFactory<Program> Counted(CommandCount commands, IEmbedder embedder) => app.WithWebHostBuilder(b => b.ConfigureTestServices(services =>
+    {
+        var builder = new NpgsqlDataSourceBuilder(ComplianceWatch.Platform.Db.Database.ToConnectionString(app.AppUrl));
+        builder.UseVector();
+        builder.UseLoggerFactory(LoggerFactory.Create(l => l.AddProvider(commands).SetMinimumLevel(LogLevel.Trace)));
+        var source = builder.Build();
+        services.AddSingleton(source);
+        services.ConfigureDbContext<AppDb>(o => o.UseNpgsql(source, n => n.UseVector()));
+        services.AddSingleton(embedder);
+    }));
+
     // --- The gates and the register overlay ---
 
     [Fact]
@@ -702,4 +813,37 @@ public sealed class LibraryTests(TestApp app)
 
     private static ObligationFilters Filters(string? instrument = null, string? footprint = null, string[]? tenantTag = null) =>
         new(instrument, null, null, null, tenantTag, null, null, null, footprint, null, null, null, null, null);
+}
+
+/// <summary>Counts the SQL commands and batches a data source runs, from Npgsql's own log of each one.</summary>
+internal sealed class CommandCount : ILoggerProvider, ILogger
+{
+    private int count;
+    public int Count => Volatile.Read(ref count);
+
+    public ILogger CreateLogger(string categoryName) => categoryName == "Npgsql.Command" ? this : Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance;
+    public bool IsEnabled(LogLevel logLevel) => true;
+    public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+    public void Dispose() { }
+
+    public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+    {
+        var message = formatter(state, exception);
+        if (message.StartsWith("Command execution completed", StringComparison.Ordinal) || message.StartsWith("Batch execution completed", StringComparison.Ordinal))
+            Interlocked.Increment(ref count);
+    }
+}
+
+/// <summary>The stand-in embedder, counting the model calls it is asked for.</summary>
+internal sealed class CountingEmbedder(IEmbedder inner) : IEmbedder
+{
+    private int calls;
+    public int Calls => Volatile.Read(ref calls);
+    public string Model => inner.Model;
+
+    public Task<IReadOnlyList<float[]>> Embed(IReadOnlyList<string> texts, string taskType, CancellationToken ct)
+    {
+        Interlocked.Increment(ref calls);
+        return inner.Embed(texts, taskType, ct);
+    }
 }
